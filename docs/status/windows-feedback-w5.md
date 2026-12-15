@@ -33,3 +33,16 @@ Fixed on branch `windows/feedback-3` (built and unit-tested; owner tests in the 
   Cause **unconfirmed**: the check ran against this PC's Segoe MDL2 Assets, which has the glyph; Windows 10's copy may
   not. Ask for a Windows 10 screenshot from the next build. New reader icons: paths or old-range glyphs only.
 - **W5 confirmed** by the owner.
+
+## M2 slice 1 testing (owner, 2026-12-15)
+- **W13 Full screen button.** It only does a plain F11: the window goes full screen but the side navigation, title bar
+  and reader header stay. Wanted: the reader alone fills the screen, pages centered (no nav pane, no app chrome).
+- **W14 Zoom.** Ctrl + mouse wheel zoom is slow; it should be snappy.
+- **W15 Pan.** Right-click drag should pan. Today the only way to move sideways when zoomed is the bottom scroll bar.
+- **W16 Click to turn.** A left click on the left or right half of the reader turns the page.
+- **W17 Reading mode per title.** Options: left to right, right to left, vertical, automatic (the app decides from what
+  the title is: manga, comic, webtoon …), default (the app-wide setting). The owner wrote "left to right for manga,
+  right to left for comics"; manga normally read right to left, so automatic follows the source's own reading
+  direction (core `effective_reading_mode`), which is right to left for manga.
+- **W18** Build everything else the reader screens need from the design (R1–R8, chapter 10): the owner's go to do
+  the reader slice now, before the B6 browser check.
