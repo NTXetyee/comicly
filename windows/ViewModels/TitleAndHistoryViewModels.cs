@@ -99,7 +99,8 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
     public bool InLibrary => TitleId is not null;
     public string LibraryButtonText => InLibrary ? "In library" : "Add to library";
     public string Title => Details?.Title ?? Ref.Title ?? "";
-    public string? CoverUrl => Details?.CoverUrl ?? Ref.CoverUrl;
+    // Some sources give details without a cover (or an empty one); keep the one from the list.
+    public string? CoverUrl => Details?.CoverUrl is { Length: > 0 } cover ? cover : Ref.CoverUrl;
     public string? Url => Details?.Url;
     public string? Description => Details?.Description;
     public IReadOnlyList<string> Tags => Details?.Tags ?? [];

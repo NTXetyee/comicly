@@ -20,6 +20,10 @@ Format: question · default in use · who asked · date.
 | 13 | Windows: "Covers per row (portrait)" is a phone setting; the Windows mock (6.4) says cover size Small/Medium/Large. Keep both on Windows? | T2 shows the core's columns setting (works) plus a disabled "Cover size" row for M1 | windows | 2026-12-15 |
 | 14 | Windows: Incognito mode and Donate on T1 have no milestone. | Incognito → "Coming in M3" (needs history + sync); Donate opens About, whose Donate row says "Coming in a later version" | windows | 2026-12-15 |
 | 15 | Windows: Windows App SDK 2.7.2 (latest stable) + .NET 10 LTS, minimum Windows 10 1809. MSIX skipped for M0 (unpackaged zip only, see #5). | As stated | windows | 2026-12-15 |
+| 16 | Windows: the L12 empty library had "Connect a tracker" as the lime button, but it only opens "Coming in M3". | "Browse sources" is primary until trackers exist; Connect a tracker is secondary and opens Settings › Tracking | windows | 2026-12-15 |
+| 17 | Windows: Settings rows that open "Coming in M…" pages looked like working rows. | They show a small "Soon"; Library › Sort and filter says "(soon)"; welcome features not built yet say "Coming in a later update" (Import a backup stays, per decision 17) | windows | 2026-12-15 |
+| 18 | Windows: Browse with several lists has hundreds of sources. | Find box, language and 18+ filters, and the list name on each row when there is more than one list. A source installed during a visit stays in its row (Installed, Open) and moves to Installed the next time Browse opens | windows | 2026-12-15 |
+| 19 | Windows: Search results per source are a sideways strip. | Each source with results gets "See all" (opens that source with the query); sources with no results go to the end as one line | windows | 2026-12-15 |
 
 ## Owner decisions (2026-12-15)
 | # | Decision |
