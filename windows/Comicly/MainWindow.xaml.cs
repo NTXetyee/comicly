@@ -59,6 +59,16 @@ public sealed partial class MainWindow : Window
 
         _shell.PropertyChanged += OnShellPropertyChanged;
         _shell.FoldersRefreshed += (_, _) => RebuildFolderItems();
+        _shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShellViewModel.LastError) && _shell.LastError is { } error)
+            {
+                CrashLog.Note("Shell: " + error);
+                StartupInfoBar.Title = "Something went wrong";
+                StartupInfoBar.Message = error;
+                StartupInfoBar.IsOpen = true;
+            }
+        };
     }
 
     public async Task InitializeAsync()
@@ -115,16 +125,27 @@ public sealed partial class MainWindow : Window
     // Folder items under Library: "All" first, then the core's folders.
     private void RebuildFolderItems()
     {
-        var selectedId = (Nav.SelectedItem as NavigationViewItem)?.Tag is NavFolderViewModel sel ? sel : null;
+        var current = LibraryNavItem.MenuItems.OfType<NavigationViewItem>().Select(i => i.Tag).OfType<NavFolderViewModel>()
+            .Select(f => (f.Id, f.Name, f.Count, f.IsTracker));
+        var next = _shell.Folders.Select(f => (f.Id, f.Name, f.Count, f.IsTracker));
+        if (current.SequenceEqual(next))
+        {
+            return;
+        }
+
         LibraryNavItem.MenuItems.Clear();
         foreach (var folder in _shell.Folders)
         {
             LibraryNavItem.MenuItems.Add(CreateFolderItem(folder));
         }
-        if (selectedId is not null || ContentFrame.Content is LibraryPage)
+        // NavigationView doesn't always realize children added to an item that is already
+        // expanded; collapsing and expanding again makes it re-create them.
+        if (LibraryNavItem.IsExpanded)
         {
-            SyncSelection();
+            LibraryNavItem.IsExpanded = false;
+            LibraryNavItem.IsExpanded = true;
         }
+        SyncSelection();
     }
 
     private static NavigationViewItem CreateFolderItem(NavFolderViewModel folder)

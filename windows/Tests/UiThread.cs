@@ -10,14 +10,16 @@ namespace Comicly.Tests;
 /// </summary>
 internal static class UiThread
 {
-    public static void Run(Func<CoreHost, Task> body)
+    public static void Run(Func<CoreHost, Task> body) => Run(d => CoreHost.OpenInMemory(d), body);
+
+    public static void Run(Func<IUiDispatcher, CoreHost> open, Func<CoreHost, Task> body)
     {
         var previous = SynchronizationContext.Current;
         var context = new PumpContext();
         SynchronizationContext.SetSynchronizationContext(context);
         try
         {
-            using var core = CoreHost.OpenInMemory(new ContextDispatcher(context));
+            using var core = open(new ContextDispatcher(context));
             var task = body(core);
             task.ContinueWith(_ => context.Complete(), TaskScheduler.Default);
             context.RunLoop();
@@ -60,4 +62,10 @@ internal static class UiThread
             }
         }
     }
+}
+
+internal static class UiThreadDisk
+{
+    public static void Run(string dataDir, Func<CoreHost, Task> body) =>
+        UiThread.Run(d => CoreHost.Open(dataDir, d), body);
 }

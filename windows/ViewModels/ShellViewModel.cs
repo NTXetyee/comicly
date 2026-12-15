@@ -63,6 +63,10 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public string? StartupError => _core.OpenError;
 
+    /// <summary>The last error from reading folders or settings; null when the last read worked.</summary>
+    [ObservableProperty]
+    public partial string? LastError { get; private set; }
+
     /// <summary>Raised after <see cref="Folders"/> was rebuilt.</summary>
     public event EventHandler? FoldersRefreshed;
 
@@ -87,11 +91,13 @@ public sealed partial class ShellViewModel : ObservableObject
             {
                 Folders.Add(new NavFolderViewModel(f.Id, f.Name, f.IsTracker, f.TitleCount));
             }
+            LastError = null;
             FoldersRefreshed?.Invoke(this, EventArgs.Empty);
         }
-        catch (CoreFailure)
+        catch (CoreFailure e)
         {
-            // Keep the previous list; the library page shows the error.
+            // Keep the previous list.
+            LastError = e.Message;
         }
     }
 
@@ -101,9 +107,10 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             Settings = await _core.GetSettingsAsync();
         }
-        catch (CoreFailure)
+        catch (CoreFailure e)
         {
             // Keep defaults.
+            LastError = e.Message;
         }
     }
 }
