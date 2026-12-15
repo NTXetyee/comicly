@@ -40,7 +40,6 @@ public sealed partial class MainWindow : Window
         try
         {
             InitializeComponent();
-            IncognitoIcon.Data = Icons.IncognitoGeometry();
             IncognitoNavIcon.Data = Icons.IncognitoGeometry();
         }
         catch (Microsoft.UI.Xaml.Markup.XamlParseException)
@@ -96,7 +95,6 @@ public sealed partial class MainWindow : Window
     private void UpdateIncognito()
     {
         var on = _incognito?.Incognito ?? _shell.Settings.Incognito;
-        IncognitoIcon.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         IncognitoBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         IncognitoSwitch.IsOn = on;
         var state = on ? "on" : "off";
