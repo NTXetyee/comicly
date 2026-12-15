@@ -23,8 +23,6 @@ public sealed partial class AboutPage : Page
 
     public string[] Crumbs { get; } = ["Settings", "About"];
 
-    public IconElement OpenIcon => new FontIcon { Glyph = "" };
-
     private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
     {
         if (args.Index == 0)

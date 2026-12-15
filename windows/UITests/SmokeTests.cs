@@ -92,7 +92,13 @@ public sealed class SmokeTests
             nameBox.Focus();
             nameBox.Enter("Weekend binge");
             Keyboard.Press(VirtualKeyShort.ENTER);
-            Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByName("Weekend binge, folder, 0 titles")) is not null, Timeout, throwOnTimeout: true);
+            // The new folder shows up in T3's list (the pane's Library is collapsed on Settings pages).
+            var created = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Weekend binge")), Timeout).Result;
+            if (created is null)
+            {
+                Shot(window, "failed-create-folder");
+                throw new InvalidOperationException("The new folder didn't appear in Settings › Library.");
+            }
             Shot(window, "T3-dark-desktop");
 
             // T2: Light, then Dark + true black.
