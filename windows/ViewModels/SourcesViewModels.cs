@@ -198,8 +198,17 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
     public bool HasAvailable => Available.Count > 0;
     public bool ShowEmpty => !HasInstalled && !HasAvailable;
 
+    // Lists that were never fetched (Comicly Official on a fresh install) are fetched once per
+    // launch, so their sources show up without a manual refresh.
+    private static int _fetchedNewLists;
+
     public async Task LoadAsync() => await Attempt(async () =>
     {
+        if (Interlocked.Exchange(ref _fetchedNewLists, 1) == 0
+            && (await Core.GetSourceListsAsync()).Any(l => l.LastRefreshed is null))
+        {
+            await Core.RefreshSourceListsAsync();
+        }
         var installed = await Core.GetInstalledSourcesAsync();
         var available = await Core.GetAvailableSourcesAsync();
         Installed.Clear();

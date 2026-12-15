@@ -116,8 +116,8 @@ public sealed partial class OnboardingView : UserControl
                 }
             };
         }
-        await _lists.LoadAsync();
         await _sources!.LoadAsync();
+        await _lists.LoadAsync();
 
         panel.Children.Clear();
         if ((_lists.ErrorMessage ?? _sources.ErrorMessage) is { } error)
@@ -182,6 +182,8 @@ public sealed partial class OnboardingView : UserControl
         var box = new TextBox { PlaceholderText = "Any Aidoku-compatible source list", InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
         AutomationProperties.SetName(box, "Source list address");
         var add = new Button { Content = "Add" };
+        AutomationProperties.SetAutomationId(add, "OnboardingAddList");
+        AutomationProperties.SetName(add, "Add source list");
         var error = new TextBlock { Style = StyleOf("DangerBodyTextStyle"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         add.Click += async (_, _) =>
         {

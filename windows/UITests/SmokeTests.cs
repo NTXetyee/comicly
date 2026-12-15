@@ -92,7 +92,7 @@ public sealed class SmokeTests
             Find(window, "OnboardingPrimary");
             Shot(window, "O1-desktop");
             Activate(Find(window, "OnboardingPrimary"));
-            Find(window, "OnboardingSources");
+            Find(window, "OnboardingAddList");
             Shot(window, "O4-desktop");
             Activate(Find(window, "OnboardingSkip"));
 
