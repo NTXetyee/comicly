@@ -54,7 +54,7 @@ Core merge order is **webview → m2-reader → m2-downloads** (migrations 4, 5,
 so merging it alone is enough. Adding `CoreError::Challenge` and the new `CoreEvent` cases breaks exhaustive
 switches. Windows and Android already have fallback branches; iOS needs the new cases.
 
-**M2 (reader, downloads, in-app browser) is on hold** by the owner's decision. Don't start it until the owner says so.
+**M2 started on 2026-12-15** (owner's go). `core/m2-downloads` is merged into `windows/m2` together with a clippy fix (core 0.2.11); it reaches `main` when that branch does.
 The Windows M2 plan is in `docs/status/windows.md`.
 
 ## 4. Decisions you must keep (full list in `docs/QUESTIONS.md`)

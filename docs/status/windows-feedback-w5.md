@@ -27,3 +27,9 @@ Fixed on branch `windows/feedback-3` (built and unit-tested; owner tests in the 
 | Extra site | Owner asked to add one more site: its package in the main community list fails search (JSON parse error) and a second list's finds nothing; a third list's package passes search, details, chapters and pages and was added to the owner's private list (not in this repo). |
 
 **Owner on W11 (source B):** show the bot check to the user. That is the planned browser-check flow (core 0.2.8, B6: `CoreError::Challenge` + `set_web_session`, WebView2 pane): the user passes the check themselves in a WebView2 window with the core's User-Agent, and the core reuses the cookies the site sets. Image requests then need those cookies too (core request 11). Owner is fine with the tracker cover fallback (core request 14) coming with M3.
+
+## After alpha v0.1
+- **Incognito icon missing on Windows 10 (friend).** Now drawn as a vector path instead of the Hide glyph (U+ED1A).
+  Cause **unconfirmed**: the check ran against this PC's Segoe MDL2 Assets, which has the glyph; Windows 10's copy may
+  not. Ask for a Windows 10 screenshot from the next build. New reader icons: paths or old-range glyphs only.
+- **W5 confirmed** by the owner.

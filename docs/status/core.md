@@ -2,7 +2,10 @@
 
 Main has core **0.2.7** (M1). M2 work is parked on three stacked branches, not merged (owner paused M2).
 
-## Parked branches (merge in this order)
+## Parked branches (merged 2026-12-15 into `windows/m2`, then 0.2.11)
+No longer parked: `core/m2-downloads` (with the two below it) is merged into `windows/m2` for Windows M2, plus
+0.2.11 (clippy 1.98 fix, no API change). It reaches `main` with that branch. The table stays for the record.
+
 | # | Branch | Core | Migration | Contains |
 |---|---|---|---|---|
 | 1 | `core/webview` | 0.2.8 | 4 (`web_session`) | B6 in-app browser support: `CoreError::Challenge(url)`, `set_web_session` / `web_sessions` / `clear_web_sessions`; cookie + UA reuse for source and image requests |

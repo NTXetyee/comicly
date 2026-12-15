@@ -75,7 +75,13 @@ then runs `Add-AppxPackage` for the current user.
 - **Errors:** core errors read as plain sentences (network, source, invalid or duplicate list …); a source that needs the WASM runtime says it arrives in a later update.
 - **Tests:** 38 view-model tests against `Core.in_memory()` and its demo source (lists, install/update/uninstall/preferred, listings and paging, filters, streaming global search, title → add to folder → library → history, default folder, incognito, onboarding in the core). The screenshot tour walks onboarding → Browse → demo source → title → add to folder → Library → History → Search.
 
-## M2 plan (reader + downloads) — not started
+## M2 plan (reader + downloads) — in progress on `windows/m2` (started 2026-12-15)
+Core 0.2.11 merged (migrations 4–6; a 0.2.7 database upgrades cleanly, history kept). Slice order:
+1. progress on the alpha reader (`record_progress`, `resume_point`, `adjacent_chapters` instead of the app's own
+   chapter order), title page read state + Continue, Library Resume;
+2. B6 browser check (WebView2; friendly message when the runtime is missing; image hosts too);
+3. reading modes, chrome, keyboard, panes; 4. downloads.
+Every slice ends with VM tests, a tour step and a status note.
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background
