@@ -101,9 +101,11 @@
     <string name="appearance_grid">Library grid</string>
     <string name="appearance_columns_portrait">Covers per row (portrait)</string>
     <string name="appearance_columns_landscape">Covers per row (landscape)</string>
-    <string name="appearance_columns_landscape_value">Fits the width</string>
     <string name="appearance_cover_title">Title</string>
-    <string name="appearance_cover_title_value">On cover</string>
+    <string name="cover_title_on_cover">On cover</string>
+    <string name="cover_title_below">Below cover</string>
+    <string name="cover_title_hidden">Hidden</string>
+    <string name="libset_tap_resume">Resume reading</string>
     <string name="selected">Selected</string>
 
     <!-- Library settings (T3) -->
@@ -130,7 +132,7 @@
     <string name="libset_wifi_only">Only on Wi-Fi</string>
     <string name="libset_skip_completed">Skip completed titles</string>
     <string name="libset_skip_not_started">Skip titles not started</string>
-    <string name="libset_later_footer">These options start working with titles and sources in M1.</string>
+    <string name="libset_later_footer">Greyed-out options start working with sources in M1.</string>
 
     <!-- Edit folders -->
     <string name="folders_tracker">Tracker folders</string>

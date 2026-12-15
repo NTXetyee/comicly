@@ -84,7 +84,7 @@ fun LibraryScreen(onBrowse: () -> Unit) {
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (state.selectedFolderId == null) {
+                if (state.selectedFolderId == null || state.libraryEmpty) {
                     EmptyState(
                         icon = R.drawable.ic_collections_bookmark,
                         title = stringResource(R.string.library_empty_title),
@@ -103,7 +103,7 @@ fun LibraryScreen(onBrowse: () -> Unit) {
             }
             else -> LibraryGrid(
                 items = state.items,
-                columns = if (compact) GridCells.Fixed((settings?.gridColumnsPortrait?.toInt() ?: 3).coerceIn(2, 5)) else GridCells.Adaptive(150.dp),
+                columns = if (compact) GridCells.Fixed((settings?.gridColumnsPortrait?.toInt() ?: 3).coerceIn(2, 5)) else GridCells.Fixed((settings?.gridColumnsLandscape?.toInt() ?: 5).coerceIn(2, 10)),
                 padding = padding,
                 compact = compact,
             )

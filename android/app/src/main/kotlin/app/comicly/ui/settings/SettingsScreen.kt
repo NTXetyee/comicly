@@ -30,6 +30,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.comicly.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalWidthClass
 import app.comicly.ui.WidthClass
 import app.comicly.ui.common.EmptyState
@@ -168,6 +170,8 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
         modifier = Modifier.testTag("settings_${page.route}"),
     )
 
+    val appearance = LocalAppearance.current
+    val appearanceSettings = appearance?.settings?.collectAsStateWithLifecycle()?.value
     val q = query.trim()
     if (q.isNotEmpty()) {
         val all = GeneralPages + SyncPages + OtherPages
@@ -196,10 +200,10 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
     SettingsGroup {
         SwitchRow(
             title = stringResource(R.string.settings_incognito),
-            subtitle = stringResource(R.string.settings_incognito_sub) + " · " + stringResource(R.string.coming_in_lower, "M2"),
+            subtitle = stringResource(R.string.settings_incognito_sub),
             icon = R.drawable.ic_visibility_off,
-            checked = false,
-            onCheckedChange = null,
+            checked = appearanceSettings?.incognito ?: false,
+            onCheckedChange = appearance?.let { vm -> { on: Boolean -> vm.update { it.copy(incognito = on) } } },
         )
     }
     SettingsGroup(header = stringResource(R.string.settings_general)) { GeneralPages.forEach { PageRow(it) } }

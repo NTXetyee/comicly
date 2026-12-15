@@ -1,6 +1,8 @@
 package app.comicly
 
 import app.comicly.core.AppSettings
+import app.comicly.core.CoverTapAction
+import app.comicly.core.CoverTitle
 import app.comicly.core.CoreEvent
 import app.comicly.core.CoreException
 import app.comicly.core.Folder
@@ -27,12 +29,18 @@ class FakeCoreGateway : CoreGateway {
         "on_hold" to "On Hold", "dropped" to "Dropped", "rereading" to "Rereading",
     ).map { (key, name) -> Folder(nextId++, name, FolderKind.TRACKER_STATUS, key, 0u) }
     private val custom = mutableListOf<Folder>()
-    var settings = AppSettings(theme = Theme.SYSTEM, trueBlack = false, gridColumnsPortrait = 3u)
+    var settings = AppSettings(
+        theme = Theme.SYSTEM,
+        trueBlack = false,
+        gridColumnsPortrait = 3u,
+        coverTitle = CoverTitle.ON_COVER,
+        tapOnCover = CoverTapAction.OPEN_DETAILS,
+    )
         private set
     var setSettingsCalls = 0
         private set
 
-    override suspend fun folders(): List<Folder> = tracker + custom.sortedBy { it.name.lowercase() }
+    override suspend fun folders(): List<Folder> = tracker + custom
 
     override suspend fun createFolder(name: String): Folder {
         val trimmed = validate(name, exceptId = null)
@@ -57,6 +65,15 @@ class FakeCoreGateway : CoreGateway {
     }
 
     override suspend fun library(folderId: Long?): List<LibraryItem> = emptyList()
+
+    override suspend fun libraryCount(): Int = 0
+
+    override suspend fun reorderFolders(ids: List<Long>) {
+        if (ids.toSet() != custom.map { it.id }.toSet() || ids.size != custom.size) throw CoreException.FolderNotFound("ids")
+        val byId = custom.associateBy { it.id }
+        custom.clear(); custom += ids.map { byId.getValue(it) }
+        _events.emit(CoreEvent.FOLDERS_CHANGED)
+    }
 
     override suspend fun settings(): AppSettings = settings
 

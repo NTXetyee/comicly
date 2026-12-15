@@ -52,6 +52,8 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
+import app.comicly.core.CoverTapAction
+import app.comicly.core.CoverTitle
 import app.comicly.core.Folder
 import app.comicly.core.Theme
 import app.comicly.ui.LocalAppearance
@@ -151,15 +153,22 @@ fun AppearancePage(onBack: (() -> Unit)?) {
                 options = (2..5).map { it.toString() },
                 onSelect = { vm.setGridColumns(it.toInt()) },
             )
-            SettingsRow(
+            MenuRow(
                 title = stringResource(R.string.appearance_columns_landscape),
-                value = stringResource(R.string.appearance_columns_landscape_value),
-                enabled = false,
+                value = s.gridColumnsLandscape.toString(),
+                options = (2..10).map { it.toString() },
+                onSelect = { vm.setGridColumnsLandscape(it.toInt()) },
             )
-            SettingsRow(
+            val titleOptions = listOf(
+                CoverTitle.ON_COVER to stringResource(R.string.cover_title_on_cover),
+                CoverTitle.BELOW to stringResource(R.string.cover_title_below),
+                CoverTitle.HIDDEN to stringResource(R.string.cover_title_hidden),
+            )
+            MenuRow(
                 title = stringResource(R.string.appearance_cover_title),
-                value = stringResource(R.string.appearance_cover_title_value),
-                enabled = false,
+                value = titleOptions.first { it.first == s.coverTitle }.second,
+                options = titleOptions.map { it.second },
+                onSelect = { label -> vm.update { it.copy(coverTitle = titleOptions.first { o -> o.second == label }.first) } },
             )
         }
     }
@@ -232,8 +241,13 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
     val core = LocalCoreGateway.current
     val vm: FoldersViewModel = viewModel { FoldersViewModel(core) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val appearance = LocalAppearance.current ?: viewModel { AppearanceViewModel(core) }
+    val settings by appearance.settings.collectAsStateWithLifecycle()
 
     PageScaffold(title = stringResource(R.string.settings_library), onBack = onBack) {
+        val s = settings ?: return@PageScaffold
+        val set: ((app.comicly.core.AppSettings) -> app.comicly.core.AppSettings) -> Unit = appearance::update
+
         SettingsGroup(header = stringResource(R.string.libset_folders)) {
             SettingsRow(
                 title = stringResource(R.string.libset_edit_folders),
@@ -241,30 +255,38 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
                 icon = R.drawable.ic_folder,
                 onClick = onEditFolders,
             )
-            SettingsRow(
+            val ask = stringResource(R.string.libset_default_folder_value)
+            val folders = state.trackerFolders + state.customFolders
+            MenuRow(
                 title = stringResource(R.string.libset_default_folder),
-                value = stringResource(R.string.libset_default_folder_value),
-                enabled = false,
+                value = folders.firstOrNull { it.id == s.defaultFolderId }?.name ?: ask,
+                options = listOf(ask) + folders.map { it.name },
+                onSelect = { name -> set { it.copy(defaultFolderId = folders.firstOrNull { f -> f.name == name }?.id) } },
             )
-            SwitchRow(stringResource(R.string.libset_show_all), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_show_all), checked = s.showAllFolder, onCheckedChange = { on -> set { it.copy(showAllFolder = on) } })
         }
         SettingsGroup(header = stringResource(R.string.libset_badges)) {
-            SwitchRow(stringResource(R.string.libset_badge_unread), checked = true, onCheckedChange = null)
-            SwitchRow(stringResource(R.string.libset_badge_downloaded), checked = true, onCheckedChange = null)
-            SwitchRow(stringResource(R.string.libset_badge_tracker), checked = false, onCheckedChange = null)
-            SwitchRow(stringResource(R.string.libset_badge_upscaled), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_badge_unread), checked = s.badgeUnread, onCheckedChange = { on -> set { it.copy(badgeUnread = on) } })
+            SwitchRow(stringResource(R.string.libset_badge_downloaded), checked = s.badgeDownloaded, onCheckedChange = { on -> set { it.copy(badgeDownloaded = on) } })
+            SwitchRow(stringResource(R.string.libset_badge_tracker), checked = s.badgeTrackerStatus, onCheckedChange = { on -> set { it.copy(badgeTrackerStatus = on) } })
+            SwitchRow(stringResource(R.string.libset_badge_upscaled), checked = s.badgeUpscaled, onCheckedChange = { on -> set { it.copy(badgeUpscaled = on) } })
         }
         SettingsGroup(header = stringResource(R.string.libset_opening)) {
-            SettingsRow(
+            val tapOptions = listOf(
+                CoverTapAction.OPEN_DETAILS to stringResource(R.string.libset_tap_cover_value),
+                CoverTapAction.RESUME_READING to stringResource(R.string.libset_tap_resume),
+            )
+            MenuRow(
                 title = stringResource(R.string.libset_tap_cover),
-                value = stringResource(R.string.libset_tap_cover_value),
-                enabled = false,
+                value = tapOptions.first { it.first == s.tapOnCover }.second,
+                options = tapOptions.map { it.second },
+                onSelect = { label -> set { it.copy(tapOnCover = tapOptions.first { o -> o.second == label }.first) } },
             )
             SwitchRow(
                 stringResource(R.string.libset_resume_button),
                 subtitle = stringResource(R.string.libset_resume_button_sub),
-                checked = true,
-                onCheckedChange = null,
+                checked = s.resumeButton,
+                onCheckedChange = { on -> set { it.copy(resumeButton = on) } },
             )
         }
         SettingsGroup(
@@ -273,8 +295,8 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
         ) {
             SwitchRow(stringResource(R.string.libset_refresh_open), checked = true, onCheckedChange = null)
             SwitchRow(stringResource(R.string.libset_new_chapter_notif), checked = true, onCheckedChange = null)
-            SwitchRow(stringResource(R.string.libset_wifi_only), checked = false, onCheckedChange = null)
-            SwitchRow(stringResource(R.string.libset_skip_completed), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_wifi_only), checked = s.refreshWifiOnly, onCheckedChange = { on -> set { it.copy(refreshWifiOnly = on) } })
+            SwitchRow(stringResource(R.string.libset_skip_completed), checked = s.refreshOngoingOnly, onCheckedChange = { on -> set { it.copy(refreshOngoingOnly = on) } })
             SwitchRow(stringResource(R.string.libset_skip_not_started), checked = false, onCheckedChange = null)
         }
     }
