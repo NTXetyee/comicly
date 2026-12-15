@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Comicly.Controls"
-    xmlns:models="using:Comicly.ViewModels.Models"
+    xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="LibraryPage">
 
     <!-- L1 Library (grid) / L12 Empty library. -->
@@ -45,13 +45,35 @@
                         <FontIcon Glyph="&#xEA8F;" />
                     </AppBarButton.Icon>
                 </AppBarButton>
-                <AppBarButton
-                    AutomationProperties.AutomationId="LibraryDisplay"
-                    Click="OnDisplayClick"
-                    Label="Display">
+                <AppBarButton AutomationProperties.AutomationId="LibraryDisplay" Label="Display">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE9E9;" />
                     </AppBarButton.Icon>
+                    <AppBarButton.Flyout>
+                        <MenuFlyout>
+                            <RadioMenuFlyoutItem
+                                x:Name="GridLayoutItem"
+                                Click="OnGridLayoutClick"
+                                GroupName="Layout"
+                                IsChecked="True"
+                                Text="Grid">
+                                <RadioMenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xF0E2;" />
+                                </RadioMenuFlyoutItem.Icon>
+                            </RadioMenuFlyoutItem>
+                            <RadioMenuFlyoutItem
+                                x:Name="ListLayoutItem"
+                                Click="OnListLayoutClick"
+                                GroupName="Layout"
+                                Text="List">
+                                <RadioMenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8FD;" />
+                                </RadioMenuFlyoutItem.Icon>
+                            </RadioMenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Click="OnDisplayMoreClick" Text="Sort and filter…" />
+                        </MenuFlyout>
+                    </AppBarButton.Flyout>
                 </AppBarButton>
             </CommandBar>
         </Grid>
@@ -83,41 +105,74 @@
             x:Name="Grid"
             Grid.Row="2"
             Padding="36,0,36,36"
+            AutomationProperties.AutomationId="LibraryGrid"
             AutomationProperties.Name="Library titles"
             IsItemClickEnabled="True"
+            ItemClick="OnItemClick"
             ItemsSource="{x:Bind ViewModel.Items}"
             SelectionMode="None"
             SizeChanged="OnGridSizeChanged"
-            Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}">
+            Visibility="{x:Bind ViewModel.ShowGridLayout, Mode=OneWay}">
             <GridView.ItemsPanel>
                 <ItemsPanelTemplate>
                     <ItemsWrapGrid Orientation="Horizontal" />
                 </ItemsPanelTemplate>
             </GridView.ItemsPanel>
             <GridView.ItemTemplate>
-                <DataTemplate x:DataType="models:LibraryEntry">
-                    <!-- Cover card: 2:3, 6 epx radius (design 6.4). Covers load with sources in M1. -->
-                    <!-- The panel sizes each item (width × 1.5 + title), so the cover row keeps ~2:3. -->
-                    <Grid Margin="0,0,0,12" AutomationProperties.Name="{x:Bind Name}" RowSpacing="6">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Border
-                            Background="{ThemeResource ComiclyCard2Brush}"
-                            BorderBrush="{ThemeResource ComiclyStrokeBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6" />
-                        <TextBlock
-                            Grid.Row="1"
-                            MaxLines="2"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Text="{x:Bind Name}"
-                            TextTrimming="CharacterEllipsis"
-                            TextWrapping="Wrap" />
-                    </Grid>
+                <DataTemplate x:DataType="vm:LibraryCard">
+                    <controls:CoverCard
+                        Margin="0,0,0,12"
+                        VerticalAlignment="Top"
+                        AutomationProperties.Name="{x:Bind AutomationName}"
+                        CoverUrl="{x:Bind CoverUrl}"
+                        Downloaded="{x:Bind DownloadedBadge}"
+                        SourceId="{x:Bind SourceId}"
+                        Title="{x:Bind Name}"
+                        TitleHidden="{x:Bind TitleHidden}"
+                        TitleOnCover="{x:Bind TitleOnCover}"
+                        Unread="{x:Bind UnreadBadge}" />
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>
+
+        <!-- L2: list layout -->
+        <ListView
+            Grid.Row="2"
+            Padding="36,0,36,36"
+            AutomationProperties.AutomationId="LibraryList"
+            AutomationProperties.Name="Library titles"
+            IsItemClickEnabled="True"
+            ItemClick="OnItemClick"
+            ItemsSource="{x:Bind ViewModel.Items}"
+            SelectionMode="None"
+            Visibility="{x:Bind ViewModel.ShowListLayout, Mode=OneWay}">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:LibraryCard">
+                    <Grid Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}" ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="52" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <controls:CoverCard
+                            CoverUrl="{x:Bind CoverUrl}"
+                            SourceId="{x:Bind SourceId}"
+                            Title="{x:Bind Name}"
+                            TitleHidden="True" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind SourceName}" />
+                        </StackPanel>
+                        <Border
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource UnreadBadgeStyle}"
+                            Visibility="{x:Bind ShowUnread}">
+                            <TextBlock Style="{StaticResource UnreadBadgeTextStyle}" Text="{x:Bind UnreadText}" />
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
     </Grid>
 </Page>

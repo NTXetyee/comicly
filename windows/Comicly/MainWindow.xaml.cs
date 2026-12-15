@@ -234,16 +234,27 @@ public sealed partial class MainWindow : Window
     private bool IsCurrent(string tag, long? folderId)
     {
         var (currentTag, currentFolder) = CurrentDestination();
-        return currentTag == tag && (tag != "library" || currentFolder == folderId || ContentFrame.Content is not LibraryPage);
+        return currentTag == tag && (tag != "library" || currentFolder == folderId);
     }
 
-    private (string Tag, long? Folder) CurrentDestination() => ContentFrame.Content switch
+    // The tab a page belongs to is the tab of the root of the back stack (sub pages such as a
+    // title or a source stay in the tab they were opened from).
+    private (string Tag, long? Folder) CurrentDestination()
     {
-        LibraryPage page => ("library", page.FolderId),
-        ComingSoonPage { Info.Section: "Library" } => ("library", null),
-        UpdatesPage or DownloadsPage or BrowsePage or HistoryPage or SearchPage => (TagOf(ContentFrame.Content)!, null),
-        _ => ("settings", null),
-    };
+        var (type, parameter) = ContentFrame.BackStack.Count > 0
+            ? (ContentFrame.BackStack[0].SourcePageType, ContentFrame.BackStack[0].Parameter)
+            : (ContentFrame.Content?.GetType(), ContentFrame.Content is LibraryPage page ? (object?)page.FolderId : null);
+        if (type == typeof(LibraryPage))
+        {
+            return ("library", parameter as long?);
+        }
+        if (ContentFrame.Content is ComingSoonPage { Info.Section: "Library" })
+        {
+            return ("library", null);
+        }
+        var tag = TopLevelPages.FirstOrDefault(p => p.Value == type).Key;
+        return (tag ?? "settings", null);
+    }
 
     private void PopToRootOrScrollToTop()
     {
@@ -288,14 +299,12 @@ public sealed partial class MainWindow : Window
     // Keeps the pane's selection in step with the page shown (also after Back).
     private void SyncSelection()
     {
-        NavigationViewItem? target = ContentFrame.Content switch
-        {
-            LibraryPage page => FindFolderItem(page.FolderId) ?? LibraryNavItem,
-            ComingSoonPage { Info.Section: "Library" } => FindFolderItem(null) ?? LibraryNavItem,
-            UpdatesPage or DownloadsPage or BrowsePage or HistoryPage or SearchPage =>
-                Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => Equals(i.Tag, TagOf(ContentFrame.Content))),
-            _ => SettingsNavItem,
-        };
+        var (tag, folder) = CurrentDestination();
+        NavigationViewItem? target = tag == "library"
+            ? FindFolderItem(folder) ?? LibraryNavItem
+            : tag == "settings"
+                ? SettingsNavItem
+                : Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => Equals(i.Tag, tag));
         if (target is null || ReferenceEquals(Nav.SelectedItem, target))
         {
             return;

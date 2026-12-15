@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Comicly.Controls.CoverCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services">
+
+    <!-- Cover card (design 6.4): 2:3, 6 epx radius, badges top-left, title on or below the cover. -->
+    <Grid RowSpacing="6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid
+            x:Name="CoverArea"
+            Background="{ThemeResource ComiclyCard2Brush}"
+            BorderBrush="{ThemeResource ComiclyStrokeBrush}"
+            BorderThickness="1"
+            CornerRadius="6"
+            SizeChanged="OnCoverSizeChanged">
+            <FontIcon
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                FontSize="28"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                Glyph="&#xE8F1;" />
+            <Image x:Name="CoverImage" Stretch="UniformToFill" />
+            <StackPanel
+                Margin="6"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Orientation="Horizontal"
+                Spacing="4">
+                <Border x:Name="UnreadBadge" Style="{StaticResource UnreadBadgeStyle}" Visibility="Collapsed">
+                    <TextBlock x:Name="UnreadText" Style="{StaticResource UnreadBadgeTextStyle}" />
+                </Border>
+                <Border x:Name="DownloadedBadge" Style="{StaticResource DownloadedBadgeStyle}" Visibility="Collapsed">
+                    <TextBlock x:Name="DownloadedText" Style="{StaticResource DownloadedBadgeTextStyle}" />
+                </Border>
+            </StackPanel>
+            <Border
+                x:Name="OnCoverTitle"
+                VerticalAlignment="Bottom"
+                Padding="8,16,8,8"
+                Background="{ThemeResource ComiclyCoverScrimBrush}"
+                Visibility="Collapsed">
+                <TextBlock
+                    x:Name="OnCoverText"
+                    Foreground="{ThemeResource ComiclyOnCoverTextBrush}"
+                    MaxLines="2"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    FontWeight="SemiBold"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="Wrap" />
+            </Border>
+        </Grid>
+        <TextBlock
+            x:Name="BelowText"
+            Grid.Row="1"
+            MaxLines="2"
+            Style="{StaticResource BodyStrongTextBlockStyle}"
+            TextTrimming="CharacterEllipsis"
+            TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

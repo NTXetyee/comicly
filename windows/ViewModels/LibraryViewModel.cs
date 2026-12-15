@@ -6,7 +6,45 @@ using Comicly.ViewModels.Services;
 
 namespace Comicly.ViewModels;
 
-/// <summary>Library page (L1, and L12 while the library is empty).</summary>
+/// <summary>A cover in the library grid or a row in the list, with the badges the settings ask for.</summary>
+public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, string SourceName = "")
+{
+    public string Name => Entry.Name;
+    public string? CoverUrl => Entry.CoverUrl;
+    public string SourceId => Entry.SourceId;
+    public bool ShowUnread => Settings.BadgeUnread && Entry.UnreadCount > 0;
+    public bool ShowDownloaded => Settings.BadgeDownloaded && Entry.DownloadedCount > 0;
+    public string UnreadText => Entry.UnreadCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+    public string DownloadedText => Entry.DownloadedCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+    public bool TitleOnCover => Settings.CoverTitle == CoverTitle.OnCover;
+    public bool TitleBelow => Settings.CoverTitle == CoverTitle.Below;
+    public bool TitleHidden => Settings.CoverTitle == CoverTitle.Hidden;
+
+    /// <summary>Badge texts for the cover card; null hides the badge.</summary>
+    public string? UnreadBadge => ShowUnread ? UnreadText : null;
+    public string? DownloadedBadge => ShowDownloaded ? DownloadedText : null;
+
+    public string AutomationName
+    {
+        get
+        {
+            var parts = new List<string> { Name };
+            if (ShowUnread)
+            {
+                parts.Add($"{Entry.UnreadCount} unread");
+            }
+            if (ShowDownloaded)
+            {
+                parts.Add($"{Entry.DownloadedCount} downloaded");
+            }
+            return string.Join(", ", parts);
+        }
+    }
+
+    public TitleRef ToRef() => new(Entry.SourceId, Entry.Key, Entry.Name, Entry.CoverUrl);
+}
+
+/// <summary>Library page (L1/L2, and L12 while the library is empty).</summary>
 public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 {
     private readonly CoreHost _core;
@@ -30,7 +68,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public bool TitleBelowCover => CoverTitle == CoverTitle.Below;
     public bool TitleOnCover => CoverTitle == CoverTitle.OnCover;
 
-    public ObservableCollection<LibraryEntry> Items { get; } = [];
+    public ObservableCollection<LibraryCard> Items { get; } = [];
+
+    /// <summary>Grid (L1) or list (L2). Kept on this device for the session (no core setting yet).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGridLayout), nameof(ShowListLayout))]
+    public partial bool IsListLayout { get; set; }
+
+    public bool ShowGridLayout => ShowGrid && !IsListLayout;
+    public bool ShowListLayout => ShowGrid && IsListLayout;
+
+    /// <summary>What clicking a cover does (CoverTapAction). Resume reading opens details until M2.</summary>
+    public CoverTapAction TapAction => _settings.TapOnCover;
+
+    private AppSettings _settings = ShellViewModel.Defaults;
 
     /// <summary>Null shows every title ("All").</summary>
     [ObservableProperty]
@@ -40,7 +91,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public partial string FolderName { get; private set; } = ShellViewModel.AllFolderName;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyState), nameof(ShowGrid))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyState), nameof(ShowGrid), nameof(ShowGridLayout), nameof(ShowListLayout))]
     public partial bool IsEmpty { get; private set; } = true;
 
     [ObservableProperty]
@@ -79,9 +130,21 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
             var items = await _core.GetLibraryAsync(folderId);
             Items.Clear();
+            var names = new Dictionary<string, string>();
+            try
+            {
+                foreach (var source in await _core.GetInstalledSourcesAsync())
+                {
+                    names[source.Id] = source.Name;
+                }
+            }
+            catch (CoreFailure)
+            {
+                // Names are cosmetic; fall back to ids.
+            }
             foreach (var i in items)
             {
-                Items.Add(i);
+                Items.Add(new LibraryCard(i, _settings, names.GetValueOrDefault(i.SourceId, i.SourceId)));
             }
             IsEmpty = Items.Count == 0;
             ErrorMessage = null;
@@ -101,8 +164,19 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         try
         {
             var s = await _core.GetSettingsAsync();
+            var badgesChanged = s.BadgeUnread != _settings.BadgeUnread || s.BadgeDownloaded != _settings.BadgeDownloaded || s.CoverTitle != _settings.CoverTitle;
+            _settings = s;
             Columns = s.GridColumnsLandscape;
             CoverTitle = s.CoverTitle;
+            if (badgesChanged)
+            {
+                var cards = Items.Select(c => c with { Settings = s }).ToList();
+                Items.Clear();
+                foreach (var c in cards)
+                {
+                    Items.Add(c);
+                }
+            }
         }
         catch (CoreFailure e)
         {

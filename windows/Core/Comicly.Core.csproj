@@ -14,6 +14,26 @@
     <NoWarn>$(NoWarn);CS1591;CS8632;CS0105;CS0168;CS0219;CS0414;CS0649;CS1998;CA1069</NoWarn>
     <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
+  <!--
+    TEMPORARY (docs/CORE_REQUESTS.md): core 0.2.0's generated C# doesn't compile:
+      - record Chapter has a field `chapter`  -> member named like its type (CS0542)
+      - FilterKind.Note has a field `text`    -> clashes with the nested FilterKind.Text (CS8866)
+    Until the core renames them, rename them here: Chapter.Chapter -> Number, Note.Text -> Content.
+    Exact string replacements only; once the core is fixed none of them match and this is a no-op.
+  -->
+  <Target Name="ComiclyPatchBindings" BeforeTargets="CoreCompile" Condition="Exists('$(MSBuildProjectDirectory)/Generated/comicly_core.cs')">
+    <PropertyGroup>
+      <_ComiclyGen>$(MSBuildProjectDirectory)/Generated/comicly_core.cs</_ComiclyGen>
+      <_ComiclySrc>$([System.IO.File]::ReadAllText('$(_ComiclyGen)'))</_ComiclySrc>
+      <_ComiclyFixed>$(_ComiclySrc.Replace('float? Chapter,', 'float? Number,').Replace('Chapter: FfiConverterOptionalFloat', 'Number: FfiConverterOptionalFloat').Replace('(value.Chapter)', '(value.Number)').Replace('(value.Chapter, stream)', '(value.Number, stream)').Replace('string Text', 'string Content').Replace('variant_value.Text', 'variant_value.Content'))</_ComiclyFixed>
+    </PropertyGroup>
+    <WriteLinesToFile
+      Condition="'$(_ComiclySrc)' != '$(_ComiclyFixed)'"
+      File="$(_ComiclyGen)"
+      Lines="$([MSBuild]::Escape($(_ComiclyFixed)))"
+      Overwrite="true" />
+    <Message Condition="'$(_ComiclySrc)' != '$(_ComiclyFixed)'" Importance="high" Text="Patched core 0.2.0 C# bindings (Chapter.Number, FilterKind.Note.Content); see docs/CORE_REQUESTS.md." />
+  </Target>
   <Target Name="ComiclyCheckBindings" BeforeTargets="CoreCompile" Condition="!Exists('$(MSBuildProjectDirectory)/Generated')">
     <Error Text="windows/Core/Generated is missing. Run core/scripts/build-windows.ps1 to build the core and generate the C# bindings." />
   </Target>

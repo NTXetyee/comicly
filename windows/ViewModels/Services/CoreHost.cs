@@ -27,12 +27,12 @@ public sealed class CoreHost : IDisposable
     /// Opens the core with its database in <paramref name="dataDir"/>. If that fails the app
     /// still starts on an in-memory core and <see cref="OpenError"/> explains why.
     /// </summary>
-    public static CoreHost Open(string dataDir, IUiDispatcher dispatcher)
+    public static CoreHost Open(string dataDir, IUiDispatcher dispatcher, bool demoSources = false)
     {
         try
         {
             Directory.CreateDirectory(dataDir);
-            return new CoreHost(new Comicly.Core.Core(new CoreConfig(dataDir)), dispatcher, null);
+            return new CoreHost(new Comicly.Core.Core(new CoreConfig(dataDir, demoSources)), dispatcher, null);
         }
         catch (Exception e)
         {
@@ -52,13 +52,15 @@ public sealed class CoreHost : IDisposable
     public event EventHandler? FoldersChanged;
     public event EventHandler? LibraryChanged;
     public event EventHandler? SettingsChanged;
+    public event EventHandler? SourcesChanged;
+    public event EventHandler? HistoryChanged;
 
     public Task<IReadOnlyList<FolderInfo>> GetFoldersAsync() =>
         Run<IReadOnlyList<FolderInfo>>(() => _core.Folders().Select(ToFolder).ToList());
 
     public Task<IReadOnlyList<LibraryEntry>> GetLibraryAsync(long? folderId) =>
         Run<IReadOnlyList<LibraryEntry>>(() => _core.Library(folderId)
-            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.UnreadCount, i.DownloadedCount))
+            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount))
             .ToList());
 
     public Task<FolderInfo> CreateFolderAsync(string name) => Run(() => ToFolder(_core.CreateFolder(name)));
@@ -81,6 +83,90 @@ public sealed class CoreHost : IDisposable
     public Task<AppSettings> GetSettingsAsync() => Run(() => _core.Settings());
 
     public Task SetSettingsAsync(AppSettings settings) => Run(() => { _core.SetSettings(settings); return true; });
+
+    // Onboarding --------------------------------------------------------------------------
+
+    public Task<OnboardingStep[]> GetPendingOnboardingStepsAsync() => Run(() => _core.OnboardingState().PendingSteps);
+
+    public Task CompleteOnboardingStepAsync(OnboardingStep step) => Run(() => { _core.CompleteOnboardingStep(step); return true; });
+
+    // Source lists and sources ---------------------------------------------------------------
+
+    public Task<SourceList[]> GetSourceListsAsync() => Run(() => _core.SourceLists());
+
+    public Task<SourceList> AddSourceListAsync(string url) => Run(() => _core.AddSourceList(url.Trim()));
+
+    public Task RemoveSourceListAsync(string url) => Run(() => { _core.RemoveSourceList(url); return true; });
+
+    public Task<SourceList[]> RefreshSourceListsAsync() => Run(() => _core.RefreshSourceLists());
+
+    public Task<SourceInfo[]> GetAvailableSourcesAsync() => Run(() => _core.AvailableSources());
+
+    public Task<SourceInfo[]> GetInstalledSourcesAsync() => Run(() => _core.InstalledSources());
+
+    public Task<SourceInfo> InstallSourceAsync(string id) => Run(() => _core.InstallSource(id));
+
+    public Task<SourceInfo> UpdateSourceAsync(string id) => Run(() => _core.UpdateSource(id));
+
+    public Task UninstallSourceAsync(string id) => Run(() => { _core.UninstallSource(id); return true; });
+
+    public Task SetPreferredSourceAsync(string? id) => Run(() => { _core.SetPreferredSource(id); return true; });
+
+    public Task ReorderSourcesAsync(IReadOnlyList<string> ids) => Run(() => { _core.ReorderSources(ids.ToArray()); return true; });
+
+    public Task<Listing[]> GetListingsAsync(string sourceId) => Run(() => _core.SourceListings(sourceId));
+
+    public Task<Filter[]> GetFiltersAsync(string sourceId) => Run(() => _core.SourceFilters(sourceId));
+
+    /// <summary><paramref name="page"/> is 1-based. A listing id ignores query and filters.</summary>
+    public Task<MangaPage> BrowseAsync(string sourceId, string? listingId, string? query, IReadOnlyList<FilterValue> filters, uint page) =>
+        Run(() => _core.Browse(sourceId, listingId, string.IsNullOrWhiteSpace(query) ? null : query, filters.ToArray(), page));
+
+    /// <summary>
+    /// Searches every installed source. <paramref name="onResults"/> is called on the UI thread as
+    /// each source finishes; the task completes when all are done. The core call blocks, so it
+    /// runs on a background thread.
+    /// </summary>
+    public Task<SourceResults[]> GlobalSearchAsync(string query, Action<SourceResults> onResults) =>
+        Run(() => _core.GlobalSearchStreaming(query, new SearchRelay(r => _dispatcher.Post(() => onResults(r)))));
+
+    // Titles --------------------------------------------------------------------------------
+
+    public Task<MangaWithChapters> GetMangaWithChaptersAsync(string sourceId, string key) =>
+        Run(() => _core.MangaWithChapters(sourceId, key));
+
+    public Task<long> AddToLibraryAsync(string sourceId, string key, IReadOnlyList<long> folderIds) =>
+        Run(() => _core.AddToLibrary(sourceId, key, folderIds.ToArray()));
+
+    public Task RemoveFromLibraryAsync(long titleId) => Run(() => { _core.RemoveFromLibrary(titleId); return true; });
+
+    public Task<long[]> GetTitleFoldersAsync(long titleId) => Run(() => _core.TitleFolders(titleId));
+
+    public Task SetTitleFoldersAsync(long titleId, IReadOnlyList<long> folderIds) =>
+        Run(() => { _core.SetTitleFolders(titleId, folderIds.ToArray()); return true; });
+
+    /// <summary>URL and headers to load a cover or page image with (synchronous and local).</summary>
+    public ImageRequest GetImageRequest(string sourceId, string url)
+    {
+        try
+        {
+            return _core.ImageRequest(sourceId, url);
+        }
+        catch (CoreException)
+        {
+            return new ImageRequest(url, []);
+        }
+    }
+
+    // History -------------------------------------------------------------------------------
+
+    public Task RecordOpenedAsync(string sourceId, string key) => Run(() => { _core.RecordOpened(sourceId, key); return true; });
+
+    public Task<HistoryEntry[]> GetHistoryAsync(uint limit, uint offset) => Run(() => _core.History(limit, offset));
+
+    public Task RemoveHistoryAsync(long entryId) => Run(() => { _core.RemoveHistory(entryId); return true; });
+
+    public Task ClearHistoryAsync() => Run(() => { _core.ClearHistory(); return true; });
 
     public void Dispose() => _core.Dispose();
 
@@ -106,8 +192,25 @@ public sealed class CoreHost : IDisposable
         CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, "Tracker folders follow your preferred tracker, so they can't be renamed or deleted.", e),
         CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, "This folder doesn't exist any more.", e),
         CoreException.Database => new(CoreFailureKind.Database, $"Comicly couldn't read or write its database ({e.Message}).", e),
+        CoreException.Network => new(CoreFailureKind.Network, $"Couldn't reach the server. Check your connection and try again. ({Detail(e)})", e),
+        CoreException.Source when e.Message.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase) =>
+            new(CoreFailureKind.SourceRuntimeMissing, "This source needs the source runtime, which arrives in a later update. The demo source works already.", e),
+        CoreException.Source => new(CoreFailureKind.Source, $"The source reported a problem: {Detail(e)}", e),
+        CoreException.SourceNotFound => new(CoreFailureKind.Source, "This source isn't in any of your source lists.", e),
+        CoreException.SourceNotInstalled => new(CoreFailureKind.Source, "This source isn't installed any more.", e),
+        CoreException.InvalidSourceList => new(CoreFailureKind.InvalidSourceList, $"That address isn't a source list Comicly can read. ({Detail(e)})", e),
+        CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, "This source list is already added.", e),
+        CoreException.InvalidPackage => new(CoreFailureKind.Source, $"This source package can't be installed. ({Detail(e)})", e),
+        CoreException.TitleNotFound => new(CoreFailureKind.Unknown, "This title isn't available any more.", e),
         _ => new(CoreFailureKind.Unknown, e.Message, e),
     };
+
+    // Flat errors carry the core's Display text ("network error: …"); keep the part after the prefix.
+    private static string Detail(CoreException e)
+    {
+        var i = e.Message.IndexOf(": ", StringComparison.Ordinal);
+        return i >= 0 ? e.Message[(i + 2)..] : e.Message;
+    }
 
     private void Raise(CoreEvent e)
     {
@@ -116,12 +219,19 @@ public sealed class CoreHost : IDisposable
             CoreEvent.FoldersChanged => FoldersChanged,
             CoreEvent.LibraryChanged => LibraryChanged,
             CoreEvent.SettingsChanged => SettingsChanged,
+            CoreEvent.SourcesChanged => SourcesChanged,
+            CoreEvent.HistoryChanged => HistoryChanged,
             _ => null,
         };
         if (handler is not null)
         {
             _dispatcher.Post(() => handler(this, EventArgs.Empty));
         }
+    }
+
+    private sealed class SearchRelay(Action<SourceResults> onResults) : SearchListener
+    {
+        public void OnSourceResults(SourceResults @results) => onResults(@results);
     }
 
     private sealed class Listener(CoreHost host) : EventListener

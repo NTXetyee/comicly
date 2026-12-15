@@ -14,3 +14,4 @@ The orchestrator implements it, regenerates bindings and replies inline.
 | 7 | Android | `build-android.sh` on Linux picks the lib by `uname`. | done (main, 0.1.1) |
 | 8 | Windows | C# `access_modifier = "public"`. | done (main, 0.1.1) |
 | 9 | Android | Refresh on app open, skip titles not started, new-chapter notifications (T3). | done (main, 0.1.2) |
+| 10 | Windows | 0.2.0 C# bindings don't compile: `Chapter.chapter` → C# member `Chapter` inside `record Chapter` (CS0542), and `FilterKind::Note { text }` → `Note.Text` clashes with the nested `FilterKind.Text` (CS8866). Please rename, e.g. `Chapter.chapter` → `number` and `Note.text` → `content`. `windows/Core/Comicly.Core.csproj` patches the generated file the same way until then. | Open |
