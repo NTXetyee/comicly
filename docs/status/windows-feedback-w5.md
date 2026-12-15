@@ -46,3 +46,27 @@ Fixed on branch `windows/feedback-3` (built and unit-tested; owner tests in the 
   direction (core `effective_reading_mode`), which is right to left for manga.
 - **W18** Build everything else the reader screens need from the design (R1–R8, chapter 10): the owner's go to do
   the reader slice now, before the B6 browser check.
+
+## Reader rebuild testing (R1–R8 build, 2026-12-15)
+- **W19** Zoom out further: in the long strip the page fills the width at the lowest zoom; the owner wants to
+  zoom out below that (smaller pages, more on screen).
+- **W20** The mode chip ("Long strip") and the Reader settings button both open the same pane: keep one. Plan:
+  the chip only shows the mode (or opens a small mode menu), the settings button opens the pane.
+- Found by CI (not owner feedback): the ~16 px band above the reader is the closed startup InfoBar's top margin
+  (36,16,36,0) in MainWindow; the frame sits at y = 16. Fix: collapse that InfoBar while it's closed (or in the
+  reader). R8 compare works in CI; the tour can't find its Grid by AutomationId (panels have no UIA element).
+- **W21** Settings and chapter panes: only as wide as the dark margin beside the page (owner circled ~1/5 of the
+  window), and between the top and bottom bars, never over the top bar's buttons.
+- **W22** Pressing the Chapters or Reader settings button again closes its pane (toggle).
+- ~~W23~~ Esc does leave full screen (owner corrected).
+- **W24** No wheel page turning at all: in right to left / left to right the wheel doesn't turn pages (clicks and
+  keys do); vertical and long strip scroll as usual.
+- **W25** Middle-click autoscroll (press the wheel, move the mouse to scroll) is still missing.
+- **W26** Wheel scrolling in the strip feels glitchy: one notch glides, but a second notch before the glide ends
+  makes the page jump instead of continuing smoothly.
+- **W27** Remove-from-library dialog says "History and your tracker are not changed"; owner: "tracker is changed".
+  The design (specs 3.x, M11) says a plain removal never touches the tracker; "Remove here and on AniList" is a
+  separate opt-in. Asked the owner which they mean (wording vs. behaviour); trackers themselves arrive in M3.
+- **W28** Source page (Browse › source): the listing chips run off the right edge and can't be reached with a
+  mouse (no wheel scrolling, no visible scroll bar, no arrows). Needs wheel-to-horizontal scroll plus overflow
+  arrows (or wrapping).
