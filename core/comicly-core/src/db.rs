@@ -238,6 +238,10 @@ impl Db {
             resume_button: self.get_bool("resume_button", d.resume_button)?,
             refresh_ongoing_only: self.get_bool("refresh_ongoing_only", d.refresh_ongoing_only)?,
             refresh_wifi_only: self.get_bool("refresh_wifi_only", d.refresh_wifi_only)?,
+            refresh_on_app_open: self.get_bool("refresh_on_app_open", d.refresh_on_app_open)?,
+            refresh_skip_unstarted: self
+                .get_bool("refresh_skip_unstarted", d.refresh_skip_unstarted)?,
+            notify_new_chapters: self.get_bool("notify_new_chapters", d.notify_new_chapters)?,
             incognito: self.get_bool("incognito", d.incognito)?,
         })
     }
@@ -299,6 +303,9 @@ impl Db {
             ("resume_button", b(s.resume_button)),
             ("refresh_ongoing_only", b(s.refresh_ongoing_only)),
             ("refresh_wifi_only", b(s.refresh_wifi_only)),
+            ("refresh_on_app_open", b(s.refresh_on_app_open)),
+            ("refresh_skip_unstarted", b(s.refresh_skip_unstarted)),
+            ("notify_new_chapters", b(s.notify_new_chapters)),
             ("incognito", b(s.incognito)),
         ];
         for (k, v) in pairs {

@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# Core build outputs (core/scripts/build-android.sh) — never commit
+core/src/main/jniLibs/
+core/src/main/kotlin/

@@ -1,0 +1,60 @@
+# Android status
+
+Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**)
+
+## M0 — done
+- **Project**: Gradle 9.9.4 wrapper, AGP 9.5.3 (built-in Kotlin, Kotlin 2.5.0), Compose BOM 2026.12.00
+  (Material 3 1.5.0, adaptive navigation suite 1.5.0), minSdk 26, target/compile 37, id `app.comicly`.
+  Modules `:core` (UniFFI Kotlin + `jniLibs`, JNA 5.19.1 `@aar`, generated in CI, git-ignored) and `:app`.
+- **Core linked**: `ComiclyApplication` opens `Core(CoreConfig(filesDir))`; all calls go through
+  `CoreGateway` on `Dispatchers.IO`; `EventListener` → `SharedFlow`, collected on the main thread.
+  If the core fails to open, a clear error screen shows instead of a crash.
+- **Navigation** (design 2.2 / ch. 9): `NavigationSuiteScaffold` — short navigation bar with
+  Library · Browse · History · Search · Settings below 600 dp; wide navigation rail (menu toggle to
+  expand labels + Resume FAB) with Updates and Downloads added at ≥ 600 dp. Edge-to-edge,
+  predictive back (`enableOnBackInvokedCallback`, Navigation Compose back stacks).
+- **Library (L1/L12)**: folder tab row (`PrimaryScrollableTabRow`) = All + `core.folders()` with
+  counts, refreshed on `FoldersChanged`; L12 empty state (Connect a tracker / Browse sources / Import
+  a backup). A minimal cover grid is wired for when `library()` returns titles.
+- **Empty states**: Browse, History, Search (with search field), Updates, Downloads.
+- **Theme**: lime M3 schemes for dark, light and true black from design 6.2 / the md kit; dynamic
+  colour off; accent text token (`#4C6700` on light). Colours live only in `ui/theme/Theme.kt`.
+  System bar icons follow the app theme. Re-themes live on `SettingsChanged`.
+- **Settings**: T1 root (tracker card, incognito, General / Sync & data / Other, search filter);
+  list–detail on expanded widths. T2 Appearance (System/Light/Dark segmented, true black, lime accent,
+  portrait columns 2–5 via the core). T3 Library + Edit folders (create / rename / delete custom
+  folders, tracker folders locked, `CoreError` messages in the dialog or a snackbar). T12 About
+  (app version, `coreVersion()`, GPL-3.0, placeholder icon, links). Every other row opens a
+  "Coming in M<n>" page.
+- **Icon**: adaptive placeholder (lime background, dark "C" arc + spark) with themed monochrome layer.
+- **Accessibility**: TalkBack labels on icon buttons, switch rows read as one switch, headings
+  marked, all text in sp (font scale), rows grow with text.
+- **Tests**: JVM unit tests for `LibraryViewModel`, `FoldersViewModel`, `AppearanceViewModel`
+  against a fake core with the same rules; Robolectric UI smoke test (launch + tab switching +
+  open Appearance), plus Robolectric screenshot tests rendering L12, T1, T2, T3, T12 on phone
+  (412×915) and tablet (1280×800) in dark / light / true black (20 JVM tests, all green). The
+  PNGs are in the `android-reports` artifact (`screenshots/`) and printed base64 in the
+  "Test summary and screenshots" step log. On-device smoke test `AppLaunchTest` (real core) is
+  compiled in CI, not run.
+- **CI artifact**: `comicly-android-apks` → `comicly-arm64-v8a.apk`, `comicly-armeabi-v7a.apk`,
+  `comicly-x86_64.apk`, `comicly-universal.apk` (debug-signed; QUESTIONS #4).
+
+## Next (M1)
+- Drag to reorder custom folders in Edit folders (`reorder_folders` is in the core and the gateway).
+- Browse: source lists + installed sources, source home/search once the core exposes sources.
+- Library: real cover grid (image loading), badges, Display menu, pull to refresh.
+- Run `AppLaunchTest` on an emulator in CI (or a nightly job).
+
+Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (artifact
+`comicly-android-apks`). Install `comicly-arm64-v8a.apk` on a modern phone, or the universal APK.
+
+## Blockers / notes
+- Google Maven (dl.google.com) is blocked in the agent sandbox, so nothing builds locally; CI is
+  the only build. Versions were pinned from Google Maven metadata fetched in CI.
+- Core 0.1.1 merged: T2/T3 settings (landscape columns, cover title, default folder, show "All",
+  badges, tap on cover, resume button, Wi-Fi only / skip completed refresh, incognito) are live and
+  stored in the core; the "All" tab shows `library_count()`. CI calls `build-android.sh` again.
+  "Refresh when the app opens", "New chapter notifications" and "Skip titles not started" stay
+  disabled (no core field; they belong with library refresh in M1).
+- Tablet rail has no divider line to the content as in the mockup (NavigationSuiteScaffold draws
+  none); cosmetic, revisit in M1.

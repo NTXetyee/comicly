@@ -13,3 +13,4 @@ The orchestrator implements it, regenerates bindings and replies inline.
 | 6 | Android | `library_count()` for the "All" folder. | done (main, 0.1.1) |
 | 7 | Android | `build-android.sh` on Linux picks the lib by `uname`. | done (main, 0.1.1) |
 | 8 | Windows | C# `access_modifier = "public"`. | done (main, 0.1.1) |
+| 9 | Android | Refresh on app open, skip titles not started, new-chapter notifications (T3). | done (main, 0.1.2) |
