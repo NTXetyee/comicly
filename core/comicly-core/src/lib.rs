@@ -1234,7 +1234,7 @@ mod tests {
         // Chapters only: no network involved.
         let ch = core.chapters(id.clone(), "3".into()).unwrap();
         assert_eq!(ch.len(), 8);
-        assert_eq!(ch[0].chapter, Some(8.0));
+        assert_eq!(ch[0].number, Some(8.0));
         assert_eq!(ch[2].date_uploaded, Some(1692318525));
         assert_eq!(ch[1].title.as_deref(), Some("Title"));
         let t = core.add_to_library(id.clone(), "3".into(), vec![]).unwrap();

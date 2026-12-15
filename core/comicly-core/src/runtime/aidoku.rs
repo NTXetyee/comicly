@@ -196,7 +196,7 @@ impl From<Chapter> for crate::Chapter {
         crate::Chapter {
             key: c.key,
             title: non_empty(c.title),
-            chapter: c.chapter_number,
+            number: c.chapter_number,
             volume: c.volume_number,
             date_uploaded: c.date_uploaded,
             scanlators: c.scanlators.unwrap_or_default(),
@@ -326,7 +326,7 @@ pub fn filters_from_postcard(bytes: &[u8]) -> Result<Vec<crate::Filter>, CoreErr
                 default_excluded: take!(Option<Vec<String>>).unwrap_or_default(),
             },
             "note" => FilterKind::Note {
-                text: take!(String),
+                content: take!(String),
             },
             "range" => FilterKind::Range {
                 min: take!(Option<f32>),
@@ -443,7 +443,7 @@ pub fn filters_from_json(bytes: &[u8]) -> Result<Vec<crate::Filter>, CoreError> 
                     decimal: f.decimal,
                 },
                 _ => FilterKind::Note {
-                    text: f.text.or(f.title.clone()).unwrap_or_default(),
+                    content: f.text.or(f.title.clone()).unwrap_or_default(),
                 },
             };
             crate::Filter {

@@ -117,7 +117,7 @@ fn genre(i: usize) -> &'static str {
 }
 
 fn completed(i: usize) -> bool {
-    i % 3 == 0
+    i.is_multiple_of(3)
 }
 
 fn chapter_count(i: usize) -> usize {

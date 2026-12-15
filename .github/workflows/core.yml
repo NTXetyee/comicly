@@ -31,6 +31,35 @@ jobs:
           done
           command -v uniffi-bindgen-cs || cargo install --locked uniffi-bindgen-cs --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.12.1+v0.32.2
           uniffi-bindgen-cs --library target/release/libcomicly_core.so --out-dir ../bindings/csharp
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile C# bindings
+        run: |
+          mkdir -p ../bindcheck/cs && cd ../bindcheck/cs
+          cat > BindCheck.csproj <<'XML'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net10.0</TargetFramework>
+              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+              <Nullable>enable</Nullable>
+              <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+            </PropertyGroup>
+            <ItemGroup><Compile Include="../../bindings/csharp/*.cs" /></ItemGroup>
+          </Project>
+          XML
+          dotnet build -c Release
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile Kotlin bindings
+        run: |
+          mkdir -p ../bindcheck/kt && cd ../bindcheck/kt
+          curl -sSfLo kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip
+          unzip -q kotlin.zip
+          curl -sSfLo jna.jar https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar
+          ./kotlinc/bin/kotlinc -cp jna.jar $(find ../../bindings/kotlin -name '*.kt') -d bindings.jar
       - uses: actions/upload-artifact@v4
         with:
           name: bindings
@@ -76,6 +105,11 @@ jobs:
           cargo build -p comicly-core --release --target aarch64-apple-ios
           cargo build -p comicly-core --release --target aarch64-apple-ios-sim
           ls -l target/aarch64-apple-ios/release/libcomicly_core.a
+      - name: Typecheck Swift bindings
+        run: |
+          cargo build -p comicly-core --release
+          cargo run -q -p uniffi-bindgen -- generate --library target/release/libcomicly_core.dylib --language swift --out-dir ../bindings/swift
+          swiftc -typecheck -module-name ComiclyCore -Xcc -fmodule-map-file=$PWD/../bindings/swift/ComiclyCoreFFI.modulemap -I ../bindings/swift ../bindings/swift/ComiclyCore.swift
 
   windows:
     runs-on: windows-latest

@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.2** (additive, branch `core/m1-runtime`): the Aidoku WASM runtime (wasmi). Real `.aix` sources install,
+  update and browse; `js`/`canvas` are stubs. No API changes.
 - **0.2.1** (breaking, C# would not compile): `Chapter.chapter` → `Chapter.number`; `FilterKind::Note.text` → `content`.
 - **0.1.1** (M0 core requests): extended `AppSettings`, `reorder_folders`, `library_count`,
   C# types are `public` (drop `InternalsVisibleTo`), `build-android.sh` works on Linux.

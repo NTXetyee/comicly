@@ -1,6 +1,6 @@
 # Core status
 
-Branch `core/m1`, core **0.2.0** (milestone M1).
+Branch `core/m1-runtime` (off main), core **0.2.2** (milestone M1). Step 1 (0.2.0) is merged.
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
