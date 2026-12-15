@@ -45,10 +45,20 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
+        // Same R8 setup as release, debug-signed, so CI runs the instrumented tests against shrunk
+        // code: an R8 break (JNA/UniFFI reflection) fails CI instead of a phone.
+        create("minified") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
+    testBuildType = "minified"
 
     splits {
         abi {
@@ -83,6 +93,9 @@ android {
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
     }
     packaging {
+        // Store native libraries compressed: the core .so shrinks from ~10 MB to ~4 MB in the APK.
+        // They are extracted at install time (a little more disk, much smaller download).
+        jniLibs.useLegacyPackaging = true
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/AL2.0", "META-INF/LGPL2.1")
     }
 }
