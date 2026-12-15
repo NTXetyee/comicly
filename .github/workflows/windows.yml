@@ -69,6 +69,34 @@ jobs:
           name: comicly-windows-arm64
           path: comicly-windows-arm64.zip
 
+      # Owner decision #5: an unsigned MSIX per architecture next to the zips; the owner signs it.
+      - name: Build unsigned MSIX (x64 + ARM64)
+        shell: pwsh
+        run: |
+          foreach ($pair in @(@('x64','win-x64'), @('ARM64','win-arm64'))) {
+            dotnet build windows/Comicly/Comicly.csproj -c Release `
+              -p:Platform=$($pair[0]) -p:RuntimeIdentifier=$($pair[1]) `
+              -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true `
+              -p:AppxPackageSigningEnabled=false -p:AppxBundle=Never `
+              -p:AppxPackageDir="$PWD/msix/$($pair[1])/"
+            if ($LASTEXITCODE -ne 0) { throw "MSIX build failed for $($pair[1])" }
+          }
+          Get-ChildItem msix -Recurse -Filter *.msix | ForEach-Object { $_.FullName }
+
+      - name: Upload x64 MSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-x64-msix
+          path: msix/win-x64/**/*.msix
+          if-no-files-found: error
+
+      - name: Upload ARM64 MSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-arm64-msix
+          path: msix/win-arm64/**/*.msix
+          if-no-files-found: error
+
       - name: List resources in the x64 build
         shell: pwsh
         run: Get-ChildItem publish/win-x64 -Recurse -Include *.pri,*.xbf | Select-Object -ExpandProperty FullName

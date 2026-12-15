@@ -77,7 +77,7 @@ public sealed partial class SettingsPage : Page
             card.Content = new TextBlock
             {
                 Text = "Connect",
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"],
+                Style = (Style)Application.Current.Resources["AccentBodyTextStyle"],
                 VerticalAlignment = VerticalAlignment.Center,
             };
         }

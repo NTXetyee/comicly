@@ -1,0 +1,160 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace Comicly.ViewModels;
+
+/// <summary>
+/// Onboarding steps in the order the core will report them (core 0.2.0 OnboardingStep).
+/// M3 adds Tracker and FirstSync, M4 adds Upscaling; existing users then see only those, once.
+/// </summary>
+public enum OnboardingStepKind
+{
+    Welcome,
+    Sources,
+    Tracker,
+    FirstSync,
+    Upscaling,
+}
+
+/// <summary>Where onboarding progress is kept. The core owns it from 0.2.0.</summary>
+public interface IOnboardingStore
+{
+    Task<IReadOnlyList<OnboardingStepKind>> GetPendingStepsAsync();
+
+    Task CompleteStepAsync(OnboardingStepKind step);
+}
+
+/// <summary>
+/// STUB until core 0.2.0 (`onboarding_state()` / `complete_onboarding_step()`): keeps progress
+/// in memory only, so onboarding shows again on every launch. Replace with the core-backed store.
+/// </summary>
+public sealed class InMemoryOnboardingStore : IOnboardingStore
+{
+    private readonly List<OnboardingStepKind> _pending = [OnboardingStepKind.Welcome, OnboardingStepKind.Sources];
+
+    public Task<IReadOnlyList<OnboardingStepKind>> GetPendingStepsAsync() =>
+        Task.FromResult<IReadOnlyList<OnboardingStepKind>>(_pending.ToList());
+
+    public Task CompleteStepAsync(OnboardingStepKind step)
+    {
+        _pending.Remove(step);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Texts and actions of one onboarding step (O1–O6).</summary>
+public sealed record OnboardingStepInfo(
+    OnboardingStepKind Kind,
+    string Id,
+    string Title,
+    string Text,
+    string PrimaryText,
+    string? SecondaryText,
+    string SkipText,
+    string? Note)
+{
+    public static OnboardingStepInfo For(OnboardingStepKind kind) => kind switch
+    {
+        OnboardingStepKind.Welcome => new(kind, "O1", "Welcome to Comicly",
+            "A fast reader for manga, manhwa, manhua and webtoons that keeps your tracker up to date — and doesn’t mind you using other apps too.",
+            "Get started", "Import a backup", "Skip setup",
+            "Mihon, Tachiyomi, Aidoku, Paperback or Comicly backups"),
+        OnboardingStepKind.Sources => new(kind, "O4", "Add where to read from",
+            "Comicly doesn’t include any sources. Add a source list, then install the sources you want.",
+            "Continue", null, "Later", "You can add source lists any time in Settings › Source Lists"),
+        OnboardingStepKind.Tracker => new(kind, "O2", "Pick your preferred tracker",
+            "Changes you make there show up here. Chapters you read and titles you add go there.",
+            "Continue", null, "Skip", "You can change this later in Settings › Tracking"),
+        OnboardingStepKind.FirstSync => new(kind, "O5", "Bringing in your lists",
+            "Your lists become library folders. Each title is matched to your preferred source first.",
+            "Continue in the background", null, "Later", null),
+        _ => new(kind, "O6", "Sharper pages, if you want them",
+            "Comicly can upscale pages on this device. It runs on the NPU first, then the GPU, and turns itself off when neither is available.",
+            "Finish", null, "Later", null),
+    };
+}
+
+/// <summary>First-launch setup: a list of steps from <see cref="IOnboardingStore"/>, not hard-coded screens.</summary>
+public sealed partial class OnboardingViewModel(IOnboardingStore store) : ObservableObject
+{
+    private List<OnboardingStepInfo> _steps = [];
+
+    public IReadOnlyList<OnboardingStepInfo> Steps => _steps;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Current), nameof(CanGoBack), nameof(ProgressText))]
+    public partial int Index { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsActive { get; private set; }
+
+    public OnboardingStepInfo? Current => Index >= 0 && Index < _steps.Count ? _steps[Index] : null;
+
+    public bool CanGoBack => Index > 0;
+
+    public string ProgressText => _steps.Count > 0 ? $"Step {Index + 1} of {_steps.Count}" : "";
+
+    /// <summary>Raised when the last step is done or skipped.</summary>
+    public event EventHandler? Finished;
+
+    public async Task LoadAsync()
+    {
+        _steps = (await store.GetPendingStepsAsync()).Select(OnboardingStepInfo.For).ToList();
+        OnPropertyChanged(nameof(Steps));
+        Index = 0;
+        OnPropertyChanged(nameof(Current));
+        OnPropertyChanged(nameof(ProgressText));
+        IsActive = _steps.Count > 0;
+    }
+
+    /// <summary>Primary button: this step is done, go on.</summary>
+    public Task NextAsync() => CompleteCurrentAndAdvanceAsync();
+
+    /// <summary>
+    /// Skip / Later. On Welcome it skips the whole setup; elsewhere it skips this step.
+    /// Skipped steps count as seen, so they don't come back.
+    /// </summary>
+    public async Task SkipAsync()
+    {
+        if (Current?.Kind == OnboardingStepKind.Welcome)
+        {
+            foreach (var step in _steps.Skip(Index))
+            {
+                await store.CompleteStepAsync(step.Kind);
+            }
+            Finish();
+            return;
+        }
+        await CompleteCurrentAndAdvanceAsync();
+    }
+
+    public void Back()
+    {
+        if (CanGoBack)
+        {
+            Index--;
+        }
+    }
+
+    private async Task CompleteCurrentAndAdvanceAsync()
+    {
+        if (Current is not { } step)
+        {
+            return;
+        }
+        await store.CompleteStepAsync(step.Kind);
+        if (Index + 1 < _steps.Count)
+        {
+            Index++;
+        }
+        else
+        {
+            Finish();
+        }
+    }
+
+    private void Finish()
+    {
+        IsActive = false;
+        Finished?.Invoke(this, EventArgs.Empty);
+    }
+}

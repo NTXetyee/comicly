@@ -103,7 +103,7 @@ public sealed partial class LibrarySettingsPage : Page
         AutomationProperties.SetAutomationId(box, "FolderName");
         var error = new TextBlock
         {
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ComiclyDangerBrush"],
+            Style = (Style)Application.Current.Resources["DangerBodyTextStyle"],
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
         };
