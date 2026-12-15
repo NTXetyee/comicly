@@ -101,6 +101,17 @@ the end-of-chapter page and toggles full screen.
 **Needs from the core** (to request when the M2 API is drafted): read-state / page-position / history-chapter calls
 and events, the download queue API with progress events, and `Challenge` + `set_web_session` (0.2.8).
 
+## App size (branch `windows/size`)
+| | x64 before | x64 after | ARM64 before | ARM64 after |
+|---|---|---|---|---|
+| Unpacked | 244.5 MB | 181.5 MB | — | 197.4 MB |
+| Zip | 97.2 MB | 72.2 MB | 94.6 MB | 70.4 MB |
+| MSIX | 96.2 MB | 71.2 MB | 93.9 MB | 69.7 MB |
+
+- Windows App SDK component packages (WinUI, Foundation, Runtime) instead of the metapackage: no AI/ML, Widgets, Search or DWriteCore payload.
+- English resources only; no .pdb in the publish folder. CI prints these sizes in “Report sizes”.
+- **Not trimmed:** partial trimming got x64 to 93.6 MB unpacked / 38.4 MB zip, but the app crashes at start (CsWinRT can't find ABI helper types the trimmer removed), also with the CsWinRT AOT optimizer. The largest remaining file is `Microsoft.Windows.SDK.NET.dll` (26 MB), which only trimming would shrink. Revisit with a newer CsWinRT / Windows App SDK.
+
 ## Blockers / notes
 - None blocking. CI runners' screen is 1024×768 and in light theme, so “desktop” shots are ~1040 wide; the tour scrolls rows into view.
 - UIA Invoke/Select on some WinUI peers (SettingsCard, Segmented) fails intermittently on hosted runners; the tour falls back to clicks and is non-blocking. Startup issues found on the way: WinUI needs `EnableMsixTooling=true` even unpackaged (else `ms-appx:///MainWindow.xaml` isn't in the PRI), and an `IconElement` can't be shared between cards.

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Comicly.Services;
 
@@ -20,7 +21,7 @@ public sealed class UiPrefs
     {
         try
         {
-            return File.Exists(FilePath) ? JsonSerializer.Deserialize<UiPrefs>(File.ReadAllText(FilePath)) ?? new() : new();
+            return File.Exists(FilePath) ? JsonSerializer.Deserialize(File.ReadAllText(FilePath), UiPrefsJson.Default.UiPrefs) ?? new() : new();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -33,11 +34,17 @@ public sealed class UiPrefs
         try
         {
             Directory.CreateDirectory(App.DataDirectory);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, UiPrefsJson.Default.UiPrefs));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             CrashLog.Note("Couldn't save windows-ui.json: " + e.Message);
         }
     }
+}
+
+/// <summary>Source-generated JSON for <see cref="UiPrefs"/> (reflection-based JSON is off in trimmed builds).</summary>
+[JsonSerializable(typeof(UiPrefs))]
+internal sealed partial class UiPrefsJson : JsonSerializerContext
+{
 }

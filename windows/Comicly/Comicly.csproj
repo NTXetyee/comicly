@@ -20,7 +20,16 @@
     <!-- Needed for PRI generation (compiled XAML lookup via ms-appx) even without MSIX. -->
     <EnableMsixTooling>true</EnableMsixTooling>
     <SelfContained>true</SelfContained>
+    <!--
+      Size (owner request): English resources only, no symbols in the zip.
+      Not trimmed: with PublishTrimmed (partial, also with the CsWinRT AOT optimizer) the app crashes at
+      start creating a COM wrapper, because CsWinRT looks up ABI helper types the trimmer removed
+      (NullReferenceException in WinRT.TypeExtensions.GetAbiToProjectionVftblPtr). Revisit with a
+      newer CsWinRT / Windows App SDK.
+    -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PublishTrimmed>false</PublishTrimmed>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <PublishReadyToRun>false</PublishReadyToRun>
     <PublishSingleFile>false</PublishSingleFile>
     <ComiclyCopyNative>true</ComiclyCopyNative>
@@ -36,7 +45,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <!--
+      Windows App SDK components the app uses, instead of the Microsoft.WindowsAppSDK metapackage,
+      which also ships AI, ML (onnxruntime, DirectML), Widgets, Search and DWriteCore (~59 MB).
+      M4 upscaling adds back only what it needs.
+    -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
