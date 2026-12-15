@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.LibrarySettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
+    AutomationProperties.AutomationId="LibrarySettingsPage">
+
+    <!-- T3 Settings › Library: custom folders are created, renamed and deleted through the core. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked"
+            ItemsSource="{x:Bind Crumbs}" />
+        <ScrollViewer Grid.Row="1">
+            <StackPanel
+                MaxWidth="{StaticResource SettingsMaxWidth}"
+                Margin="{StaticResource PageContentMargin}"
+                Spacing="{StaticResource SettingsCardSpacing}">
+                <InfoBar
+                    x:Name="ErrorBar"
+                    AutomationProperties.AutomationId="FolderError"
+                    Closed="OnErrorClosed"
+                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                    Severity="Error" />
+
+                <TextBlock
+                    Margin="1,0,0,6"
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="Folders" />
+                <toolkit:SettingsExpander
+                    AutomationProperties.AutomationId="EditFolders"
+                    Description="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                    Header="Edit folders"
+                    IsExpanded="True"
+                    ItemsSource="{x:Bind ViewModel.Folders}">
+                    <toolkit:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                    </toolkit:SettingsExpander.HeaderIcon>
+                    <Button
+                        AutomationProperties.AutomationId="NewFolder"
+                        Click="OnNewFolderClick"
+                        Style="{StaticResource AccentButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="14" Glyph="&#xE710;" />
+                            <TextBlock Text="New folder" />
+                        </StackPanel>
+                    </Button>
+                    <toolkit:SettingsExpander.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FolderRowViewModel">
+                            <toolkit:SettingsCard
+                                AutomationProperties.Name="{x:Bind Name}"
+                                Description="{x:Bind Description}"
+                                Header="{x:Bind Name}">
+                                <Grid>
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        Visibility="{x:Bind IsCustom}">
+                                        <Button
+                                            AutomationProperties.Name="{x:Bind MoveUpLabel}"
+                                            Click="OnMoveUpClick"
+                                            IsEnabled="{x:Bind CanMoveUp}"
+                                            Tag="{x:Bind}"
+                                            ToolTipService.ToolTip="Move up">
+                                            <FontIcon FontSize="14" Glyph="&#xE70E;" />
+                                        </Button>
+                                        <Button
+                                            AutomationProperties.Name="{x:Bind MoveDownLabel}"
+                                            Click="OnMoveDownClick"
+                                            IsEnabled="{x:Bind CanMoveDown}"
+                                            Tag="{x:Bind}"
+                                            ToolTipService.ToolTip="Move down">
+                                            <FontIcon FontSize="14" Glyph="&#xE70D;" />
+                                        </Button>
+                                        <Button
+                                            AutomationProperties.Name="{x:Bind RenameLabel}"
+                                            Click="OnRenameClick"
+                                            Content="Rename"
+                                            Tag="{x:Bind}" />
+                                        <Button
+                                            AutomationProperties.Name="{x:Bind DeleteLabel}"
+                                            Click="OnDeleteClick"
+                                            Content="Delete"
+                                            Tag="{x:Bind}" />
+                                    </StackPanel>
+                                    <FontIcon
+                                        AutomationProperties.Name="Tracker folder, can't be changed"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Glyph="&#xE72E;"
+                                        ToolTipService.ToolTip="Tracker folders follow your preferred tracker"
+                                        Visibility="{x:Bind IsTracker}" />
+                                </Grid>
+                            </toolkit:SettingsCard>
+                        </DataTemplate>
+                    </toolkit:SettingsExpander.ItemTemplate>
+                </toolkit:SettingsExpander>
+                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Tracker folders mirror your preferred tracker’s statuses. Deleting a custom folder keeps its titles in your library." />
+
+                <Border Height="16" />
+                <toolkit:SettingsCard Header="Default folder for new titles">
+                    <ComboBox
+                        MinWidth="200"
+                        AutomationProperties.Name="Default folder for new titles"
+                        ItemsSource="{x:Bind ViewModel.DefaultFolderOptions}"
+                        SelectedIndex="{x:Bind ViewModel.DefaultFolderIndex, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Header="Show “All” folder">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Show “All” folder"
+                        AutomationProperties.AutomationId="ShowAllToggle"
+                        IsOn="{x:Bind ViewModel.ShowAllFolder, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+
+                <TextBlock
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource SettingsSectionHeaderTextStyle}"
+                    Text="Badges" />
+                <toolkit:SettingsCard
+                    Header="Unread chapters">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Unread chapters"
+                        IsOn="{x:Bind ViewModel.BadgeUnread, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Header="Downloaded chapters">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Downloaded chapters"
+                        IsOn="{x:Bind ViewModel.BadgeDownloaded, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Header="Tracker status">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Tracker status"
+                        IsOn="{x:Bind ViewModel.BadgeTrackerStatus, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Header="Upscaled downloads">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Upscaled downloads"
+                        IsOn="{x:Bind ViewModel.BadgeUpscaled, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+
+                <TextBlock
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource SettingsSectionHeaderTextStyle}"
+                    Text="Opening titles" />
+                <toolkit:SettingsCard Header="Click on cover">
+                    <ComboBox
+                        MinWidth="200"
+                        AutomationProperties.Name="Click on cover"
+                        SelectedIndex="{x:Bind ViewModel.TapOnCoverIndex, Mode=TwoWay}">
+                        <x:String>Open details</x:String>
+                        <x:String>Resume reading</x:String>
+                    </ComboBox>
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Description="Floating button continues your last read title"
+                    Header="Resume button">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Resume button"
+                        IsOn="{x:Bind ViewModel.ResumeButton, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+
+                <TextBlock
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource SettingsSectionHeaderTextStyle}"
+                    Text="Library refresh" />
+                <toolkit:SettingsCard
+                    Description="Only refresh titles that are still ongoing"
+                    Header="Skip completed titles">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Skip completed titles"
+                        IsOn="{x:Bind ViewModel.RefreshOngoingOnly, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Header="Only on unmetered networks">
+                    <ToggleSwitch
+                        AutomationProperties.Name="Only on unmetered networks"
+                        IsOn="{x:Bind ViewModel.RefreshWifiOnly, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Refreshing the library also pulls changes from your preferred tracker. Refresh arrives with sources in M1; these choices are saved now." />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -1,0 +1,302 @@
+using Comicly.Core;
+using Comicly.ViewModels;
+using Comicly.ViewModels.Models;
+using Comicly.ViewModels.Services;
+using Xunit;
+
+namespace Comicly.Tests;
+
+public sealed class ViewModelTests
+{
+    [Fact]
+    public void Shell_lists_All_then_six_tracker_folders() => UiThread.Run(async _core =>
+    {
+        var shell = new ShellViewModel(_core);
+        await shell.LoadAsync();
+
+        Assert.Equal(7, shell.Folders.Count);
+        Assert.True(shell.Folders[0].IsAll);
+        Assert.Equal("All", shell.Folders[0].Name);
+        Assert.All(shell.Folders.Skip(1), f => Assert.True(f.IsTracker));
+        Assert.Equal("Reading", shell.Folders[1].Name);
+    });
+
+    [Fact]
+    public void Shell_refreshes_on_FoldersChanged() => UiThread.Run(async _core =>
+    {
+        var shell = new ShellViewModel(_core);
+        await shell.LoadAsync();
+        var refreshed = new TaskCompletionSource();
+        shell.FoldersRefreshed += (_, _) => refreshed.TrySetResult();
+
+        await _core.CreateFolderAsync("Favorites");
+        await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Favorites", shell.Folders[^1].Name);
+        Assert.False(shell.Folders[^1].IsTracker);
+    });
+
+    [Fact]
+    public void Library_is_empty_in_M0_and_shows_empty_state() => UiThread.Run(async _core =>
+    {
+        var vm = new LibraryViewModel(_core);
+        await vm.LoadAsync(null);
+
+        Assert.True(vm.IsEmpty);
+        Assert.True(vm.ShowEmptyState);
+        Assert.False(vm.ShowGrid);
+        Assert.Null(vm.ErrorMessage);
+    });
+
+    [Fact]
+    public void Library_shows_folder_name_for_a_folder() => UiThread.Run(async _core =>
+    {
+        var shell = new ShellViewModel(_core);
+        await shell.LoadAsync();
+        var reading = shell.Folders[1];
+        var vm = new LibraryViewModel(_core);
+
+        await vm.LoadAsync(reading.Id);
+
+        Assert.Equal("Reading", vm.FolderName);
+        Assert.Equal("Reading", vm.Subtitle);
+    });
+
+    [Fact]
+    public void Appearance_reads_defaults_and_writes_changes() => UiThread.Run(async _core =>
+    {
+        var vm = new AppearanceViewModel(_core);
+        await vm.LoadAsync();
+        Assert.Equal(0, vm.ThemeIndex);
+        Assert.False(vm.TrueBlack);
+        Assert.Equal(5, vm.GridColumns);
+        Assert.Equal(0, vm.CoverTitleIndex);
+
+        vm.ThemeIndex = 2;
+        vm.TrueBlack = true;
+        vm.GridColumns = 8;
+        vm.CoverTitleIndex = 1;
+        await vm.PendingSave;
+
+        var s = await _core.GetSettingsAsync();
+        Assert.Equal(Theme.Dark, s.Theme);
+        Assert.True(s.TrueBlack);
+        Assert.Equal(8, s.GridColumnsLandscape);
+        Assert.Equal(CoverTitle.Below, s.CoverTitle);
+        Assert.Equal(3, s.GridColumnsPortrait); // untouched
+    });
+
+    [Fact]
+    public void Appearance_keeps_fields_it_does_not_edit() => UiThread.Run(async _core =>
+    {
+        var start = await _core.GetSettingsAsync();
+        await _core.SetSettingsAsync(start with { Incognito = true, BadgeUpscaled = true, ResumeButton = false });
+        var vm = new AppearanceViewModel(_core);
+        await vm.LoadAsync();
+
+        vm.ThemeIndex = 1;
+        await vm.PendingSave;
+
+        var s = await _core.GetSettingsAsync();
+        Assert.Equal(Theme.Light, s.Theme);
+        Assert.True(s.Incognito);
+        Assert.True(s.BadgeUpscaled);
+        Assert.False(s.ResumeButton);
+    });
+
+    [Fact]
+    public void Appearance_picks_up_changes_made_elsewhere() => UiThread.Run(async _core =>
+    {
+        var vm = new AppearanceViewModel(_core);
+        await vm.LoadAsync();
+        var changed = new TaskCompletionSource();
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.ThemeIndex)) changed.TrySetResult(); };
+
+        await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { Theme = Theme.Light });
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, vm.ThemeIndex);
+    });
+
+    [Fact]
+    public void Shell_tracks_settings_for_theming() => UiThread.Run(async _core =>
+    {
+        var shell = new ShellViewModel(_core);
+        await shell.LoadAsync();
+        var changed = new TaskCompletionSource();
+        shell.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(shell.Settings)) changed.TrySetResult(); };
+
+        await _core.SetSettingsAsync(shell.Settings with { Theme = Theme.Dark, TrueBlack = true });
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(Theme.Dark, shell.Settings.Theme);
+        Assert.True(shell.Settings.TrueBlack);
+    });
+
+    [Fact]
+    public void Shell_hides_All_when_turned_off() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+        vm.ShowAllFolder = false;
+        await vm.PendingSave;
+
+        var shell = new ShellViewModel(_core);
+        await shell.LoadAsync();
+        Assert.Equal(6, shell.Folders.Count);
+        Assert.DoesNotContain(shell.Folders, f => f.IsAll);
+    });
+
+    [Fact]
+    public void LibrarySettings_writes_options_to_the_core() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+        Assert.Null(await vm.CreateFolderAsync("Favorites"));
+        await vm.LoadFoldersAsync();
+        Assert.Equal(LibrarySettingsViewModel.AskEveryTime, vm.DefaultFolderOptions[0].Name);
+        var fav = vm.DefaultFolderOptions.ToList().FindIndex(o => o.Name == "Favorites");
+
+        vm.DefaultFolderIndex = fav;
+        vm.BadgeUpscaled = true;
+        vm.TapOnCoverIndex = 1;
+        vm.RefreshWifiOnly = true;
+        await vm.PendingSave;
+
+        var s = await _core.GetSettingsAsync();
+        Assert.Equal(vm.DefaultFolderOptions[fav].Id, s.DefaultFolderId);
+        Assert.True(s.BadgeUpscaled);
+        Assert.Equal(CoverTapAction.ResumeReading, s.TapOnCover);
+        Assert.True(s.RefreshWifiOnly);
+    });
+
+    [Fact]
+    public void LibrarySettings_reorders_custom_folders() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+        await vm.CreateFolderAsync("A");
+        await vm.CreateFolderAsync("B");
+        await vm.LoadFoldersAsync();
+        var b = vm.Folders.Single(f => f.Name == "B");
+        Assert.True(b.CanMoveUp);
+        Assert.False(b.CanMoveDown);
+
+        Assert.Null(await vm.MoveFolderAsync(b.Id, -1));
+        await vm.LoadFoldersAsync();
+
+        Assert.Equal(["B", "A"], vm.Folders.Where(f => f.IsCustom).Select(f => f.Name));
+    });
+
+    [Fact]
+    public void SettingsRoot_toggles_incognito() => UiThread.Run(async _core =>
+    {
+        var vm = new SettingsRootViewModel(_core);
+        await vm.LoadAsync();
+        Assert.False(vm.Incognito);
+        vm.Incognito = true;
+        await vm.PendingSave;
+        Assert.True((await _core.GetSettingsAsync()).Incognito);
+    });
+
+    [Fact]
+    public void LibrarySettings_creates_renames_and_deletes_custom_folders() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+        Assert.Equal("6 tracker folders · 0 custom", vm.Summary);
+
+        Assert.Null(await vm.CreateFolderAsync("Weekend binge"));
+        await vm.LoadAsync();
+        var folder = Assert.Single(vm.Folders, f => f.IsCustom);
+        Assert.Equal("6 tracker folders · 1 custom", vm.Summary);
+
+        Assert.Null(await vm.RenameFolderAsync(folder.Id, "Weekend"));
+        await vm.LoadAsync();
+        Assert.Equal("Weekend", Assert.Single(vm.Folders, f => f.IsCustom).Name);
+
+        Assert.Null(await vm.DeleteFolderAsync(folder.Id));
+        await vm.LoadAsync();
+        Assert.DoesNotContain(vm.Folders, f => f.IsCustom);
+    });
+
+    [Fact]
+    public void LibrarySettings_shows_core_errors() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+
+        Assert.Equal("Folder names can't be empty.", await vm.CreateFolderAsync("   "));
+        Assert.True(vm.HasError);
+
+        Assert.Null(await vm.CreateFolderAsync("Favorites"));
+        Assert.False(vm.HasError);
+        Assert.Equal("A folder with this name already exists.", await vm.CreateFolderAsync("favorites"));
+
+        var reading = vm.Folders.First(f => f.IsTracker);
+        var locked = await vm.DeleteFolderAsync(reading.Id);
+        Assert.NotNull(locked);
+        Assert.Contains("can't be renamed or deleted", locked);
+    });
+
+    [Fact]
+    public void Settings_root_has_every_row_from_the_design()
+    {
+        var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
+        Assert.Equal(
+            ["Preferred tracker", "Incognito mode", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
+             "Tracking", "Source Lists", "Backups & Import", "Advanced", "About", "Donate"],
+            titles);
+        Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());
+        Assert.All(SettingsCatalog.AllRows.Where(r => r.Target == SettingsTarget.ComingSoon), r => Assert.StartsWith("M", r.Milestone));
+    }
+
+    [Fact]
+    public void ComingSoon_names_the_milestone()
+    {
+        var info = ComingSoonInfo.From(SettingsCatalog.Find("reader")!);
+        Assert.Equal("Coming in M2", info.Heading);
+        Assert.Equal("Reader", info.Title);
+    }
+
+    [Fact]
+    public void About_shows_app_and_core_versions()
+    {
+        var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
+        Assert.Equal("0.1.0", vm.AppVersion);
+        Assert.Equal("Version 0.1.0 (1) · sideloaded", vm.VersionLine);
+        Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
+        Assert.Contains("GPL-3.0", vm.License);
+    }
+
+    [Fact]
+    public void Open_falls_back_to_memory_when_the_data_dir_is_unusable()
+    {
+        // A file where the data directory should be.
+        var file = Path.GetTempFileName();
+        using var host = CoreHost.Open(file, InlineDispatcher.Instance);
+        Assert.NotNull(host.OpenError);
+        File.Delete(file);
+    }
+
+    [Fact]
+    public async Task Open_persists_to_disk()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "comicly-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (var host = CoreHost.Open(dir, InlineDispatcher.Instance))
+            {
+                Assert.Null(host.OpenError);
+                await host.CreateFolderAsync("Kept");
+            }
+            using var again = CoreHost.Open(dir, InlineDispatcher.Instance);
+            Assert.Contains(await again.GetFoldersAsync(), f => f.Name == "Kept");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+}

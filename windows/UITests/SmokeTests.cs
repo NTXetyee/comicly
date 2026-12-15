@@ -1,0 +1,316 @@
+using System.Diagnostics;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using FlaUI.UIA3;
+using Xunit;
+
+namespace Comicly.UITests;
+
+public sealed class SmokeTests
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+    private static readonly string ShotDir = Path.Combine(AppContext.BaseDirectory, "screenshots");
+
+    /// <summary>Gate for CI: the app starts, shows its window, opens Settings and comes back.</summary>
+    [Fact]
+    public void App_launches_and_navigates_to_settings_and_back()
+    {
+        var exe = Environment.GetEnvironmentVariable("COMICLY_EXE");
+        if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+        {
+            Assert.Skip("Set COMICLY_EXE to a published Comicly.exe to run the UI smoke test.");
+        }
+        var dataDir = Path.Combine(Path.GetTempPath(), "comicly-smoke-" + Guid.NewGuid().ToString("N"));
+        var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+        psi.Environment["COMICLY_DATA_DIR"] = dataDir;
+        using var process = Process.Start(psi)!;
+        using var automation = new UIA3Automation();
+        try
+        {
+            var window = WaitForWindow(process, automation, dataDir);
+            Assert.Equal("Comicly", window.Title);
+            Find(window, "LibraryEmptyState");
+
+            Activate(Find(window, "Nav_settings"));
+            Find(window, "Settings_appearance");
+
+            Activate(Find(window, "Nav_library"));
+            Find(window, "LibraryEmptyState");
+            Assert.False(process.HasExited);
+        }
+        finally
+        {
+            try { if (!process.HasExited) { process.Kill(); } } catch (Exception) { }
+            try { Directory.Delete(dataDir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// Screenshot tour for mockup review (L12, T1, T2, T3, T12 in dark / light / true black,
+    /// desktop and compact). Runs only when COMICLY_UI_TOUR=1; not a CI gate.
+    /// </summary>
+    [Fact]
+    public void Screenshot_tour()
+    {
+        if (Environment.GetEnvironmentVariable("COMICLY_UI_TOUR") != "1")
+        {
+            Assert.Skip("Set COMICLY_UI_TOUR=1 to run the screenshot tour.");
+        }
+        var exe = Environment.GetEnvironmentVariable("COMICLY_EXE");
+        if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+        {
+            Assert.Skip("Set COMICLY_EXE to a published Comicly.exe to run the UI smoke test.");
+        }
+        Directory.CreateDirectory(ShotDir);
+        // CI keeps the data dir (COMICLY_UI_DATA) so the workflow can print crash.log.
+        var dataDir = Environment.GetEnvironmentVariable("COMICLY_UI_DATA") is { Length: > 0 } d
+            ? d
+            : Path.Combine(Path.GetTempPath(), "comicly-ui-" + Guid.NewGuid().ToString("N"));
+        if (Directory.Exists(dataDir))
+        {
+            Directory.Delete(dataDir, true);
+        }
+
+        var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+        psi.Environment["COMICLY_DATA_DIR"] = dataDir;
+        using var process = Process.Start(psi)!;
+        using var automation = new UIA3Automation();
+        try
+        {
+            var window = WaitForWindow(process, automation, dataDir);
+            Assert.Equal("Comicly", window.Title);
+            Resize(window, 1440, 900);
+
+            // L12: empty library with "All" + six tracker folders under Library.
+            Find(window, "LibraryEmptyState");
+            Find(window, "Folder_all");
+            Shot(window, "L12-dark-desktop");
+
+            // Every destination opens and shows its page.
+            foreach (var (tag, expect) in new[]
+            {
+                ("updates", "UpdatesEmptyState"),
+                ("downloads", "DownloadsEmptyState"),
+                ("browse", "BrowseEmptyState"),
+                ("history", "HistoryEmptyState"),
+                ("search", "SearchEmptyState"),
+                ("settings", "Settings_appearance"),
+                ("library", "LibraryEmptyState"),
+            })
+            {
+                Activate(Find(window, "Nav_" + tag));
+                Find(window, expect);
+                Shot(window, $"{tag}-dark-desktop");
+            }
+
+            // Ctrl+3 → History (keyboard destinations).
+            window.Focus();
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+            Find(window, "HistoryEmptyState");
+
+            // T1 → T12 About shows the core version.
+            Activate(Find(window, "Nav_settings"));
+            Shot(window, "T1-dark-desktop");
+            Activate(Find(window, "Settings_about"));
+            var core = Find(window, "CoreVersion");
+            Assert.StartsWith("Core ", core.Name);
+            Shot(window, "T12-dark-desktop");
+
+            // T1 → "Coming in M2" for a row that isn't built yet.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_reader"));
+            Find(window, "ComingSoonState");
+            Shot(window, "coming-soon-dark-desktop");
+
+            // T3: create a custom folder; it appears under Library in the pane.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_library"));
+            Activate(Find(window, "NewFolder"));
+            var nameBox = Find(window, "FolderName").AsTextBox();
+            nameBox.Focus();
+            nameBox.Enter("Weekend binge");
+            Keyboard.Press(VirtualKeyShort.ENTER);
+            // The new folder shows up in T3's list (the pane's Library is collapsed on Settings pages).
+            var created = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Weekend binge")), Timeout).Result;
+            if (created is null)
+            {
+                Shot(window, "failed-create-folder");
+                throw new InvalidOperationException("The new folder didn't appear in Settings › Library.");
+            }
+            Shot(window, "T3-dark-desktop");
+
+            // T2: Light, then Dark + true black.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_appearance"));
+            Select(Find(window, "Theme_Light"));
+            Thread.Sleep(800);
+            Shot(window, "T2-light-desktop");
+            Activate(Find(window, "Nav_library"));
+            Find(window, "LibraryEmptyState");
+            Shot(window, "L12-light-desktop");
+            Activate(Find(window, "Nav_settings"));
+            Shot(window, "T1-light-desktop");
+
+            Activate(Find(window, "Settings_appearance"));
+            Select(Find(window, "Theme_Dark"));
+            Toggle(Find(window, "TrueBlackToggle"), true);
+            Thread.Sleep(800);
+            Shot(window, "T2-black-desktop");
+            Activate(Find(window, "Nav_library"));
+            Find(window, "LibraryEmptyState");
+            Shot(window, "L12-black-desktop");
+
+            // Compact window (600 × 900): pane collapses to the hamburger.
+            Resize(window, 600, 900);
+            Thread.Sleep(800);
+            Shot(window, "L12-black-compact");
+            Find(window, "CompactSearch");
+            Toggle(FindAfterSettings(window), false);
+            Thread.Sleep(800);
+            Shot(window, "T2-dark-compact");
+        }
+        finally
+        {
+            try { if (!process.HasExited) { process.Kill(); } } catch (Exception) { }
+            if (Environment.GetEnvironmentVariable("COMICLY_UI_DATA") is not { Length: > 0 })
+            {
+                try { Directory.Delete(dataDir, true); } catch (Exception) { }
+            }
+        }
+    }
+
+    // Waits for the main window; if the app dies first, the failure says why (exit code + crash.log).
+    private static Window WaitForWindow(Process process, UIA3Automation automation, string dataDir)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(90);
+        Exception? last = null;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (process.HasExited)
+            {
+                var log = Path.Combine(dataDir, "crash.log");
+                var details = File.Exists(log) ? File.ReadAllText(log) : "(no crash.log)";
+                throw new InvalidOperationException($"Comicly exited before showing a window (exit code 0x{process.ExitCode:X8}).\n{details}");
+            }
+            try
+            {
+                var w = automation.GetDesktop().FindFirstChild(cf =>
+                    cf.ByProcessId(process.Id).And(cf.ByControlType(ControlType.Window)));
+                if (w is not null)
+                {
+                    return w.AsWindow();
+                }
+            }
+            catch (Exception e)
+            {
+                last = e;
+            }
+            Thread.Sleep(500);
+        }
+        throw new InvalidOperationException("Comicly's window didn't appear within 90 s.", last);
+    }
+
+    // In compact mode Settings is reached through Ctrl+5.
+    private static AutomationElement FindAfterSettings(Window window)
+    {
+        window.Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_5);
+        Activate(Find(window, "Settings_appearance"));
+        return Find(window, "TrueBlackToggle");
+    }
+
+    private static AutomationElement Find(Window window, string automationId) =>
+        Find(window, automationId, optional: false)!;
+
+    private static AutomationElement? Find(Window window, string automationId, bool optional)
+    {
+        var result = Retry.WhileNull(
+            () => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
+            optional ? TimeSpan.FromSeconds(2) : Timeout);
+        if (result.Result is null && !optional)
+        {
+            Shot(window, "failed-" + automationId);
+            throw new InvalidOperationException($"Element '{automationId}' not found.");
+        }
+        return result.Result;
+    }
+
+    private static void Activate(AutomationElement e)
+    {
+        // Rows below the fold (the CI screen is small) must be scrolled into view first.
+        if (e.Patterns.ScrollItem.TryGetPattern(out var scroll))
+        {
+            try { scroll.ScrollIntoView(); Thread.Sleep(200); } catch (Exception) { }
+        }
+        if (e.Patterns.Invoke.TryGetPattern(out var invoke))
+        {
+            try
+            {
+                invoke.Invoke();
+            }
+            catch (InvalidCastException)
+            {
+                // Some WinUI peers fail UIA Invoke across the COM boundary; a real click works.
+                e.Click();
+            }
+        }
+        else if (e.Patterns.SelectionItem.TryGetPattern(out var select))
+        {
+            select.Select();
+        }
+        else
+        {
+            e.Click();
+        }
+        Thread.Sleep(400);
+    }
+
+    private static void Select(AutomationElement e)
+    {
+        if (e.Patterns.SelectionItem.TryGetPattern(out var select))
+        {
+            select.Select();
+        }
+        else
+        {
+            e.Click();
+        }
+    }
+
+    private static void Toggle(AutomationElement e, bool on)
+    {
+        var toggle = e.Patterns.Toggle.Pattern;
+        if ((toggle.ToggleState.Value == ToggleState.On) != on)
+        {
+            toggle.Toggle();
+        }
+    }
+
+    private static void Resize(Window window, int width, int height)
+    {
+        if (window.Patterns.Window.TryGetPattern(out var w) && w.WindowVisualState.Value != WindowVisualState.Normal)
+        {
+            w.SetWindowVisualState(WindowVisualState.Normal);
+        }
+        window.Patterns.Transform.Pattern.Move(0, 0);
+        window.Patterns.Transform.Pattern.Resize(width, height);
+        Thread.Sleep(500);
+    }
+
+    private static void Shot(Window window, string name)
+    {
+        try
+        {
+            Thread.Sleep(300);
+            Capture.Element(window).ToFile(Path.Combine(ShotDir, name + ".png"));
+        }
+        catch (Exception)
+        {
+            // Screenshots are a bonus; never fail the test on them.
+        }
+    }
+}

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Comicly.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <ResourceDictionary Source="ms-appx:///Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                Comicly theme tokens (design doc 6.1 / 6.2, Windows column).
+                Lime #9FC131 is a fill with #11170A text on it, in every theme. Accent text is
+                #B4D454 on dark and #4C6700 on light. Views only use these keys or WinUI's own
+                theme brushes; never literal colors.
+                True black is applied by Services/ThemeService.cs, which swaps the Comicly*Brush
+                colors of the Dark dictionary to the TrueBlack* colors below.
+            -->
+            <Color x:Key="SystemAccentColor">#FF9FC131</Color>
+            <Color x:Key="SystemAccentColorLight1">#FFB2D44A</Color>
+            <Color x:Key="SystemAccentColorLight2">#FFC9E86A</Color>
+            <Color x:Key="SystemAccentColorLight3">#FFD3EE8C</Color>
+            <Color x:Key="SystemAccentColorDark1">#FF7F9C22</Color>
+            <Color x:Key="SystemAccentColorDark2">#FF4E6B07</Color>
+            <Color x:Key="SystemAccentColorDark3">#FF3C5008</Color>
+
+            <Color x:Key="ComiclyLimeColor">#FF9FC131</Color>
+            <Color x:Key="ComiclyOnLimeColor">#FF11170A</Color>
+
+            <!-- Dark palette and its true-black variant (ThemeService copies these into the Dark dictionary). -->
+            <Color x:Key="DarkWindowColor">#FF1B1D18</Color>
+            <Color x:Key="DarkLayerColor">#FF23261F</Color>
+            <Color x:Key="DarkCardColor">#FF2A2D26</Color>
+            <Color x:Key="DarkCard2Color">#FF31342C</Color>
+            <Color x:Key="TrueBlackWindowColor">#FF000000</Color>
+            <Color x:Key="TrueBlackLayerColor">#FF0C0D0A</Color>
+            <Color x:Key="TrueBlackCardColor">#FF141612</Color>
+            <Color x:Key="TrueBlackCard2Color">#FF1B1D18</Color>
+
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ComiclyWindowBrush" Color="#FF1B1D18" />
+                    <SolidColorBrush x:Key="ComiclyLayerBrush" Color="#FF23261F" />
+                    <SolidColorBrush x:Key="ComiclyCardBrush" Color="#FF2A2D26" />
+                    <SolidColorBrush x:Key="ComiclyCard2Brush" Color="#FF31342C" />
+                    <SolidColorBrush x:Key="ComiclyStrokeBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="ComiclyDangerBrush" Color="#FFFF99A4" />
+                    <SolidColorBrush x:Key="ComiclyAccentFillBrush" Color="#FF9FC131" />
+                    <SolidColorBrush x:Key="ComiclyOnAccentBrush" Color="#FF11170A" />
+                    <SolidColorBrush x:Key="ComiclyAccentTextBrush" Color="#FFB4D454" />
+                    <Color x:Key="ComiclyCaptionForegroundColor">#FFFFFFFF</Color>
+                    <Color x:Key="ComiclyCaptionInactiveForegroundColor">#87FFFFFF</Color>
+                    <Color x:Key="ComiclyCaptionHoverBackgroundColor">#0FFFFFFF</Color>
+                    <Color x:Key="ComiclyCaptionPressedBackgroundColor">#0AFFFFFF</Color>
+
+                    <!-- WinUI tokens, remapped to Comicly's (6.2 Windows column). -->
+                    <StaticResource x:Key="AccentFillColorDefaultBrush" ResourceKey="ComiclyAccentFillBrush" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E69FC131" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#CC9FC131" />
+                    <StaticResource x:Key="AccentFillColorSelectedTextBackgroundBrush" ResourceKey="ComiclyAccentFillBrush" />
+                    <StaticResource x:Key="TextOnAccentFillColorPrimaryBrush" ResourceKey="ComiclyOnAccentBrush" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#B311170A" />
+                    <StaticResource x:Key="TextOnAccentFillColorSelectedTextBrush" ResourceKey="ComiclyOnAccentBrush" />
+                    <StaticResource x:Key="AccentTextFillColorPrimaryBrush" ResourceKey="ComiclyAccentTextBrush" />
+                    <StaticResource x:Key="AccentTextFillColorSecondaryBrush" ResourceKey="ComiclyAccentTextBrush" />
+                    <StaticResource x:Key="AccentTextFillColorTertiaryBrush" ResourceKey="ComiclyAccentTextBrush" />
+                    <StaticResource x:Key="CardBackgroundFillColorDefaultBrush" ResourceKey="ComiclyCardBrush" />
+                    <StaticResource x:Key="CardBackgroundFillColorSecondaryBrush" ResourceKey="ComiclyCard2Brush" />
+                    <StaticResource x:Key="LayerFillColorDefaultBrush" ResourceKey="ComiclyLayerBrush" />
+                    <StaticResource x:Key="NavigationViewContentBackground" ResourceKey="ComiclyLayerBrush" />
+                    <StaticResource x:Key="NavigationViewContentGridBorderBrush" ResourceKey="ComiclyStrokeBrush" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ComiclyWindowBrush" Color="#FFE9ECE3" />
+                    <SolidColorBrush x:Key="ComiclyLayerBrush" Color="#FFF6F7F2" />
+                    <SolidColorBrush x:Key="ComiclyCardBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="ComiclyCard2Brush" Color="#FFF4F5EF" />
+                    <SolidColorBrush x:Key="ComiclyStrokeBrush" Color="#14000000" />
+                    <SolidColorBrush x:Key="ComiclyDangerBrush" Color="#FFC42B1C" />
+                    <SolidColorBrush x:Key="ComiclyAccentFillBrush" Color="#FF9FC131" />
+                    <SolidColorBrush x:Key="ComiclyOnAccentBrush" Color="#FF11170A" />
+                    <SolidColorBrush x:Key="ComiclyAccentTextBrush" Color="#FF4C6700" />
+                    <Color x:Key="ComiclyCaptionForegroundColor">#FF1B1B1B</Color>
+                    <Color x:Key="ComiclyCaptionInactiveForegroundColor">#72000000</Color>
+                    <Color x:Key="ComiclyCaptionHoverBackgroundColor">#09000000</Color>
+                    <Color x:Key="ComiclyCaptionPressedBackgroundColor">#06000000</Color>
+
+                    <StaticResource x:Key="AccentFillColorDefaultBrush" ResourceKey="ComiclyAccentFillBrush" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E69FC131" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#CC9FC131" />
+                    <StaticResource x:Key="AccentFillColorSelectedTextBackgroundBrush" ResourceKey="ComiclyAccentFillBrush" />
+                    <StaticResource x:Key="TextOnAccentFillColorPrimaryBrush" ResourceKey="ComiclyOnAccentBrush" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#B311170A" />
+                    <StaticResource x:Key="TextOnAccentFillColorSelectedTextBrush" ResourceKey="ComiclyOnAccentBrush" />
+                    <StaticResource x:Key="AccentTextFillColorPrimaryBrush" ResourceKey="ComiclyAccentTextBrush" />
+                    <StaticResource x:Key="AccentTextFillColorSecondaryBrush" ResourceKey="ComiclyAccentTextBrush" />
+                    <StaticResource x:Key="AccentTextFillColorTertiaryBrush" ResourceKey="ComiclyAccentTextBrush" />
+                    <StaticResource x:Key="CardBackgroundFillColorDefaultBrush" ResourceKey="ComiclyCardBrush" />
+                    <StaticResource x:Key="CardBackgroundFillColorSecondaryBrush" ResourceKey="ComiclyCard2Brush" />
+                    <StaticResource x:Key="LayerFillColorDefaultBrush" ResourceKey="ComiclyLayerBrush" />
+                    <StaticResource x:Key="NavigationViewContentBackground" ResourceKey="ComiclyLayerBrush" />
+                    <StaticResource x:Key="NavigationViewContentGridBorderBrush" ResourceKey="ComiclyStrokeBrush" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+                </ResourceDictionary>
+
+                <!-- High contrast: system colors only; WinUI's own accent handling stays untouched. -->
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="ComiclyWindowBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ComiclyLayerBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ComiclyCardBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ComiclyCard2Brush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ComiclyStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ComiclyDangerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ComiclyAccentFillBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ComiclyOnAccentBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="ComiclyAccentTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <Color x:Key="ComiclyCaptionForegroundColor">#FFFFFFFF</Color>
+                    <Color x:Key="ComiclyCaptionInactiveForegroundColor">#FFFFFFFF</Color>
+                    <Color x:Key="ComiclyCaptionHoverBackgroundColor">#00000000</Color>
+                    <Color x:Key="ComiclyCaptionPressedBackgroundColor">#00000000</Color>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

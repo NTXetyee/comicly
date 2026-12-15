@@ -1,0 +1,137 @@
+name: windows
+on:
+  push:
+    branches: ['windows/**', main]
+    paths: ['windows/**', 'core/**', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['windows/**', 'core/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+          key: windows
+          # Keeps ~/.cargo/bin, so uniffi-bindgen-cs is installed only once.
+          cache-bin: true
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build core (x64 + ARM64) and generate C# bindings
+        shell: pwsh
+        run: ./core/scripts/build-windows.ps1
+
+      - name: Unit tests (view models against the real core)
+        working-directory: windows
+        run: dotnet test --project Tests/Comicly.Tests.csproj -c Release
+
+      - name: Publish win-x64
+        run: dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64 -o publish/win-x64
+
+      - name: Publish win-arm64
+        run: dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o publish/win-arm64
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/win-x64/* -DestinationPath comicly-windows-x64.zip
+          Compress-Archive -Path publish/win-arm64/* -DestinationPath comicly-windows-arm64.zip
+
+      - name: Upload x64 zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-x64
+          path: comicly-windows-x64.zip
+
+      - name: Upload ARM64 zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-arm64
+          path: comicly-windows-arm64.zip
+
+      - name: List resources in the x64 build
+        shell: pwsh
+        run: Get-ChildItem publish/win-x64 -Recurse -Include *.pri,*.xbf | Select-Object -ExpandProperty FullName
+
+      - name: UI smoke test (launch, Settings and back)
+        working-directory: windows
+        run: dotnet test --project UITests/Comicly.UITests.csproj -c Release -- --filter-method "*App_launches_and_navigates_to_settings_and_back"
+        env:
+          COMICLY_EXE: ${{ github.workspace }}\publish\win-x64\Comicly.exe
+
+      # Screenshot tour for mockup review; not a gate (UIA clicking on hosted runners is flaky).
+      - name: UI screenshot tour (non-blocking)
+        if: always()
+        continue-on-error: true
+        working-directory: windows
+        run: dotnet test --project UITests/Comicly.UITests.csproj -c Release --no-build -- --filter-method "*Screenshot_tour"
+        env:
+          COMICLY_EXE: ${{ github.workspace }}\publish\win-x64\Comicly.exe
+          COMICLY_UI_DATA: ${{ runner.temp }}\comicly-ui
+          COMICLY_UI_TOUR: '1'
+
+      - name: Show app log from the UI test
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'comicly-ui\crash.log'
+          if (Test-Path $log) { Get-Content $log } else { 'No crash.log' }
+
+      # Artifacts can't be fetched from every review environment; also print the screenshots
+      # as small base64 JPEGs between markers so they can be read straight from the log.
+      - name: Print screenshots
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $params = New-Object System.Drawing.Imaging.EncoderParameters 1
+          $params.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]70)
+          Get-ChildItem windows/UITests/bin -Recurse -Filter *.png | ForEach-Object {
+            $img = [System.Drawing.Image]::FromFile($_.FullName)
+            $w = [int]($img.Width * 0.6); $h = [int]($img.Height * 0.6)
+            $bmp = New-Object System.Drawing.Bitmap $img, $w, $h
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, $codec, $params)
+            "SHOT-BEGIN $($_.BaseName)"
+            [Convert]::ToBase64String($ms.ToArray())
+            "SHOT-END"
+            $img.Dispose(); $bmp.Dispose()
+          }
+
+      - name: Show app crash details
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-WinEvent -LogName Application -MaxEvents 30 -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|\.NET Runtime|Windows Error Reporting' } |
+            Format-List TimeCreated, ProviderName, Message | Out-String -Width 400
+
+      - name: Upload UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: windows/UITests/bin/**/screenshots/*.png
+          if-no-files-found: ignore
+

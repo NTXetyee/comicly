@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.UpdatesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    AutomationProperties.AutomationId="UpdatesPage">
+
+    <!-- Updates: empty until sources and the reader land. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            Style="{StaticResource PageTitleTextStyle}"
+            Text="Updates" />
+        <controls:EmptyState
+            Grid.Row="1"
+            AutomationProperties.AutomationId="UpdatesEmptyState"
+            Glyph="&#xEA8F;"
+            Title="No new chapters"
+            Text="New chapters for titles in your library show up here after a library refresh." />
+    </Grid>
+</Page>

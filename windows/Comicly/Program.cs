@@ -1,0 +1,48 @@
+using Comicly.Services;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+
+namespace Comicly;
+
+/// <summary>
+/// Replaces the XAML-generated Main so that a failure before the first window (for example a
+/// bad resource) still ends up in %LOCALAPPDATA%\Comicly\crash.log.
+/// </summary>
+public static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex)
+            {
+                CrashLog.Write(ex);
+            }
+        };
+        try
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            Application.Start(_p =>
+            {
+                try
+                {
+                    var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                    SynchronizationContext.SetSynchronizationContext(context);
+                    _ = new App();
+                }
+                catch (Exception e)
+                {
+                    CrashLog.Write(e);
+                    throw;
+                }
+            });
+            return 0;
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+            return 1;
+        }
+    }
+}
