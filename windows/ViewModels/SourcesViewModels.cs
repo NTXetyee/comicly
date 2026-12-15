@@ -77,6 +77,9 @@ public sealed partial class SourceListsViewModel : CoreViewModel, IDisposable
     [ObservableProperty]
     public partial string NewUrl { get; set; } = "";
 
+    // B14: an error about the previous address goes away as soon as it is edited.
+    partial void OnNewUrlChanged(string value) => ErrorMessage = null;
+
     public async Task LoadAsync() => await Attempt(async () => Fill(await Core.GetSourceListsAsync()), busy: false);
 
     public async Task<string?> AddAsync()
@@ -98,7 +101,20 @@ public sealed partial class SourceListsViewModel : CoreViewModel, IDisposable
 
     public Task<string?> RemoveAsync(string url) => Attempt(() => Core.RemoveSourceListAsync(url));
 
-    public Task<string?> RefreshAsync() => Attempt(async () => Fill(await Core.RefreshSourceListsAsync()));
+    /// <summary>U15: what the last refresh did ("Updated 3 lists."), shown next to Refresh.</summary>
+    [ObservableProperty]
+    public partial string? RefreshStatus { get; private set; }
+
+    public async Task<string?> RefreshAsync()
+    {
+        RefreshStatus = "Refreshing…";
+        var error = await Attempt(async () => Fill(await Core.RefreshSourceListsAsync()));
+        var failed = Lists.Count(l => l.HasError);
+        RefreshStatus = error is not null ? null
+            : failed > 0 ? $"Updated; {failed} {(failed == 1 ? "list" : "lists")} couldn't be read."
+            : Lists.Count == 1 ? "Updated 1 list." : $"Updated {Lists.Count} lists.";
+        return error;
+    }
 
     public void Dispose() => Core.SourcesChanged -= OnSourcesChanged;
 
@@ -121,9 +137,14 @@ public sealed partial class SourceListsViewModel : CoreViewModel, IDisposable
 // Browse (B1) ----------------------------------------------------------------------------
 
 /// <summary>One source in Browse.</summary>
-public sealed partial class SourceRowViewModel(SourceInfo info) : ObservableObject
+public sealed partial class SourceRowViewModel(SourceInfo info, string? listName = null, bool justInstalled = false) : ObservableObject
 {
     public SourceInfo Info { get; } = info;
+    /// <summary>The list the source comes from, shown when several lists are added (U19).</summary>
+    public string? ListName { get; } = listName;
+    /// <summary>U20: installed from the Available list just now; the row stays put, marked Installed.</summary>
+    public bool JustInstalled { get; } = justInstalled;
+    public bool ShowInstallButton => !JustInstalled;
     public string Id => Info.Id;
     public string Name => Info.Name;
     public string? IconUrl => Info.IconUrl;
@@ -149,6 +170,10 @@ public sealed partial class SourceRowViewModel(SourceInfo info) : ObservableObje
             if (Info.Preferred)
             {
                 parts.Add("Preferred");
+            }
+            if (ListName is not null)
+            {
+                parts.Add(ListName);
             }
             return string.Join(" · ", parts);
         }
@@ -199,8 +224,53 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
     public partial int Revision { get; private set; }
 
     public bool HasInstalled => Installed.Count > 0;
-    public bool HasAvailable => Available.Count > 0;
+    public bool HasAvailable => _available.Count > 0;
     public bool ShowEmpty => !HasInstalled && !HasAvailable;
+
+    // U19: the lists can offer hundreds of sources; search, language and 18+ narrow them down.
+    private IReadOnlyList<SourceRowViewModel> _available = [];
+    private readonly HashSet<string> _justInstalled = [];
+
+    [ObservableProperty]
+    public partial string AvailableQuery { get; set; } = "";
+
+    /// <summary>"All languages" first, then each language the lists offer (English names).</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Languages { get; private set; } = [AllLanguages];
+
+    [ObservableProperty]
+    public partial int LanguageIndex { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowNsfw { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string AvailableCountText { get; private set; } = "";
+
+    public const string AllLanguages = "All languages";
+
+    partial void OnAvailableQueryChanged(string value) => ApplyFilter();
+    partial void OnLanguageIndexChanged(int value) => ApplyFilter();
+    partial void OnShowNsfwChanged(bool value) => ApplyFilter();
+
+    private void ApplyFilter()
+    {
+        var query = AvailableQuery.Trim();
+        var language = LanguageIndex > 0 && LanguageIndex < Languages.Count ? Languages[LanguageIndex] : null;
+        var shown = _available.Where(r =>
+            (query.Length == 0 || r.Name.Contains(query, StringComparison.InvariantCultureIgnoreCase))
+            && (language is null || SourceRowViewModel.LanguageName(r.Info.Lang) == language
+                || r.Info.Languages.Any(l => SourceRowViewModel.LanguageName(l) == language))
+            && (ShowNsfw || !r.IsNsfw)).ToList();
+        Available.Clear();
+        foreach (var r in shown)
+        {
+            Available.Add(r);
+        }
+        AvailableCountText = shown.Count == _available.Count
+            ? $"{_available.Count} sources"
+            : $"{shown.Count} of {_available.Count} sources";
+    }
 
     // Lists that were never fetched are fetched once per launch, so their sources show up
     // without a manual refresh.
@@ -215,20 +285,37 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
         }
         var installed = await Core.GetInstalledSourcesAsync();
         var available = await Core.GetAvailableSourcesAsync();
+        var lists = await Core.GetSourceListsAsync();
+        // Name the list on each row only when there is more than one (same-named sources).
+        var listNames = lists.Length > 1 ? lists.ToDictionary(l => l.Url, l => l.Name) : [];
+        string? ListOf(SourceInfo s) => s.ListUrl is { } url && listNames.TryGetValue(url, out var n) ? n : null;
         Installed.Clear();
         foreach (var s in installed)
         {
-            Installed.Add(new SourceRowViewModel(s));
+            Installed.Add(new SourceRowViewModel(s, ListOf(s)));
         }
-        Available.Clear();
-        foreach (var s in available.Where(s => !s.Installed))
-        {
-            Available.Add(new SourceRowViewModel(s));
-        }
+        _available = available
+            .Where(s => !s.Installed || _justInstalled.Contains(s.Id))
+            .Select(s => new SourceRowViewModel(s, ListOf(s), s.Installed))
+            .ToList();
+        var languages = _available.SelectMany(r => r.Info.Languages.Append(r.Info.Lang))
+            .Where(l => l != "multi")
+            .Select(SourceRowViewModel.LanguageName)
+            .Distinct()
+            .Order(StringComparer.CurrentCulture)
+            .ToList();
+        var current = LanguageIndex > 0 && LanguageIndex < Languages.Count ? Languages[LanguageIndex] : null;
+        Languages = [AllLanguages, .. languages];
+        LanguageIndex = current is null ? 0 : Math.Max(0, Languages.ToList().IndexOf(current));
+        ApplyFilter();
         Revision++;
     }, busy: false);
 
-    public Task<string?> InstallAsync(SourceRowViewModel row) => Work(row, () => Core.InstallSourceAsync(row.Id));
+    public Task<string?> InstallAsync(SourceRowViewModel row)
+    {
+        _justInstalled.Add(row.Id);
+        return Work(row, () => Core.InstallSourceAsync(row.Id));
+    }
 
     public Task<string?> UpdateAsync(SourceRowViewModel row) => Work(row, () => Core.UpdateSourceAsync(row.Id));
 
@@ -247,15 +334,25 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
         }
         IsBusy = true;
         var installed = 0;
+        var reinstalled = 0;
         var failures = new List<string>();
         try
         {
+            var before = (await Core.GetInstalledSourcesAsync()).ToDictionary(s => s.Id, s => s.Version);
             foreach (var file in files)
             {
                 try
                 {
-                    await Core.InstallSourcePackageAsync(file.Data);
-                    installed++;
+                    var info = await Core.InstallSourcePackageAsync(file.Data);
+                    // U16: the same version again is a reinstall, not a new source.
+                    if (before.TryGetValue(info.Id, out var version) && version == info.Version)
+                    {
+                        reinstalled++;
+                    }
+                    else
+                    {
+                        installed++;
+                    }
                 }
                 catch (CoreFailure e)
                 {
@@ -267,7 +364,16 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
         {
             IsBusy = false;
         }
-        var summary = $"Installed {installed} {(installed == 1 ? "source" : "sources")}";
+        var parts = new List<string>();
+        if (installed > 0 || reinstalled == 0)
+        {
+            parts.Add($"Installed {installed} {(installed == 1 ? "source" : "sources")}");
+        }
+        if (reinstalled > 0)
+        {
+            parts.Add($"{(parts.Count == 0 ? "R" : "r")}einstalled {reinstalled} already installed {(reinstalled == 1 ? "source" : "sources")}");
+        }
+        var summary = string.Join(", ", parts);
         if (failures.Count > 0)
         {
             summary += $", {failures.Count} failed: {string.Join("; ", failures)}";
@@ -305,6 +411,7 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
 
     private async Task<string?> Work(SourceRowViewModel row, Func<Task> action)
     {
+        LastInstallSummary = null; // B17: the file-install banner is about an earlier action.
         row.IsWorking = true;
         try
         {

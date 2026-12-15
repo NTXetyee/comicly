@@ -23,13 +23,23 @@ public sealed partial class SourcePage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        ViewModel = new SourceBrowseViewModel(App.Core, e.Parameter as string ?? "");
+        var sourceId = e.Parameter as string ?? "";
+        // B5: the page is cached; coming back from a title keeps search, filters, listing and
+        // scroll position. Any other arrival starts fresh (the Frame may hand us a cached page).
+        if (e.NavigationMode == NavigationMode.Back && ViewModel is not null && ViewModel.SourceId == sourceId)
+        {
+            return;
+        }
+        QueryBox.Text = "";
+        ViewModel = new SourceBrowseViewModel(App.Core, sourceId);
         Bindings.Update();
         Crumbs.ItemsSource = new[] { "Browse", "…" };
         await ViewModel.LoadAsync();
         Crumbs.ItemsSource = new[] { "Browse", ViewModel.SourceName };
         BuildListingButtons();
         BuildFilters();
+        _defaultFilters = FilterKeys();
+        UpdateFiltersLabel();
         FiltersButton.Visibility = ViewModel.Filters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -71,15 +81,30 @@ public sealed partial class SourcePage : Page
     private async void OnApplyFiltersClick(object sender, RoutedEventArgs e)
     {
         FiltersFlyout.Hide();
+        UpdateFiltersLabel();
         ViewModel.Query = QueryBox.Text;
         await ViewModel.SearchAsync();
         SyncListingButtons();
+    }
+
+    // U8: "Filters (2)" while filters differ from the source's defaults.
+    private HashSet<string> _defaultFilters = [];
+
+    private HashSet<string> FilterKeys() =>
+        ViewModel.CurrentFilterValues().Select(v => System.Text.Json.JsonSerializer.Serialize((object)v)).ToHashSet();
+
+    private void UpdateFiltersLabel()
+    {
+        var active = FilterKeys().Count(k => !_defaultFilters.Contains(k));
+        FiltersLabel.Text = active == 0 ? "Filters" : $"Filters ({active})";
+        AutomationProperties.SetName(FiltersButton, active == 0 ? "Filters" : $"Filters, {active} active");
     }
 
     private void OnResetFiltersClick(object sender, RoutedEventArgs e)
     {
         ViewModel.ResetFilters();
         BuildFilters();
+        UpdateFiltersLabel();
     }
 
     // B3: one control per Aidoku filter kind.

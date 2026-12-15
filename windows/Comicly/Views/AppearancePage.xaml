@@ -71,10 +71,12 @@
                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                         Glyph="&#xE73E;" />
                 </toolkit:SettingsCard>
+                <!-- U17: hidden until built (decision #13 prefers hiding to disabled rows). -->
                 <toolkit:SettingsCard
                     Description="Coming in a later version"
                     Header="Custom accent"
-                    IsEnabled="False">
+                    IsEnabled="False"
+                    Visibility="Collapsed">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xEA3A;" />
                     </toolkit:SettingsCard.HeaderIcon>

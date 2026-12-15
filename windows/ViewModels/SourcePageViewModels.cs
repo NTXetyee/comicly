@@ -379,7 +379,7 @@ public sealed partial class SearchSectionViewModel(string id, string name) : Obs
     public bool HasError => Error is not null;
     public bool ShowNoResults => !IsLoading && !HasError && Items.Count == 0;
 
-    public string StatusText => IsLoading ? "Searching…" : HasError ? Error! : Items.Count == 0 ? "No results" : $"{Items.Count} results";
+    public string StatusText => IsLoading ? "Searching…" : HasError ? Error! : Items.Count switch { 0 => "No results", 1 => "1 result", var n => $"{n} results" };
 
     public void Fill(IEnumerable<MangaSummary> items, string? error)
     {

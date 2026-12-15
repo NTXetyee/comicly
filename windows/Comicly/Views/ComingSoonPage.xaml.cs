@@ -20,7 +20,10 @@ public sealed partial class ComingSoonPage : Page
         {
             Info = info;
         }
-        Crumbs.ItemsSource = Info.Section is { } section ? new[] { section, Info.Title } : new[] { Info.Title };
+        // Section may be a path ("Settings › About"); each part is a crumb (B23).
+        Crumbs.ItemsSource = Info.Section is { } section
+            ? [.. section.Split(" › "), Info.Title]
+            : new[] { Info.Title };
         Empty.Title = Info.Heading;
         Empty.Text = Info.Text;
         Empty.Refresh();
@@ -28,7 +31,9 @@ public sealed partial class ComingSoonPage : Page
 
     private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
     {
-        if (args.Index == 0)
+        // Each crumb is one page further back.
+        var steps = ((IList<string>)Crumbs.ItemsSource).Count - 1 - args.Index;
+        for (var i = 0; i < steps; i++)
         {
             App.MainWindow.GoBack();
         }

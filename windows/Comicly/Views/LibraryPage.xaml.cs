@@ -75,11 +75,16 @@ public sealed partial class LibraryPage : Page
         }
     }
 
-    private void OnConnectTrackerClick(object sender, RoutedEventArgs e) =>
-        App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find("tracking")!));
+    // B9: these are Settings pages; open them inside the Settings tab so the pane and Back agree.
+    private void OnConnectTrackerClick(object sender, RoutedEventArgs e) => OpenSetting("tracking");
 
     private void OnBrowseSourcesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
 
-    private void OnImportBackupClick(object sender, RoutedEventArgs e) =>
-        App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find("backups")!));
+    private void OnImportBackupClick(object sender, RoutedEventArgs e) => OpenSetting("backups");
+
+    private static void OpenSetting(string id)
+    {
+        App.MainWindow.Navigate("settings");
+        App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find(id)!));
+    }
 }

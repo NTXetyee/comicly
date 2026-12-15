@@ -137,8 +137,15 @@ public sealed partial class OnboardingView : UserControl
         AutomationProperties.SetName(add, "Add source list");
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        add.Click += async (_, _) =>
+        box.IsSpellCheckEnabled = false;
+        // B14: an old error or "Added." no longer applies once the address changes.
+        box.TextChanged += (_, _) => error.Visibility = Visibility.Collapsed;
+        async Task AddAsync()
         {
+            if (!add.IsEnabled)
+            {
+                return;
+            }
             _lists!.NewUrl = box.Text;
             add.IsEnabled = false;
             var message = await _lists.AddAsync();
@@ -149,8 +156,19 @@ public sealed partial class OnboardingView : UserControl
             if (message is null)
             {
                 box.Text = "";
+                error.Visibility = Visibility.Visible; // TextChanged just hid it.
             }
-        };
+        }
+        add.Click += async (_, _) => await AddAsync();
+        // B6: TextBox marks Enter as handled, so listen to handled key presses too.
+        box.AddHandler(KeyDownEvent, new Microsoft.UI.Xaml.Input.KeyEventHandler(async (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter)
+            {
+                e.Handled = true;
+                await AddAsync();
+            }
+        }), handledEventsToo: true);
         Grid.SetColumn(add, 1);
         row.Children.Add(box);
         row.Children.Add(add);

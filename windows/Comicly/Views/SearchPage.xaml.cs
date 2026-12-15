@@ -52,6 +52,7 @@ public sealed partial class SearchPage : Page
     private async Task SearchAsync(string query)
     {
         ViewModel.Query = query;
+        App.MainWindow.ShowQuery(query);
         _searchedScope = ViewModel.Scope;
         await ViewModel.SearchAsync();
     }

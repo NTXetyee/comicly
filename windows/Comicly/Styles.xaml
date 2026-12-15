@@ -8,6 +8,8 @@
     <Thickness x:Key="PageHeaderMargin">36,14,36,10</Thickness>
     <Thickness x:Key="PageContentMargin">36,0,36,36</Thickness>
     <x:Double x:Key="SettingsMaxWidth">1000</x:Double>
+    <!-- Chapter list header lines up with the rows (ListViewItem padding 12). -->
+    <Thickness x:Key="ChapterRowInset">12,8,0,4</Thickness>
     <x:Double x:Key="SettingsCardSpacing">4</x:Double>
 
     <!-- Breadcrumb headers inside Settings, same size as page titles (Subtitle, 20/28 Semibold). -->

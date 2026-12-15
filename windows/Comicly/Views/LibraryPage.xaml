@@ -50,7 +50,7 @@
                         <FontIcon Glyph="&#xE9E9;" />
                     </AppBarButton.Icon>
                     <AppBarButton.Flyout>
-                        <MenuFlyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <RadioMenuFlyoutItem
                                 x:Name="GridLayoutItem"
                                 Click="OnGridLayoutClick"
@@ -93,11 +93,11 @@
             Glyph="&#xE8F1;"
             LinkClick="OnImportBackupClick"
             LinkText="Import a backup"
-            PrimaryClick="OnConnectTrackerClick"
-            PrimaryText="Connect a tracker"
-            SecondaryClick="OnBrowseSourcesClick"
-            SecondaryText="Browse sources"
-            Text="Connect a tracker to bring your lists over, or browse sources and add titles yourself."
+            PrimaryClick="OnBrowseSourcesClick"
+            PrimaryText="Browse sources"
+            SecondaryClick="OnConnectTrackerClick"
+            SecondaryText="Connect a tracker"
+            Text="Browse your sources and add titles. Trackers, which bring your lists over, arrive in a later update."
             Title="Your library is empty"
             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
 

@@ -25,7 +25,8 @@
         <TitleBar
             x:Name="AppTitleBar"
             Title="Comicly"
-            IsBackButtonVisible="False"
+            IsBackButtonEnabled="False"
+            IsBackButtonVisible="True"
             IsPaneToggleButtonVisible="False"
             BackRequested="OnTitleBarBackRequested"
             PaneToggleRequested="OnTitleBarPaneToggleRequested">
@@ -40,11 +41,11 @@
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="TitleSearch"
-                    AutomationProperties.Name="Search titles, sources and settings"
-                    PlaceholderText="Search titles, sources, settings"
+                    AutomationProperties.AcceleratorKey="Control+K"
+                    AutomationProperties.Name="Search your library and sources"
+                    PlaceholderText="Search library and sources (Ctrl+K)"
                     QueryIcon="Find"
-                    QuerySubmitted="OnTitleSearchSubmitted"
-                    ToolTipService.ToolTip="Search (Ctrl+K)" />
+                    QuerySubmitted="OnTitleSearchSubmitted" />
             </TitleBar.Content>
             <TitleBar.RightHeader>
                 <Button

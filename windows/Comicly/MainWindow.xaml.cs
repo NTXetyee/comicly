@@ -104,12 +104,17 @@ public sealed partial class MainWindow : Window
             Nav.Visibility = Visibility.Visible;
             TitleSearchBox.IsEnabled = true;
             CompactSearchButton.IsEnabled = true;
+            TitleSearchBox.Opacity = 1;
+            AppTitleBar.IsBackButtonVisible = true;
             Navigate("library");
         };
         OnboardingHost.Attach(onboarding);
         Nav.Visibility = Visibility.Collapsed;
         TitleSearchBox.IsEnabled = false;
         CompactSearchButton.IsEnabled = false;
+        // B13: a disabled box still looked usable; hide it (keeping its space) and the back button.
+        TitleSearchBox.Opacity = 0;
+        AppTitleBar.IsBackButtonVisible = false;
         OnboardingHost.Visibility = Visibility.Visible;
     }
 
@@ -351,11 +356,12 @@ public sealed partial class MainWindow : Window
     private NavigationViewItem? FindFolderItem(long? id) =>
         LibraryNavItem.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag is NavFolderViewModel f && f.Id == id);
 
-    private void UpdateBackButton()
-    {
-        AppTitleBar.IsBackButtonVisible = ContentFrame.CanGoBack;
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
-    }
+    // B19: the back button always takes its place (disabled at a root page), so the search box
+    // in the title bar no longer jumps sideways when it appears.
+    private void UpdateBackButton() => AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+
+    /// <summary>U10: the Search page's query shows in the title-bar box too.</summary>
+    public void ShowQuery(string query) => TitleSearchBox.Text = query;
 
     // Minimal mode (< 641 epx): hamburger and a search button move into the title bar (compact mockups).
     private void OnNavDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)

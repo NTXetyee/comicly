@@ -117,7 +117,7 @@
                                         Visibility="{x:Bind UpdateAvailable}" />
                                     <DropDownButton AutomationProperties.Name="{x:Bind MoreLabel}" Content="More">
                                         <DropDownButton.Flyout>
-                                            <MenuFlyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                 <MenuFlyoutItem Click="OnPreferredClick" Tag="{x:Bind}" Text="{x:Bind PreferredActionText}">
                                                     <MenuFlyoutItem.Icon>
                                                         <FontIcon Glyph="&#xE734;" />
@@ -142,6 +142,43 @@
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Available from your source lists"
                     Visibility="{x:Bind ViewModel.HasAvailable, Mode=OneWay}" />
+                <!-- U19: narrow down long lists by name, language and 18+ content. -->
+                <Grid
+                    Margin="0,0,0,6"
+                    ColumnSpacing="8"
+                    Visibility="{x:Bind ViewModel.HasAvailable, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        AutomationProperties.AutomationId="AvailableSearch"
+                        AutomationProperties.Name="Find a source"
+                        IsSpellCheckEnabled="False"
+                        PlaceholderText="Find a source"
+                        Text="{x:Bind ViewModel.AvailableQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox
+                        Grid.Column="1"
+                        MinWidth="170"
+                        AutomationProperties.AutomationId="AvailableLanguage"
+                        AutomationProperties.Name="Language"
+                        ItemsSource="{x:Bind ViewModel.Languages, Mode=OneWay}"
+                        SelectedIndex="{x:Bind ViewModel.LanguageIndex, Mode=TwoWay}" />
+                    <ToggleButton
+                        Grid.Column="2"
+                        AutomationProperties.AutomationId="AvailableNsfw"
+                        Content="18+"
+                        IsChecked="{x:Bind ViewModel.ShowNsfw, Mode=TwoWay}"
+                        ToolTipService.ToolTip="Show sources with 18+ content" />
+                    <TextBlock
+                        Grid.Column="3"
+                        VerticalAlignment="Center"
+                        AutomationProperties.LiveSetting="Polite"
+                        Style="{StaticResource SecondaryBodyTextStyle}"
+                        Text="{x:Bind ViewModel.AvailableCountText, Mode=OneWay}" />
+                </Grid>
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.Available}">
                     <ItemsRepeater.Layout>
                         <StackLayout Spacing="4" />
@@ -168,7 +205,16 @@
                                         AutomationProperties.Name="{x:Bind InstallLabel}"
                                         Click="OnInstallClick"
                                         Content="Install"
-                                        Tag="{x:Bind}" />
+                                        Tag="{x:Bind}"
+                                        Visibility="{x:Bind ShowInstallButton}" />
+                                    <StackPanel
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        Visibility="{x:Bind JustInstalled}">
+                                        <FontIcon FontSize="14" Glyph="&#xE73E;" Style="{StaticResource AccentGlyphStyle}" />
+                                        <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="Installed" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </Border>

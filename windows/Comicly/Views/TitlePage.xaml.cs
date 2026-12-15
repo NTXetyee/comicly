@@ -36,8 +36,18 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         };
         Bindings.Update();
         await ViewModel.LoadAsync();
-        MoreButton.Visibility = string.IsNullOrEmpty(ViewModel.Description) ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    // B15: More/Less only when six lines don't hold the whole description.
+    private void OnDescriptionTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args)
+    {
+        if (DescriptionText.MaxLines != 0)
+        {
+            MoreButton.Visibility = sender.IsTextTrimmed ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void OnGoToBrowseClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
 
     private void OnMoreClick(object sender, RoutedEventArgs e)
     {

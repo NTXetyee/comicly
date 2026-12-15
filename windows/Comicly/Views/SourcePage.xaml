@@ -5,7 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Comicly.Controls"
     xmlns:core="using:Comicly.Core"
-    AutomationProperties.AutomationId="SourcePage">
+    AutomationProperties.AutomationId="SourcePage"
+    NavigationCacheMode="Enabled">
 
     <!-- B2 Source home (listings) and B3 search with the source's filters. -->
     <Grid>
@@ -45,7 +46,7 @@
                 AutomationProperties.Name="Filters">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon FontSize="14" Glyph="&#xE71C;" />
-                    <TextBlock Text="Filters" />
+                    <TextBlock x:Name="FiltersLabel" Text="Filters" />
                 </StackPanel>
                 <Button.Flyout>
                     <Flyout x:Name="FiltersFlyout" Placement="BottomEdgeAlignedRight">

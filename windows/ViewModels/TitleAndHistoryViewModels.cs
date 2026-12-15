@@ -73,14 +73,19 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
     public TitleRef Ref { get; } = title;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(Authors), nameof(StatusText), nameof(Description), nameof(Tags), nameof(CoverUrl), nameof(Url), nameof(HasDetails))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Authors), nameof(StatusText), nameof(Description), nameof(Tags), nameof(CoverUrl), nameof(Url), nameof(HasDetails), nameof(ShowActions))]
     public partial MangaDetails? Details { get; private set; }
 
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText))]
+    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText), nameof(ShowActions))]
     public partial long? TitleId { get; private set; }
+
+    /// <summary>B11: the source was uninstalled; the page shows what the library knows and a way back to Browse.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    public partial bool SourceMissing { get; private set; }
 
     [ObservableProperty]
     public partial string SourceName { get; private set; } = "";
@@ -89,6 +94,8 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
     public partial bool IsLoading { get; private set; } = true;
 
     public bool HasDetails => Details is not null;
+    /// <summary>Library actions show with details, and for a library title whose source is gone (to remove it).</summary>
+    public bool ShowActions => HasDetails || InLibrary;
     public bool InLibrary => TitleId is not null;
     public string LibraryButtonText => InLibrary ? "In library" : "Add to library";
     public string Title => Details?.Title ?? Ref.Title ?? "";
@@ -110,7 +117,9 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
         }
     }
 
-    public string StatusText => Details?.Status switch
+    public string StatusText => Details is null
+        ? SourceMissing ? "Source not installed" : ""
+        : Details.Status switch
     {
         MangaStatus.Ongoing => "Ongoing",
         MangaStatus.Completed => "Completed",
@@ -119,7 +128,12 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
         _ => "Unknown status",
     };
 
-    public string ChapterCountText => Chapters.Count == 1 ? "1 chapter" : $"{Chapters.Count} chapters";
+    public string ChapterCountText => Chapters.Count switch
+    {
+        0 => "No chapters from this source", // U11
+        1 => "1 chapter",
+        var n => $"{n} chapters",
+    };
 
     public async Task LoadAsync()
     {
@@ -135,6 +149,7 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
             }, busy: false);
             if (result is null)
             {
+                await FindInLibraryAsync();
                 return;
             }
             Details = result.Details;
@@ -158,6 +173,26 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    // Without the source, the library still knows whether the title is in it.
+    private async Task FindInLibraryAsync()
+    {
+        try
+        {
+            var sources = await Core.GetInstalledSourcesAsync();
+            SourceMissing = sources.All(s => s.Id != Ref.SourceId);
+            if (SourceMissing)
+            {
+                SourceName = Ref.SourceId;
+            }
+            var entries = await Core.GetLibraryAsync(null);
+            TitleId = entries.FirstOrDefault(e => e.SourceId == Ref.SourceId && e.Key == Ref.Key)?.TitleId;
+        }
+        catch (CoreFailure)
+        {
+            // The load error is already shown.
         }
     }
 
