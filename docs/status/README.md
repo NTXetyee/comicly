@@ -1,59 +1,52 @@
-# Comicly — first builds (M0)
+# Comicly — test builds (M1)
 
-All three platforms finished milestone M0 overnight and are merged into `main`. Every push to `main`
-builds them again. Download from the newest green run on `main`. You must be signed in to GitHub,
-because the repo is private. Artifacts are kept for 90 days.
+M1 (sources, browse, search, title pages, library and history) is merged into `main` on all three
+platforms. Every push to `main` builds them again. Download from the newest green run on `main`. You must
+be signed in to GitHub to download artifacts. They are kept for 90 days.
 
-| Platform | Latest builds (main) | Artifact | Verified run |
-|---|---|---|---|
-| iOS / iPadOS | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) | `Comicly-ipa` → `Comicly.ipa` | [49463317685](https://github.com/NTXetyee/comicly/actions/runs/49463317685) |
-| Android | [Android workflow](https://github.com/NTXetyee/comicly/actions/workflows/android.yml?query=branch%3Amain) | `comicly-android-apks` → `comicly-universal.apk` (or arm64-v8a for most phones) | [49459662562](https://github.com/NTXetyee/comicly/actions/runs/49459662562) |
-| Windows | [Windows workflow](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml?query=branch%3Amain) | `comicly-windows-x64` / `comicly-windows-arm64` | [49467269542](https://github.com/NTXetyee/comicly/actions/runs/49467269542) |
+| Platform | Latest builds (main) | Artifact |
+|---|---|---|
+| iOS / iPadOS | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) | `Comicly-ipa` → `Comicly.ipa` |
+| Android | [Android workflow](https://github.com/NTXetyee/comicly/actions/workflows/android.yml?query=branch%3Amain) | `comicly-android-release-apks` → `arm64-v8a` (most phones) or `universal` |
+| Windows | [Windows workflow](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml?query=branch%3Amain) | `comicly-windows-x64` / `-arm64` (zip), or the unsigned MSIX |
 
 Open a run, scroll down to **Artifacts** and click the one you need. GitHub downloads it as a zip, so
 unzip it once first.
 
 ## Installing
-**iPhone / iPad.** The .ipa is unsigned, so it needs AltStore or SideStore, which re-sign it with your
-Apple ID. A free account means re-signing every 7 days.
+**iPhone / iPad.** The .ipa is unsigned (decision 3), so it needs AltStore or SideStore, which re-sign it
+with your Apple ID every 7 days.
 1. Install AltStore (altstore.io) or SideStore (sidestore.io) and follow their setup.
 2. Get `Comicly.ipa` onto the device (AirDrop, Files or iCloud Drive).
-3. In AltStore/SideStore, go to My Apps → **+** → pick `Comicly.ipa`.
-4. iOS 16+: Settings → Privacy & Security → Developer Mode → on (only the first time).
+3. In AltStore/SideStore: My Apps → **+** → pick `Comicly.ipa`.
+4. The first time only: Settings → Privacy & Security → Developer Mode → on.
 
-**Android.** The APK is debug-signed (see question 4 below).
-1. Copy `comicly-universal.apk` to the phone and open it.
-2. Allow "Install unknown apps" for your file manager or browser when asked.
-3. A later release-signed build will need an uninstall first. Data is empty in M0 anyway.
+**Android.** The APKs are now release-signed (CN=Comicly).
+1. **If the M0 build is installed, uninstall it first.** It was debug-signed, so it can't be updated in place.
+2. Copy the APK to the phone and open it. Allow "Install unknown apps" when asked.
 
 **Windows 10 1809+ / 11.**
-1. Unzip `comicly-windows-x64` (or `-arm64` on Snapdragon PCs) anywhere, for example `C:\Apps\Comicly`.
-2. Run `Comicly.exe`. SmartScreen will warn because the app is unsigned: **More info → Run anyway**.
-3. Nothing gets installed. Delete the folder to remove it.
+- Zip: unzip `comicly-windows-x64` (or `-arm64` on Snapdragon PCs) anywhere and run `Comicly.exe`.
+  SmartScreen warns because it's unsigned: **More info → Run anyway**.
+- MSIX: sign it with your certificate first (decision 5), then double-click it to install.
 
-## What M0 does (and doesn't) do
-- Navigation for phone, tablet and desktop sizes. Library, Browse, History and Search are empty states,
-  because sources arrive in M1.
-- Library folders come from the core: the 6 tracker-status folders, plus custom folders you create, rename,
-  delete and reorder in Settings › Library.
-- Themes: System, Light or Dark, plus true black. Lime accent.
-- Every Appearance and Library setting is saved in the shared Rust core, which is the same on every platform.
-- About shows the app and core versions.
-- **Not yet:** sources, reader, trackers, downloads, upscaling and backup import (M1–M5).
+## M1 test
+Comicly ships with no sources (decision 21), so you bring your own.
+1. Open the app. The welcome screen shows; continue to **Add sources**.
+2. Either **Install a source file** and pick an `.aix` you have, or **Add a list by URL** with any
+   Aidoku-compatible list.
+3. Browse → install a source if you added a list → open it. Check listings, search and filters.
+4. Search tab: search for a title. Results stream in per source.
+5. Open a title: details and chapters show. **Add to library** and pick a folder.
+6. Library: the title shows with its cover in that folder. Try Grid/List in the display menu.
+7. History: the title you opened is listed. Turn on incognito, open another title, and check that
+   nothing new is recorded.
+8. Check dark, light and true black, large text, and the screen reader.
 
-## Please check while testing
-- Does each screen match the design doc (L1/L12, T1, T2, T3, T12, L6)? Note anything that looks off.
-- Dark, light and true black; large text; VoiceOver, TalkBack and Narrator.
-- Android: drag-to-reorder folders has only been verified in CI screenshots.
-- Windows: compact window (narrow) layout and live column changes.
+**Not in M1:** reading chapters (M2), downloads (M2), the Cloudflare/login browser (M2), trackers (M3),
+upscaling (M4) and backup import (M5).
 
-## Decisions waiting for you
-See [`docs/QUESTIONS.md`](../QUESTIONS.md). The ones that matter soon:
-1. **#3 iOS signing:** a paid Apple developer account would remove the 7-day re-signing.
-2. **#4 Android keystore:** may I generate a release key and keep it as a repo secret?
-3. **#5 Windows:** unpackaged zip only, or also an MSIX with a self-signed cert?
-4. **#2 Donations:** which platform?
-
-All the others are UI judgement calls the sessions made. Each has a sensible default already in place.
+## Feedback
+Send it in chat, one item per message is fine. Open decisions live in [`docs/QUESTIONS.md`](../QUESTIONS.md).
 
 Per-platform details: [`ios.md`](ios.md), [`android.md`](android.md), [`windows.md`](windows.md).
