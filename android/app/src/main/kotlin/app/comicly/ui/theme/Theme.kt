@@ -130,6 +130,9 @@ data class ComiclyColors(
     val onUnread: Color,
     val warning: Color,
     val upscaled: Color,
+    /** Gradient behind titles drawn on covers, and the text on it (covers are never themed). */
+    val coverScrim: Color,
+    val onCover: Color,
     val isDark: Boolean,
 )
 
@@ -139,6 +142,8 @@ private val DarkExtras = ComiclyColors(
     onUnread = Palette.OnLime,
     warning = Color(0xFFF2B33D),
     upscaled = Color(0xFF7FD8C4),
+    coverScrim = Color(0xD9000000),
+    onCover = Color(0xFFFFFFFF),
     isDark = true,
 )
 private val LightExtras = DarkExtras.copy(accentText = Color(0xFF4C6700), warning = Color(0xFF8A5A00), upscaled = Color(0xFF006B5B), isDark = false)
