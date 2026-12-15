@@ -85,18 +85,14 @@ pub fn parse_date(
         None
     };
 
-    let timezone: chrono_tz::Tz = timezone_string
-        .as_deref()
-        .and_then(|tz_str| tz_str.parse().ok())
-        .unwrap_or(chrono_tz::UTC);
+    let zone = crate::runtime::tz::lookup(timezone_string.as_deref().unwrap_or("UTC"));
 
     use chrono::NaiveDateTime;
 
     let Some(timestamp) =
         NaiveDateTime::parse_from_str(&string, &swift_date_format_to_chrono(&format))
             .ok()
-            .and_then(|dt| dt.and_local_timezone(timezone).single())
-            .map(|dt| dt.timestamp() as f64)
+            .map(|dt| crate::runtime::tz::to_timestamp(dt, zone) as f64)
     else {
         return Into::<i32>::into(Result::InvalidDateString) as f64;
     };

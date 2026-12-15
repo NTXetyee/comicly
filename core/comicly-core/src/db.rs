@@ -96,8 +96,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         chapter_label TEXT,
         read_at INTEGER NOT NULL
     );
-    INSERT INTO source_list (url, name, sort, official) VALUES
-        ('https://raw.githubusercontent.com/NTXetyee/comicly-sources/main/index.min.json', 'Comicly Official', 0, 1);
+    "#,
+    // 3: no pre-added source list (owner decision 21). Migration 2 used to seed one, marked
+    // official = 1; drop it unless a source was installed from it, then keep it as a user list.
+    r#"
+    DELETE FROM source_list WHERE official = 1
+        AND NOT EXISTS (SELECT 1 FROM installed_source s WHERE s.list_url = source_list.url);
+    UPDATE source_list SET official = 0;
     "#,
 ];
 
@@ -296,6 +301,7 @@ impl Db {
             refresh_skip_unstarted: self
                 .get_bool("refresh_skip_unstarted", d.refresh_skip_unstarted)?,
             notify_new_chapters: self.get_bool("notify_new_chapters", d.notify_new_chapters)?,
+            library_list_view: self.get_bool("library_list_view", d.library_list_view)?,
             incognito: self.get_bool("incognito", d.incognito)?,
         })
     }
@@ -360,6 +366,7 @@ impl Db {
             ("refresh_on_app_open", b(s.refresh_on_app_open)),
             ("refresh_skip_unstarted", b(s.refresh_skip_unstarted)),
             ("notify_new_chapters", b(s.notify_new_chapters)),
+            ("library_list_view", b(s.library_list_view)),
             ("incognito", b(s.incognito)),
         ];
         for (k, v) in pairs {

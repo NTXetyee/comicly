@@ -97,6 +97,9 @@ pub struct AppSettings {
     /// Notify about new chapters found by library refresh.
     #[uniffi(default = true)]
     pub notify_new_chapters: bool,
+    /// Show the library as a list instead of a cover grid.
+    #[uniffi(default = false)]
+    pub library_list_view: bool,
     /// Incognito: no history, no tracker sync. Honoured by the core from M2/M3.
     #[uniffi(default = false)]
     pub incognito: bool,
@@ -123,6 +126,7 @@ impl Default for AppSettings {
             refresh_on_app_open: false,
             refresh_skip_unstarted: false,
             notify_new_chapters: true,
+            library_list_view: false,
             incognito: false,
         }
     }
@@ -169,8 +173,6 @@ pub struct SourceList {
     pub last_refreshed: Option<i64>,
     /// Error from the last fetch attempt, if it failed.
     pub error: Option<String>,
-    /// The pre-added Comicly Official list.
-    pub official: bool,
 }
 
 /// How much adult content a source carries (Aidoku's source content rating).
@@ -184,7 +186,7 @@ pub enum SourceContentRating {
 /// A source, installed or available from a list.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct SourceInfo {
-    /// Aidoku source id, e.g. `en.comix`.
+    /// Aidoku source id, e.g. `en.example`.
     pub id: String,
     pub name: String,
     /// First language, or "multi" when there are several.
@@ -414,4 +416,19 @@ pub struct HistoryEntry {
     pub chapter_label: Option<String>,
     /// Unix seconds.
     pub last_read_at: i64,
+}
+
+/// One page of a chapter (M2). Exactly one of `url` (an image to load with `headers`) and `text`
+/// (a text page, e.g. an author note in Markdown) is set.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Page {
+    /// 0-based position in the chapter.
+    pub index: u32,
+    pub url: Option<String>,
+    pub text: Option<String>,
+    /// Headers to send when loading `url` (Referer, User-Agent, cookies the source set, …).
+    pub headers: std::collections::HashMap<String, String>,
+    pub thumbnail: Option<String>,
+    /// Caption shown under the page, if the source provides one.
+    pub description: Option<String>,
 }
