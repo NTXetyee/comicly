@@ -173,9 +173,62 @@ public sealed partial class MainWindow : Window
     public void SetReaderMode(bool on)
     {
         Nav.IsPaneVisible = !on;
+        FlattenContentHost(on);
         if (!on)
         {
             SetFullScreen(false);
+        }
+    }
+
+    // NavigationView frames its content with a margin, border and rounded corner; the reader's
+    // pages go edge to edge, so those are taken off while it is open and put back after.
+    private readonly Dictionary<FrameworkElement, (Thickness Margin, Thickness? Border, CornerRadius? Corner)> _contentChrome = [];
+
+    private void FlattenContentHost(bool flat)
+    {
+        if (!flat)
+        {
+            foreach (var (element, chrome) in _contentChrome)
+            {
+                element.Margin = chrome.Margin;
+                switch (element)
+                {
+                    case Grid g:
+                        g.BorderThickness = chrome.Border ?? default;
+                        g.CornerRadius = chrome.Corner ?? default;
+                        break;
+                    case Border b:
+                        b.BorderThickness = chrome.Border ?? default;
+                        b.CornerRadius = chrome.Corner ?? default;
+                        break;
+                }
+            }
+            _contentChrome.Clear();
+            return;
+        }
+        for (DependencyObject? e = ContentFrame; e is not null && !ReferenceEquals(e, Nav); e = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(e))
+        {
+            if (e is not FrameworkElement element || _contentChrome.ContainsKey(element))
+            {
+                continue;
+            }
+            switch (element)
+            {
+                case Grid g:
+                    _contentChrome[g] = (g.Margin, g.BorderThickness, g.CornerRadius);
+                    g.BorderThickness = default;
+                    g.CornerRadius = default;
+                    break;
+                case Border b:
+                    _contentChrome[b] = (b.Margin, b.BorderThickness, b.CornerRadius);
+                    b.BorderThickness = default;
+                    b.CornerRadius = default;
+                    break;
+                default:
+                    _contentChrome[element] = (element.Margin, null, null);
+                    break;
+            }
+            element.Margin = default;
         }
     }
 

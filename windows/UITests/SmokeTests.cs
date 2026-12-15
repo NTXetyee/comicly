@@ -225,12 +225,15 @@ public sealed class SmokeTests
             // Scrolling to the end of the strip reports the last page (marks the chapter read).
             if (strip.Patterns.Scroll.TryGetPattern(out var scroll))
             {
+                // Pages grow as they load: scroll to the bottom again once they have.
                 scroll.SetScrollPercent(-1, 100);
                 Thread.Sleep(1500);
+                scroll.SetScrollPercent(-1, 100);
+                Thread.Sleep(1000);
             }
             Shot(window, "R1-end-desktop");
             // W17: the title's reading mode, from the reader's top bar.
-            Mouse.MoveTo(window.BoundingRectangle.Left + window.BoundingRectangle.Width / 2, window.BoundingRectangle.Top + 60);
+            Mouse.MoveTo(window.BoundingRectangle.Left + window.BoundingRectangle.Width / 2, window.BoundingRectangle.Top + 120);
             Activate(Find(window, "ReadingMode"));
             Thread.Sleep(600);
             Shot(window, "R3-mode-desktop");
