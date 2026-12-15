@@ -39,6 +39,28 @@ interface CoreGateway {
     suspend fun reorderFolders(ids: List<Long>)
     suspend fun settings(): AppSettings
     suspend fun setSettings(settings: AppSettings)
+
+    /** Onboarding steps still to show, in order. An existing user only gets steps added later. */
+    suspend fun pendingOnboardingSteps(): List<OnboardingStep>
+    suspend fun completeOnboardingStep(step: OnboardingStep)
+}
+
+/**
+ * Onboarding steps (design O1–O6). Mirrors the core's `OnboardingStep` from 0.2.0; M3 adds
+ * Tracker/FirstSync and M4 Upscaling, which the flow picks up without new screens wiring.
+ */
+enum class OnboardingStep { WELCOME, SOURCES }
+
+/**
+ * STUB until core 0.2.0 (`onboarding_state()` / `complete_onboarding_step()`): keeps completed
+ * steps in memory only, so onboarding shows again after the app process restarts.
+ */
+class InMemoryOnboarding {
+    private val completed = mutableSetOf<OnboardingStep>()
+    fun pending(): List<OnboardingStep> = OnboardingStep.entries.filterNot { it in completed }
+    fun complete(step: OnboardingStep) {
+        completed += step
+    }
 }
 
 class RustCoreGateway(
@@ -69,6 +91,11 @@ class RustCoreGateway(
     override suspend fun reorderFolders(ids: List<Long>) = withContext(io) { core.reorderFolders(ids) }
     override suspend fun settings() = withContext(io) { core.settings() }
     override suspend fun setSettings(settings: AppSettings) = withContext(io) { core.setSettings(settings) }
+
+    // TODO(core 0.2.0): core.onboardingState().pendingSteps / core.completeOnboardingStep(step).
+    private val onboarding = InMemoryOnboarding()
+    override suspend fun pendingOnboardingSteps() = onboarding.pending()
+    override suspend fun completeOnboardingStep(step: OnboardingStep) = onboarding.complete(step)
 }
 
 /** User-facing message for a core error. */

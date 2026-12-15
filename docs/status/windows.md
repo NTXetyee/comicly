@@ -29,6 +29,26 @@ Branches `windows/m0` (merged to main), `windows/m0-polish` · workflow `.github
 - **Tests:** 21 view-model tests (folders, events, settings round-trips and field preservation, folder CRUD/reorder, errors, settings catalog, About). CI gate: UIA smoke test (launch → Settings → Library). A non-blocking screenshot tour (every destination, Ctrl+3, T1 → T12, Coming soon, T3 create folder, T2 light / dark + true black, compact 600 × 900) passes and its screenshots — uploaded as `ui-screenshots` and printed as base64 in the log — were checked against the L12/T1/T2/T3/T12 mockups in light, dark and true black, desktop and compact.
 - **Artifacts:** `comicly-windows-x64` and `comicly-windows-arm64` (zip of the self-contained publish folder; unzip and run `Comicly.exe`), uploaded before the UI tests. First green run: https://github.com/NTXetyee/comicly/actions/runs/49464853691
 
+## M1 Phase A (branch `windows/m1-a`)
+- **F1:** invoking the destination that is already shown pops its sub-pages back to the root (e.g. Settings › About → Settings); at the root it scrolls the page to the top. Works for folders under Library too.
+- **F2:** compact page headers: titles and Settings breadcrumbs use the 20 epx Subtitle style with less top margin.
+- **#2:** Donate hidden (Settings root and About).
+- **#13:** nothing on Windows is shown disabled for being platform-specific; the portrait-columns setting was never shown (Windows uses `grid_columns_landscape`). Rows that are simply not built yet still open “Coming in M<n>”.
+- **Onboarding shell:** first launch shows O1 Welcome (Get started · Import a backup → “arrives in M5” · Skip setup) then O4 Sources (Continue · Later), with step dots and Back. The flow is a list of pending steps from `IOnboardingStore`, so M3/M4 steps slot in and existing users only see new ones. **Stubs until core 0.2.0:** `InMemoryOnboardingStore` (onboarding shows on every launch) and O4's source list is a marked preview with Install disabled.
+- **#5:** CI builds an unsigned MSIX per architecture (`comicly-windows-x64-msix`, `comicly-windows-arm64-msix`) next to the zips.
+- Elements built in code now take their colors from ThemeResource styles, so they follow the chosen theme even when it differs from the system theme.
+
+### Installing the MSIX
+The package's publisher is `CN=Comicly`; sign it with a certificate that has exactly that subject. Once, in an elevated PowerShell:
+```
+$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Comicly" -KeyUsage DigitalSignature `
+  -FriendlyName "Comicly test signing" -CertStoreLocation Cert:\CurrentUser\My `
+  -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+Export-Certificate -Cert $cert -FilePath Comicly.cer
+Import-Certificate -FilePath Comicly.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+Then for each build: `signtool sign /fd SHA256 /a /n Comicly Comicly_*.msix` (signtool ships with the Windows SDK) and double-click the .msix.
+
 ## Next (M1)
 - Sources: source lists, browse, search results (S1), real covers in the library grid with badges and cover title (on / below / hidden) driven by the stored settings.
 - Display & filter flyout (L1), library refresh.

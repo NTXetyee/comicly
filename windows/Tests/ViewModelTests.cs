@@ -268,7 +268,7 @@ public sealed class ViewModelTests
         var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
         Assert.Equal(
             ["Preferred tracker", "Incognito mode", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
-             "Tracking", "Source Lists", "Backups & Import", "Advanced", "About", "Donate"],
+             "Tracking", "Source Lists", "Backups & Import", "Advanced", "About"],
             titles);
         Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());
         Assert.All(SettingsCatalog.AllRows.Where(r => r.Target == SettingsTarget.ComingSoon), r => Assert.StartsWith("M", r.Milestone));

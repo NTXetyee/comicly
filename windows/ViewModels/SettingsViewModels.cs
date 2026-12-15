@@ -54,7 +54,6 @@ public static class SettingsCatalog
         [
             new("advanced", "Advanced", "Caches, logs, resets", "", SettingsTarget.ComingSoon, "M1"),
             new("about", "About", "Version, licenses, credits", "", SettingsTarget.About),
-            new("donate", "Donate", "Comicly is free and open source", "", SettingsTarget.About),
         ]),
     ];
 

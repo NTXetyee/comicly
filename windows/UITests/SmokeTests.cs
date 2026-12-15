@@ -33,6 +33,7 @@ public sealed class SmokeTests
         {
             var window = WaitForWindow(process, automation, dataDir);
             Assert.Equal("Comicly", window.Title);
+            PassOnboarding(window);
             Find(window, "LibraryEmptyState");
 
             Activate(Find(window, "Nav_settings"));
@@ -85,6 +86,14 @@ public sealed class SmokeTests
             Assert.Equal("Comicly", window.Title);
             Resize(window, 1440, 900);
 
+            // O1 → O4 → Library.
+            Find(window, "OnboardingPrimary");
+            Shot(window, "O1-desktop");
+            Activate(Find(window, "OnboardingPrimary"));
+            Find(window, "OnboardingSourcesStub");
+            Shot(window, "O4-desktop");
+            Activate(Find(window, "OnboardingSkip"));
+
             // L12: empty library with "All" + six tracker folders under Library.
             Find(window, "LibraryEmptyState");
             Find(window, "Folder_all");
@@ -119,6 +128,10 @@ public sealed class SmokeTests
             var core = Find(window, "CoreVersion");
             Assert.StartsWith("Core ", core.Name);
             Shot(window, "T12-dark-desktop");
+
+            // F1: invoking Settings again on a sub page pops back to the Settings root.
+            Activate(Find(window, "Nav_settings"));
+            Find(window, "Settings_appearance");
 
             // T1 → "Coming in M2" for a row that isn't built yet.
             Activate(Find(window, "Nav_settings"));
@@ -212,6 +225,12 @@ public sealed class SmokeTests
             Thread.Sleep(500);
         }
         throw new InvalidOperationException("Comicly's window didn't appear within 90 s.", last);
+    }
+
+    private static void PassOnboarding(Window window)
+    {
+        Activate(Find(window, "OnboardingPrimary")); // O1 Get started
+        Activate(Find(window, "OnboardingSkip"));    // O4 Later
     }
 
     // In compact mode Settings is reached through Ctrl+5.

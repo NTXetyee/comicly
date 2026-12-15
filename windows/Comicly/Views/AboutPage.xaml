@@ -6,7 +6,7 @@
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AboutPage">
 
-    <!-- T12 About & donate: version, core version, license, credits. Placeholder icon. -->
+    <!-- T12 About (Donate is hidden until a payment platform is chosen, owner decision #2): version, core version, license, credits. Placeholder icon. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -80,16 +80,6 @@
                     Tag="https://github.com/ntxetyee/comicly">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE774;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                </toolkit:SettingsCard>
-                <toolkit:SettingsCard
-                    Click="OnComingSoonClick"
-                    Description="GitHub Sponsors · Ko-fi"
-                    Header="Donate"
-                    IsClickEnabled="True"
-                    Tag="Donate">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xEB51;" />
                     </toolkit:SettingsCard.HeaderIcon>
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard

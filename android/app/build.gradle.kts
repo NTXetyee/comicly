@@ -5,6 +5,13 @@ plugins {
 
 val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
 
+// Release signing (owner decision #4): android/release.p12 (PKCS12, alias "comicly", key password =
+// store password) plus the ANDROID_KEYSTORE_PASSWORD secret. Until both exist, release builds are
+// debug-signed so CI keeps producing installable APKs.
+val releaseKeystore = rootProject.file("release.p12")
+val keystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+val hasReleaseKey = releaseKeystore.exists() && !keystorePassword.isNullOrEmpty()
+
 android {
     namespace = "app.comicly"
     // AndroidX (Compose 1.13, Navigation 2.10) needs Android 17 QPR2 APIs: compile against 37.2.
@@ -22,13 +29,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    buildTypes {
-        debug {
-            // Debug-signed until we have a release key (docs/QUESTIONS.md #4).
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseKeystore
+                storeType = "pkcs12"
+                storePassword = keystorePassword
+                keyAlias = "comicly"
+                keyPassword = keystorePassword
+            }
         }
+    }
+
+    buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 

@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -23,7 +22,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -32,8 +30,8 @@ import app.comicly.R
 import app.comicly.ui.theme.ComiclyTheme
 
 /**
- * Top-level screen: large top app bar (design: large on top-level screens), optional header
- * under it (folder tabs, search field) and content.
+ * Top-level screen: small top app bar with the actions (F2: no large or collapsing titles),
+ * optional header under it (folder tabs, search field) and content.
  */
 @Composable
 fun TopLevelScaffold(
@@ -43,17 +41,15 @@ fun TopLevelScaffold(
     header: @Composable ColumnScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val colors = MaterialTheme.colorScheme
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier,
         containerColor = colors.surface,
         topBar = {
             Column {
-                LargeTopAppBar(
+                TopAppBar(
                     title = { Text(title) },
                     actions = { actions() },
-                    scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = colors.surface,
                         scrolledContainerColor = colors.surface,

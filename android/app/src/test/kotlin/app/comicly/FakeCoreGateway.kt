@@ -10,6 +10,8 @@ import app.comicly.core.FolderKind
 import app.comicly.core.LibraryItem
 import app.comicly.core.Theme
 import app.comicly.data.CoreGateway
+import app.comicly.data.InMemoryOnboarding
+import app.comicly.data.OnboardingStep
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
@@ -82,6 +84,10 @@ class FakeCoreGateway : CoreGateway {
         this.settings = settings
         _events.emit(CoreEvent.SETTINGS_CHANGED)
     }
+
+    private val onboarding = InMemoryOnboarding()
+    override suspend fun pendingOnboardingSteps() = onboarding.pending()
+    override suspend fun completeOnboardingStep(step: OnboardingStep) = onboarding.complete(step)
 
     private fun validate(name: String, exceptId: Long?): String {
         val trimmed = name.trim()

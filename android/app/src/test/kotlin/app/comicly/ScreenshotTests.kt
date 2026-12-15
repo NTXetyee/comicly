@@ -12,7 +12,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import app.comicly.core.Theme
+import app.comicly.data.OnboardingStep
+import app.comicly.ui.onboarding.OnboardingScreen
+import app.comicly.ui.onboarding.OnboardingUiState
 import app.comicly.ui.ComiclyApp
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.theme.ComiclyTheme
@@ -78,6 +85,19 @@ class PhoneScreenshots : ScreenshotBase() {
         shot("phone_T3_black")
         compose.onNodeWithText("Edit folders").performClick()
         shot("phone_T3_folders_black")
+    }
+
+    @Test fun onboarding() {
+        val state = OnboardingUiState(loading = false, steps = listOf(OnboardingStep.WELCOME, OnboardingStep.SOURCES))
+        compose.setContent {
+            ComiclyTheme(theme = Theme.DARK) {
+                var s by remember { mutableStateOf(state) }
+                OnboardingScreen(s, onNext = { s = s.copy(index = s.index + 1) }, onSkip = {}, onBack = {})
+            }
+        }
+        shot("phone_O1_dark")
+        compose.onNodeWithTag("onboarding_next").performClick()
+        shot("phone_O4_dark")
     }
 
     @Test fun about() {
