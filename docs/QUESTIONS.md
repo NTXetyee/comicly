@@ -25,7 +25,7 @@ Format: question · default in use · who asked · date.
 | # | Decision |
 |---|---|
 | 1 | Google Play edition later with MangaDex as the only source. No App Store edition for now (no Apple developer account). |
-| 2 | Open. Stripe/PayPal unavailable in Turkey. Donate row hidden on all platforms until decided (candidates: Patreon via Payoneer now, Open Collective once public). |
+| 2 | Open Collective (Open Source Collective host) once the repo is public. Donate stays hidden until then. |
 | 3 | iOS stays unsigned (AltStore/SideStore). |
 | 4 | Orchestrator generates an Android release keystore and stores it as repo secrets; CI signs release APKs. |
 | 5 | CI produces an unsigned MSIX next to the zip; the owner signs it. |
@@ -33,5 +33,6 @@ Format: question · default in use · who asked · date.
 | 10 | iOS hides the folder row while the library is empty. |
 | 12 | Tracker folders are shown even without a tracker. |
 | 13 | Settings that don't apply to a platform are hidden there, not shown disabled. |
+| 17 | Backup import stays in M5; the welcome screen's "Import a backup" says "coming in M5" until then. |
 | 16 | First official source is MangaDex. Comix is parked: its API requires forged signed tokens and decrypting responses, which Comicly won't do. Revisit only if Comix offers an official API. |
 | 14 | Incognito becomes functional with history (M1) and sync (M3); Donate waits for #2. |
