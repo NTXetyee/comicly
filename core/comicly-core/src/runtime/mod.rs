@@ -152,7 +152,13 @@ pub struct WasmSource {
     inner: Mutex<Inner>,
     cached_listings: Mutex<Option<Vec<Listing>>>,
     cached_filters: Mutex<Option<Vec<Filter>>>,
+    /// Entries from recent search/listing results, by key. Aidoku hands a source the entry it
+    /// returned earlier (with its URL and other fields), and some sources rely on that.
+    seen: Mutex<HashMap<String, aidoku::Manga>>,
 }
+
+/// Cap on remembered result entries per source.
+const SEEN_CAP: usize = 2000;
 
 impl WasmSource {
     /// Instantiates a package. `db` persists the source's defaults (None in validation).
@@ -213,6 +219,7 @@ impl WasmSource {
             inner: Mutex::new(inner),
             cached_listings: Mutex::new(None),
             cached_filters: Mutex::new(None),
+            seen: Mutex::new(HashMap::new()),
         })
     }
 
@@ -267,6 +274,15 @@ impl WasmSource {
 
     fn page(&self, name: &str, bytes: Vec<u8>) -> Result<MangaPage, CoreError> {
         let r: aidoku::MangaPageResult = Self::decode(name, &bytes)?;
+        {
+            let mut seen = self.seen.lock().unwrap();
+            if seen.len() + r.entries.len() > SEEN_CAP {
+                seen.clear();
+            }
+            for m in &r.entries {
+                seen.insert(m.key.clone(), m.clone());
+            }
+        }
         Ok(MangaPage {
             items: r
                 .entries
@@ -275,6 +291,26 @@ impl WasmSource {
                 .collect(),
             has_next: r.has_next_page,
         })
+    }
+
+    /// What the core knows about a title, filled in from the source's own earlier result entry.
+    fn base_manga(&self, known: &MangaDetails) -> aidoku::Manga {
+        let mut m = aidoku::Manga::from_details(known);
+        if let Some(s) = self.seen.lock().unwrap().get(&known.key) {
+            if m.title.is_empty() {
+                m.title = s.title.clone();
+            }
+            m.cover = m.cover.or_else(|| s.cover.clone());
+            m.url = m.url.or_else(|| s.url.clone());
+            m.authors = m.authors.or_else(|| s.authors.clone());
+            m.artists = m.artists.or_else(|| s.artists.clone());
+            m.description = m.description.or_else(|| s.description.clone());
+            m.tags = m.tags.or_else(|| s.tags.clone());
+            m.status = s.status;
+            m.content_rating = s.content_rating;
+            m.viewer = s.viewer;
+        }
+        m
     }
 
     /// The source's log (its `println!` output), for diagnostics.
@@ -431,7 +467,7 @@ impl Source for WasmSource {
         details: bool,
         chapters: bool,
     ) -> Result<(MangaDetails, Option<Vec<Chapter>>), CoreError> {
-        let m = aidoku::Manga::from_details(known);
+        let m = self.base_manga(known);
         let bytes = self.call(
             "get_manga_update",
             vec![
@@ -461,7 +497,7 @@ impl Source for WasmSource {
         manga: &MangaDetails,
         chapter: &Chapter,
     ) -> Result<Vec<crate::Page>, CoreError> {
-        let m = aidoku::Manga::from_details(manga);
+        let m = self.base_manga(manga);
         let c = aidoku::Chapter::from(chapter);
         let bytes = self.call("get_page_list", vec![encoded(&m)?, encoded(&c)?])?;
         let pages: Vec<aidoku::Page> = Self::decode("get_page_list", &bytes)?;

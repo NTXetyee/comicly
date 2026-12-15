@@ -173,8 +173,6 @@ pub struct SourceList {
     pub last_refreshed: Option<i64>,
     /// Error from the last fetch attempt, if it failed.
     pub error: Option<String>,
-    /// The pre-added Comicly Official list.
-    pub official: bool,
 }
 
 /// How much adult content a source carries (Aidoku's source content rating).
@@ -188,7 +186,7 @@ pub enum SourceContentRating {
 /// A source, installed or available from a list.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct SourceInfo {
-    /// Aidoku source id, e.g. `en.comix`.
+    /// Aidoku source id, e.g. `en.example`.
     pub id: String,
     pub name: String,
     /// First language, or "multi" when there are several.

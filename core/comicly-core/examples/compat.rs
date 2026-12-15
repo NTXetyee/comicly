@@ -13,7 +13,8 @@
 //!
 //! For each site it finds sources whose base URL is on the same domain, downloads the first
 //! match's package, reads which host imports its WASM needs (js and canvas are stubs in Comicly),
-//! installs it into a throwaway core and runs, each with a timeout: search, details + chapters,
+//! installs it into a throwaway core and runs, each with a timeout: search (falling back to a
+//! browse without a query, then the first listing), details + chapters,
 //! pages of one chapter. Writes `results.json` and `results.md` to `--out`.
 
 use comicly_core::{Chapter, Core, CoreConfig, CoreError};
@@ -389,7 +390,7 @@ fn check_site(site: &Site, entries: &[Entry], query: &str, timeout: Duration) ->
         return finish(r);
     };
 
-    // search, falling back to the first listing
+    // search; when the query finds nothing, browse without a query, then the first listing
     let (c, sid, q) = (core.clone(), id.clone(), query.to_string());
     let page = step(
         &mut r,
@@ -397,21 +398,20 @@ fn check_site(site: &Site, entries: &[Entry], query: &str, timeout: Duration) ->
         timed(timeout, move || {
             let p = c.browse(sid.clone(), None, Some(q), vec![], 1)?;
             if !p.items.is_empty() {
-                return Ok((p, false));
+                return Ok((p, "query"));
+            }
+            if let Ok(all) = c.browse(sid.clone(), None, None, vec![], 1) {
+                if !all.items.is_empty() {
+                    return Ok((all, "browse without query"));
+                }
             }
             let first = c.source_listings(sid.clone())?.into_iter().next();
             match first {
-                Some(l) => Ok((c.browse(sid, Some(l.id), None, vec![], 1)?, true)),
-                None => Ok((p, false)),
+                Some(l) => Ok((c.browse(sid, Some(l.id), None, vec![], 1)?, "first listing")),
+                None => Ok((p, "query")),
             }
         }),
-        |(p, listing)| {
-            format!(
-                "{} results{}",
-                p.items.len(),
-                if *listing { " (from a listing)" } else { "" }
-            )
-        },
+        |(p, via)| format!("{} results via {via}", p.items.len()),
     );
     let Some((page, _)) = page else {
         return finish(r);

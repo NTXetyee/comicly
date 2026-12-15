@@ -143,21 +143,21 @@ mod tests {
     #[test]
     fn parses_current_format() {
         let body =
-            br#"{"name":"Comicly Official","sources":[{"id":"en.comix","name":"Comix","version":3,
-            "iconURL":"icons/en.comix-v3.png","downloadURL":"sources/en.comix-v3.aix",
-            "languages":["en"],"contentRating":1,"baseURL":"https://comix.st"}]}"#;
+            br#"{"name":"Example List","sources":[{"id":"en.example","name":"Example","version":3,
+            "iconURL":"icons/en.example-v3.png","downloadURL":"sources/en.example-v3.aix",
+            "languages":["en"],"contentRating":1,"baseURL":"https://example.com"}]}"#;
         let l = parse("https://example.com/repo/index.min.json", body).unwrap();
-        assert_eq!(l.name.as_deref(), Some("Comicly Official"));
+        assert_eq!(l.name.as_deref(), Some("Example List"));
         let e = &l.entries[0];
-        assert_eq!(e.manifest.id, "en.comix");
+        assert_eq!(e.manifest.id, "en.example");
         assert_eq!(e.manifest.content_rating, SourceContentRating::ContainsNsfw);
         assert_eq!(
             e.download_url,
-            "https://example.com/repo/sources/en.comix-v3.aix"
+            "https://example.com/repo/sources/en.example-v3.aix"
         );
         assert_eq!(
             e.icon_url.as_deref(),
-            Some("https://example.com/repo/icons/en.comix-v3.png")
+            Some("https://example.com/repo/icons/en.example-v3.png")
         );
     }
 

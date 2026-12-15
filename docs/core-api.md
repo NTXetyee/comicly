@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.7** (**breaking**, branch `core/compat`): no pre-added source list (owner decision 21). `SourceList.official`
+  is removed. Migration 3 deletes the list earlier versions pre-added, unless a source was installed from it
+  (then it stays as an ordinary list). Search/listing results keep the source's full entry, so details get
+  fields like the title URL that some sources need.
 - **0.2.6** (fix, branch `core/compat`): packages whose listings have only an `id` install (they were rejected);
   source lists may be a bare array of current-format items.
 - **0.2.5** (additive, branch `core/m2-pages`): `pages(source_id, manga_key, chapter) -> [Page]` for M2.
@@ -95,7 +99,7 @@ mutating call; hop to the UI thread yourself.
   search, title details/chapters, add to library, history, demo source. See "M1 surface" below.
 
 ## Roadmap
-M1 sources (Aidoku WASM runtime, comix.st), M2 reader + downloads, M3 trackers + sync,
+M1 sources (Aidoku WASM runtime), M2 reader + downloads, M3 trackers + sync,
 M4 upscaling scheduling, M5 backups import. The surface grows per milestone; breaking changes
 are announced in this file.
 
@@ -112,8 +116,9 @@ Core.in_memory()                                // always has the demo source in
 onboarding_state() -> OnboardingState { pending_steps: [OnboardingStep] }   // Welcome, Sources (M3/M4 append)
 complete_onboarding_step(step)
 
-// Source lists (Settings › Source Lists). "Comicly Official" is pre-added (official = true).
-source_lists() -> [SourceList { url, name, source_count, last_refreshed: i64?, error: String?, official }]
+// Source lists (Settings › Source Lists). None are pre-added: the user adds a list URL, or
+// installs a source file with install_source_package (owner decision 21).
+source_lists() -> [SourceList { url, name, source_count, last_refreshed: i64?, error: String? }]
 add_source_list(url) -> SourceList          🌐 fetches + validates first; DuplicateSourceList / InvalidSourceList / Network
 remove_source_list(url)                     // installed sources stay installed
 refresh_source_lists() -> [SourceList]      🌐 per-list failures land in SourceList.error, old entries kept
@@ -179,7 +184,7 @@ preferred, order) and `HistoryChanged`. `LibraryChanged` and `FoldersChanged` fi
   no Group (Aidoku dropped it); MultiSelect replaces genre groups.
 - `global_search_async` is `global_search_streaming`: it blocks like every other call, but pushes each
   source's results to the listener as soon as they arrive.
-- Added: `manga_with_chapters`, `install_source_package`, `SourceList.{last_refreshed, error, official}`,
+- Added: `manga_with_chapters`, `install_source_package`, `SourceList.{last_refreshed, error}`,
   `SourceInfo.{languages, base_url, preferred, list_url}`, `Chapter.{thumbnail, locked}`, `MangaDetails.viewer`.
 - `record_opened(source_id, key)` (not a title id): History lists any opened title, in the library or not.
   `HistoryEntry` has `chapter_key`/`chapter_label` (null until M2) instead of `chapter`.
