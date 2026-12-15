@@ -823,6 +823,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     /// <summary>A page above the view changed height and the strip kept the view anchored.</summary>
     private void ShiftWheelScroll(double by)
     {
+        if (_autoFrames)
+        {
+            _autoY += by;
+        }
         if (_wheelActive)
         {
             _wheelPos += by;
@@ -912,7 +916,12 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private Point _autoAnchor;
     private Point _autoPointer;
     private DateTimeOffset _autoStarted;
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _autoTimer;
+    // Moves once per screen refresh (not a 16 ms timer, which stutters on fast displays), from a
+    // position kept here rather than re-read each frame (the viewer reports it a frame late).
+    private bool _autoFrames;
+    private double _autoX;
+    private double _autoY;
+    private readonly System.Diagnostics.Stopwatch _autoClock = new();
 
     private void StartAutoScroll(Point at, Pointer pointer)
     {
@@ -924,40 +933,60 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         AutoScrollMark.Margin = new Thickness(at.X - 16, at.Y - 16, 0, 0);
         AutoScrollMark.Visibility = Visibility.Visible;
         Root.CapturePointer(pointer);
-        if (_autoTimer is null)
+        var viewer = ViewModel.IsPaged ? Paged : Strip;
+        _autoX = viewer.HorizontalOffset;
+        _autoY = viewer.VerticalOffset;
+        _autoClock.Restart();
+        if (!_autoFrames)
         {
-            _autoTimer = DispatcherQueue.CreateTimer();
-            _autoTimer.Interval = TimeSpan.FromMilliseconds(16);
-            _autoTimer.Tick += (_, _) => AutoScrollStep();
+            _autoFrames = true;
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnAutoScrollFrame;
         }
-        _autoTimer.Start();
     }
 
     private void StopAutoScroll()
     {
         _autoScroll = false;
-        _autoTimer?.Stop();
+        if (_autoFrames)
+        {
+            _autoFrames = false;
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnAutoScrollFrame;
+        }
         AutoScrollMark.Visibility = Visibility.Collapsed;
         Root.ReleasePointerCaptures();
     }
 
-    private static double AutoSpeed(double distance)
+    /// <summary>Speed in pixels per second for a pointer this far from the anchor: a curve, so it
+    /// is fine near the anchor and fast further out (about 0.6k px/s at 50, 2k at 100, 13k at 300).</summary>
+    internal static double AutoSpeed(double distance)
     {
-        const double deadZone = 12;
+        const double deadZone = 10;
         var d = Math.Abs(distance) - deadZone;
-        return d <= 0 ? 0 : Math.Sign(distance) * Math.Min(d * 0.15, 120);
+        if (d <= 0)
+        {
+            return 0;
+        }
+        return Math.Sign(distance) * Math.Min(5 * d + 0.12 * d * d, 40000);
     }
 
-    private void AutoScrollStep()
+    private void OnAutoScrollFrame(object? sender, object e)
     {
+        var dt = Math.Min(_autoClock.Elapsed.TotalSeconds, 0.05);
+        _autoClock.Restart();
         var viewer = ViewModel.IsPaged ? Paged : Strip;
-        var dx = AutoSpeed(_autoPointer.X - _autoAnchor.X);
-        var dy = AutoSpeed(_autoPointer.Y - _autoAnchor.Y);
-        if (dx != 0 || dy != 0)
+        var vx = AutoSpeed(_autoPointer.X - _autoAnchor.X);
+        var vy = AutoSpeed(_autoPointer.Y - _autoAnchor.Y);
+        if (vx == 0 && vy == 0)
         {
-            _zoom.Remove(viewer);
-            viewer.ChangeView(viewer.HorizontalOffset + dx, viewer.VerticalOffset + dy, null, disableAnimation: true);
+            // Pick up any change made meanwhile (a page above resized, the end reached).
+            _autoX = viewer.HorizontalOffset;
+            _autoY = viewer.VerticalOffset;
+            return;
         }
+        _autoX = Math.Clamp(_autoX + vx * dt, 0, viewer.ScrollableWidth);
+        _autoY = Math.Clamp(_autoY + vy * dt, 0, viewer.ScrollableHeight);
+        _zoom.Remove(viewer);
+        viewer.ChangeView(_autoX, _autoY, null, disableAnimation: true);
     }
 
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
