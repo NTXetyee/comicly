@@ -5,4 +5,11 @@ The orchestrator implements it, regenerates bindings and replies inline.
 
 | # | Platform | Request | Status |
 |---|---|---|---|
-| 1 | Windows | `core/comicly-core/uniffi.toml` `[bindings.csharp]`: add `access_modifier = "public"`. uniffi-bindgen-cs generates `internal` types by default, so `windows/Core` uses `InternalsVisibleTo` for now. | Open |
+| 1 | iOS | Extended `AppSettings` (landscape columns, cover title, badges, default folder, show All, tap on cover, resume button, refresh options). | done (main, 0.1.1) |
+| 2 | iOS | `AppSettings.incognito`. Stored now; history/sync honour it once they exist. | done (main, 0.1.1) |
+| 3 | iOS | `reorder_folders(ids)`. | done (main, 0.1.1) |
+| 4 | Android | Same `AppSettings` fields as iOS #1. | done (main, 0.1.1) |
+| 5 | Android | Library settings for T3 — same as iOS #1. | done (main, 0.1.1) |
+| 6 | Android | `library_count()` for the "All" folder. | done (main, 0.1.1) |
+| 7 | Android | `build-android.sh` on Linux picks the lib by `uname`. | done (main, 0.1.1) |
+| 8 | Windows | C# `access_modifier = "public"`. | done (main, 0.1.1) |

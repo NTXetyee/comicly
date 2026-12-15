@@ -1,4 +1,4 @@
-using Comicly.ViewModels.Models;
+using Comicly.Core;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -19,12 +19,12 @@ public sealed class ThemeService(Window window, FrameworkElement root)
 
     public bool MicaSupported { get; } = MicaController.IsSupported();
 
-    public void Apply(SettingsSnapshot settings)
+    public void Apply(AppSettings settings)
     {
         root.RequestedTheme = settings.Theme switch
         {
-            AppTheme.Light => ElementTheme.Light,
-            AppTheme.Dark => ElementTheme.Dark,
+            Theme.Light => ElementTheme.Light,
+            Theme.Dark => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
 

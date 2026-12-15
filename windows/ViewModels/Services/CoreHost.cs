@@ -67,18 +67,20 @@ public sealed class CoreHost : IDisposable
 
     public Task DeleteFolderAsync(long id) => Run(() => { _core.DeleteFolder(id); return true; });
 
-    public Task<SettingsSnapshot> GetSettingsAsync() => Run(() =>
-    {
-        var s = _core.Settings();
-        return new SettingsSnapshot((AppTheme)(int)s.Theme, s.TrueBlack, s.GridColumnsPortrait);
-    });
+    /// <summary>Number of titles in "All".</summary>
+    public Task<uint> GetLibraryCountAsync() => Run(() => _core.LibraryCount());
 
-    public Task SetSettingsAsync(SettingsSnapshot settings) => Run(() =>
-    {
-        var cols = (byte)Math.Clamp(settings.GridColumnsPortrait, SettingsSnapshot.MinColumns, SettingsSnapshot.MaxColumns);
-        _core.SetSettings(new AppSettings((Theme)(int)settings.Theme, settings.TrueBlack, cols));
-        return true;
-    });
+    /// <summary>New order of the custom folders (every custom folder id once).</summary>
+    public Task ReorderFoldersAsync(IReadOnlyList<long> customFolderIds) =>
+        Run(() => { _core.ReorderFolders(customFolderIds.ToArray()); return true; });
+
+    /// <summary>
+    /// The core's settings record. Change it with <c>with { … }</c> copies so fields added by
+    /// later core versions are kept (docs/core-api.md).
+    /// </summary>
+    public Task<AppSettings> GetSettingsAsync() => Run(() => _core.Settings());
+
+    public Task SetSettingsAsync(AppSettings settings) => Run(() => { _core.SetSettings(settings); return true; });
 
     public void Dispose() => _core.Dispose();
 

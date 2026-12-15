@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Comicly.Core;
 using Comicly.ViewModels.Models;
 using Comicly.ViewModels.Services;
 
@@ -40,14 +41,25 @@ public sealed partial class ShellViewModel : ObservableObject
         _core = core;
         _core.FoldersChanged += async (_, _) => await RefreshFoldersAsync();
         _core.LibraryChanged += async (_, _) => await RefreshFoldersAsync();
-        _core.SettingsChanged += async (_, _) => await RefreshSettingsAsync();
+        _core.SettingsChanged += async (_, _) =>
+        {
+            var showAll = Settings.ShowAllFolder;
+            await RefreshSettingsAsync();
+            if (showAll != Settings.ShowAllFolder)
+            {
+                await RefreshFoldersAsync();
+            }
+        };
     }
 
-    /// <summary>"All" first, then the core's folders in its order (tracker folders, then custom A–Z).</summary>
+    /// <summary>"All" first (unless Settings › Library hides it), then the core's folders in its order (tracker folders, then custom A–Z).</summary>
     public ObservableCollection<NavFolderViewModel> Folders { get; } = [];
 
     [ObservableProperty]
-    public partial SettingsSnapshot Settings { get; set; } = new(AppTheme.System, false, 3);
+    public partial AppSettings Settings { get; set; } = Defaults;
+
+    /// <summary>Used until the core's settings are read.</summary>
+    public static readonly AppSettings Defaults = new(Theme.System, false, 3, CoverTitle.OnCover, CoverTapAction.OpenDetails);
 
     public string? StartupError => _core.OpenError;
 
@@ -56,8 +68,8 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
-        await RefreshFoldersAsync();
         await RefreshSettingsAsync();
+        await RefreshFoldersAsync();
     }
 
     public async Task RefreshFoldersAsync()
@@ -65,9 +77,12 @@ public sealed partial class ShellViewModel : ObservableObject
         try
         {
             var folders = await _core.GetFoldersAsync();
-            var all = await _core.GetLibraryAsync(null);
+            var allCount = await _core.GetLibraryCountAsync();
             Folders.Clear();
-            Folders.Add(new NavFolderViewModel(null, AllFolderName, false, (uint)all.Count));
+            if (Settings.ShowAllFolder)
+            {
+                Folders.Add(new NavFolderViewModel(null, AllFolderName, false, allCount));
+            }
             foreach (var f in folders)
             {
                 Folders.Add(new NavFolderViewModel(f.Id, f.Name, f.IsTracker, f.TitleCount));

@@ -50,6 +50,22 @@ public sealed partial class LibrarySettingsPage : Page
         }
     }
 
+    private async void OnMoveUpClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: FolderRowViewModel row })
+        {
+            await ViewModel.MoveFolderAsync(row.Id, -1);
+        }
+    }
+
+    private async void OnMoveDownClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: FolderRowViewModel row })
+        {
+            await ViewModel.MoveFolderAsync(row.Id, 1);
+        }
+    }
+
     private async void OnDeleteClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: FolderRowViewModel row })

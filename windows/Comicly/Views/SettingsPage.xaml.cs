@@ -14,6 +14,20 @@ public sealed partial class SettingsPage : Page
         BuildRows();
     }
 
+    public SettingsRootViewModel ViewModel { get; } = new(App.Core);
+
+    protected override async void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        await ViewModel.LoadAsync();
+    }
+
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        ViewModel.Dispose();
+    }
+
     private void BuildRows()
     {
         var first = true;
@@ -42,8 +56,12 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private static SettingsCard CreateCard(SettingsRow row)
+    private SettingsCard CreateCard(SettingsRow row)
     {
+        if (row.Target == SettingsTarget.Toggle)
+        {
+            return CreateIncognitoCard(row);
+        }
         var card = new SettingsCard
         {
             Header = row.Title,
@@ -66,6 +84,31 @@ public sealed partial class SettingsPage : Page
         AutomationProperties.SetName(card, row.AutomationName);
         AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);
         card.Click += OnRowClick;
+        return card;
+    }
+
+    private SettingsCard CreateIncognitoCard(SettingsRow row)
+    {
+        var toggle = new ToggleSwitch();
+        AutomationProperties.SetName(toggle, row.Title);
+        AutomationProperties.SetAutomationId(toggle, "IncognitoToggle");
+        // Two-way by hand (the card is built in code, without x:Bind).
+        toggle.Toggled += (_, _) => ViewModel.Incognito = toggle.IsOn;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SettingsRootViewModel.Incognito) && toggle.IsOn != ViewModel.Incognito)
+            {
+                toggle.IsOn = ViewModel.Incognito;
+            }
+        };
+        var card = new SettingsCard
+        {
+            Header = row.Title,
+            Description = row.Description,
+            HeaderIcon = new FontIcon { Glyph = row.Glyph },
+            Content = toggle,
+        };
+        AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);
         return card;
     }
 

@@ -1,3 +1,4 @@
+using Comicly.Core;
 using Comicly.ViewModels;
 using Comicly.ViewModels.Models;
 using Comicly.ViewModels.Services;
@@ -68,17 +69,39 @@ public sealed class ViewModelTests
         await vm.LoadAsync();
         Assert.Equal(0, vm.ThemeIndex);
         Assert.False(vm.TrueBlack);
-        Assert.Equal(3, vm.GridColumnsPortrait);
+        Assert.Equal(5, vm.GridColumns);
+        Assert.Equal(0, vm.CoverTitleIndex);
 
         vm.ThemeIndex = 2;
-        await vm.PendingSave;
         vm.TrueBlack = true;
-        await vm.PendingSave;
-        vm.GridColumnsPortrait = 4;
+        vm.GridColumns = 8;
+        vm.CoverTitleIndex = 1;
         await vm.PendingSave;
 
         var s = await _core.GetSettingsAsync();
-        Assert.Equal(new SettingsSnapshot(AppTheme.Dark, true, 4), s);
+        Assert.Equal(Theme.Dark, s.Theme);
+        Assert.True(s.TrueBlack);
+        Assert.Equal(8, s.GridColumnsLandscape);
+        Assert.Equal(CoverTitle.Below, s.CoverTitle);
+        Assert.Equal(3, s.GridColumnsPortrait); // untouched
+    });
+
+    [Fact]
+    public void Appearance_keeps_fields_it_does_not_edit() => UiThread.Run(async _core =>
+    {
+        var start = await _core.GetSettingsAsync();
+        await _core.SetSettingsAsync(start with { Incognito = true, BadgeUpscaled = true, ResumeButton = false });
+        var vm = new AppearanceViewModel(_core);
+        await vm.LoadAsync();
+
+        vm.ThemeIndex = 1;
+        await vm.PendingSave;
+
+        var s = await _core.GetSettingsAsync();
+        Assert.Equal(Theme.Light, s.Theme);
+        Assert.True(s.Incognito);
+        Assert.True(s.BadgeUpscaled);
+        Assert.False(s.ResumeButton);
     });
 
     [Fact]
@@ -89,7 +112,7 @@ public sealed class ViewModelTests
         var changed = new TaskCompletionSource();
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.ThemeIndex)) changed.TrySetResult(); };
 
-        await _core.SetSettingsAsync(new SettingsSnapshot(AppTheme.Light, false, 3));
+        await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { Theme = Theme.Light });
         await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, vm.ThemeIndex);
@@ -103,11 +126,77 @@ public sealed class ViewModelTests
         var changed = new TaskCompletionSource();
         shell.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(shell.Settings)) changed.TrySetResult(); };
 
-        await _core.SetSettingsAsync(new SettingsSnapshot(AppTheme.Dark, true, 3));
+        await _core.SetSettingsAsync(shell.Settings with { Theme = Theme.Dark, TrueBlack = true });
         await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        Assert.Equal(AppTheme.Dark, shell.Settings.Theme);
+        Assert.Equal(Theme.Dark, shell.Settings.Theme);
         Assert.True(shell.Settings.TrueBlack);
+    });
+
+    [Fact]
+    public void Shell_hides_All_when_turned_off() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+        vm.ShowAllFolder = false;
+        await vm.PendingSave;
+
+        var shell = new ShellViewModel(_core);
+        await shell.LoadAsync();
+        Assert.Equal(6, shell.Folders.Count);
+        Assert.DoesNotContain(shell.Folders, f => f.IsAll);
+    });
+
+    [Fact]
+    public void LibrarySettings_writes_options_to_the_core() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+        Assert.Null(await vm.CreateFolderAsync("Favorites"));
+        await vm.LoadFoldersAsync();
+        Assert.Equal(LibrarySettingsViewModel.AskEveryTime, vm.DefaultFolderOptions[0].Name);
+        var fav = vm.DefaultFolderOptions.ToList().FindIndex(o => o.Name == "Favorites");
+
+        vm.DefaultFolderIndex = fav;
+        vm.BadgeUpscaled = true;
+        vm.TapOnCoverIndex = 1;
+        vm.RefreshWifiOnly = true;
+        await vm.PendingSave;
+
+        var s = await _core.GetSettingsAsync();
+        Assert.Equal(vm.DefaultFolderOptions[fav].Id, s.DefaultFolderId);
+        Assert.True(s.BadgeUpscaled);
+        Assert.Equal(CoverTapAction.ResumeReading, s.TapOnCover);
+        Assert.True(s.RefreshWifiOnly);
+    });
+
+    [Fact]
+    public void LibrarySettings_reorders_custom_folders() => UiThread.Run(async _core =>
+    {
+        var vm = new LibrarySettingsViewModel(_core);
+        await vm.LoadAsync();
+        await vm.CreateFolderAsync("A");
+        await vm.CreateFolderAsync("B");
+        await vm.LoadFoldersAsync();
+        var b = vm.Folders.Single(f => f.Name == "B");
+        Assert.True(b.CanMoveUp);
+        Assert.False(b.CanMoveDown);
+
+        Assert.Null(await vm.MoveFolderAsync(b.Id, -1));
+        await vm.LoadFoldersAsync();
+
+        Assert.Equal(["B", "A"], vm.Folders.Where(f => f.IsCustom).Select(f => f.Name));
+    });
+
+    [Fact]
+    public void SettingsRoot_toggles_incognito() => UiThread.Run(async _core =>
+    {
+        var vm = new SettingsRootViewModel(_core);
+        await vm.LoadAsync();
+        Assert.False(vm.Incognito);
+        vm.Incognito = true;
+        await vm.PendingSave;
+        Assert.True((await _core.GetSettingsAsync()).Incognito);
     });
 
     [Fact]
@@ -176,7 +265,8 @@ public sealed class ViewModelTests
         var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
         Assert.Equal("0.1.0", vm.AppVersion);
         Assert.Equal("Version 0.1.0 (1) · sideloaded", vm.VersionLine);
-        Assert.Equal("Core 0.1.0", vm.CoreLine);
+        Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
         Assert.Contains("GPL-3.0", vm.License);
     }
 

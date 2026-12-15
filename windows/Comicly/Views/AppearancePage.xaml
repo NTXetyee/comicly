@@ -83,34 +83,30 @@
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Library grid" />
-                <toolkit:SettingsCard Description="Used on phones and narrow windows (2–5)" Header="Covers per row (portrait)">
+                <toolkit:SettingsCard Description="Covers per row in the library grid (2–10)" Header="Covers per row">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xF0E2;" />
+                    </toolkit:SettingsCard.HeaderIcon>
                     <NumberBox
                         MinWidth="120"
                         AutomationProperties.AutomationId="GridColumns"
-                        AutomationProperties.Name="Covers per row in portrait"
-                        Maximum="5"
+                        AutomationProperties.Name="Covers per row"
+                        Maximum="10"
                         Minimum="2"
                         SmallChange="1"
                         SpinButtonPlacementMode="Inline"
-                        Value="{x:Bind ViewModel.GridColumnsPortrait, Mode=TwoWay}" />
+                        Value="{x:Bind ViewModel.GridColumns, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
-                <toolkit:SettingsCard
-                    Description="Coming in M1"
-                    Header="Cover size"
-                    IsEnabled="False">
-                    <ComboBox MinWidth="150" SelectedIndex="1">
-                        <x:String>Small</x:String>
-                        <x:String>Medium</x:String>
-                        <x:String>Large</x:String>
-                    </ComboBox>
-                </toolkit:SettingsCard>
-                <toolkit:SettingsCard
-                    Description="Coming in M1"
-                    Header="Title"
-                    IsEnabled="False">
-                    <ComboBox MinWidth="150" SelectedIndex="0">
-                        <x:String>Below cover</x:String>
+                <toolkit:SettingsCard Header="Title">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D2;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        MinWidth="150"
+                        AutomationProperties.Name="Cover title"
+                        SelectedIndex="{x:Bind ViewModel.CoverTitleIndex, Mode=TwoWay}">
                         <x:String>On cover</x:String>
+                        <x:String>Below cover</x:String>
                         <x:String>Hidden</x:String>
                     </ComboBox>
                 </toolkit:SettingsCard>
