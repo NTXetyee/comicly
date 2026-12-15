@@ -453,6 +453,64 @@ impl Source for WasmSource {
     }
 
     fn image_request(&self, url: &str) -> Result<ImageRequest, CoreError> {
+        self.image_request_ctx(url, None)
+    }
+
+    fn pages(
+        &self,
+        manga: &MangaDetails,
+        chapter: &Chapter,
+    ) -> Result<Vec<crate::Page>, CoreError> {
+        let m = aidoku::Manga::from_details(manga);
+        let c = aidoku::Chapter::from(chapter);
+        let bytes = self.call("get_page_list", vec![encoded(&m)?, encoded(&c)?])?;
+        let pages: Vec<aidoku::Page> = Self::decode("get_page_list", &bytes)?;
+        pages
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let (url, text, headers) = match p.content {
+                    aidoku::PageContent::Url(url, ctx) => {
+                        let req = self.image_request_ctx(&url, ctx.as_ref())?;
+                        (Some(req.url), None, req.headers)
+                    }
+                    aidoku::PageContent::Text(t) => (None, Some(t), HashMap::new()),
+                    aidoku::PageContent::Image(_) => {
+                        return Err(CoreError::Source(
+                            "this chapter uses canvas images, which aren't supported yet".into(),
+                        ))
+                    }
+                    aidoku::PageContent::Zip(..) => {
+                        return Err(CoreError::Source(
+                            "this chapter is a zip archive, which isn't supported yet".into(),
+                        ))
+                    }
+                };
+                Ok(crate::Page {
+                    index: i as u32,
+                    url,
+                    text,
+                    headers,
+                    thumbnail: p.thumbnail,
+                    description: if p.has_description {
+                        p.description
+                    } else {
+                        None
+                    },
+                })
+            })
+            .collect()
+    }
+}
+
+impl WasmSource {
+    /// URL and headers for an image, using the source's `get_image_request` (with the page's
+    /// context, if any) when it has one.
+    fn image_request_ctx(
+        &self,
+        url: &str,
+        context: Option<&HashMap<String, String>>,
+    ) -> Result<ImageRequest, CoreError> {
         let default = || {
             let mut headers = HashMap::new();
             headers.insert(
@@ -483,7 +541,13 @@ impl Source for WasmSource {
         let url_rid = store.data_mut().store.store(StoreItem::Encoded(
             postcard::to_allocvec(&url.to_string()).unwrap_or_default(),
         ));
-        let ret = func.call(&mut *store, (url_rid, -1));
+        let ctx_rid = match context {
+            Some(c) => store.data_mut().store.store(StoreItem::Encoded(
+                postcard::to_allocvec(c).unwrap_or_default(),
+            )),
+            None => -1,
+        };
+        let ret = func.call(&mut *store, (url_rid, ctx_rid));
         let out = match ret {
             Err(e) => Err(CoreError::Source(format!("get_image_request crashed: {e}"))),
             Ok(ret) => read_result(store, instance, "get_image_request", ret).and_then(|b| {

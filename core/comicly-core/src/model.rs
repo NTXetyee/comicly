@@ -415,3 +415,18 @@ pub struct HistoryEntry {
     /// Unix seconds.
     pub last_read_at: i64,
 }
+
+/// One page of a chapter (M2). Exactly one of `url` (an image to load with `headers`) and `text`
+/// (a text page, e.g. an author note in Markdown) is set.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Page {
+    /// 0-based position in the chapter.
+    pub index: u32,
+    pub url: Option<String>,
+    pub text: Option<String>,
+    /// Headers to send when loading `url` (Referer, User-Agent, cookies the source set, …).
+    pub headers: std::collections::HashMap<String, String>,
+    pub thumbnail: Option<String>,
+    /// Caption shown under the page, if the source provides one.
+    pub description: Option<String>,
+}

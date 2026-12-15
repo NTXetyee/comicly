@@ -76,6 +76,7 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.4** (additive, branch `core/m2-pages`): `pages(source_id, manga_key, chapter) -> [Page]` for M2.
 - **0.2.3** (no API change, branch `core/size`): about 3.5 MB smaller (Linux x86_64 stripped .so 12.3 → 8.7 MB).
   HTTP/1.1 with gzip/deflate only (no HTTP/2, brotli or charset decoding); `parse_date` uses a built-in zone
   table instead of the IANA database.
@@ -181,6 +182,17 @@ preferred, order) and `HistoryChanged`. `LibraryChanged` and `FoldersChanged` fi
   `HistoryEntry` has `chapter_key`/`chapter_label` (null until M2) instead of `chapter`.
 - `set_preferred_source` takes an optional id.
 - `refresh_source_lists` returns the lists and reports per-list errors instead of failing.
+
+### M2 groundwork (0.2.4)
+```
+pages(source_id, manga_key, chapter: Chapter) -> [Page]   🌐 pass the Chapter as chapters() returned it
+record Page { index: u32 (0-based), url: String?, text: String?, headers: {String: String},
+              thumbnail: String?, description: String? }
+  // exactly one of url (image; load it with headers) and text (Markdown text page) is set.
+  // headers come from the source's get_image_request with the page's context, resolved up front.
+  // Chapters made of canvas images or zip archives fail with Source(...) for now.
+```
+The demo source returns 6–10 placeholder image pages plus a final text page per chapter.
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

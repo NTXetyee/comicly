@@ -72,6 +72,24 @@ pub struct Chapter {
     pub locked: bool,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub enum PageContent {
+    Url(String, Option<std::collections::HashMap<String, String>>),
+    Text(String),
+    /// A canvas image (descriptor); needs the canvas API.
+    Image(i32),
+    /// An image inside a zip: (zip URL, file path).
+    Zip(String, String),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Page {
+    pub content: PageContent,
+    pub thumbnail: Option<String>,
+    pub has_description: bool,
+    pub description: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
 pub struct MangaPageResult {
     pub entries: Vec<Manga>,
@@ -203,6 +221,23 @@ impl From<Chapter> for crate::Chapter {
             lang: c.language,
             url: c.url,
             thumbnail: c.thumbnail,
+            locked: c.locked,
+        }
+    }
+}
+
+impl From<&crate::Chapter> for Chapter {
+    fn from(c: &crate::Chapter) -> Self {
+        Chapter {
+            key: c.key.clone(),
+            title: c.title.clone(),
+            chapter_number: c.number,
+            volume_number: c.volume,
+            date_uploaded: c.date_uploaded,
+            scanlators: (!c.scanlators.is_empty()).then(|| c.scanlators.clone()),
+            url: c.url.clone(),
+            language: c.lang.clone(),
+            thumbnail: c.thumbnail.clone(),
             locked: c.locked,
         }
     }

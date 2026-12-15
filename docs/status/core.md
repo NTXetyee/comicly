@@ -1,6 +1,6 @@
 # Core status
 
-Core **0.2.3** on `core/size` (milestone M1). 0.2.0 (API) and 0.2.2 (runtime) are merged.
+Core **0.2.4** on `core/m2-pages`. 0.2.0 (API), 0.2.2 (runtime) and 0.2.3 (size) are merged.
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
@@ -23,8 +23,13 @@ Core **0.2.3** on `core/size` (milestone M1). 0.2.0 (API) and 0.2.2 (runtime) ar
   (aarch64-apple-ios and -sim on macOS), Windows (x64 build, ARM64 check) jobs, and generates
   Swift, Kotlin and C# bindings.
 
+- **Live test passes against Comicly Official + en.mangadex v1**: refresh list, install, 4 listings,
+  10 filters, search 1.4 s, details + 14 chapters 0.6 s, 16 pages 0.4 s, cover/page headers, library,
+  history.
+- **M2 groundwork:** `pages()` through the `Source` trait (WASM, demo), with per-page headers.
+
 ## Not done / known gaps
-- **No real source tested yet.** `NTXetyee/comicly-sources` `index.min.json` is still 404 (the first source
+- ~~No real source tested yet.~~ Done, see above. Old note: `NTXetyee/comicly-sources` `index.min.json` is still 404 (the first source
   will be `en.mangadex`; Comix is dropped). A live test is ready:
   `cargo test --test live -- --ignored --nocapture` (refresh lists, install `en.mangadex`, search, details +
   chapters, add to a folder, history). `COMICLY_LIVE_LIST` / `COMICLY_LIVE_SOURCE` / `COMICLY_LIVE_QUERY`

@@ -5,7 +5,8 @@
 use super::{list::ListEntry, Source, SourceManifest};
 use crate::{
     Chapter, ContentRating, CoreError, Filter, FilterKind, FilterValue, ImageRequest, Listing,
-    ListingKind, MangaDetails, MangaPage, MangaStatus, MangaSummary, SourceContentRating, Viewer,
+    ListingKind, MangaDetails, MangaPage, MangaStatus, MangaSummary, Page, SourceContentRating,
+    Viewer,
 };
 use std::collections::HashMap;
 
@@ -305,6 +306,35 @@ impl Source for DemoSource {
                 .collect()
         });
         Ok((details, chapters))
+    }
+
+    fn pages(&self, manga: &MangaDetails, chapter: &Chapter) -> Result<Vec<Page>, CoreError> {
+        let i = index_of(&manga.key)?;
+        let n = 6 + (i % 5) as u32;
+        let headers = self.image_request("")?.headers;
+        let mut pages: Vec<Page> = (0..n)
+            .map(|p| Page {
+                index: p,
+                url: Some(format!(
+                    "https://placehold.co/800x1200/11170a/9fc131/png?text={}+%C2%B7+{}",
+                    chapter.key,
+                    p + 1
+                )),
+                text: None,
+                headers: headers.clone(),
+                thumbnail: None,
+                description: None,
+            })
+            .collect();
+        pages.push(Page {
+            index: n,
+            url: None,
+            text: Some(format!("# End of {}\n\nDemo text page.", chapter.key)),
+            headers: HashMap::new(),
+            thumbnail: None,
+            description: None,
+        });
+        Ok(pages)
     }
 
     fn image_request(&self, url: &str) -> Result<ImageRequest, CoreError> {

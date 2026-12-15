@@ -39,7 +39,12 @@ fn official_search_details_library() {
     );
 
     let t = std::time::Instant::now();
-    let results = core.global_search(env_or("COMICLY_LIVE_QUERY", "I Met the Male Lead in Prison")).unwrap();
+    let results = core
+        .global_search(env_or(
+            "COMICLY_LIVE_QUERY",
+            "I Met the Male Lead in Prison",
+        ))
+        .unwrap();
     println!("global search took {:?}", t.elapsed());
     let r = &results[0];
     assert!(r.error.is_none(), "search failed: {:?}", r.error);
@@ -64,6 +69,16 @@ fn official_search_details_library() {
     );
     assert!(!full.details.title.is_empty());
     assert!(!full.chapters.is_empty());
+    let t = std::time::Instant::now();
+    let pages = core
+        .pages(id.clone(), first.key.clone(), full.chapters[0].clone())
+        .unwrap();
+    println!("pages took {:?}: {} pages", t.elapsed(), pages.len());
+    if let Some(p) = pages.first() {
+        println!("first page: {:?} {:?}", p.url, p.headers);
+    }
+    assert!(!pages.is_empty());
+    assert!(pages.iter().all(|p| p.url.is_some() || p.text.is_some()));
     if let Some(cover) = &full.details.cover_url {
         println!(
             "cover: {:?}",

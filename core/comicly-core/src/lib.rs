@@ -467,6 +467,29 @@ impl Core {
         }
     }
 
+    /// Pages of a chapter (M2). Pass the `Chapter` as returned by `chapters()`. Each image page
+    /// comes with the headers needed to load it. Blocks on the network.
+    pub fn pages(
+        &self,
+        source_id: String,
+        manga_key: String,
+        chapter: Chapter,
+    ) -> Result<Vec<Page>, CoreError> {
+        let src = self.source(&source_id)?;
+        let mut manga = source::bare_manga(&source_id, &manga_key);
+        if let Some((name, cover, url)) = self
+            .db
+            .lock()
+            .unwrap()
+            .title_by_key(&source_id, &manga_key)?
+        {
+            manga.title = name;
+            manga.cover_url = cover;
+            manga.url = url;
+        }
+        src.pages(&manga, &chapter)
+    }
+
     // ---- history ---------------------------------------------------------------------------
 
     /// Records that a title page was opened. Call after `manga_details` (or for a library
@@ -1345,5 +1368,37 @@ mod tests {
             core.add_source_list(url.replace("index.min.json", "missing.json")),
             Err(CoreError::Network(_))
         ));
+    }
+
+    #[test]
+    fn demo_pages() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let ch = core.chapters(id.clone(), "demo-2".into()).unwrap();
+        let pages = core.pages(id, "demo-2".into(), ch[0].clone()).unwrap();
+        assert_eq!(pages.len(), 9);
+        assert_eq!(pages[0].index, 0);
+        assert!(pages[0].url.as_deref().unwrap().contains("demo-2-"));
+        assert!(pages[0].headers.contains_key("Referer"));
+        assert!(pages[8].url.is_none());
+        assert!(pages[8].text.as_deref().unwrap().starts_with("# End of"));
+    }
+
+    #[test]
+    fn wasm_example_source_pages() {
+        let core = example_core();
+        let id = "en.example-source".to_string();
+        let ch = core.chapters(id.clone(), "3".into()).unwrap();
+        let pages = core.pages(id, "3".into(), ch[0].clone()).unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(
+            pages[0].url.as_deref(),
+            Some("https://aidoku.app/images/icon.png")
+        );
+        assert_eq!(pages[0].description.as_deref(), Some("Description"));
+        assert!(pages[0].headers.contains_key("User-Agent"));
+        assert_eq!(pages[1].index, 1);
+        assert!(pages[1].text.as_deref().unwrap().starts_with("# Title"));
+        assert!(pages[1].url.is_none());
     }
 }
