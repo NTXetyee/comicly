@@ -279,7 +279,8 @@ fun MessageEffect(@androidx.annotation.StringRes message: Int?, onShown: () -> U
 fun languageName(code: String): String = when (code.lowercase()) {
     "multi" -> androidx.compose.ui.res.stringResource(app.comicly.R.string.lang_multi)
     "" -> androidx.compose.ui.res.stringResource(app.comicly.R.string.lang_unknown)
-    else -> java.util.Locale.forLanguageTag(code).let { l ->
-        l.getDisplayName(java.util.Locale.getDefault()).replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }.ifEmpty { code }
+    else -> {
+        val ui = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        java.util.Locale.forLanguageTag(code).getDisplayName(ui).replaceFirstChar { it.titlecase(ui) }.ifEmpty { code }
     }
 }
