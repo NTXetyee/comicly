@@ -78,6 +78,38 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 - Debug builds: Settings › Advanced › Developer › Demo sources (restart to apply).
 - Core 0.2.2 runs real Aidoku sources (WASM); errors show as friendly messages.
 
+## M2 plan (reader + downloads) — not started
+Based on R1–R8, design chapter 9 and the core's `pages()` (0.2.5). UI only after the M2 brief.
+
+**Reader screen** (`ui/reader/`), full screen over the tabs, opened from a chapter row or Resume:
+- `ReaderViewModel(sourceId, key, chapter)` loads `pages()` off the main thread, keeps the chapter
+  list for next/previous, reports progress to the core (`reader_progress`, expected in the M2 API)
+  and lets the core mark read / write history (incognito is the core's job).
+- Modes from the per-title setting (R3): paged LTR/RTL (`HorizontalPager`, `reverseLayout` for
+  RTL), vertical paged (`VerticalPager`) and long strip (`LazyColumn`, R2). Tablets in landscape show
+  two pages (R1 wide) for paged modes.
+- Images: Coil with the page's `headers`; zoom with pinch/double-tap (a small transform modifier,
+  no extra dependency); preload N pages ahead (setting "Pages to preload"). Text pages render the
+  Markdown as plain styled text.
+- Chrome (R1): tap the middle zone toggles top/bottom bars (edge-to-edge, system bars hidden with
+  `WindowInsetsControllerCompat` while reading); tap zones per setting; slider + page counter;
+  previous/next chapter; volume keys turn pages (Android-only setting).
+- Sheets: settings (R3) as `ModalBottomSheet` on phones, side sheet on tablets; chapter list (R4);
+  page grid (R6); page long-press actions (R7: save/share/copy/reload; compare/upscale wait for M4).
+- End of chapter (R5): transition page with the next chapter; tracker lines arrive with M3.
+- Reader background follows its own setting (black/white/gray), not the app theme; keep screen on.
+
+**Downloads** (L11 queue, M3/M4 actions): the core owns the queue and CBZ files; Android adds a
+`WorkManager` worker that drives the core's download calls with a progress notification
+(foreground service type dataSync), and the Downloads tab/sheet lists the queue with pause/cancel.
+
+**Also in M2**: chapter read state on the title page, History rows with chapter labels, Updates (L10)
+if the core exposes it, Settings › Reader (T4) and Downloads (T6) wired to core settings.
+
+**Core needs** (will go to CORE_REQUESTS when the M2 API draft lands): `reader_progress` /
+mark read, per-title reader settings, download queue API with events, B6 web session
+(`CoreError::Challenge` + `set_web_session`, 0.2.8) — Android shows a WebView sheet for the challenge.
+
 ## Next (M1)
 - Browse: source lists + installed sources, source home/search once the core exposes sources.
 - Library: real cover grid (image loading), badges, Display menu, pull to refresh.

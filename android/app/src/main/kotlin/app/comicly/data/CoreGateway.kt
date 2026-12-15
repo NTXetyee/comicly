@@ -131,6 +131,8 @@ fun CoreException.messageRes(): Int = when (this) {
     is CoreException.DuplicateSourceList -> R.string.error_duplicate_list
     is CoreException.InvalidPackage -> R.string.error_invalid_package
     is CoreException.TitleNotFound -> R.string.error_title_not_found
+    // New core errors (e.g. Challenge in 0.2.8) fall back to a generic message until handled.
+    else -> R.string.error_source
 }
 
 /** Message for any failure in a core call (core errors, or anything unexpected). */
