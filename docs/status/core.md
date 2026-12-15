@@ -1,6 +1,19 @@
 # Core status
 
-Core **0.2.7** on `core/compat` (includes `core/m2-pages`). 0.2.0, 0.2.2, 0.2.3, 0.2.4 are merged.
+Main has core **0.2.7** (M1). M2 work is parked on three stacked branches, not merged (owner paused M2).
+
+## Parked branches (merge in this order)
+| # | Branch | Core | Migration | Contains |
+|---|---|---|---|---|
+| 1 | `core/webview` | 0.2.8 | 4 (`web_session`) | B6 in-app browser support: `CoreError::Challenge(url)`, `set_web_session` / `web_sessions` / `clear_web_sessions`; cookie + UA reuse for source and image requests |
+| 2 | `core/m2-reader` | 0.2.9 | 5 (`chapter`, `chapter_progress`, title viewer/mode) | M2 reader: stored chapters, `record_progress`, `mark_read`, `resume_point`, `adjacent_chapters`, reading mode per title, real `unread_count` |
+| 3 | `core/m2-downloads` | 0.2.10 | 6 (`download`, `downloaded`) | M2 downloads: queue + worker, offline `pages()`, `downloaded_count`, download events |
+
+Each branch contains the one before it, so merging `core/m2-downloads` alone brings all three; merge them one
+by one to keep the history readable. The migrations must land in this order (4 → 5 → 6). Breaking for the apps:
+exhaustive matches on `CoreError` (new `Challenge`) and `CoreEvent` (new download events) need the new cases.
+All three were current with main (no core/ changes on main since) and green in CI when parked. Details per
+version are in `docs/core-api.md` (changelog, "B6", "M2 reader", "M2 downloads").
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
@@ -26,6 +39,18 @@ Core **0.2.7** on `core/compat` (includes `core/m2-pages`). 0.2.0, 0.2.2, 0.2.3,
 - **Live test** passed against a real list and source (search 1.4 s, details + chapters 0.6 s, pages 0.4 s,
   headers, library, history). It now reads the list and source from env vars and names none.
 - **M2 groundwork:** `pages()` through the `Source` trait (WASM, demo), with per-page headers.
+
+- **B6 (0.2.8):** challenge detection (`CoreError::Challenge(url)`) and web sessions (cookies + UA from the
+  apps' WebView, persisted, applied to source and image requests). Tested end to end with a small test source
+  (`tests/fixtures/net-test-source`, built with aidoku-rs) against a local fake Cloudflare server.
+
+- **M2 reader core (0.2.9):** stored chapters, page progress, read/unread, unread counts, resume point,
+  previous/next chapter (skipping other scanlators' versions), reading mode per title (override → source
+  viewer → right to left). Migration 5.
+
+- **M2 downloads (0.2.10):** queue (enqueue, pause/resume, cancel, retry, reorder), one background worker,
+  3 images at a time with retries, atomic chapter folders with a manifest, offline `pages()` from disk,
+  downloaded counts and sizes, events. Challenges pause the queue. Migration 6.
 
 ## Not done / known gaps
 - Sources that need JavaScript, a WebView (e.g. Cloudflare challenges) or canvas fail on the affected

@@ -140,6 +140,20 @@ pub enum CoreEvent {
     /// Installed sources, source lists or available sources changed.
     SourcesChanged,
     HistoryChanged,
+    /// The download queue changed (added, removed, state, order).
+    DownloadsChanged,
+    /// Progress of the chapter downloading now (a few per second at most).
+    DownloadProgress {
+        id: i64,
+        pages_done: u32,
+        page_count: u32,
+    },
+    /// A chapter finished downloading.
+    ChapterDownloaded {
+        source_id: String,
+        manga_key: String,
+        chapter_key: String,
+    },
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -431,4 +445,53 @@ pub struct Page {
     pub thumbnail: Option<String>,
     /// Caption shown under the page, if the source provides one.
     pub description: Option<String>,
+}
+
+/// Cookies and User-Agent the in-app browser handed over for a host (B6).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct WebSession {
+    /// Host without "www."; also covers its subdomains.
+    pub host: String,
+    /// Cookies as `Set-Cookie`-style strings ("name=value; Path=/; …").
+    pub cookies: Vec<String>,
+    pub user_agent: Option<String>,
+    /// Unix seconds.
+    pub updated_at: i64,
+}
+
+/// Reading progress of one chapter (M2).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ChapterProgress {
+    pub chapter_key: String,
+    pub read: bool,
+    /// Last page shown, 0-based.
+    pub page: u32,
+    pub page_count: Option<u32>,
+    /// Unix seconds.
+    pub updated_at: i64,
+}
+
+/// Where "Resume" / "Start" opens the reader.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ResumePoint {
+    pub chapter: Chapter,
+    /// 0-based page to open.
+    pub page: u32,
+    /// False when nothing of the title was read yet ("Start" instead of "Resume").
+    pub started: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AdjacentChapters {
+    pub previous: Option<Chapter>,
+    pub next: Option<Chapter>,
+}
+
+/// How the reader lays out pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ReadingMode {
+    LeftToRight,
+    RightToLeft,
+    Vertical,
+    Webtoon,
 }

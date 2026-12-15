@@ -27,6 +27,10 @@ pub enum CoreError {
     InvalidPackage(String),
     #[error("title not found")]
     TitleNotFound,
+    /// A site answered with a browser challenge (Cloudflare and similar). The message is the URL
+    /// to open in the in-app browser; afterwards pass its cookies to `set_web_session` and retry.
+    #[error("{0}")]
+    Challenge(String),
 }
 
 impl From<rusqlite::Error> for CoreError {

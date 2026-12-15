@@ -76,6 +76,15 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.10** (additive, branch `core/m2-downloads`, on top of `core/m2-reader`): the download queue, worker and
+  offline pages. `CoreEvent` gains `DownloadsChanged`, `DownloadProgress`, `ChapterDownloaded` (exhaustive
+  matches need them). `LibraryItem.downloaded_count` counts downloaded chapters. See "M2 downloads".
+- **0.2.9** (additive, branch `core/m2-reader`, on top of `core/webview`): M2 reader core: stored chapters,
+  progress, mark read/unread, resume point, adjacent chapters, reading mode per title. `LibraryItem.unread_count`
+  now counts stored chapters not read. See "M2 reader".
+- **0.2.8** (additive, branch `core/webview`): B6 in-app browser support. `CoreError::Challenge(url)`,
+  `set_web_session`, `web_sessions`, `clear_web_sessions`, record `WebSession`. Exhaustive `when`/`switch`
+  over `CoreError` needs the new case.
 - **0.2.7** (**breaking**, branch `core/compat`): no pre-added source list (owner decision 21). `SourceList.official`
   is removed. Migration 3 deletes the list earlier versions pre-added, unless a source was installed from it
   (then it stays as an ordinary list). Search/listing results keep the source's full entry, so details get
@@ -201,6 +210,108 @@ record Page { index: u32 (0-based), url: String?, text: String?, headers: {Strin
   // Chapters made of canvas images or zip archives fail with Source(...) for now.
 ```
 The demo source returns 6–10 placeholder image pages plus a final text page per chapter.
+
+### B6: in-app browser (Cloudflare challenges, logins) — 0.2.8
+```
+error CoreError::Challenge(url)        // message is the URL to open in the in-app browser
+set_web_session(url, cookies: [String], user_agent: String?)
+web_sessions() -> [WebSession { host, cookies: [String], user_agent: String?, updated_at: i64 }]
+clear_web_sessions(url: String?)       // null = all
+```
+- **Detection.** While a source call runs, every response is checked. A Cloudflare challenge
+  (`cf-mitigated: challenge`, or a 403/429/503 from a `cloudflare`/`ddos-guard` server whose page looks like
+  "Just a moment…" / `challenge-platform`) makes that call fail with `Challenge(url)`, where url is the
+  request that was challenged. Any source call can return it: browse, search, details, chapters, pages,
+  listings, filters. In global search it shows up as that source's `SourceResults.error` (the URL).
+- **Platform flow.** Catch `Challenge`, show the in-app browser (B6) at the URL with the platform WebView's
+  default UA, and let the user pass the check or log in. When the page no longer shows a challenge (or the
+  user taps Done), read that WebView's cookies for the URL (iOS `WKHTTPCookieStore`, Android
+  `CookieManager.getCookie`, WebView2 `CookieManager.GetCookiesAsync`) and its `navigator.userAgent`, then
+  call `set_web_session(url, cookies, ua)` and retry the call.
+  Cookies may be full `Set-Cookie` strings or plain `name=value` pairs.
+- **Effect.** The cookies go into the core's cookie store. The session's UA replaces any other UA for that
+  host and its subdomains (Cloudflare only honours its cookie with the same UA). `image_request()` and
+  `pages()` add the session's `Cookie` and `User-Agent` headers for covered hosts, so images load too.
+  Sessions persist across restarts. `set_web_session` replaces the host's earlier session.
+- **Settings › Advanced.** `web_sessions()` lists them, and `clear_web_sessions(null)` clears them (and all
+  cookies sites set).
+- The core has no UI dependency: it never opens a browser itself.
+
+### M2 reader (branch `core/m2-reader`, core 0.2.9) — additive
+```
+// Chapters are stored when fetched (chapters(), manga_with_chapters()) for any title the core knows
+// (opened or in the library), so progress, unread counts and resume work offline.
+stored_chapters(source_id, manga_key) -> [Chapter]          // as last fetched, source order (newest first)
+
+// Progress (incognito records nothing)
+record ChapterProgress { chapter_key, read: bool, page: u32 (0-based, last page shown), page_count: u32?,
+                         updated_at: i64 }
+chapter_progress(source_id, manga_key) -> [ChapterProgress]  // only chapters with any progress
+record_progress(source_id, manga_key, chapter: Chapter, page: u32, page_count: u32)
+  // call as the reader turns pages; reaching the last page marks the chapter read.
+  // Also updates History (chapter_key + a label like "Vol. 2 Ch. 12") and fires HistoryChanged.
+mark_read(source_id, manga_key, chapter_keys: [String], read: bool)
+  // read=false clears progress too. Fires LibraryChanged (unread counts).
+resume_point(source_id, manga_key) -> ResumePoint?          // the "Resume" / "Start" button
+record ResumePoint { chapter: Chapter, page: u32, started: bool }
+  // the chapter in progress most recently, else the first unread chapter after the last read one
+  // (reading order), else the first chapter; started=false means nothing was read yet.
+
+// Navigation (pure, no database)
+adjacent_chapters(chapters: [Chapter], current_key) -> AdjacentChapters { previous: Chapter?, next: Chapter? }
+  // reading order is the reverse of the source's list (oldest first). Chapters with the same number
+  // (other scanlators/languages) are skipped; among candidates for the next number, the one with
+  // the same scanlator as the current chapter wins.
+
+// Reading mode per title
+enum ReadingMode { LeftToRight, RightToLeft, Vertical, Webtoon }
+title_reading_mode(source_id, manga_key) -> ReadingMode?    // the user's override, null = automatic
+set_title_reading_mode(source_id, manga_key, mode: ReadingMode?)
+effective_reading_mode(source_id, manga_key) -> ReadingMode // override, else the source's Viewer from the
+                                                            // last details, else RightToLeft
+```
+`LibraryItem.unread_count` becomes the number of stored chapters not marked read (0 until chapters
+were fetched once). Notes: `mark_read` is an explicit user action and works in incognito; `record_progress`
+does not. `adjacent_chapters` is a top-level function (no Core needed).
+
+### M2 downloads (branch `core/m2-downloads`, core 0.2.10) — additive
+The core owns the queue, the worker and the files; the platform only picks the folder and shows progress.
+```
+download_dir() -> String                      // default <data_dir>/downloads
+set_download_dir(path: String)                // absolute; created if missing. Existing downloads stay where
+                                              // they are and keep working; new ones go to the new folder.
+enqueue_downloads(source_id, manga_key, chapters: [Chapter])   // skips chapters already queued or downloaded
+downloads() -> [DownloadItem]                 // queue in order, then failed; done items drop out
+record DownloadItem { id: i64, source_id, manga_key, title, chapter: Chapter, state: DownloadState,
+                      pages_done: u32, page_count: u32?, error: String? }
+enum DownloadState { Queued, Downloading, Paused, Failed }
+pause_downloads() / resume_downloads()        // the whole queue; paused state persists across restarts
+cancel_download(id) / retry_download(id)      // cancel deletes partial files
+move_download(id, to_index: u32)              // reorder the queue (L10 drag)
+downloaded_chapters(source_id, manga_key) -> [String]   // chapter keys fully downloaded
+delete_downloads(source_id, manga_key, chapter_keys: [String])   // removes files
+download_size(source_id: String?, manga_key: String?) -> u64     // bytes on disk (T6 storage row)
+
+// Events (CoreEvent gains variants with data; exhaustive matches need the new cases)
+DownloadsChanged                              // queue changed (added, removed, state, reordered)
+DownloadProgress { id: i64, pages_done: u32, page_count: u32 }   // at most a few per second per item
+ChapterDownloaded { source_id, manga_key, chapter_key }          // for the platform notification
+```
+- **Worker.** One background thread in the core, started by `Core::new`, one chapter at a time; a chapter's
+  images load 3 at a time with the headers from `pages()` (source headers + B6 session). Network errors retry
+  3 times with backoff, then the item is `Failed` with the message. A `Challenge` pauses the queue and fails
+  the item with the challenge URL as `error`, so the app can open the in-app browser.
+- **Storage.** `<download_dir>/<source_id>/<manga_key hash>/<chapter_key hash>/0001.jpg …` plus a small
+  manifest (page order, text pages, original URLs). A chapter counts as downloaded only after all its
+  pages are written (written to a temp folder, then renamed).
+- **Offline.** `pages()` returns a downloaded chapter from disk without touching the source: `url` is a
+  `file://` URL and `headers` is empty. `LibraryItem.downloaded_count` counts downloaded chapters.
+- **As built.** The worker starts with every core (`new` and `in_memory`; an in-memory core downloads to a
+  temp folder). `DownloadProgress` counts text pages too, fires at most 4 times a second plus once at the end.
+  `downloads()` lists the item downloading first, then queued/paused, then failed; finished items leave the
+  queue (see `downloaded_chapters`). Pausing stops the chapter in progress; it restarts from its first page.
+- **Not in the core.** Wi-Fi-only and battery rules: the platform calls `pause_downloads()` /
+  `resume_downloads()` when its network or power state changes (it can see them; the core can't).
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in
