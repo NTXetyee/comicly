@@ -192,6 +192,19 @@
                     Margin="36,16,36,0"
                     IsOpen="False"
                     Severity="Error" />
+                <!-- The previous run crashed: say so once, with the way to the local logs. -->
+                <InfoBar
+                    x:Name="CrashInfoBar"
+                    Title="Comicly closed unexpectedly last time"
+                    Margin="36,16,36,0"
+                    AutomationProperties.AutomationId="CrashInfoBar"
+                    IsOpen="False"
+                    Message="What happened is saved in crash.log on this PC. Nothing was sent anywhere."
+                    Severity="Warning">
+                    <InfoBar.ActionButton>
+                        <Button Click="OnOpenCrashFolderClick" Content="Open the log folder" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
                 <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnFrameNavigated" />
             </Grid>
         </NavigationView>

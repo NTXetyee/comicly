@@ -86,8 +86,17 @@ public sealed partial class MainWindow : Window
             StartupInfoBar.IsOpen = true;
         }
 
+        CrashInfoBar.IsOpen = Services.CrashLog.LastRunCrashed && _shell.StartupError is null;
+        Closed += (_, _) => Services.CrashLog.EndSession();
+
         Navigate("library");
         await StartOnboardingAsync();
+    }
+
+    private void OnOpenCrashFolderClick(object sender, RoutedEventArgs e)
+    {
+        Services.CrashLog.OpenFolder();
+        CrashInfoBar.IsOpen = false;
     }
 
     private IncognitoViewModel? _incognito;
@@ -480,6 +489,7 @@ public sealed partial class MainWindow : Window
 
     private void OnFrameNavigated(object sender, NavigationEventArgs e)
     {
+        Services.CrashLog.Step($"Open {e.SourcePageType.Name}{(e.Parameter is null or string { Length: 0 } ? "" : " (" + e.Parameter.GetType().Name + ")")}");
         UpdateBackButton();
         SyncSelection();
         // Smooth wheel scrolling on the new page's scroll viewers (others attach on first use).

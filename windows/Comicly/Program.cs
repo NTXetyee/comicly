@@ -13,13 +13,16 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        CrashLog.StartSession();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception ex)
             {
-                CrashLog.Write(ex);
+                CrashLog.Write(ex, "AppDomain");
             }
         };
+        // Faulted tasks nobody awaited: not fatal, but worth knowing about.
+        TaskScheduler.UnobservedTaskException += (_, e) => CrashLog.Note("Unobserved task: " + e.Exception);
         try
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
@@ -27,7 +30,7 @@ public static class Program
             {
                 try
                 {
-                    var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                    var context = new LoggingSynchronizationContext(DispatcherQueue.GetForCurrentThread());
                     SynchronizationContext.SetSynchronizationContext(context);
                     _ = new App();
                 }

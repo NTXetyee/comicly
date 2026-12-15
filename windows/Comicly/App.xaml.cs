@@ -12,7 +12,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        UnhandledException += (_, e) => CrashLog.Write(e.Exception);
+        UnhandledException += (_, e) => CrashLog.Write(e.Exception, "XAML");
         // Missing resource keys and failed bindings name the culprit, unlike XamlParseException.
         DebugSettings.XamlResourceReferenceFailed += (_, e) => CrashLog.Note("XAML resource: " + e.Message);
         DebugSettings.BindingFailed += (_, e) => CrashLog.Note("Binding: " + e.Message);
