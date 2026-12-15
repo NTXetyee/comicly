@@ -248,6 +248,22 @@ public sealed class SourcesTests
     });
 
     [Fact]
+    public void Several_source_files_install_with_one_summary() => UiThread.Run(async core =>
+    {
+        var vm = new BrowseViewModel(core);
+        var summary = await vm.InstallFilesAsync([
+            new BrowseViewModel.SourceFile("broken.aix", [1, 2, 3]),
+            new BrowseViewModel.SourceFile("empty.aix", []),
+        ]);
+
+        Assert.NotNull(summary);
+        Assert.StartsWith("Installed 0 sources, 2 failed: broken.aix: ", summary);
+        Assert.Contains("empty.aix: ", summary);
+        Assert.True(vm.LastInstallHadFailures);
+        Assert.Null(await vm.InstallFilesAsync([]));
+    });
+
+    [Fact]
     public void Runtime_errors_read_as_friendly_text()
     {
         Assert.StartsWith("This source needs the source runtime",
