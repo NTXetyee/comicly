@@ -186,5 +186,15 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         }
     }
 
-    private void OnChapterClick(object sender, ItemClickEventArgs e) => ReaderInfo.IsOpen = true;
+    // Alpha reader: opens the chapter; previous / next follow the list's order.
+    private void OnChapterClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not ChapterRow row || ViewModel.SourceMissing)
+        {
+            return;
+        }
+        var chapters = ViewModel.Chapters.Select(c => c.Chapter).ToList();
+        var index = ViewModel.Chapters.IndexOf(row);
+        App.MainWindow.NavigateSub(typeof(ReaderPage), new ReaderRef(ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Title, chapters, index));
+    }
 }

@@ -117,4 +117,13 @@ public sealed partial class LibraryPage : Page
         App.MainWindow.Navigate("settings");
         App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find(id)!));
     }
+
+    // "Library" in "Library › On Hold" goes to All.
+    private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (args.Index == 0 && ViewModel.FolderId is not null)
+        {
+            App.MainWindow.OpenLibraryFolder(null);
+        }
+    }
 }

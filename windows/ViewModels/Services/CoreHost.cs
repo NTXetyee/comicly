@@ -138,6 +138,10 @@ public sealed class CoreHost : IDisposable
     public Task<MangaWithChapters> GetMangaWithChaptersAsync(string sourceId, string key) =>
         Run(() => _core.MangaWithChapters(sourceId, key));
 
+    /// <summary>Pages of a chapter with the headers to load each image (core <c>pages</c>).</summary>
+    public Task<Page[]> GetPagesAsync(string sourceId, string key, Chapter chapter) =>
+        Run(() => _core.Pages(sourceId, key, chapter));
+
     public Task<long> AddToLibraryAsync(string sourceId, string key, IReadOnlyList<long> folderIds) =>
         Run(() => _core.AddToLibrary(sourceId, key, folderIds.ToArray()));
 

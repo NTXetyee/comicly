@@ -20,16 +20,11 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock
-                    AutomationProperties.HeadingLevel="Level1"
-                    Style="{StaticResource PageTitleTextStyle}"
-                    Text="Library" />
-                <TextBlock
-                    Style="{StaticResource PageSubtitleTextStyle}"
-                    Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}" />
-            </StackPanel>
+            <BreadcrumbBar
+                VerticalAlignment="Center"
+                AutomationProperties.HeadingLevel="Level1"
+                ItemClicked="OnCrumbClicked"
+                ItemsSource="{x:Bind ViewModel.Crumbs, Mode=OneWay}" />
             <CommandBar
                 Grid.Column="1"
                 VerticalAlignment="Center"

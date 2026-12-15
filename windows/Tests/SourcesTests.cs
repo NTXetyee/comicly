@@ -206,6 +206,32 @@ public sealed class SourcesTests
     });
 
     [Fact]
+    public void Reader_loads_a_chapter_and_moves_between_chapters() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var title = new TitleViewModel(core, new TitleRef(Demo, browse.Items[0].Key, browse.Items[0].Title));
+        await title.LoadAsync();
+        var chapters = title.Chapters.Select(c => c.Chapter).ToList();
+        Assert.True(chapters.Count > 1);
+
+        // Open the last chapter in the list (the oldest when the list is newest first).
+        var reader = new ReaderViewModel(core, new ReaderRef(Demo, title.Ref.Key, title.Title, chapters, chapters.Count - 1));
+        await reader.LoadAsync();
+        Assert.Null(reader.ErrorMessage);
+        Assert.NotEmpty(reader.Pages);
+        Assert.All(reader.Pages, p => Assert.True(p.ImageUrl is not null || p.Text is not null));
+        Assert.True(reader.HasNext);
+        Assert.False(reader.HasPrevious);
+
+        var first = reader.Index;
+        await reader.NextAsync();
+        Assert.NotEqual(first, reader.Index);
+        Assert.NotEmpty(reader.Pages);
+        Assert.True(reader.HasPrevious);
+    });
+
+    [Fact]
     public void Title_from_an_uninstalled_source_shows_library_state_and_can_be_removed() => UiThread.Run(async core =>
     {
         var browse = new SourceBrowseViewModel(core, Demo);

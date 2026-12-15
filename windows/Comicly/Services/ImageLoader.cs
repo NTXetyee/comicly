@@ -31,6 +31,26 @@ public static class ImageLoader
     public static readonly DependencyProperty UrlProperty = DependencyProperty.RegisterAttached(
         "Url", typeof(string), typeof(ImageLoader), new PropertyMetadata(null, OnChanged));
 
+    /// <summary>
+    /// Headers that come with the URL (reader pages carry their own, from the core's <c>pages</c>).
+    /// When set, the source's image_request isn't asked and the bytes aren't kept in the cover cache.
+    /// </summary>
+    public static readonly DependencyProperty HeadersProperty = DependencyProperty.RegisterAttached(
+        "Headers", typeof(object), typeof(ImageLoader), new PropertyMetadata(null, OnChanged));
+
+    /// <summary>Width to decode at, in logical pixels; 0 keeps the image's own size (reader pages).</summary>
+    public static readonly DependencyProperty DecodeWidthProperty = DependencyProperty.RegisterAttached(
+        "DecodeWidth", typeof(int), typeof(ImageLoader), new PropertyMetadata(320));
+
+    // Several properties change in one binding pass; only the last change loads.
+    private static readonly DependencyProperty TicketProperty = DependencyProperty.RegisterAttached(
+        "Ticket", typeof(int), typeof(ImageLoader), new PropertyMetadata(0));
+
+    public static object? GetHeaders(DependencyObject o) => o.GetValue(HeadersProperty);
+    public static void SetHeaders(DependencyObject o, object? v) => o.SetValue(HeadersProperty, v);
+    public static int GetDecodeWidth(DependencyObject o) => (int)o.GetValue(DecodeWidthProperty);
+    public static void SetDecodeWidth(DependencyObject o, int v) => o.SetValue(DecodeWidthProperty, v);
+
     public static string? GetSourceId(DependencyObject o) => (string?)o.GetValue(SourceIdProperty);
     public static void SetSourceId(DependencyObject o, string? v) => o.SetValue(SourceIdProperty, v);
     public static string? GetUrl(DependencyObject o) => (string?)o.GetValue(UrlProperty);
@@ -42,22 +62,36 @@ public static class ImageLoader
         {
             return;
         }
+        var ticket = (int)image.GetValue(TicketProperty) + 1;
+        image.SetValue(TicketProperty, ticket);
+        image.Source = null;
+        if (image.Parent is Panel owner
+            && owner.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name == "PagePlaceholder") is { } waiting
+            && GetHeaders(image) is not null)
+        {
+            waiting.Visibility = Visibility.Visible;
+        }
+        await Task.Yield();
+        if ((int)image.GetValue(TicketProperty) != ticket)
+        {
+            return;
+        }
         var url = GetUrl(image);
         var sourceId = GetSourceId(image);
-        image.Source = null;
+        var headers = GetHeaders(image) as IReadOnlyDictionary<string, string>;
         if (string.IsNullOrEmpty(url))
         {
             return;
         }
         try
         {
-            var bytes = await FetchAsync(sourceId, url);
+            var bytes = headers is null ? await FetchAsync(sourceId, url) : await FetchWithHeadersAsync(url, headers);
             // The element may have been recycled for another item meanwhile.
             if (bytes is null || GetUrl(image) != url)
             {
                 return;
             }
-            var bitmap = new BitmapImage { DecodePixelWidth = 320, DecodePixelType = DecodePixelType.Logical };
+            var bitmap = new BitmapImage { DecodePixelWidth = GetDecodeWidth(image), DecodePixelType = DecodePixelType.Logical };
             using var stream = new InMemoryRandomAccessStream();
             await stream.WriteAsync(bytes.AsBuffer());
             stream.Seek(0);
@@ -65,12 +99,37 @@ public static class ImageLoader
             if (GetUrl(image) == url)
             {
                 image.Source = bitmap;
+                // Reader: a sibling named PagePlaceholder holds the space until the page arrives.
+                if (image.Parent is Panel panel
+                    && panel.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name == "PagePlaceholder") is { } placeholder)
+                {
+                    placeholder.Visibility = Visibility.Collapsed;
+                }
             }
         }
         catch (Exception ex)
         {
             // A missing cover leaves the placeholder; never crash a list over it.
             System.Diagnostics.Debug.WriteLine($"Image failed: {url}: {ex.Message}");
+        }
+    }
+
+    private static async Task<byte[]?> FetchWithHeadersAsync(string url, IReadOnlyDictionary<string, string> headers)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            var request = new Comicly.Core.ImageRequest(url, headers.ToDictionary(h => h.Key, h => h.Value));
+            var bytes = await SendAsync(request, replaceUserAgent: false);
+            if (bytes is null && headers.Keys.Any(k => k.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)))
+            {
+                bytes = await SendAsync(request, replaceUserAgent: true);
+            }
+            return bytes;
+        }
+        finally
+        {
+            Gate.Release();
         }
     }
 

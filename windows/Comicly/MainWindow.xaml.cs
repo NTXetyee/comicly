@@ -231,7 +231,6 @@ public sealed partial class MainWindow : Window
         {
             Content = content,
             Tag = folder,
-            SelectsOnInvoked = false,
         };
         item.Resources["NavigationViewItemOnLeftMinHeight"] = 30.0;
         AutomationProperties.SetName(item, folder.AutomationName);
@@ -244,6 +243,12 @@ public sealed partial class MainWindow : Window
         if (_syncingSelection)
         {
             return;
+        }
+        // W8: ItemInvoked comes before the pane selects the clicked item; with nothing selected
+        // the bar appears on the new item instead of sliding there from the old one.
+        if (!ReferenceEquals(Nav.SelectedItem, args.InvokedItemContainer))
+        {
+            Nav.SelectedItem = null;
         }
         var invoked = args.InvokedItemContainer?.Tag;
         if (ReferenceEquals(args.InvokedItemContainer, LibraryNavItem))
@@ -356,9 +361,8 @@ public sealed partial class MainWindow : Window
         _syncingSelection = true;
         try
         {
-            // W8: the bar slides when the selection moves from one item to another; clearing it
-            // first makes it appear on the new item at once. Items don't select on click
-            // (SelectsOnInvoked=False), so this is the only place selection changes.
+            // W8: the bar slides only when the selection moves from one item to another;
+            // clearing it first makes it appear on the new item at once.
             Nav.SelectedItem = null;
             Nav.SelectedItem = target;
         }

@@ -199,6 +199,22 @@ public sealed class SmokeTests
             Find(window, "TitleName");
             Thread.Sleep(1000);
             Shot(window, "M2-desktop");
+
+            // Alpha reader: open the first chapter, see its pages, come back.
+            var chapter = Retry.WhileNull(() => Find(window, "Chapters").FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout).Result
+                ?? throw new InvalidOperationException("The title has no chapters.");
+            if (chapter.Patterns.ScrollItem.TryGetPattern(out var into))
+            {
+                into.ScrollIntoView();
+                Thread.Sleep(300);
+            }
+            chapter.Click();
+            Find(window, "ReaderPages");
+            Thread.Sleep(2500);
+            Shot(window, "R1-desktop");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            Find(window, "TitleName");
+
             Activate(Find(window, "AddToLibrary"));
             Find(window, "FolderPicker");
             var box = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByControlType(ControlType.CheckBox)), Timeout).Result

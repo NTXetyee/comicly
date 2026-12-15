@@ -192,13 +192,5 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-        <!-- U12: a tip instead of an InfoBar that pushed the chapter list down. -->
-        <TeachingTip
-            x:Name="ReaderInfo"
-            Grid.Row="1"
-            IsLightDismissEnabled="True"
-            PreferredPlacement="Bottom"
-            Subtitle="Reading arrives in M2, together with downloads."
-            Title="Reader not available yet" />
     </Grid>
 </Page>

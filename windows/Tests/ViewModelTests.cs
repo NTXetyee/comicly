@@ -302,7 +302,7 @@ public sealed class ViewModelTests
     {
         var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
         Assert.Equal("0.1.0", vm.AppVersion);
-        Assert.Equal("Version 0.1.0 (1) · sideloaded", vm.VersionLine);
+        Assert.Equal("Version alpha v0.1 · 0.1.0 (1) · sideloaded", vm.VersionLine);
         Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
         Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
         Assert.Contains("GPL-3.0", vm.License);

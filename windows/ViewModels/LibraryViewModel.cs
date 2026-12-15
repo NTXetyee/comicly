@@ -133,6 +133,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Page subtitle: the folder being shown.</summary>
     public string Subtitle => FolderId is null ? "All titles" : FolderName;
 
+    /// <summary>Page header, like Windows Settings: "Library" for All, "Library › On Hold" for a folder.</summary>
+    public IReadOnlyList<string> Crumbs => FolderId is null ? ["Library"] : ["Library", FolderName];
+
     /// <summary>U6: remove from the context menu; the list reloads on the core's LibraryChanged.</summary>
     public async Task RemoveAsync(LibraryCard card)
     {
@@ -164,6 +167,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 FolderName = ShellViewModel.AllFolderName;
             }
             OnPropertyChanged(nameof(Subtitle));
+            OnPropertyChanged(nameof(Crumbs));
 
             var items = await _core.GetLibraryAsync(folderId);
             Items.Clear();
