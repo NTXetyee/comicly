@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -21,7 +22,7 @@ class AppLaunchTest {
         compose.onNodeWithTag("nav_Browse").performClick()
         compose.onNodeWithText("No sources yet").assertIsDisplayed()
         compose.onNodeWithTag("nav_Settings").performClick()
-        compose.onNodeWithText("About").performClick()
+        compose.onNodeWithTag("settings_about").performScrollTo().performClick()
         compose.onNodeWithText("Core", substring = true).assertIsDisplayed()
     }
 }

@@ -196,7 +196,7 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
     SettingsGroup {
         SwitchRow(
             title = stringResource(R.string.settings_incognito),
-            subtitle = stringResource(R.string.settings_incognito_sub) + " · " + stringResource(R.string.coming_in, "M2"),
+            subtitle = stringResource(R.string.settings_incognito_sub) + " · " + stringResource(R.string.coming_in_lower, "M2"),
             icon = R.drawable.ic_visibility_off,
             checked = false,
             onCheckedChange = null,

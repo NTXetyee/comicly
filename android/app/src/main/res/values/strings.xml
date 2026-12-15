@@ -24,6 +24,7 @@
     <string name="delete">Delete</string>
     <string name="rename">Rename</string>
     <string name="coming_in">Coming in %1$s</string>
+    <string name="coming_in_lower">coming in %1$s</string>
     <string name="coming_later">Coming in a later version</string>
 
     <!-- Library (L1 / L12) -->

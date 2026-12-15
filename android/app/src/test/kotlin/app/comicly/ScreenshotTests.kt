@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.comicly.core.Theme
 import app.comicly.ui.ComiclyApp
@@ -82,7 +83,7 @@ class PhoneScreenshots : ScreenshotBase() {
     @Test fun about() {
         launch(Theme.LIGHT)
         compose.onNodeWithTag("nav_Settings").performClick()
-        compose.onNodeWithTag("settings_about").performClick()
+        compose.onNodeWithTag("settings_about").performScrollTo().performClick()
         shot("phone_T12_light")
     }
 }
