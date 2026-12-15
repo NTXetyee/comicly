@@ -818,8 +818,9 @@ public sealed class SourcesTests
         await vm.LoadAsync();
         Assert.False(vm.IsConnected);
         Assert.Equal("Not connected", vm.AccountText);
-        // Test builds have no AniList client id, so Connect stays off and says why.
-        Assert.True(vm.SignInUnavailable);
+        // Comicly's AniList client id is built in, so Connect is available.
+        Assert.False(vm.SignInUnavailable);
+        Assert.Contains("client_id=60281", core.TrackerSignInUrl(TrackingViewModel.AniList));
         Assert.Null(await vm.CompleteSignInAsync("comicly://auth/anilist#error=access_denied"));
         Assert.Contains("refused", vm.ErrorMessage);
         Assert.Equal("comicly://auth/anilist", core.TrackerRedirectUri(TrackingViewModel.AniList));
