@@ -254,7 +254,7 @@ pub enum FilterKind {
         default_excluded: Vec<String>,
     },
     Note {
-        text: String,
+        content: String,
     },
     Range {
         min: Option<f32>,
@@ -382,7 +382,7 @@ pub struct MangaDetails {
 pub struct Chapter {
     pub key: String,
     pub title: Option<String>,
-    pub chapter: Option<f32>,
+    pub number: Option<f32>,
     pub volume: Option<f32>,
     /// Unix seconds.
     pub date_uploaded: Option<i64>,
