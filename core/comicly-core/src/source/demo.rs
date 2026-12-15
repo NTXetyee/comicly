@@ -117,7 +117,7 @@ fn genre(i: usize) -> &'static str {
 }
 
 fn completed(i: usize) -> bool {
-    i % 3 == 0
+    i.is_multiple_of(3)
 }
 
 fn chapter_count(i: usize) -> usize {
@@ -199,7 +199,7 @@ impl Source for DemoSource {
                 title: None,
                 hide_from_header: true,
                 kind: FilterKind::Note {
-                    text: "Demo data for previews and tests.".into(),
+                    content: "Demo data for previews and tests.".into(),
                 },
             },
         ])
@@ -293,7 +293,7 @@ impl Source for DemoSource {
                 .map(|c| Chapter {
                     key: format!("demo-{i}-{c}"),
                     title: (c % 5 == 1).then(|| format!("Arc {}", c / 5 + 1)),
-                    chapter: Some(c as f32),
+                    number: Some(c as f32),
                     volume: Some(((c - 1) / 10 + 1) as f32),
                     date_uploaded: Some(1_765_000_000 - ((n - c) as i64) * 7 * 86_400),
                     scanlators: vec!["Demo Scans".into()],

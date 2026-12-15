@@ -583,7 +583,6 @@ impl Db {
     // ---- per-source key/value store (Aidoku "defaults") -----------------------------------
     // Used by the WASM runtime.
 
-    #[allow(dead_code)]
     pub fn source_defaults(&self, source_id: &str) -> Result<Vec<(String, String)>, CoreError> {
         let mut st = self
             .conn
@@ -592,7 +591,6 @@ impl Db {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    #[allow(dead_code)]
     pub fn set_source_default(
         &self,
         source_id: &str,

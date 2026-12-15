@@ -12,11 +12,64 @@ enum AppTab: Hashable {
     case settings
 }
 
-/// Holds the selected destination so screens can jump between tabs ("Browse sources").
+/// Selected destination plus re-tap handling (F1): re-tapping the current tab pops it to its
+/// root; re-tapping at the root scrolls to the top. Screens jump between tabs through `tab`.
 @MainActor
 @Observable
 final class Navigator {
     var tab: AppTab = .library
+    /// Bumped each time the already-selected tab is tapped again.
+    private(set) var reselections: [AppTab: Int] = [:]
+
+    /// Settings stacks are path-bound so a re-tap can pop them.
+    var settingsPath = NavigationPath()
+    var settingsDetailPath = NavigationPath()
+
+    /// Binding for `TabView(selection:)`; SwiftUI calls the setter on re-taps too.
+    var selection: Binding<AppTab> {
+        Binding(get: { self.tab }, set: { self.select($0) })
+    }
+
+    func select(_ newTab: AppTab) {
+        if newTab == tab {
+            reselections[newTab, default: 0] += 1
+        } else {
+            tab = newTab
+        }
+    }
+
+    func reselectionCount(_ tab: AppTab) -> Int { reselections[tab, default: 0] }
+}
+
+/// Invisible marker at the top of a tab's root scroll view.
+struct ScrollTopAnchor: View {
+    static let id = "scroll-top"
+    var body: some View {
+        Color.clear.frame(height: 0).id(Self.id).accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Runs `action` when the user re-taps `tab` while it's selected.
+    func onReselect(_ tab: AppTab, perform action: @escaping () -> Void) -> some View {
+        modifier(ReselectModifier(tab: tab, action: action))
+    }
+}
+
+private struct ReselectModifier: ViewModifier {
+    let tab: AppTab
+    let action: () -> Void
+    @Environment(Navigator.self) var navigator
+
+    func body(content: Content) -> some View {
+        content.onChange(of: navigator.reselectionCount(tab)) { action() }
+    }
+}
+
+extension ScrollViewProxy {
+    func scrollToTop() {
+        withAnimation { scrollTo(ScrollTopAnchor.id, anchor: .top) }
+    }
 }
 
 struct RootView: View {
@@ -42,10 +95,9 @@ private struct AdaptiveTabs: View {
     @Environment(\.horizontalSizeClass) var sizeClass
 
     var body: some View {
-        @Bindable var navigator = navigator
-        TabView(selection: $navigator.tab) {
+        TabView(selection: navigator.selection) {
             Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
-                LibraryScreen(sidebarFolder: nil)
+                LibraryScreen(sidebarFolder: nil, tab: .library)
             }
 
             // Folders, Updates and Downloads are sidebar destinations on regular widths only;
@@ -54,7 +106,7 @@ private struct AdaptiveTabs: View {
                 TabSection("Folders") {
                     ForEach(model.folders) { folder in
                         Tab(folder.name, systemImage: folder.systemImage, value: AppTab.folder(folder.id)) {
-                            LibraryScreen(sidebarFolder: folder.id)
+                            LibraryScreen(sidebarFolder: folder.id, tab: .folder(folder.id))
                         }
                         .badge(folder.titleCount)
                     }
@@ -124,9 +176,8 @@ private struct ClassicTabs: View {
     @Environment(\.horizontalSizeClass) var sizeClass
 
     var body: some View {
-        @Bindable var navigator = navigator
-        TabView(selection: $navigator.tab) {
-            LibraryScreen(sidebarFolder: nil)
+        TabView(selection: navigator.selection) {
+            LibraryScreen(sidebarFolder: nil, tab: .library)
                 .tabItem { Label("Library", systemImage: "books.vertical") }
                 .tag(AppTab.library)
             if sizeClass == .regular {

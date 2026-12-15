@@ -1,6 +1,6 @@
 # iOS / iPadOS status
 
-Branch: `ios/m0` · Workflow: `.github/workflows/ios.yml` · Project: `ios/project.yml` (XcodeGen)
+Branch: `ios/m1-a` (M0 merged) · Workflow: `.github/workflows/ios.yml` · Project: `ios/project.yml` (XcodeGen)
 
 ## M0 — done
 - **Project skeleton**: SwiftUI app (`ios/Comicly`), Swift 6 language mode with complete strict
@@ -43,7 +43,22 @@ Branch: `ios/m0` · Workflow: `.github/workflows/ios.yml` · Project: `ios/proje
 - **CI artifacts**: `Comicly-ipa` (unsigned `Comicly.ipa`, Release, for AltStore/SideStore) and
   `Comicly-simulator` (zipped Debug `Comicly.app`).
 
-## Next (M1)
+## M1 Phase A — done
+- **F1 re-tap**: `Navigator.select` counts re-taps of the current tab. Settings stacks are
+  path-bound (`settingsPath` / `settingsDetailPath`, routes in `SettingsRoute`), so a re-tap pops
+  to the root, and a re-tap at the root scrolls to the top (`ScrollTopAnchor` + `onReselect`) on
+  every tab, including the iPad sidebar folder items.
+- **F2 small titles**: `.navigationBarTitleDisplayMode(.inline)` on every root tab; actions stay
+  in the bar.
+- **#10**: folder pills and status line hidden while the library is empty. **#2**: Donate hidden
+  in Settings and About. **#13**: none of the current T2/T3 rows are platform-specific on iOS,
+  so nothing is hidden yet.
+- **Onboarding shell**: full-screen flow driven by a list of `OnboardingStep`s (O1 Welcome,
+  O4 Sources) with progress dots, Back and Skip/Later. `InMemoryOnboardingStore` is a marked
+  stub until core 0.2.0 (`onboarding_state` / `complete_onboarding_step`); O4 shows a preview of
+  the Comicly Official list. UI tests pass `-ui-onboarding` to see it.
+
+## Next (M1 Phase B)
 - Sources: Browse list, source home/search, source lists (T9), global search.
 - Library grid with real covers, Display & filter (L3), title actions.
 - Use the cover-title, badge and tap settings in the real cover grid once titles exist.

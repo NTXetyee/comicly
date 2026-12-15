@@ -40,6 +40,19 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureOnboarding() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-ui-onboarding", "-ui-theme", "dark"]
+        app.launch()
+        guard app.staticTexts["Welcome to Comicly"].waitForExistence(timeout: 15) else { return }
+        shoot(app, "O1-dark")
+        app.buttons["onboarding.getStarted"].tap()
+        if app.staticTexts["Add where to read from"].waitForExistence(timeout: 5) {
+            shoot(app, "O4-dark")
+        }
+    }
+
+    @MainActor
     private func shoot(_ app: XCUIApplication, _ name: String) {
         let idiom = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let shot = app.screenshot()
