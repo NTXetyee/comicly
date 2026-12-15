@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.11** (no API change): silences clippy 1.98's `chunks_exact_to_as_chunks` lint in the Wasm runtime, whose
+  suggested fix doesn't compile for a generic constant. Keeps `cargo clippy -D warnings` green on current stable.
 - **0.2.10** (additive, branch `core/m2-downloads`, on top of `core/m2-reader`): the download queue, worker and
   offline pages. `CoreEvent` gains `DownloadsChanged`, `DownloadProgress`, `ChapterDownloaded` (exhaustive
   matches need them). `LibraryItem.downloaded_count` counts downloaded chapters. See "M2 downloads".

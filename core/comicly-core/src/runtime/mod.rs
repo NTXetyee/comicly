@@ -87,6 +87,10 @@ pub trait Mem {
         let len = self.read_u32(ptr)?;
         self.read_bytes(ptr + 8, len.saturating_sub(8))
     }
+    // Clippy 1.98 suggests `as_chunks::<T::SIZE>()`, which doesn't compile for an associated
+    // constant of a generic type. `unknown_lints` keeps older toolchains (CI) quiet about the name.
+    #[allow(unknown_lints)]
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     fn read_values<T: FromLe>(&self, ptr: Ptr, len: u32) -> Result<Vec<T>> {
         let bytes = self.read_bytes(ptr, len * T::SIZE as u32)?;
         Ok(bytes.chunks_exact(T::SIZE).map(T::from_le).collect())
