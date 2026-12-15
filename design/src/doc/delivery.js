@@ -4,9 +4,9 @@ module.exports = (P, num) => {
   pages.push(P.opener(num, 'Delivery plan', 'How four Claude sessions turn this document into three apps: who owns what, in which order, and how we know a milestone is done.', 'Delivery'));
   const ms = [
     ['M0', 'Foundations', 'Monorepo, CI on GitHub machines for all three platforms, Rust core skeleton with UniFFI bindings building into each app, empty shells with navigation and themes.', 'Every app launches on CI-built artifacts; tabs / rail / pane match chapters 8–10.'],
-    ['M1', 'Library & sources', 'SQLite schema, WASM runtime with Comix (comix.st), source lists, Browse, source pages, search, title page, add to library, folders, Library grid/list, History.', 'Find a title on Comix, add it, see it in the Library on all three platforms.'],
+    ['M1', 'Library & sources', 'SQLite schema, WASM runtime with Comix (comix.st), source lists, onboarding (welcome + sources), Browse, source pages, search, title page, add to library, folders, Library grid/list, History.', 'Find a title on Comix, add it, see it in the Library on all three platforms.'],
     ['M2', 'Reader & downloads', 'Paged / vertical / strip readers, reader settings, page overview, downloads (CBZ), Updates feed, download queue.', 'Read a full chapter online and offline; progress and history saved.'],
-    ['M3', 'Tracker sync', 'All six trackers, sign-in, preferred two-way sync with conflict rules, matching, Sync center, Link title, manual trackers, onboarding.', 'Sync test plan passes against real AniList and MAL test accounts.'],
+    ['M3', 'Tracker sync', 'All six trackers, sign-in, preferred two-way sync with conflict rules, matching, Sync center, Link title, manual trackers, onboarding tracker steps.', 'Sync test plan passes against real AniList and MAL test accounts.'],
     ['M4', 'Upscaling', 'Capability probe, animevideov3 on NPU/GPU per platform, Anime4K shaders, live look-ahead, compare view, Download upscaled, cache.', 'Upscaling works on at least one NPU device and one GPU-only device per platform.'],
     ['M5', 'Polish & 1.0', 'Backups and imports, accessibility pass, performance budgets, iPad/tablet/compact layouts reviewed against this document, release workflow.', 'Friends-and-us beta: sideloaded builds on GitHub Releases.'],
   ];

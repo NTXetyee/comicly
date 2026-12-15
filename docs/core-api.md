@@ -85,3 +85,43 @@ mutating call; hop to the UI thread yourself.
 M1 sources (Aidoku WASM runtime, comix.st), M2 reader + downloads, M3 trackers + sync,
 M4 upscaling scheduling, M5 backups import. The surface grows per milestone; breaking changes
 are announced in this file.
+
+## M1 draft (core 0.2.0) — subject to change until it's on main
+All calls stay synchronous. Anything that touches the network blocks, so call it off the UI thread.
+Network errors come back as `CoreError::Network(String)` and source errors as `CoreError::Source(String)`.
+```
+// Onboarding
+onboarding_state() -> OnboardingState { pending_steps: [OnboardingStep] }   // Welcome, Sources (M3: Tracker, FirstSync; M4: Upscaling)
+complete_onboarding_step(step)
+
+// Source lists (Settings › Source Lists). "Comicly Official" is pre-added.
+source_lists() -> [SourceList { url, name, source_count }]
+add_source_list(url) -> SourceList            // fetches and validates
+remove_source_list(url)
+refresh_source_lists()
+
+// Sources
+available_sources() -> [SourceInfo]           // from every list: id, name, lang, version, icon_url, content_rating, installed, update_available
+installed_sources() -> [SourceInfo]           // preferred first, then user order
+install_source(id) / update_source(id) / uninstall_source(id)
+set_preferred_source(id) / reorder_sources(ids)
+source_listings(source_id) -> [Listing { id, name }]
+source_filters(source_id) -> [Filter]         // Text, Select, Sort, Check, Group (Aidoku filter model)
+browse(source_id, listing_id: String?, query: String?, filters: [FilterValue], page: u32) -> MangaPage { items: [MangaSummary], has_next }
+global_search(query) -> [SourceResults { source_id, items, error? }]   // preferred source first
+  // streaming variant: global_search_async(query, listener) pushes SourceResults as each source finishes
+
+// Titles
+manga_details(source_id, key) -> MangaDetails { key, title, authors, artists, description, tags, status, content_rating, cover_url, url, in_library: i64? }
+chapters(source_id, key) -> [Chapter { key, title?, chapter?: f32, volume?: f32, date_uploaded?, scanlators, lang, url? }]
+add_to_library(source_id, key, folder_ids: [i64]) -> i64 (title_id)
+remove_from_library(title_id)
+title_folders(title_id) -> [i64] / set_title_folders(title_id, [i64])
+image_request(source_id, url) -> ImageRequest { url, headers: {String: String} }   // load covers/pages with these headers
+
+// History (incognito records nothing)
+record_opened(title_id_or_source_key)        // M1: opening a title page; M2 adds chapter/page
+history(limit, offset) -> [HistoryEntry { title, source_id, key, cover_url, chapter?, last_read_at }]
+remove_history(entry_id) / clear_history()
+```
+Events add `SourcesChanged` and `HistoryChanged`. `LibraryChanged` also fires on add and remove.

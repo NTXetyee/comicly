@@ -4,7 +4,7 @@ module.exports = {
     title: 'iOS & iPadOS',
     lead: 'SwiftUI on iOS 26’s Liquid Glass, with a graceful iOS 17–18 look. iPhone uses a floating tab bar with Search as its own tab; iPad turns it into a sidebar with folders, Updates and Downloads.',
     boxes: [
-      ['Navigation', ['TabView with Tab(role: .search); .tabViewStyle(.sidebarAdaptable) on iPad', 'NavigationStack per tab, large titles on top-level screens', 'Toolbar items in glass groups; more than two collapse into a ••• menu on iPhone']],
+      ['Navigation', ['TabView with Tab(role: .search); .tabViewStyle(.sidebarAdaptable) on iPad', 'NavigationStack per tab, inline (small) titles everywhere — no large or collapsing titles', 'Toolbar items in glass groups; more than two collapse into a ••• menu on iPhone']],
       ['Sheets & menus', ['Bottom sheets with medium/large detents; form sheets on iPad', 'Context menus with a cover preview on long-press', 'Confirmation dialogs for destructive actions']],
       ['iPad', ['Library grid adapts to window size (Stage Manager, Split View)', 'Settings as a split view (list + detail)', 'Reader shows two pages side by side in landscape', 'Keyboard shortcuts with the ⌘ overlay; pointer hover effects']],
       ['iOS 17–18 fallback', ['Same layout, standard materials instead of Liquid Glass', 'Classic tab bar; Search as a regular tab', 'No feature is iOS 26-only except visual style']],
@@ -15,7 +15,7 @@ module.exports = {
     title: 'Android',
     lead: 'Jetpack Compose with Material 3 Expressive. Phones get a five-item navigation bar and folder tabs; tablets get a navigation rail with Updates, Downloads and a Resume button, plus list-detail layouts.',
     boxes: [
-      ['Navigation', ['NavigationSuiteScaffold: bar on compact, rail on medium/expanded widths', 'Top app bars: large on top-level screens, small elsewhere', 'Predictive back gesture everywhere']],
+      ['Navigation', ['NavigationSuiteScaffold: bar on compact, rail on medium/expanded widths', 'Top app bars: small everywhere — no large or collapsing app bars', 'Predictive back gesture everywhere']],
       ['Sheets & menus', ['ModalBottomSheet for actions and options; centered at max 640 dp on tablets', 'Long-press opens a bottom sheet with the title header', 'Dropdown menus for overflow actions']],
       ['Tablets & foldables', ['Window size classes drive grid columns and two-pane layouts', 'Settings as list-detail (ListDetailPaneScaffold)', 'Reader side sheet for settings; two pages in landscape', 'Keyboard, mouse and stylus hover supported']],
       ['System', ['Edge-to-edge with transparent system bars', 'Per-app language and themed (monochrome) icon', 'WorkManager for downloads and baking, with progress notifications']],

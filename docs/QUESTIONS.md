@@ -1,4 +1,4 @@
-# Open questions for the owner
+# Questions for the owner
 
 Sessions don't block on these. Each has the default we're using until you decide.
 Format: question · default in use · who asked · date.
@@ -20,3 +20,17 @@ Format: question · default in use · who asked · date.
 | 13 | Windows: "Covers per row (portrait)" is a phone setting; the Windows mock (6.4) says cover size Small/Medium/Large. Keep both on Windows? | T2 shows the core's columns setting (works) plus a disabled "Cover size" row for M1 | windows | 2026-12-15 |
 | 14 | Windows: Incognito mode and Donate on T1 have no milestone. | Incognito → "Coming in M3" (needs history + sync); Donate opens About, whose Donate row says "Coming in a later version" | windows | 2026-12-15 |
 | 15 | Windows: Windows App SDK 2.7.2 (latest stable) + .NET 10 LTS, minimum Windows 10 1809. MSIX skipped for M0 (unpackaged zip only, see #5). | As stated | windows | 2026-12-15 |
+
+## Owner decisions (2026-12-15)
+| # | Decision |
+|---|---|
+| 1 | Google Play edition later with MangaDex as the only source. No App Store edition for now (no Apple developer account). |
+| 2 | Open. Stripe/PayPal unavailable in Turkey. Donate row hidden on all platforms until decided (candidates: Patreon via Payoneer now, Open Collective once public). |
+| 3 | iOS stays unsigned (AltStore/SideStore). |
+| 4 | Orchestrator generates an Android release keystore and stores it as repo secrets; CI signs release APKs. |
+| 5 | CI produces an unsigned MSIX next to the zip; the owner signs it. |
+| 6, 7, 8, 9, 11, 15 | Defaults accepted. About links stay on the current repo URL. |
+| 10 | iOS hides the folder row while the library is empty. |
+| 12 | Tracker folders are shown even without a tracker. |
+| 13 | Settings that don't apply to a platform are hidden there, not shown disabled. |
+| 14 | Incognito becomes functional with history (M1) and sync (M3); Donate waits for #2. |
