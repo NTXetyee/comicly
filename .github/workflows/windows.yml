@@ -70,9 +70,12 @@ jobs:
           path: comicly-windows-arm64.zip
 
       # Owner decision #5: an unsigned MSIX per architecture next to the zips; the owner signs it.
-      - name: Build unsigned MSIX (x64 + ARM64)
+      - name: Build MSIX (x64 + ARM64)
         shell: pwsh
         run: |
+          # Each build gets a higher version, so installed copies update in place.
+          $manifest = 'windows/Comicly/Package.appxmanifest'
+          (Get-Content $manifest -Raw) -replace 'Version="0\.1\.0\.0"', "Version=`"0.1.$env:GITHUB_RUN_NUMBER.0`"" | Set-Content $manifest -NoNewline
           foreach ($pair in @(@('x64','win-x64'), @('ARM64','win-arm64'))) {
             dotnet build windows/Comicly/Comicly.csproj -c Release `
               -p:Platform=$($pair[0]) -p:RuntimeIdentifier=$($pair[1]) `
@@ -97,18 +100,67 @@ jobs:
           Get-ChildItem publish/win-x64 -Recurse -File | Sort-Object Length -Descending | Select-Object -First 25 |
             ForEach-Object { "{0,8:N1} MB  {1}" -f ($_.Length/1MB), $_.FullName.Substring((Resolve-Path publish/win-x64).Path.Length) }
 
+      # Owner request: CI signs the MSIX with the Comicly test certificate (windows/signing).
+      # Fork PRs get no secrets, so their packages stay unsigned.
+      - name: Sign and verify MSIX
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if (-not $env:PFX_PASSWORD) { "Skipping MSIX signing: no signing secret (fork pull request)."; exit 0 }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object FullName -match '\\x64\\' | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          Add-Type -AssemblyName System.Security
+          foreach ($msix in Get-ChildItem msix -Recurse -Filter *.msix) {
+            & $signtool.FullName sign /fd SHA256 /f windows/signing/comicly.pfx /p $env:PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $msix.FullName
+            if ($LASTEXITCODE -ne 0) {
+              Write-Warning "Signing with a timestamp failed for $($msix.Name); signing without one."
+              & $signtool.FullName sign /fd SHA256 /f windows/signing/comicly.pfx /p $env:PFX_PASSWORD $msix.FullName
+              if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($msix.Name)" }
+            }
+            # Signer: Authenticode, or the package's AppxSignature.p7x if the SIP isn't available.
+            $signer = (Get-AuthenticodeSignature $msix.FullName).SignerCertificate.Subject
+            $zip = [IO.Compression.ZipFile]::OpenRead($msix.FullName)
+            try {
+              if (-not $signer) {
+                $s = $zip.GetEntry('AppxSignature.p7x').Open(); $ms = New-Object IO.MemoryStream; $s.CopyTo($ms); $s.Dispose()
+                $cms = New-Object Security.Cryptography.Pkcs.SignedCms
+                $cms.Decode([byte[]]($ms.ToArray()[4..($ms.Length - 1)]))
+                $signer = $cms.SignerInfos[0].Certificate.Subject
+              }
+              $reader = New-Object IO.StreamReader($zip.GetEntry('AppxManifest.xml').Open())
+              $publisher = ([xml]$reader.ReadToEnd()).Package.Identity.Publisher
+              $reader.Dispose()
+            } finally { $zip.Dispose() }
+            "$($msix.Name): signer=$signer publisher=$publisher"
+            if ($signer -ne 'CN=Comicly') { throw "$($msix.Name) is signed by '$signer', expected CN=Comicly" }
+            if ($publisher -ne 'CN=Comicly') { throw "$($msix.Name) has publisher '$publisher', expected CN=Comicly" }
+          }
+
+      - name: Stage MSIX with certificate and install script
+        shell: pwsh
+        run: |
+          foreach ($arch in 'x64','arm64') {
+            $out = "msix-out/win-$arch"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            Get-ChildItem "msix/win-$arch" -Recurse -Filter *.msix | Copy-Item -Destination $out
+            Copy-Item windows/signing/Comicly.cer, windows/signing/Install-Comicly.ps1 $out
+          }
+
       - name: Upload x64 MSIX
         uses: actions/upload-artifact@v4
         with:
           name: comicly-windows-x64-msix
-          path: msix/win-x64/**/*.msix
+          path: msix-out/win-x64/
           if-no-files-found: error
 
       - name: Upload ARM64 MSIX
         uses: actions/upload-artifact@v4
         with:
           name: comicly-windows-arm64-msix
-          path: msix/win-arm64/**/*.msix
+          path: msix-out/win-arm64/
           if-no-files-found: error
 
       - name: List resources in the x64 build

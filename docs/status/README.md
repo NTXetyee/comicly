@@ -8,7 +8,7 @@ be signed in to GitHub to download artifacts. They are kept for 90 days.
 |---|---|---|
 | iOS / iPadOS | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) | `Comicly-ipa` → `Comicly.ipa` |
 | Android | [Android workflow](https://github.com/NTXetyee/comicly/actions/workflows/android.yml?query=branch%3Amain) | `comicly-android-release-apks` → `arm64-v8a` (most phones) or `universal` |
-| Windows | [Windows workflow](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml?query=branch%3Amain) | `comicly-windows-x64` / `-arm64` (zip), or the unsigned MSIX |
+| Windows | [Windows workflow](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml?query=branch%3Amain) | `comicly-windows-x64` / `-arm64` (zip), or `comicly-windows-x64-msix` / `-arm64-msix` (signed MSIX) |
 
 Open a run, scroll down to **Artifacts** and click the one you need. GitHub downloads it as a zip, so
 unzip it once first.
@@ -28,7 +28,10 @@ with your Apple ID every 7 days.
 **Windows 10 1809+ / 11.**
 - Zip: unzip `comicly-windows-x64` (or `-arm64` on Snapdragon PCs) anywhere and run `Comicly.exe`.
   SmartScreen warns because it's unsigned: **More info → Run anyway**.
-- MSIX: sign it with your certificate first (decision 5), then double-click it to install.
+- MSIX (installs like a store app, updates in place): unzip `comicly-windows-x64-msix` (or `-arm64-msix`),
+  then right-click **Install-Comicly.ps1 → Run with PowerShell**. The first time it asks for administrator
+  rights once to trust the Comicly test certificate (`Comicly.cer`, next to the script); after that each
+  new build installs over the old one. Comicly then shows in the Start menu.
 
 ## M1 test
 Comicly ships with no sources (decision 21), so you bring your own.
