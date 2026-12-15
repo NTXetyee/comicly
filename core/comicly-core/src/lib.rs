@@ -608,20 +608,20 @@ impl Core {
         &self,
         source_id: String,
         manga_key: String,
-    ) -> Result<Option<ReadingMode>, CoreError> {
+    ) -> Result<TitleReadingMode, CoreError> {
         let db = self.db.lock().unwrap();
         match db.title_id(&source_id, &manga_key)? {
             Some(id) => Ok(db.reading_modes(id)?.0),
-            None => Ok(None),
+            None => Ok(TitleReadingMode::Default),
         }
     }
 
-    /// Sets (or with None, clears) a title's reading mode. Call after `manga_details`.
+    /// Sets a title's reading mode choice. Call after `manga_details`.
     pub fn set_title_reading_mode(
         &self,
         source_id: String,
         manga_key: String,
-        mode: Option<ReadingMode>,
+        mode: TitleReadingMode,
     ) -> Result<(), CoreError> {
         let db = self.db.lock().unwrap();
         let id = db
@@ -630,19 +630,28 @@ impl Core {
         db.set_reading_mode(id, mode)
     }
 
-    /// The mode the reader should use: the user's choice, else the source's suggestion from the
-    /// last details, else right to left.
+    /// The mode the reader should use: the title's fixed mode; for Default, Settings › Reader's
+    /// mode; for Automatic (or a Default that is automatic), what the title is (the source's
+    /// viewer, else its tags from the last details), else right to left.
     pub fn effective_reading_mode(
         &self,
         source_id: String,
         manga_key: String,
     ) -> Result<ReadingMode, CoreError> {
         let db = self.db.lock().unwrap();
-        let (o, v) = match db.title_id(&source_id, &manga_key)? {
+        let (choice, suggested) = match db.title_id(&source_id, &manga_key)? {
             Some(id) => db.reading_modes(id)?,
-            None => (None, None),
+            None => (TitleReadingMode::Default, None),
         };
-        Ok(o.or(v).unwrap_or(ReadingMode::RightToLeft))
+        let automatic = suggested.unwrap_or(ReadingMode::RightToLeft);
+        Ok(match choice {
+            TitleReadingMode::Default => db.settings()?.reader_default_mode.unwrap_or(automatic),
+            TitleReadingMode::Automatic => automatic,
+            TitleReadingMode::LeftToRight => ReadingMode::LeftToRight,
+            TitleReadingMode::RightToLeft => ReadingMode::RightToLeft,
+            TitleReadingMode::Vertical => ReadingMode::Vertical,
+            TitleReadingMode::Webtoon => ReadingMode::Webtoon,
+        })
     }
 
     // ---- in-app browser sessions (B6) -------------------------------------------------------
@@ -896,7 +905,7 @@ impl Core {
                     d.cover_url.as_deref(),
                     d.url.as_deref(),
                 )?;
-                db.set_viewer(id, d.viewer)?;
+                db.set_viewer(id, d.viewer, &d.tags)?;
             }
             // Keep chapters of known titles for progress, unread counts and offline use.
             if chapters_requested {
@@ -1878,15 +1887,51 @@ mod tests {
         );
         assert_eq!(
             core.title_reading_mode(id.clone(), key.clone()).unwrap(),
-            None
+            TitleReadingMode::Default
         );
-        core.set_title_reading_mode(id.clone(), key.clone(), Some(ReadingMode::LeftToRight))
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::LeftToRight)
             .unwrap();
         assert_eq!(
             core.effective_reading_mode(id.clone(), key.clone())
                 .unwrap(),
             ReadingMode::LeftToRight
         );
+        assert_eq!(
+            core.title_reading_mode(id.clone(), key.clone()).unwrap(),
+            TitleReadingMode::LeftToRight
+        );
+
+        // Default follows Settings › Reader; Automatic ignores it and uses what the title is.
+        core.set_settings(AppSettings {
+            reader_default_mode: Some(ReadingMode::Vertical),
+            ..core.settings().unwrap()
+        })
+        .unwrap();
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::Default)
+            .unwrap();
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::Vertical
+        );
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::Automatic)
+            .unwrap();
+        assert_eq!(
+            core.title_reading_mode(id.clone(), key.clone()).unwrap(),
+            TitleReadingMode::Automatic
+        );
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::Webtoon
+        );
+        core.set_settings(AppSettings {
+            reader_default_mode: None,
+            ..core.settings().unwrap()
+        })
+        .unwrap();
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::LeftToRight)
+            .unwrap();
         assert_eq!(
             core.effective_reading_mode(id.clone(), "demo-5".into())
                 .unwrap(),
@@ -2203,5 +2248,57 @@ mod tests {
             core.enqueue_downloads(id, "unknown".into(), ch[..1].to_vec()),
             Err(CoreError::TitleNotFound)
         ));
+    }
+
+    #[test]
+    fn reader_settings_round_trip_and_clamp() {
+        let core = demo();
+        let d = core.settings().unwrap();
+        assert_eq!(d.reader_default_mode, None);
+        assert_eq!(d.reader_page_layout, PageLayout::Auto);
+        assert_eq!(d.reader_tap_zones, TapZones::Halves);
+        assert_eq!(d.reader_preload_pages, 4);
+        assert!(d.reader_keep_screen_on && d.reader_hide_bars);
+        let s = AppSettings {
+            reader_default_mode: Some(ReadingMode::LeftToRight),
+            reader_page_layout: PageLayout::Double,
+            reader_background: ReaderBackground::White,
+            reader_scaling: PageScaling::FitWidth,
+            reader_tap_zones: TapZones::Edges,
+            reader_invert_tap_zones: true,
+            reader_preload_pages: 40,
+            reader_strip_gaps: true,
+            reader_keep_screen_on: false,
+            reader_hide_bars: false,
+            ..d
+        };
+        core.set_settings(s.clone()).unwrap();
+        assert_eq!(
+            core.settings().unwrap(),
+            AppSettings {
+                reader_preload_pages: 10,
+                ..s
+            }
+        );
+    }
+
+    #[test]
+    fn automatic_reads_webtoon_tags_as_long_strip() {
+        use crate::db_m2::suggested_mode;
+        let tags = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            suggested_mode(Viewer::Unknown, &tags(&["Action", "Manhwa"])),
+            Some(ReadingMode::Webtoon)
+        );
+        assert_eq!(
+            suggested_mode(Viewer::Unknown, &tags(&["Long Strip"])),
+            Some(ReadingMode::Webtoon)
+        );
+        assert_eq!(suggested_mode(Viewer::Unknown, &tags(&["Action"])), None);
+        // The source's own viewer wins over tags.
+        assert_eq!(
+            suggested_mode(Viewer::RightToLeft, &tags(&["Manhwa"])),
+            Some(ReadingMode::RightToLeft)
+        );
     }
 }

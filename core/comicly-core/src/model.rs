@@ -103,6 +103,74 @@ pub struct AppSettings {
     /// Incognito: no history, no tracker sync. Honoured by the core from M2/M3.
     #[uniffi(default = false)]
     pub incognito: bool,
+    // Reader defaults (T4, R3), 0.2.12. The enum fields have no binding default: uniffi-bindgen-cs
+    // can't express one (like `tap_on_cover`); platforms copy the core's settings, never build them.
+    /// Reading mode for titles set to "Default". None = automatic (see `effective_reading_mode`).
+    #[uniffi(default = None)]
+    pub reader_default_mode: Option<ReadingMode>,
+    /// One or two pages side by side in the paged modes.
+    pub reader_page_layout: PageLayout,
+    pub reader_background: ReaderBackground,
+    /// How a page fits the window in the paged modes.
+    pub reader_scaling: PageScaling,
+    /// What a click / tap on the page does.
+    pub reader_tap_zones: TapZones,
+    /// Swap the previous / next zones.
+    #[uniffi(default = false)]
+    pub reader_invert_tap_zones: bool,
+    /// Pages loaded ahead of the one on screen (0–10).
+    #[uniffi(default = 4)]
+    pub reader_preload_pages: u8,
+    /// Space between pages in the long strip.
+    #[uniffi(default = false)]
+    pub reader_strip_gaps: bool,
+    #[uniffi(default = true)]
+    pub reader_keep_screen_on: bool,
+    /// Hide the reader's bars while reading (scrolling or turning pages).
+    #[uniffi(default = true)]
+    pub reader_hide_bars: bool,
+}
+
+/// Page layout in the paged modes (T4 "Page layout").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum PageLayout {
+    /// Two pages on wide windows, one otherwise.
+    #[default]
+    Auto,
+    Single,
+    Double,
+}
+
+/// Reader background (T4 / R3 "Background").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum ReaderBackground {
+    #[default]
+    Black,
+    Gray,
+    White,
+}
+
+/// How a page fits in the paged modes (T4 / R3 "Scaling").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum PageScaling {
+    #[default]
+    FitScreen,
+    FitWidth,
+    FitHeight,
+    /// The image's own size.
+    Original,
+}
+
+/// What clicking the page does (T4 / R3 "Tap zones").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum TapZones {
+    /// Left half previous, right half next (mirrored for right to left).
+    #[default]
+    Halves,
+    /// Outer thirds turn pages, the middle shows the controls.
+    Edges,
+    /// Clicks don't turn pages.
+    Off,
 }
 
 impl Default for AppSettings {
@@ -128,6 +196,16 @@ impl Default for AppSettings {
             notify_new_chapters: true,
             library_list_view: false,
             incognito: false,
+            reader_default_mode: None,
+            reader_page_layout: PageLayout::Auto,
+            reader_background: ReaderBackground::Black,
+            reader_scaling: PageScaling::FitScreen,
+            reader_tap_zones: TapZones::Halves,
+            reader_invert_tap_zones: false,
+            reader_preload_pages: 4,
+            reader_strip_gaps: false,
+            reader_keep_screen_on: true,
+            reader_hide_bars: true,
         }
     }
 }
@@ -490,6 +568,20 @@ pub struct AdjacentChapters {
 /// How the reader lays out pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum ReadingMode {
+    LeftToRight,
+    RightToLeft,
+    Vertical,
+    Webtoon,
+}
+
+/// A title's reading mode choice (R3 "Reading mode · this title").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum TitleReadingMode {
+    /// Follow Settings › Reader › Reading mode.
+    Default,
+    /// What the title is: the source's reading direction, else its tags (manhwa, manhua, webtoon,
+    /// long strip → long strip), else right to left.
+    Automatic,
     LeftToRight,
     RightToLeft,
     Vertical,

@@ -1,7 +1,8 @@
 //! SQLite storage. Only the core opens the database; native code never does.
 
 use crate::{
-    AppSettings, CoreError, CoverTapAction, CoverTitle, Folder, FolderKind, LibraryItem, Theme,
+    AppSettings, CoreError, CoverTapAction, CoverTitle, Folder, FolderKind, LibraryItem,
+    PageLayout, PageScaling, ReaderBackground, ReadingMode, TapZones, Theme,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
@@ -368,6 +369,47 @@ impl Db {
             notify_new_chapters: self.get_bool("notify_new_chapters", d.notify_new_chapters)?,
             library_list_view: self.get_bool("library_list_view", d.library_list_view)?,
             incognito: self.get_bool("incognito", d.incognito)?,
+            reader_default_mode: match self.get("reader_default_mode")?.as_deref() {
+                Some("left_to_right") => Some(ReadingMode::LeftToRight),
+                Some("right_to_left") => Some(ReadingMode::RightToLeft),
+                Some("vertical") => Some(ReadingMode::Vertical),
+                Some("webtoon") => Some(ReadingMode::Webtoon),
+                _ => d.reader_default_mode,
+            },
+            reader_page_layout: match self.get("reader_page_layout")?.as_deref() {
+                Some("auto") => PageLayout::Auto,
+                Some("single") => PageLayout::Single,
+                Some("double") => PageLayout::Double,
+                _ => d.reader_page_layout,
+            },
+            reader_background: match self.get("reader_background")?.as_deref() {
+                Some("black") => ReaderBackground::Black,
+                Some("gray") => ReaderBackground::Gray,
+                Some("white") => ReaderBackground::White,
+                _ => d.reader_background,
+            },
+            reader_scaling: match self.get("reader_scaling")?.as_deref() {
+                Some("fit_screen") => PageScaling::FitScreen,
+                Some("fit_width") => PageScaling::FitWidth,
+                Some("fit_height") => PageScaling::FitHeight,
+                Some("original") => PageScaling::Original,
+                _ => d.reader_scaling,
+            },
+            reader_tap_zones: match self.get("reader_tap_zones")?.as_deref() {
+                Some("halves") => TapZones::Halves,
+                Some("edges") => TapZones::Edges,
+                Some("off") => TapZones::Off,
+                _ => d.reader_tap_zones,
+            },
+            reader_invert_tap_zones: self
+                .get_bool("reader_invert_tap_zones", d.reader_invert_tap_zones)?,
+            reader_preload_pages: self
+                .get_parsed("reader_preload_pages", d.reader_preload_pages)?
+                .min(10),
+            reader_strip_gaps: self.get_bool("reader_strip_gaps", d.reader_strip_gaps)?,
+            reader_keep_screen_on: self
+                .get_bool("reader_keep_screen_on", d.reader_keep_screen_on)?,
+            reader_hide_bars: self.get_bool("reader_hide_bars", d.reader_hide_bars)?,
         })
     }
 
@@ -433,6 +475,62 @@ impl Db {
             ("notify_new_chapters", b(s.notify_new_chapters)),
             ("library_list_view", b(s.library_list_view)),
             ("incognito", b(s.incognito)),
+            (
+                "reader_default_mode",
+                match s.reader_default_mode {
+                    None => "auto",
+                    Some(ReadingMode::LeftToRight) => "left_to_right",
+                    Some(ReadingMode::RightToLeft) => "right_to_left",
+                    Some(ReadingMode::Vertical) => "vertical",
+                    Some(ReadingMode::Webtoon) => "webtoon",
+                }
+                .into(),
+            ),
+            (
+                "reader_page_layout",
+                match s.reader_page_layout {
+                    PageLayout::Auto => "auto",
+                    PageLayout::Single => "single",
+                    PageLayout::Double => "double",
+                }
+                .into(),
+            ),
+            (
+                "reader_background",
+                match s.reader_background {
+                    ReaderBackground::Black => "black",
+                    ReaderBackground::Gray => "gray",
+                    ReaderBackground::White => "white",
+                }
+                .into(),
+            ),
+            (
+                "reader_scaling",
+                match s.reader_scaling {
+                    PageScaling::FitScreen => "fit_screen",
+                    PageScaling::FitWidth => "fit_width",
+                    PageScaling::FitHeight => "fit_height",
+                    PageScaling::Original => "original",
+                }
+                .into(),
+            ),
+            (
+                "reader_tap_zones",
+                match s.reader_tap_zones {
+                    TapZones::Halves => "halves",
+                    TapZones::Edges => "edges",
+                    TapZones::Off => "off",
+                }
+                .into(),
+            ),
+            ("reader_invert_tap_zones", b(s.reader_invert_tap_zones)),
+            (
+                "reader_preload_pages",
+                s.reader_preload_pages.min(10).to_string(),
+            ),
+            ("reader_strip_gaps", b(s.reader_strip_gaps)),
+            ("reader_keep_screen_on", b(s.reader_keep_screen_on)),
+            ("reader_hide_bars", b(s.reader_hide_bars)),
         ];
         for (k, v) in pairs {
             self.conn.execute(

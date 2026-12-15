@@ -2,7 +2,7 @@
 
 use crate::db::Db;
 use crate::db_m1::now;
-use crate::{Chapter, ChapterProgress, CoreError, ReadingMode, Viewer};
+use crate::{Chapter, ChapterProgress, CoreError, ReadingMode, TitleReadingMode, Viewer};
 use rusqlite::{params, OptionalExtension};
 
 fn mode_to_i64(m: ReadingMode) -> i64 {
@@ -32,6 +32,53 @@ pub fn viewer_mode(v: Viewer) -> Option<ReadingMode> {
         Viewer::RightToLeft => Some(ReadingMode::RightToLeft),
         Viewer::Vertical => Some(ReadingMode::Vertical),
         Viewer::Webtoon => Some(ReadingMode::Webtoon),
+    }
+}
+
+/// What "Automatic" reads a title as: the source's viewer when it gives one, else long strip for
+/// titles tagged as Korean / Chinese comics or webtoons (design T4: "Auto picks right-to-left for
+/// manga, long strip for manhwa, manhua and webtoons"). None = no hint (right to left).
+pub fn suggested_mode(viewer: Viewer, tags: &[String]) -> Option<ReadingMode> {
+    viewer_mode(viewer).or_else(|| {
+        let strip = [
+            "manhwa",
+            "manhua",
+            "webtoon",
+            "webtoons",
+            "long strip",
+            "long-strip",
+        ];
+        tags.iter()
+            .any(|t| strip.contains(&t.trim().to_lowercase().as_str()))
+            .then_some(ReadingMode::Webtoon)
+    })
+}
+
+/// Stored in `title.reading_mode`: NULL = Default, 5 = Automatic, 1–4 a fixed mode.
+const AUTOMATIC: i64 = 5;
+
+fn choice_from_i64(v: Option<i64>) -> TitleReadingMode {
+    match v {
+        None => TitleReadingMode::Default,
+        Some(AUTOMATIC) => TitleReadingMode::Automatic,
+        Some(n) => match mode_from_i64(n) {
+            Some(ReadingMode::LeftToRight) => TitleReadingMode::LeftToRight,
+            Some(ReadingMode::RightToLeft) => TitleReadingMode::RightToLeft,
+            Some(ReadingMode::Vertical) => TitleReadingMode::Vertical,
+            Some(ReadingMode::Webtoon) => TitleReadingMode::Webtoon,
+            None => TitleReadingMode::Default,
+        },
+    }
+}
+
+fn choice_to_i64(c: TitleReadingMode) -> Option<i64> {
+    match c {
+        TitleReadingMode::Default => None,
+        TitleReadingMode::Automatic => Some(AUTOMATIC),
+        TitleReadingMode::LeftToRight => Some(mode_to_i64(ReadingMode::LeftToRight)),
+        TitleReadingMode::RightToLeft => Some(mode_to_i64(ReadingMode::RightToLeft)),
+        TitleReadingMode::Vertical => Some(mode_to_i64(ReadingMode::Vertical)),
+        TitleReadingMode::Webtoon => Some(mode_to_i64(ReadingMode::Webtoon)),
     }
 }
 
@@ -167,8 +214,14 @@ impl Db {
         Ok(())
     }
 
-    pub fn set_viewer(&self, title_id: i64, viewer: Viewer) -> Result<(), CoreError> {
-        let v = viewer_mode(viewer).map(mode_to_i64);
+    /// Stores what "Automatic" reads the title as (from the source's viewer and the title's tags).
+    pub fn set_viewer(
+        &self,
+        title_id: i64,
+        viewer: Viewer,
+        tags: &[String],
+    ) -> Result<(), CoreError> {
+        let v = suggested_mode(viewer, tags).map(mode_to_i64);
         self.conn.execute(
             "UPDATE title SET viewer = ?2 WHERE id = ?1",
             params![title_id, v],
@@ -176,27 +229,23 @@ impl Db {
         Ok(())
     }
 
-    /// (user override, source suggestion)
+    /// (the user's choice for the title, what Automatic suggests)
     pub fn reading_modes(
         &self,
         title_id: i64,
-    ) -> Result<(Option<ReadingMode>, Option<ReadingMode>), CoreError> {
+    ) -> Result<(TitleReadingMode, Option<ReadingMode>), CoreError> {
         let (o, v): (Option<i64>, Option<i64>) = self.conn.query_row(
             "SELECT reading_mode, viewer FROM title WHERE id = ?1",
             [title_id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        Ok((o.and_then(mode_from_i64), v.and_then(mode_from_i64)))
+        Ok((choice_from_i64(o), v.and_then(mode_from_i64)))
     }
 
-    pub fn set_reading_mode(
-        &self,
-        title_id: i64,
-        mode: Option<ReadingMode>,
-    ) -> Result<(), CoreError> {
+    pub fn set_reading_mode(&self, title_id: i64, mode: TitleReadingMode) -> Result<(), CoreError> {
         self.conn.execute(
             "UPDATE title SET reading_mode = ?2 WHERE id = ?1",
-            params![title_id, mode.map(mode_to_i64)],
+            params![title_id, choice_to_i64(mode)],
         )?;
         Ok(())
     }

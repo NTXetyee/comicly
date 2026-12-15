@@ -76,6 +76,14 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.12** (changes the 0.2.9 mode API, which no app had used yet): reader settings and a per-title reading mode
+  choice. `TitleReadingMode { Default, Automatic, LeftToRight, RightToLeft, Vertical, Webtoon }` replaces
+  `Option<ReadingMode>` in `title_reading_mode` / `set_title_reading_mode`. `effective_reading_mode` resolves Default
+  through the new `AppSettings.reader_default_mode` (None = automatic). Automatic now also reads Manhwa / Manhua /
+  Webtoon / Long Strip tags as long strip when the source gives no viewer. `AppSettings` gains reader fields (defaults
+  in the core; the four enum fields have no binding default because uniffi-bindgen-cs can't express one): `reader_page_layout`, `reader_background`, `reader_scaling`, `reader_tap_zones`,
+  `reader_invert_tap_zones`, `reader_preload_pages` (0–10), `reader_strip_gaps`, `reader_keep_screen_on`,
+  `reader_hide_bars`; new enums `PageLayout`, `ReaderBackground`, `PageScaling`, `TapZones`. No migration.
 - **0.2.11** (no API change): silences clippy 1.98's `chunks_exact_to_as_chunks` lint in the Wasm runtime, whose
   suggested fix doesn't compile for a generic constant. Keeps `cargo clippy -D warnings` green on current stable.
 - **0.2.10** (additive, branch `core/m2-downloads`, on top of `core/m2-reader`): the download queue, worker and
@@ -265,12 +273,23 @@ adjacent_chapters(chapters: [Chapter], current_key) -> AdjacentChapters { previo
   // (other scanlators/languages) are skipped; among candidates for the next number, the one with
   // the same scanlator as the current chapter wins.
 
-// Reading mode per title
+// Reading mode per title (0.2.12)
 enum ReadingMode { LeftToRight, RightToLeft, Vertical, Webtoon }
-title_reading_mode(source_id, manga_key) -> ReadingMode?    // the user's override, null = automatic
-set_title_reading_mode(source_id, manga_key, mode: ReadingMode?)
-effective_reading_mode(source_id, manga_key) -> ReadingMode // override, else the source's Viewer from the
-                                                            // last details, else RightToLeft
+enum TitleReadingMode { Default, Automatic, LeftToRight, RightToLeft, Vertical, Webtoon }
+title_reading_mode(source_id, manga_key) -> TitleReadingMode      // Default until the user picks
+set_title_reading_mode(source_id, manga_key, mode: TitleReadingMode)
+effective_reading_mode(source_id, manga_key) -> ReadingMode
+  // a fixed choice wins; Default = AppSettings.reader_default_mode (None = automatic);
+  // Automatic = the source's Viewer from the last details, else long strip for Manhwa / Manhua /
+  // Webtoon / Long Strip tags, else RightToLeft
+
+// Reader settings (AppSettings, 0.2.12; core defaults shown)
+reader_default_mode: ReadingMode?  (None = automatic)   reader_page_layout: PageLayout { Auto, Single, Double }
+reader_background: ReaderBackground { Black, Gray, White }
+reader_scaling: PageScaling { FitScreen, FitWidth, FitHeight, Original }
+reader_tap_zones: TapZones { Halves, Edges, Off } (Halves: left half previous, right half next, mirrored for RTL)
+reader_invert_tap_zones: bool = false   reader_preload_pages: u8 = 4 (0–10)   reader_strip_gaps: bool = false
+reader_keep_screen_on: bool = true      reader_hide_bars: bool = true
 ```
 `LibraryItem.unread_count` becomes the number of stored chapters not marked read (0 until chapters
 were fetched once). Notes: `mark_read` is an explicit user action and works in incognito; `record_progress`
