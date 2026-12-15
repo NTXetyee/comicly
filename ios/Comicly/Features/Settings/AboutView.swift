@@ -49,6 +49,17 @@ struct AboutView: View {
 struct AboutHeader: View {
     let coreVersion: String
     @Environment(\.palette) var palette
+    @State var taps = 0
+    @State var showsUnlocked = false
+
+    /// Seven taps on the version unlock the developer section in Settings › Advanced.
+    func unlockDeveloperTap() {
+        taps += 1
+        if taps >= 7, !DeveloperSettings.isUnlocked {
+            DeveloperSettings.isUnlocked = true
+            showsUnlocked = true
+        }
+    }
     @ScaledMetric(relativeTo: .largeTitle) var iconSize: CGFloat = 72
 
     var body: some View {
@@ -65,6 +76,7 @@ struct AboutHeader: View {
             Text(AppInfo.versionLine)
                 .font(.subheadline)
                 .foregroundStyle(palette.secondaryLabel)
+                .onTapGesture { unlockDeveloperTap() }
             Text("Core \(coreVersion)")
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(palette.secondaryLabel)
@@ -82,6 +94,11 @@ struct AboutHeader: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
+        .alert("Developer options unlocked", isPresented: $showsUnlocked) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("They’re in Settings › Advanced.")
+        }
     }
 }
 

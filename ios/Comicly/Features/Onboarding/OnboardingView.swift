@@ -139,7 +139,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 16) {
                 Feature(systemImage: "dot.radiowaves.left.and.right", title: "Your tracker is the hub", text: "Pick one tracker. Lists come in, progress goes out.")
                 Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling on your Neural Engine or GPU.")
-                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Aidoku-compatible source lists, starting with Comix.")
+                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Aidoku-compatible source lists, starting with MangaDex.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {
@@ -189,11 +189,16 @@ struct Feature: View {
 
 // MARK: O4 Sources
 
-/// STUB(core 0.2.0): shows what the step will offer. Source lists and installs need the Phase B
-/// source API, so the rows are previews and only Continue / Later work.
+/// O4. The official list's sources with Install buttons, plus adding a list by URL.
 struct SourcesStep: View {
     @Environment(OnboardingModel.self) var model
+    @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
+    @State var browse: BrowseModel?
+    @State var lists: [SourceList] = []
+    @State var isAddingList = false
+    @State var listURL = ""
+    @State var errorMessage: String?
 
     var body: some View {
         OnboardingPage(
@@ -203,15 +208,41 @@ struct SourcesStep: View {
             EmptyView()
         } details: {
             VStack(spacing: 10) {
-                Label("Preview — sources arrive in the next update", systemImage: "hammer")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.onAccent)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(palette.accent, in: Capsule())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                SourceOption(systemImage: "list.bullet.rectangle", title: "Comicly Official", detail: "Maintained by the Comicly project · includes Comix", selected: true)
-                SourceOption(systemImage: "link", title: "Add a list by URL", detail: "Any Aidoku-compatible source list", selected: false)
+                ForEach(lists) { list in
+                    SourceOption(systemImage: "list.bullet.rectangle", title: LocalizedStringKey(list.name), detail: LocalizedStringKey(listDetail(list)), selected: true)
+                    ForEach(sources(in: list)) { source in
+                        HStack(spacing: 12) {
+                            SourceIcon(source: source, size: 30)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(source.name).font(.headline).foregroundStyle(palette.label)
+                                Text(source.lang == "multi" ? String(localized: "Multi-language") : source.lang.uppercased())
+                                    .font(.footnote)
+                                    .foregroundStyle(palette.secondaryLabel)
+                            }
+                            Spacer()
+                            if source.installed {
+                                Label("Installed", systemImage: "checkmark")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(palette.accentText)
+                            } else {
+                                SourceActionButton(title: "Install", busy: browse?.busy.contains(source.id) == true) {
+                                    Task { await browse?.install(source) }
+                                }
+                                .accessibilityIdentifier("onboarding.install.\(source.id)")
+                            }
+                        }
+                        .padding(12)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.leading, 20)
+                    }
+                }
+                Button {
+                    listURL = ""
+                    isAddingList = true
+                } label: {
+                    SourceOption(systemImage: "link", title: "Add a list by URL", detail: "Any Aidoku-compatible source list", selected: false)
+                }
+                .buttonStyle(.plain)
             }
         } actions: {
             Button {
@@ -221,6 +252,45 @@ struct SourcesStep: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("onboarding.continue")
+        }
+        .task(id: app.sourcesRevision) { await load() }
+        .alert("Add a source list", isPresented: $isAddingList) {
+            TextField("https://…", text: $listURL)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+            Button("Add") { Task { await addList() } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .errorAlert($errorMessage)
+    }
+
+    func load() async {
+        if browse == nil { browse = BrowseModel(client: app.client) }
+        await browse?.load()
+        if let message = browse?.errorMessage {
+            errorMessage = message
+            browse?.errorMessage = nil
+        }
+        lists = (try? await app.client?.sourceLists()) ?? []
+    }
+
+    /// Sources from `list`, newest first by the core's order.
+    func sources(in list: SourceList) -> [SourceInfo] {
+        (browse?.available ?? []).filter { $0.listUrl == list.url }
+    }
+
+    func listDetail(_ list: SourceList) -> String {
+        if let error = list.error { return error }
+        return list.sourceCount == 1 ? String(localized: "1 source") : String(localized: "\(Int(list.sourceCount)) sources")
+    }
+
+    func addList() async {
+        guard let client = app.client else { return }
+        do {
+            try await client.addSourceList(url: listURL.trimmingCharacters(in: .whitespacesAndNewlines))
+            await load()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }
@@ -256,9 +326,7 @@ struct SourceOption: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(selected ? palette.accent : palette.separator, lineWidth: selected ? 1.5 : 1)
         }
-        .opacity(0.7)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint("Not available yet")
     }
 }

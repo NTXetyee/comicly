@@ -70,6 +70,40 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your library is empty"].waitForExistence(timeout: 5))
     }
 
+    /// M1 done-when, on the demo source: browse, open a title, add it to a folder, see it in
+    /// Library and History.
+    @MainActor
+    func testAddTitleFromDemoSource() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Your library is empty"].waitForExistence(timeout: 15))
+
+        tapTab("Browse", in: app)
+        let demo = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 10))
+        demo.tap()
+
+        let tile = app.buttons.matching(identifier: "manga.tile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        tile.tap()
+
+        let add = app.buttons["title.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let reading = app.buttons["Reading"].firstMatch
+        if reading.waitForExistence(timeout: 5) { reading.tap() }
+        app.buttons["folderPicker.done"].tap()
+        XCTAssertTrue(app.buttons["title.inLibrary"].waitForExistence(timeout: 10))
+
+        tapTab("Library", in: app)
+        XCTAssertTrue(app.buttons.matching(identifier: "library.tile").firstMatch.waitForExistence(timeout: 10))
+
+        tapTab("History", in: app)
+        XCTAssertTrue(app.buttons.matching(identifier: "history.entry").firstMatch.waitForExistence(timeout: 10)
+            || app.cells.firstMatch.waitForExistence(timeout: 2))
+    }
+
     /// Tab items are buttons in `tabBars` on iOS 17–18; iOS 26's floating tab bar exposes them
     /// differently, so fall back to any element with that label that isn't a title.
     @MainActor

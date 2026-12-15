@@ -21,6 +21,26 @@ final class Navigator {
     /// Bumped each time the already-selected tab is tapped again.
     private(set) var reselections: [AppTab: Int] = [:]
 
+    /// Navigation paths of the other tabs (and iPad sidebar folders), keyed by tab.
+    private var paths: [AppTab: NavigationPath] = [:]
+
+    func path(for tab: AppTab) -> Binding<NavigationPath> {
+        Binding(get: { self.paths[tab] ?? NavigationPath() }, set: { self.paths[tab] = $0 })
+    }
+
+    /// Opens a page on the current tab.
+    func push(_ route: AppRoute) {
+        paths[tab, default: NavigationPath()].append(route)
+    }
+
+    /// Pops `tab` to its root. Returns false when it was already there.
+    @discardableResult
+    func popToRoot(_ tab: AppTab) -> Bool {
+        guard let path = paths[tab], !path.isEmpty else { return false }
+        paths[tab] = NavigationPath()
+        return true
+    }
+
     /// Settings stacks are path-bound so a re-tap can pop them.
     var settingsPath = NavigationPath()
     var settingsDetailPath = NavigationPath()

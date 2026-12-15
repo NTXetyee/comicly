@@ -2,8 +2,14 @@ import SwiftUI
 
 @main
 struct ComiclyApp: App {
-    @State var model = AppModel.live()
-    @State var onboarding = OnboardingModel.live()
+    @State var model: AppModel
+    @State var onboarding: OnboardingModel
+
+    init() {
+        let model = AppModel.live()
+        _model = State(initialValue: model)
+        _onboarding = State(initialValue: OnboardingModel.live(client: model.client))
+    }
 
     var body: some Scene {
         WindowGroup {

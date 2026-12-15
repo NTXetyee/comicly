@@ -18,6 +18,10 @@ final class AppModel {
     private(set) var preferences: Preferences = .default
     /// Bumped whenever the core reports a library change; library screens reload on change.
     private(set) var libraryRevision = 0
+    /// Bumped on `SourcesChanged` (installed sources, lists, preferred, order).
+    private(set) var sourcesRevision = 0
+    /// Bumped on `HistoryChanged`.
+    private(set) var historyRevision = 0
     /// Titles in the whole library (the "All" folder's count).
     private(set) var libraryCount = 0
     /// Error from the last settings write, shown as an alert by the settings screens.
@@ -40,7 +44,7 @@ final class AppModel {
     static func live(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
         do {
             guard arguments.contains("-ui-testing") else {
-                return AppModel(client: try CoreClient.openDefault())
+                return AppModel(client: try CoreClient.openDefault(demoSources: DeveloperSettings.demoSources))
             }
             let model = AppModel(client: try CoreClient.inMemory())
             // `-ui-theme light|dark|black` presets the theme for screenshot tests.
@@ -104,6 +108,10 @@ final class AppModel {
             // Title counts live on folders, so they change with the library.
             if let value = try? await client.folders() { folders = value }
             if let value = try? await client.libraryCount() { libraryCount = value }
+        case .sources:
+            sourcesRevision &+= 1
+        case .history:
+            historyRevision &+= 1
         }
     }
 

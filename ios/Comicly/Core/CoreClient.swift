@@ -1,16 +1,19 @@
-import ComiclyCore
+@_exported import ComiclyCore
 import Foundation
 
 /// The app's only door to the Rust core.
 ///
-/// Core calls are synchronous (local SQLite today, network later), so they run on this actor's
-/// executor instead of the main thread. Core records are mapped to app-side value types here so
-/// views and view models never depend on the generated bindings directly.
-actor CoreClient {
+/// Every core call is synchronous and some block on the network, so each one runs on a
+/// concurrent background queue and is awaited from the caller. A slow source never holds up
+/// other calls (covers, library reads). M0 types (folders, settings) are mapped to app types;
+/// M1 records (sources, titles, history) are used as generated, they're already Sendable values.
+final class CoreClient: Sendable {
     private let core: Core
 
     /// Change notifications from the core. Single consumer: `AppModel`.
-    nonisolated let events: AsyncStream<CoreChange>
+    let events: AsyncStream<CoreChange>
+
+    private static let queue = DispatchQueue(label: "app.comicly.core", qos: .userInitiated, attributes: .concurrent)
 
     private init(core: Core) {
         let (stream, continuation) = AsyncStream.makeStream(of: CoreChange.self, bufferingPolicy: .unbounded)
@@ -20,90 +23,234 @@ actor CoreClient {
     }
 
     /// Opens `<Application Support>/Comicly/comicly.db`, creating the directory if needed.
-    static func openDefault() throws -> CoreClient {
+    /// `demoSources` adds the built-in demo list and source (developer toggle in Advanced).
+    static func openDefault(demoSources: Bool = false) throws -> CoreClient {
         let dir = try FileManager.default
             .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("Comicly", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return try open(dataDirectory: dir)
+        return try open(dataDirectory: dir, demoSources: demoSources)
     }
 
-    static func open(dataDirectory: URL) throws -> CoreClient {
-        do {
-            return CoreClient(core: try Core(config: CoreConfig(dataDir: dataDirectory.path)))
-        } catch let error as CoreError {
-            throw CoreFailure(error)
-        }
+    static func open(dataDirectory: URL, demoSources: Bool = false) throws -> CoreClient {
+        try mapped { CoreClient(core: try Core(config: CoreConfig(dataDir: dataDirectory.path, demoSources: demoSources))) }
     }
 
-    /// Fresh in-memory core for previews, tests and UI tests.
+    /// Fresh in-memory core (always has the demo source) for previews, tests and UI tests.
     static func inMemory() throws -> CoreClient {
+        try mapped { CoreClient(core: try Core.inMemory()) }
+    }
+
+    var coreVersion: String { ComiclyCore.coreVersion() }
+
+    /// Runs a core call on the background queue.
+    private func run<T: Sendable>(_ body: @escaping @Sendable (Core) throws -> T) async throws -> T {
+        let core = self.core
+        return try await withCheckedThrowingContinuation { continuation in
+            Self.queue.async {
+                continuation.resume(with: Result { try Self.mapped { try body(core) } })
+            }
+        }
+    }
+
+    private static func mapped<T>(_ body: () throws -> T) throws -> T {
         do {
-            return CoreClient(core: try Core.inMemory())
+            return try body()
         } catch let error as CoreError {
             throw CoreFailure(error)
         }
     }
-
-    nonisolated var coreVersion: String { ComiclyCore.coreVersion() }
 
     // MARK: Folders
 
-    func folders() throws -> [FolderItem] {
-        try mapped { try core.folders().map(FolderItem.init) }
+    func folders() async throws -> [FolderItem] {
+        try await run { try $0.folders().map(FolderItem.init) }
     }
 
     @discardableResult
-    func createFolder(name: String) throws -> FolderItem {
-        try mapped { FolderItem(try core.createFolder(name: name)) }
+    func createFolder(name: String) async throws -> FolderItem {
+        try await run { FolderItem(try $0.createFolder(name: name)) }
     }
 
-    func renameFolder(id: Int64, name: String) throws {
-        try mapped { try core.renameFolder(id: id, name: name) }
+    func renameFolder(id: Int64, name: String) async throws {
+        try await run { try $0.renameFolder(id: id, name: name) }
     }
 
-    func deleteFolder(id: Int64) throws {
-        try mapped { try core.deleteFolder(id: id) }
+    func deleteFolder(id: Int64) async throws {
+        try await run { try $0.deleteFolder(id: id) }
+    }
+
+    /// New order for custom folders; every custom folder id exactly once.
+    func reorderFolders(ids: [Int64]) async throws {
+        try await run { try $0.reorderFolders(ids: ids) }
     }
 
     // MARK: Library
 
-    func library(folderID: Int64?) throws -> [LibraryEntry] {
-        try mapped { try core.library(folderId: folderID).map(LibraryEntry.init) }
+    func library(folderID: Int64?) async throws -> [LibraryEntry] {
+        try await run { try $0.library(folderId: folderID).map(LibraryEntry.init) }
     }
 
-    func libraryCount() throws -> Int {
-        try mapped { Int(try core.libraryCount()) }
+    func libraryCount() async throws -> Int {
+        try await run { Int(try $0.libraryCount()) }
     }
 
-    // MARK: Folder order
+    /// Adds a title the user has opened; returns its library id.
+    @discardableResult
+    func addToLibrary(sourceID: String, key: String, folderIDs: [Int64]) async throws -> Int64 {
+        try await run { try $0.addToLibrary(sourceId: sourceID, key: key, folderIds: folderIDs) }
+    }
 
-    /// New order for custom folders; every custom folder id exactly once.
-    func reorderFolders(ids: [Int64]) throws {
-        try mapped { try core.reorderFolders(ids: ids) }
+    func removeFromLibrary(titleID: Int64) async throws {
+        try await run { try $0.removeFromLibrary(titleId: titleID) }
+    }
+
+    func titleFolders(titleID: Int64) async throws -> [Int64] {
+        try await run { try $0.titleFolders(titleId: titleID) }
+    }
+
+    func setTitleFolders(titleID: Int64, folderIDs: [Int64]) async throws {
+        try await run { try $0.setTitleFolders(titleId: titleID, folderIds: folderIDs) }
     }
 
     // MARK: Settings
 
-    func preferences() throws -> Preferences {
-        try mapped { Preferences(try core.settings()) }
+    func preferences() async throws -> Preferences {
+        try await run { Preferences(try $0.settings()) }
     }
 
     /// Starts from the core's current settings so fields the app doesn't model survive.
-    func setPreferences(_ value: Preferences) throws {
-        try mapped {
+    func setPreferences(_ value: Preferences) async throws {
+        try await run { core in
             var settings = try core.settings()
             value.apply(to: &settings)
             try core.setSettings(settings: settings)
         }
     }
 
-    private func mapped<T>(_ body: () throws -> T) throws -> T {
-        do {
-            return try body()
-        } catch let error as CoreError {
-            throw CoreFailure(error)
+    // MARK: Onboarding
+
+    func pendingOnboardingSteps() async throws -> [OnboardingStep] {
+        try await run { try $0.onboardingState().pendingSteps }
+    }
+
+    func completeOnboardingStep(_ step: OnboardingStep) async throws {
+        try await run { try $0.completeOnboardingStep(step: step) }
+    }
+
+    // MARK: Source lists
+
+    func sourceLists() async throws -> [SourceList] {
+        try await run { try $0.sourceLists() }
+    }
+
+    @discardableResult
+    func addSourceList(url: String) async throws -> SourceList {
+        try await run { try $0.addSourceList(url: url) }
+    }
+
+    func removeSourceList(url: String) async throws {
+        try await run { try $0.removeSourceList(url: url) }
+    }
+
+    @discardableResult
+    func refreshSourceLists() async throws -> [SourceList] {
+        try await run { try $0.refreshSourceLists() }
+    }
+
+    // MARK: Sources
+
+    func availableSources() async throws -> [SourceInfo] {
+        try await run { try $0.availableSources() }
+    }
+
+    func installedSources() async throws -> [SourceInfo] {
+        try await run { try $0.installedSources() }
+    }
+
+    @discardableResult
+    func installSource(id: String) async throws -> SourceInfo {
+        try await run { try $0.installSource(id: id) }
+    }
+
+    @discardableResult
+    func installSourcePackage(_ data: Data) async throws -> SourceInfo {
+        try await run { try $0.installSourcePackage(data: data) }
+    }
+
+    @discardableResult
+    func updateSource(id: String) async throws -> SourceInfo {
+        try await run { try $0.updateSource(id: id) }
+    }
+
+    func uninstallSource(id: String) async throws {
+        try await run { try $0.uninstallSource(id: id) }
+    }
+
+    func setPreferredSource(id: String?) async throws {
+        try await run { try $0.setPreferredSource(id: id) }
+    }
+
+    func reorderSources(ids: [String]) async throws {
+        try await run { try $0.reorderSources(ids: ids) }
+    }
+
+    func listings(sourceID: String) async throws -> [Listing] {
+        try await run { try $0.sourceListings(sourceId: sourceID) }
+    }
+
+    func filters(sourceID: String) async throws -> [Filter] {
+        try await run { try $0.sourceFilters(sourceId: sourceID) }
+    }
+
+    /// A listing page (`listingID` set) or a search page (query + filters). `page` is 1-based.
+    func browse(sourceID: String, listingID: String?, query: String?, filters: [FilterValue], page: Int) async throws -> MangaPage {
+        try await run {
+            try $0.browse(sourceId: sourceID, listingId: listingID, query: query, filters: filters, page: UInt32(page))
         }
+    }
+
+    /// Searches every installed source; yields each source's results as it finishes.
+    /// The core call blocks until all sources answer, so it runs on the background queue.
+    func globalSearch(_ query: String) -> AsyncStream<SourceResults> {
+        let core = self.core
+        return AsyncStream { continuation in
+            let listener = SearchBridge(continuation: continuation)
+            Self.queue.async {
+                _ = try? core.globalSearchStreaming(query: query, listener: listener)
+                continuation.finish()
+            }
+        }
+    }
+
+    // MARK: Titles
+
+    func title(sourceID: String, key: String) async throws -> MangaWithChapters {
+        try await run { try $0.mangaWithChapters(sourceId: sourceID, key: key) }
+    }
+
+    /// URL plus the source's headers for a cover or page image.
+    func imageRequest(sourceID: String, url: String) async throws -> ImageRequest {
+        try await run { try $0.imageRequest(sourceId: sourceID, url: url) }
+    }
+
+    // MARK: History
+
+    /// Records that a title was opened (after its details loaded). Incognito records nothing.
+    func recordOpened(sourceID: String, key: String) async throws {
+        try await run { try $0.recordOpened(sourceId: sourceID, key: key) }
+    }
+
+    func history(limit: Int = 200, offset: Int = 0) async throws -> [HistoryEntry] {
+        try await run { try $0.history(limit: UInt32(limit), offset: UInt32(offset)) }
+    }
+
+    func removeHistory(id: Int64) async throws {
+        try await run { try $0.removeHistory(entryId: id) }
+    }
+
+    func clearHistory() async throws {
+        try await run { try $0.clearHistory() }
     }
 }
 
@@ -117,5 +264,18 @@ private final class EventBridge: EventListener {
 
     func onEvent(event: CoreEvent) {
         continuation.yield(CoreChange(event))
+    }
+}
+
+/// Forwards per-source search results from core worker threads.
+private final class SearchBridge: SearchListener {
+    private let continuation: AsyncStream<SourceResults>.Continuation
+
+    init(continuation: AsyncStream<SourceResults>.Continuation) {
+        self.continuation = continuation
+    }
+
+    func onSourceResults(results: SourceResults) {
+        continuation.yield(results)
     }
 }
