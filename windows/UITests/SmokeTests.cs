@@ -241,7 +241,6 @@ public sealed class SmokeTests
             Thread.Sleep(2000);
             Shot(window, "R1-desktop");
             // End, then one more turn: the end-of-chapter page (R5).
-            Find(window, "ReaderPage").Focus();
             Keyboard.Press(VirtualKeyShort.END);
             Thread.Sleep(800);
             Keyboard.Press(VirtualKeyShort.SPACE);

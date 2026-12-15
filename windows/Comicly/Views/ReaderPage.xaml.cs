@@ -52,6 +52,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         Root.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnRootPointerReleased), handledEventsToo: true);
         Root.AddHandler(PointerMovedEvent, new PointerEventHandler(OnRootPointerDragged), handledEventsToo: true);
         Root.ContextRequested += OnContextRequested;
+        Root.PointerCaptureLost += (_, _) => EndPan();
         Paged.SizeChanged += (_, _) => OnPagedSizeChanged();
         Paged.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Paged); } };
         Strip.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Strip); } };
@@ -93,6 +94,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 ApplySettings();
                 break;
             case nameof(ReaderViewModel.Mode):
+                StripLayout.Spacing = StripSpacing();
                 SyncSlider();
                 DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, AfterModeChanged);
                 break;
@@ -151,13 +153,17 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }];
         // Bars and text follow the background, not the app theme.
         Root.RequestedTheme = s.ReaderBackground == ReaderBackground.White ? ElementTheme.Light : ElementTheme.Dark;
-        StripLayout.Spacing = s.ReaderStripGaps || ViewModel.Mode == ReadingMode.Vertical ? 12 : 0;
+        StripLayout.Spacing = StripSpacing();
         if (!s.ReaderHideBars)
         {
             ShowBars();
         }
         OnPagedSizeChanged();
     }
+
+    /// <summary>Vertical keeps gaps between pages; long strip only with Settings › Gaps.</summary>
+    private double StripSpacing() =>
+        ViewModel.Settings.ReaderStripGaps || ViewModel.Mode == ReadingMode.Vertical ? 12 : 0;
 
     // Paged modes: one spread at a time ----------------------------------------------------------
 
@@ -662,7 +668,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        var position = e.GetCurrentPoint(Root).Position;
+        var current = e.GetCurrentPoint(Root);
+        if (!current.Properties.IsRightButtonPressed)
+        {
+            EndPan();
+            return;
+        }
+        var position = current.Position;
         var dx = position.X - _panStart.X;
         var dy = position.Y - _panStart.Y;
         if (!_panned && Math.Abs(dx) < DragThreshold && Math.Abs(dy) < DragThreshold)
@@ -681,12 +693,19 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        _rightDown = false;
+        var panned = _panned;
         Root.ReleasePointerCapture(e.Pointer);
-        if (!_panned)
+        EndPan();
+        if (!panned)
         {
             ShowPageMenu(e.GetCurrentPoint(Root).Position);
         }
+    }
+
+    private void EndPan()
+    {
+        _rightDown = false;
+        _panned = false;
     }
 
     // Shift+F10 / the menu key.
@@ -703,8 +722,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     // W16: a click on the left / right half turns the page (Settings › Tap zones).
     private async void OnRootTapped(object sender, TappedRoutedEventArgs e)
     {
-        if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed)
-            || e.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse && _panned)
+        if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed))
         {
             return;
         }
@@ -787,10 +805,17 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
+        // Keys go through the page: don't leave focus on a button that is about to disappear.
+        var focusInBars = XamlRoot is not null
+            && IsInside(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject, TopBar, BottomBar);
         _barsVisible = false;
         _hideTimer.Stop();
         TopBar.Visibility = BottomBar.Visibility = Visibility.Collapsed;
         Chip.Visibility = ViewModel?.Pages.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (focusInBars)
+        {
+            Focus(FocusState.Programmatic);
+        }
     }
 
     private void HideBarsUnlessHovered()

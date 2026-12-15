@@ -266,7 +266,8 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         }
         else
         {
-            PlaceAt(CurrentPage);
+            // Anchor on the first page shown, so a pair that splits keeps that page on screen.
+            PlaceAt(CurrentSpread?.First ?? CurrentPage);
         }
     }
 
@@ -276,6 +277,10 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         {
             var index = Spreads.ToList().FindIndex(s => s.Contains(page));
             SpreadIndex = Math.Max(0, index);
+            if (CurrentSpread is { } spread)
+            {
+                CurrentPage = spread.Last;
+            }
             OnPropertyChanged(nameof(CurrentSpread));
         }
         else if (Pages.Count > 0)

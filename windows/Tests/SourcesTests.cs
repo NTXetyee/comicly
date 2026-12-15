@@ -350,8 +350,14 @@ public sealed class SourcesTests
         await reader.TurnForwardAsync();
         Assert.Equal(new Spread(1, 2), reader.CurrentSpread);
         Assert.Equal(2, reader.CurrentPage);
+        // A pair that splits keeps its first page on screen.
         reader.SetWideWindow(false);
-        Assert.Equal(new Spread(2, null), reader.CurrentSpread);
+        Assert.Equal(new Spread(1, null), reader.CurrentSpread);
+        Assert.Equal(1, reader.CurrentPage);
+        reader.SetWideWindow(true);
+        Assert.Equal(new Spread(1, 2), reader.CurrentSpread);
+        reader.MarkWide(1);
+        Assert.Equal(new Spread(1, null), reader.CurrentSpread);
 
         // Back before the first page opens the previous chapter: there is none here.
         await reader.GoToPageAsync(0);
