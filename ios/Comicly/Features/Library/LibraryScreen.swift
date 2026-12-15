@@ -5,6 +5,8 @@ import SwiftUI
 struct LibraryScreen: View {
     /// Folder chosen in the iPad sidebar. nil = the Library destination itself (All).
     let sidebarFolder: Int64?
+    /// The tab (or sidebar item) showing this screen, for re-tap handling.
+    var tab: AppTab = .library
 
     @Environment(AppModel.self) var app
     @Environment(Navigator.self) var navigator
@@ -12,14 +14,15 @@ struct LibraryScreen: View {
     @State var model: LibraryModel?
     @State var upcoming: Upcoming?
 
-    /// Folder pills show on the Library destination at every width: iPad opens with the sidebar
-    /// collapsed into a tab bar, so the sidebar's folders aren't always visible.
-    var showsFolderRow: Bool { sidebarFolder == nil }
+    /// Folder pills show on the Library destination at every width (iPad opens with the sidebar
+    /// collapsed into a tab bar), but not while the whole library is empty (owner decision #10).
+    var showsFolderRow: Bool { sidebarFolder == nil && app.libraryCount > 0 }
 
     var body: some View {
         NavigationStack {
             content
                 .navigationTitle("Library")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Button {
@@ -47,38 +50,45 @@ struct LibraryScreen: View {
 
     @ViewBuilder
     var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if let model {
-                    Text(LibraryModel.statusLine(folder: model.selectedFolderID.flatMap(app.folder(id:)), count: model.titleCount))
-                        .font(.footnote)
-                        .foregroundStyle(palette.secondaryLabel)
-                        .padding(.horizontal, 16)
-                    if showsFolderRow {
-                        FolderPillRow(
-                            folders: app.folders,
-                            showsAll: app.preferences.showAllFolder,
-                            allCount: app.libraryCount,
-                            selection: model.selectedFolderID
-                        ) { id in
-                            Task { await model.select(folderID: id) }
+        ScrollViewReader { proxy in
+            ScrollView {
+                ScrollTopAnchor()
+                VStack(alignment: .leading, spacing: 12) {
+                    if let model, app.libraryCount > 0 || sidebarFolder != nil {
+                        Text(LibraryModel.statusLine(folder: model.selectedFolderID.flatMap(app.folder(id:)), count: model.titleCount))
+                            .font(.footnote)
+                            .foregroundStyle(palette.secondaryLabel)
+                            .padding(.horizontal, 16)
+                        if showsFolderRow {
+                            FolderPillRow(
+                                folders: app.folders,
+                                showsAll: app.preferences.showAllFolder,
+                                allCount: app.libraryCount,
+                                selection: model.selectedFolderID
+                            ) { id in
+                                Task { await model.select(folderID: id) }
+                            }
                         }
                     }
-                    switch model.state {
-                    case .loading:
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
-                    case .empty:
-                        emptyLibrary
-                    case .titles(let items):
-                        LibraryGrid(items: items, preferences: app.preferences)
-                    case .failed(let message):
-                        EmptyStateView(systemImage: "exclamationmark.triangle", title: "Couldn’t load your library", message: LocalizedStringKey(message))
+                    if let model {
+                        switch model.state {
+                        case .loading:
+                            ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                        case .empty:
+                            emptyLibrary
+                        case .titles(let items):
+                            LibraryGrid(items: items, preferences: app.preferences)
+                        case .failed(let message):
+                            EmptyStateView(systemImage: "exclamationmark.triangle", title: "Couldn’t load your library", message: LocalizedStringKey(message))
+                        }
                     }
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
-            .padding(.bottom, 24)
+            .themedBackground()
+            .onReselect(tab) { proxy.scrollToTop() }
         }
-        .themedBackground()
     }
 
     var emptyLibrary: some View {

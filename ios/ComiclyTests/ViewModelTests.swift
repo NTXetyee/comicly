@@ -157,7 +157,8 @@ struct LibraryModelTests {
 
 struct SettingsTests {
     @Test func searchFiltersPages() {
-        #expect(SettingsPage.matching("").count == 11)
+        #expect(SettingsPage.matching("").count == 10)
+        #expect(!SettingsPage.matching("").contains(.donate))
         #expect(SettingsPage.matching("app") == [.appearance])
         #expect(SettingsPage.matching("LIB") == [.library])
         #expect(SettingsPage.matching("zzz").isEmpty)
@@ -197,5 +198,62 @@ func waitUntil(timeout: Duration = .seconds(3), _ condition: () -> Bool) async t
             return
         }
         try await Task.sleep(for: .milliseconds(20))
+    }
+}
+
+@MainActor
+struct OnboardingModelTests {
+    @Test func walksStepsInOrder() async {
+        let store = InMemoryOnboardingStore()
+        let model = OnboardingModel(store: store)
+        await model.load()
+        #expect(model.isPresented)
+        #expect(model.current == .welcome)
+        #expect(!model.canGoBack)
+
+        await model.advance()
+        #expect(model.current == .sources)
+        model.back()
+        #expect(model.current == .welcome)
+        await model.advance()
+        await model.advance()
+        #expect(!model.isPresented)
+        #expect(model.current == nil)
+
+        // Completed steps don't come back.
+        let again = OnboardingModel(store: store)
+        await again.load()
+        #expect(!again.isPresented)
+    }
+
+    @Test func onlyNewStepsAreShown() async {
+        let model = OnboardingModel(store: InMemoryOnboardingStore(pending: [.sources]))
+        await model.load()
+        #expect(model.steps == [.sources])
+        #expect(model.current == .sources)
+    }
+
+    @Test func uiTestsSkipOnboardingUnlessAsked() async {
+        let skipped = OnboardingModel.live(arguments: ["-ui-testing"])
+        await skipped.load()
+        #expect(!skipped.isPresented)
+        let shown = OnboardingModel.live(arguments: ["-ui-testing", "-ui-onboarding"])
+        await shown.load()
+        #expect(shown.isPresented)
+    }
+}
+
+@MainActor
+struct NavigatorTests {
+    @Test func retapCountsReselection() {
+        let navigator = Navigator()
+        navigator.select(.settings)
+        #expect(navigator.tab == .settings)
+        #expect(navigator.reselectionCount(.settings) == 0)
+        navigator.select(.settings)
+        navigator.select(.settings)
+        #expect(navigator.reselectionCount(.settings) == 2)
+        navigator.select(.library)
+        #expect(navigator.reselectionCount(.library) == 0)
     }
 }

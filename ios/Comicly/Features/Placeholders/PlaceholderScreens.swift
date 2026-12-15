@@ -8,7 +8,7 @@ struct BrowseScreen: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            TabRootScroll(tab: .browse) {
                 EmptyStateView(
                     systemImage: "globe",
                     title: "No sources yet",
@@ -19,8 +19,8 @@ struct BrowseScreen: View {
                 }
                 .padding(.top, 60)
             }
-            .themedBackground()
             .navigationTitle("Browse")
+            .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $upcoming) { ComingSoonSheet(upcoming: $0) }
         }
     }
@@ -29,7 +29,7 @@ struct BrowseScreen: View {
 struct HistoryScreen: View {
     var body: some View {
         NavigationStack {
-            ScrollView {
+            TabRootScroll(tab: .history) {
                 EmptyStateView(
                     systemImage: "clock",
                     title: "Nothing read yet",
@@ -37,8 +37,8 @@ struct HistoryScreen: View {
                 )
                 .padding(.top, 60)
             }
-            .themedBackground()
             .navigationTitle("History")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -48,7 +48,7 @@ struct SearchScreen: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            TabRootScroll(tab: .search) {
                 if query.isEmpty {
                     EmptyStateView(
                         systemImage: "magnifyingglass",
@@ -65,8 +65,8 @@ struct SearchScreen: View {
                     .padding(.top, 60)
                 }
             }
-            .themedBackground()
             .navigationTitle("Search")
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Titles, authors, sources")
         }
     }
@@ -75,7 +75,7 @@ struct SearchScreen: View {
 struct UpdatesScreen: View {
     var body: some View {
         NavigationStack {
-            ScrollView {
+            TabRootScroll(tab: .updates) {
                 EmptyStateView(
                     systemImage: "bell",
                     title: "No new chapters",
@@ -83,8 +83,8 @@ struct UpdatesScreen: View {
                 )
                 .padding(.top, 60)
             }
-            .themedBackground()
             .navigationTitle("Updates")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -92,7 +92,7 @@ struct UpdatesScreen: View {
 struct DownloadsScreen: View {
     var body: some View {
         NavigationStack {
-            ScrollView {
+            TabRootScroll(tab: .downloads) {
                 EmptyStateView(
                     systemImage: "arrow.down.circle",
                     title: "No downloads",
@@ -100,8 +100,25 @@ struct DownloadsScreen: View {
                 )
                 .padding(.top, 60)
             }
-            .themedBackground()
             .navigationTitle("Downloads")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// Root scroll view of a tab: themed background, plus scroll-to-top when the tab is re-tapped.
+struct TabRootScroll<Content: View>: View {
+    let tab: AppTab
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                ScrollTopAnchor()
+                content
+            }
+            .themedBackground()
+            .onReselect(tab) { proxy.scrollToTop() }
         }
     }
 }

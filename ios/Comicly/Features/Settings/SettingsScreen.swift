@@ -90,7 +90,8 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     static let groups: [RowGroup] = [
         RowGroup(header: String(localized: "General"), pages: [.appearance, .library, .reader, .upscaling, .downloads]),
         RowGroup(header: String(localized: "Sync & data"), pages: [.tracking, .sourceLists, .backups]),
-        RowGroup(header: String(localized: "Other"), pages: [.advanced, .about, .donate]),
+        // Donate stays hidden until a payment platform is chosen (owner decision #2).
+        RowGroup(header: String(localized: "Other"), pages: [.advanced, .about]),
     ]
 
     /// Settings search: pages whose title matches the query, in display order.
@@ -102,26 +103,50 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     }
 }
 
-/// T1. Stack on iPhone, list + detail on iPad.
+/// Pages pushed below a settings page (value-based so a tab re-tap can pop them).
+enum SettingsRoute: Hashable {
+    case folders
+    case licenses
+}
+
+/// T1. Stack on iPhone, list + detail on iPad. Both stacks are path-bound so re-tapping the
+/// Settings tab pops back to the root (F1).
 struct SettingsScreen: View {
     @Environment(\.horizontalSizeClass) var sizeClass
+    @Environment(Navigator.self) var navigator
     @State var selection: SettingsPage? = .appearance
 
     var body: some View {
+        @Bindable var navigator = navigator
         if sizeClass == .regular {
             NavigationSplitView {
                 SettingsRootList(selection: $selection)
             } detail: {
-                NavigationStack {
+                NavigationStack(path: $navigator.settingsDetailPath) {
                     SettingsDestination(page: selection ?? .appearance)
+                        .settingsDestinations()
                 }
                 .id(selection)
             }
             .navigationSplitViewStyle(.balanced)
+            .onChange(of: selection) { navigator.settingsDetailPath = NavigationPath() }
         } else {
-            NavigationStack {
+            NavigationStack(path: $navigator.settingsPath) {
                 SettingsRootList(selection: nil)
                     .navigationDestination(for: SettingsPage.self) { SettingsDestination(page: $0) }
+                    .settingsDestinations()
+            }
+        }
+    }
+}
+
+extension View {
+    /// Registers the pages that settings pages push.
+    func settingsDestinations() -> some View {
+        navigationDestination(for: SettingsRoute.self) { route in
+            switch route {
+            case .folders: FoldersEditor()
+            case .licenses: LicensesView()
             }
         }
     }
@@ -145,18 +170,32 @@ struct SettingsRootList: View {
     let selection: Binding<SettingsPage?>?
     @State var query = ""
     @Environment(\.palette) var palette
+    @Environment(Navigator.self) var navigator
 
     var body: some View {
-        Group {
-            if let selection {
-                List(selection: selection) { rows }
-            } else {
-                List { rows }
+        ScrollViewReader { proxy in
+            Group {
+                if let selection {
+                    List(selection: selection) { rows }
+                } else {
+                    List { rows }
+                }
+            }
+            .themedList()
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
+            .onReselect(.settings) {
+                // Pop the pushed pages first; at the root, scroll to the top.
+                if selection != nil, !navigator.settingsDetailPath.isEmpty {
+                    navigator.settingsDetailPath = NavigationPath()
+                } else if selection == nil, !navigator.settingsPath.isEmpty {
+                    navigator.settingsPath = NavigationPath()
+                } else {
+                    proxy.scrollToTop()
+                }
             }
         }
-        .themedList()
-        .navigationTitle("Settings")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
     }
 
     @ViewBuilder
@@ -167,6 +206,7 @@ struct SettingsRootList: View {
                     TrackerCard()
                 }
                 .themedRow()
+                .id(ScrollTopAnchor.id)
             }
             Section {
                 IncognitoRow()
@@ -191,6 +231,7 @@ struct SettingsRootList: View {
                     ForEach(results) { page in
                         NavigationLink(value: page) { SettingsRowLabel(page: page) }
                             .themedRow()
+                            .id(page == results.first ? ScrollTopAnchor.id : page.id)
                     }
                 }
             }
