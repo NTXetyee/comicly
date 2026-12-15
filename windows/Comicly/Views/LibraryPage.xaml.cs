@@ -140,7 +140,7 @@ public sealed partial class LibraryPage : Page
         {
             XamlRoot = XamlRoot,
             Title = $"Remove “{card.Name}” from your library?",
-            Content = "It leaves every folder. History and your tracker are not changed.",
+            Content = "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
             PrimaryButtonText = "Remove",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
