@@ -7,7 +7,10 @@ val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toI
 
 android {
     namespace = "app.comicly"
-    compileSdk = 37
+    // AndroidX (Compose 1.13, Navigation 2.10) needs Android 17 QPR2 APIs: compile against 37.2.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "app.comicly"
