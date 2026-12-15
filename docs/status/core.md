@@ -1,6 +1,19 @@
 # Core status
 
-Core **0.2.10** on `core/m2-downloads` (stacked: webview 0.2.8 → m2-reader 0.2.9 → m2-downloads). Up to 0.2.7 is merged.
+Main has core **0.2.7** (M1). M2 work is parked on three stacked branches, not merged (owner paused M2).
+
+## Parked branches (merge in this order)
+| # | Branch | Core | Migration | Contains |
+|---|---|---|---|---|
+| 1 | `core/webview` | 0.2.8 | 4 (`web_session`) | B6 in-app browser support: `CoreError::Challenge(url)`, `set_web_session` / `web_sessions` / `clear_web_sessions`; cookie + UA reuse for source and image requests |
+| 2 | `core/m2-reader` | 0.2.9 | 5 (`chapter`, `chapter_progress`, title viewer/mode) | M2 reader: stored chapters, `record_progress`, `mark_read`, `resume_point`, `adjacent_chapters`, reading mode per title, real `unread_count` |
+| 3 | `core/m2-downloads` | 0.2.10 | 6 (`download`, `downloaded`) | M2 downloads: queue + worker, offline `pages()`, `downloaded_count`, download events |
+
+Each branch contains the one before it, so merging `core/m2-downloads` alone brings all three; merge them one
+by one to keep the history readable. The migrations must land in this order (4 → 5 → 6). Breaking for the apps:
+exhaustive matches on `CoreError` (new `Challenge`) and `CoreEvent` (new download events) need the new cases.
+All three were current with main (no core/ changes on main since) and green in CI when parked. Details per
+version are in `docs/core-api.md` (changelog, "B6", "M2 reader", "M2 downloads").
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
