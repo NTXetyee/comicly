@@ -152,9 +152,15 @@ public sealed class SmokeTests
 
             // T1 → "Coming in M2" for a row that isn't built yet.
             Activate(Find(window, "Nav_settings"));
-            Activate(Find(window, "Settings_reader"));
+            Activate(Find(window, "Settings_downloads"));
             Find(window, "ComingSoonState");
             Shot(window, "coming-soon-dark-desktop");
+
+            // T4: Settings › Reader.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_reader"));
+            Find(window, "DefaultReadingMode");
+            Shot(window, "T4-dark-desktop");
 
             // T3: create a custom folder; it appears under Library in the pane.
             Activate(Find(window, "Nav_settings"));
@@ -266,7 +272,8 @@ public sealed class SmokeTests
             if (compare is not null)
             {
                 Activate(compare);
-                Find(window, "ReaderCompare");
+                // The compare Grid itself has no UI Automation element; its close button does.
+                Find(window, "CloseCompare");
                 Thread.Sleep(1500);
                 Shot(window, "R8-desktop");
                 Keyboard.Press(VirtualKeyShort.ESCAPE);

@@ -712,6 +712,7 @@
                 Margin="12"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
+                AutomationProperties.AutomationId="CloseCompare"
                 AutomationProperties.Name="Close comparison"
                 Click="OnCloseCompareClick"
                 Style="{StaticResource SubtleIconButtonStyle}">

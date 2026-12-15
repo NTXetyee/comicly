@@ -209,6 +209,42 @@ public sealed class ViewModelTests
     });
 
     [Fact]
+    public void ReaderSettings_writes_defaults_to_the_core() => UiThread.Run(async _core =>
+    {
+        var vm = new ReaderSettingsViewModel(_core);
+        await vm.LoadAsync();
+        Assert.Equal(0, vm.ModeIndex);
+
+        vm.ModeIndex = 4;
+        vm.LayoutIndex = 1;
+        vm.BackgroundIndex = 2;
+        vm.ScalingIndex = 1;
+        vm.ZonesIndex = 1;
+        vm.InvertZones = true;
+        vm.HideBars = false;
+        vm.PreloadPages = 25;
+        vm.StripGaps = true;
+        vm.KeepScreenOn = false;
+        await vm.PendingSave;
+
+        var s = await _core.GetSettingsAsync();
+        Assert.Equal(ReadingMode.Webtoon, s.ReaderDefaultMode);
+        Assert.Equal(PageLayout.Single, s.ReaderPageLayout);
+        Assert.Equal(ReaderBackground.White, s.ReaderBackground);
+        Assert.Equal(PageScaling.FitWidth, s.ReaderScaling);
+        Assert.Equal(TapZones.Edges, s.ReaderTapZones);
+        Assert.True(s.ReaderInvertTapZones);
+        Assert.False(s.ReaderHideBars);
+        Assert.Equal(10, s.ReaderPreloadPages);
+        Assert.True(s.ReaderStripGaps);
+        Assert.False(s.ReaderKeepScreenOn);
+
+        vm.ModeIndex = 0;
+        await vm.PendingSave;
+        Assert.Null((await _core.GetSettingsAsync()).ReaderDefaultMode);
+    });
+
+    [Fact]
     public void LibrarySettings_reorders_custom_folders() => UiThread.Run(async _core =>
     {
         var vm = new LibrarySettingsViewModel(_core);
@@ -292,9 +328,9 @@ public sealed class ViewModelTests
     [Fact]
     public void ComingSoon_names_the_milestone()
     {
-        var info = ComingSoonInfo.From(SettingsCatalog.Find("reader")!);
+        var info = ComingSoonInfo.From(SettingsCatalog.Find("downloads")!);
         Assert.Equal("Coming in M2", info.Heading);
-        Assert.Equal("Reader", info.Title);
+        Assert.Equal("Downloads", info.Title);
     }
 
     [Fact]

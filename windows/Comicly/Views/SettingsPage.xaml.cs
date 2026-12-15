@@ -137,6 +137,9 @@ public sealed partial class SettingsPage : Page
             case SettingsTarget.Library:
                 window.NavigateSub(typeof(LibrarySettingsPage));
                 break;
+            case SettingsTarget.Reader:
+                window.NavigateSub(typeof(ReaderSettingsPage));
+                break;
             case SettingsTarget.About:
                 window.NavigateSub(typeof(AboutPage));
                 break;

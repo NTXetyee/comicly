@@ -117,8 +117,15 @@ R8 compare view (drag the divider; a hidden slider moves it by keyboard and scre
 the original, the upscale chip in the top bar and the mini chip. Upscaling is a STUB: plain resize labelled
 "preview", choices in memory per title (CORE_REQUESTS #15); paged modes only, the strip shows originals. Text
 pages are never paired in a spread. Hidden bars fade but stay reachable by Tab and screen readers.
-Next: T4 Settings › Reader; then B6 and downloads. Known: a ~16 px band above the reader under the NavigationView
-(diagnostic logged in test runs).
+Owner feedback W19–W28 fixed (see windows-feedback-w5.md); the band above the reader was the closed startup
+InfoBar's margin.
+
+**Slice 4 — T4 Settings › Reader:** reading mode default (Auto / the four modes), page layout, background,
+scaling, click zones + swap, hide bars, pages to preload (0–10), strip gaps, keep screen on; all core settings
+the reader and its R3 pane already use. Left out per decision 13: volume keys and double tap (phone only); crop
+borders, split wide images, "mark read at" and skip duplicate chapters wait for the core (CORE_REQUESTS #15 for
+crop borders). Read = last page, said under the list.
+Next: B6 browser check; then downloads (L10/L11, T6).
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background

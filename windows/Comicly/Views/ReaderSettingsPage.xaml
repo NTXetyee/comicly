@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.ReaderSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    AutomationProperties.AutomationId="ReaderSettingsPage">
+
+    <!-- T4 Settings › Reader: the reader defaults. The reader's own pane (R3) changes the same values. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked"
+            ItemsSource="{x:Bind Crumbs}" />
+        <ScrollViewer Grid.Row="1">
+            <Grid Margin="{StaticResource PageContentMargin}">
+                <StackPanel MaxWidth="{StaticResource SettingsMaxWidth}" Spacing="{StaticResource SettingsCardSpacing}">
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+
+                    <TextBlock
+                        Margin="1,0,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Defaults" />
+                    <toolkit:SettingsCard
+                        Description="Auto reads manga right to left and manhwa, manhua and webtoons as a long strip. Each title can pick its own in the reader."
+                        Header="Reading mode">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE736;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <ComboBox
+                            MinWidth="200"
+                            AutomationProperties.AutomationId="DefaultReadingMode"
+                            AutomationProperties.Name="Reading mode"
+                            SelectedIndex="{x:Bind ViewModel.ModeIndex, Mode=TwoWay}">
+                            <x:String>Auto</x:String>
+                            <x:String>Right to left</x:String>
+                            <x:String>Left to right</x:String>
+                            <x:String>Vertical</x:String>
+                            <x:String>Long strip</x:String>
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Page layout">
+                        <ComboBox
+                            MinWidth="200"
+                            AutomationProperties.Name="Page layout"
+                            SelectedIndex="{x:Bind ViewModel.LayoutIndex, Mode=TwoWay}">
+                            <x:String>Auto (double on wide windows)</x:String>
+                            <x:String>Single</x:String>
+                            <x:String>Double</x:String>
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Background">
+                        <ComboBox
+                            MinWidth="200"
+                            AutomationProperties.Name="Background"
+                            SelectedIndex="{x:Bind ViewModel.BackgroundIndex, Mode=TwoWay}">
+                            <x:String>Black</x:String>
+                            <x:String>Gray</x:String>
+                            <x:String>White</x:String>
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Scaling">
+                        <ComboBox
+                            MinWidth="200"
+                            AutomationProperties.Name="Scaling"
+                            SelectedIndex="{x:Bind ViewModel.ScalingIndex, Mode=TwoWay}">
+                            <x:String>Fit screen</x:String>
+                            <x:String>Fit width</x:String>
+                            <x:String>Fit height</x:String>
+                            <x:String>Original size</x:String>
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Controls" />
+                    <toolkit:SettingsCard
+                        Description="Halves: left and right half. Edges: the outer thirds; the middle shows the bars."
+                        Header="Click zones">
+                        <ComboBox
+                            MinWidth="200"
+                            AutomationProperties.Name="Click zones"
+                            SelectedIndex="{x:Bind ViewModel.ZonesIndex, Mode=TwoWay}">
+                            <x:String>Halves</x:String>
+                            <x:String>Edges</x:String>
+                            <x:String>Off</x:String>
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Swap click zones">
+                        <ToggleSwitch AutomationProperties.Name="Swap click zones" IsOn="{x:Bind ViewModel.InvertZones, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Description="Move the mouse to the top or bottom to bring them back" Header="Hide bars while reading">
+                        <ToggleSwitch AutomationProperties.Name="Hide bars while reading" IsOn="{x:Bind ViewModel.HideBars, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Pages" />
+                    <toolkit:SettingsCard Description="Loaded ahead of the page you're on" Header="Pages to preload">
+                        <NumberBox
+                            MinWidth="120"
+                            AutomationProperties.Name="Pages to preload"
+                            Maximum="10"
+                            Minimum="0"
+                            SpinButtonPlacementMode="Inline"
+                            Value="{x:Bind ViewModel.PreloadPages, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Gaps in long strip">
+                        <ToggleSwitch AutomationProperties.Name="Gaps in long strip" IsOn="{x:Bind ViewModel.StripGaps, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Progress" />
+                    <toolkit:SettingsCard Description="While a chapter is open" Header="Keep screen on">
+                        <ToggleSwitch AutomationProperties.Name="Keep screen on" IsOn="{x:Bind ViewModel.KeepScreenOn, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
+                    <TextBlock
+                        Margin="1,8,0,0"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="A chapter counts as read when you reach its last page."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>
