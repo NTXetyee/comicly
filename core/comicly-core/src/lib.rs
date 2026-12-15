@@ -13,6 +13,7 @@ mod db_m1;
 mod error;
 mod http;
 mod model;
+mod runtime;
 mod source;
 
 use std::collections::HashMap;
@@ -66,7 +67,7 @@ const ONBOARDING_STEPS: [OnboardingStep; 2] = [OnboardingStep::Welcome, Onboardi
 
 #[derive(uniffi::Object)]
 pub struct Core {
-    db: Mutex<db::Db>,
+    db: Arc<Mutex<db::Db>>,
     listeners: Mutex<Vec<Arc<dyn EventListener>>>,
     /// Sources instantiated so far, by id.
     loaded: Mutex<HashMap<String, DynSource>>,
@@ -507,7 +508,7 @@ impl Core {
 impl Core {
     fn build(db: db::Db, demo: bool) -> Result<Arc<Self>, CoreError> {
         let core = Self {
-            db: Mutex::new(db),
+            db: Arc::new(Mutex::new(db)),
             listeners: Mutex::new(Vec::new()),
             loaded: Mutex::new(HashMap::new()),
             demo,
@@ -574,7 +575,7 @@ impl Core {
                 Arc::new(demo::DemoSource::new(row.manifest))
             }
             None => return Err(CoreError::SourceNotInstalled(id.into())),
-            Some(bytes) => source::load(&package::parse(&bytes)?)?,
+            Some(bytes) => source::load(&package::parse(&bytes)?, Some(self.db.clone()))?,
         };
         self.loaded
             .lock()
@@ -1147,5 +1148,202 @@ mod tests {
         })
         .unwrap();
         assert_eq!(core.installed_sources().unwrap().len(), 1);
+    }
+
+    /// Aidoku's example source (aidoku-rs `examples/example-source`, MIT), built for wasm32.
+    const EXAMPLE_WASM: &[u8] = include_bytes!("../tests/fixtures/example-source.wasm");
+    const EXAMPLE_JSON: &str = r#"{"info":{"id":"en.example-source","name":"Example Source","version":1,"url":"https://aidoku.app","contentRating":0,"languages":["en"]},"listings":[{"id":"test","name":"Test"}]}"#;
+
+    fn example_core() -> Arc<Core> {
+        let core = demo();
+        let pkg = source::package::build_test_package(EXAMPLE_JSON, EXAMPLE_WASM);
+        let info = core.install_source_package(pkg).unwrap();
+        assert_eq!(info.id, "en.example-source");
+        assert!(info.installed);
+        core
+    }
+
+    #[test]
+    fn wasm_example_source_browse() {
+        let core = example_core();
+        let id = "en.example-source".to_string();
+        let listings = core.source_listings(id.clone()).unwrap();
+        let ids: Vec<_> = listings.iter().map(|l| l.id.as_str()).collect();
+        assert_eq!(ids, ["test", "listing"]);
+        assert_eq!(listings[1].kind, ListingKind::List);
+
+        let filters = core.source_filters(id.clone()).unwrap();
+        assert_eq!(filters.len(), 7);
+        assert!(matches!(filters[1].kind, FilterKind::Sort { .. }));
+        assert!(matches!(
+            filters[4].kind,
+            FilterKind::MultiSelect {
+                can_exclude: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            filters[6].kind,
+            FilterKind::Range { decimal: true, .. }
+        ));
+
+        let p = core.browse(id.clone(), None, None, vec![], 1).unwrap();
+        assert_eq!(p.items.len(), 20);
+        assert_eq!(p.items[0].title, "Manga 1");
+        assert!(p.has_next);
+        let q = core
+            .browse(
+                id.clone(),
+                None,
+                Some("Manga 2".into()),
+                vec![FilterValue::Sort {
+                    id: "sort".into(),
+                    index: 1,
+                    ascending: false,
+                }],
+                2,
+            )
+            .unwrap();
+        assert_eq!(q.items.len(), 9);
+        assert_eq!(q.items[0].title, "Manga 21");
+
+        let l = core
+            .browse(id.clone(), Some("listing".into()), None, vec![], 1)
+            .unwrap();
+        assert_eq!(l.items.len(), 1);
+        let err = core
+            .browse(id.clone(), Some("test".into()), None, vec![], 1)
+            .unwrap_err();
+        assert!(
+            matches!(&err, CoreError::Source(m) if m.contains("Not supported")),
+            "{err:?}"
+        );
+        let img = core
+            .image_request(id, "https://aidoku.app/images/icon.png".into())
+            .unwrap();
+        assert_eq!(
+            img.headers.get("Referer").map(String::as_str),
+            Some("https://aidoku.app/")
+        );
+    }
+
+    #[test]
+    fn wasm_example_source_title() {
+        let core = example_core();
+        let id = "en.example-source".to_string();
+        // Chapters only: no network involved.
+        let ch = core.chapters(id.clone(), "3".into()).unwrap();
+        assert_eq!(ch.len(), 8);
+        assert_eq!(ch[0].number, Some(8.0));
+        assert_eq!(ch[2].date_uploaded, Some(1692318525));
+        assert_eq!(ch[1].title.as_deref(), Some("Title"));
+        let t = core.add_to_library(id.clone(), "3".into(), vec![]).unwrap();
+        let lib = core.library(None).unwrap();
+        assert_eq!(lib[0].title_id, t);
+        assert_eq!(lib[0].name, "");
+    }
+
+    /// Serves a source list and packages on 127.0.0.1; `version` picks what the list offers.
+    fn serve_list(version: Arc<AtomicUsize>) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let path = req.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let v = version.load(Ordering::SeqCst);
+                let (status, body): (&str, Vec<u8>) = if path == "/repo/index.min.json" {
+                    let json = format!(
+                        r#"{{"name":"Local","sources":[{{"id":"en.example-source","name":"Example Source","version":{v},"iconURL":"icons/x.png","downloadURL":"sources/example-v{v}.aix","languages":["en"],"contentRating":0}}]}}"#
+                    );
+                    ("200 OK", json.into_bytes())
+                } else if let Some(ver) = path
+                    .strip_prefix("/repo/sources/example-v")
+                    .and_then(|p| p.strip_suffix(".aix"))
+                {
+                    let json =
+                        EXAMPLE_JSON.replace(r#""version":1"#, &format!(r#""version":{ver}"#));
+                    (
+                        "200 OK",
+                        source::package::build_test_package(&json, EXAMPLE_WASM),
+                    )
+                } else {
+                    ("404 Not Found", b"nope".to_vec())
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(&body);
+            }
+        });
+        format!("http://{addr}/repo/index.min.json")
+    }
+
+    #[test]
+    fn list_install_update_over_http() {
+        let version = Arc::new(AtomicUsize::new(1));
+        let url = serve_list(version.clone());
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        let list = core.add_source_list(url.clone()).unwrap();
+        assert_eq!(list.name, "Local");
+        assert_eq!(list.source_count, 1);
+        assert!(list.last_refreshed.is_some());
+        let avail = core.available_sources().unwrap();
+        assert_eq!(
+            avail[0].icon_url.as_deref(),
+            Some(url.replace("index.min.json", "icons/x.png").as_str())
+        );
+        assert!(!avail[0].installed);
+
+        let info = core.install_source("en.example-source".into()).unwrap();
+        assert_eq!(info.version, 1);
+        assert_eq!(info.list_url.as_deref(), Some(url.as_str()));
+        assert_eq!(core.chapters(info.id.clone(), "1".into()).unwrap().len(), 8);
+
+        version.store(2, Ordering::SeqCst);
+        let lists = core.refresh_source_lists().unwrap();
+        let local = lists.iter().find(|l| l.url == url).unwrap();
+        assert_eq!(local.error, None);
+        // The official list isn't reachable from tests; it reports an error and stays.
+        assert!(core.installed_sources().unwrap()[0].update_available);
+        let up = core.update_source(info.id.clone()).unwrap();
+        assert_eq!(up.version, 2);
+        assert!(!up.update_available);
+        assert_eq!(core.chapters(info.id.clone(), "1".into()).unwrap().len(), 8);
+
+        // Installed sources survive a restart.
+        drop(core);
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        assert_eq!(core.installed_sources().unwrap()[0].version, 2);
+        assert_eq!(
+            core.browse(info.id.clone(), None, None, vec![], 1)
+                .unwrap()
+                .items
+                .len(),
+            20
+        );
+        core.remove_source_list(url.clone()).unwrap();
+        assert!(core.installed_sources().unwrap()[0].installed);
+        core.uninstall_source(info.id).unwrap();
+        assert!(core.installed_sources().unwrap().is_empty());
+        assert!(matches!(
+            core.add_source_list(url.replace("index.min.json", "missing.json")),
+            Err(CoreError::Network(_))
+        ));
     }
 }

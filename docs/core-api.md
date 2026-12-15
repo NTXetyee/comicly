@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.2** (additive, branch `core/m1-runtime`): the Aidoku WASM runtime (wasmi). Real `.aix` sources install,
+  update and browse; `js`/`canvas` are stubs. No API changes.
 - **0.2.1** (breaking, C# would not compile): `Chapter.chapter` → `Chapter.number`; `FilterKind::Note.text` → `content`.
 - **0.1.1** (M0 core requests): extended `AppSettings`, `reorder_folders`, `library_count`,
   C# types are `public` (drop `InternalsVisibleTo`), `build-android.sh` works on Linux.
@@ -188,4 +190,7 @@ Aidoku sources (`.aix`, current aidoku-rs API) run in **wasmi**, a pure-Rust int
 Networking is reqwest (blocking) + rustls with ring and the Mozilla roots, a cookie store, per-source rate
 limits and a Safari-like User-Agent. Extra root certificates are read from `SSL_CERT_FILE` if set.
 `js` (JavaScript, WebView) and `canvas` imports return errors for now; sources that need them fail with
-`Source(...)` on the affected call.
+`Source(...)` on the affected call. HTML mutation imports (`set_text`, `remove`, `add_class`, …) also
+return errors, as in the upstream test runner. A source's `println!` output is kept in memory (64 KB) and
+the last line is appended to `Source(...)` errors. Source settings ("defaults") are seeded from the
+package's settings.json and persisted per source; there is no settings UI API yet.

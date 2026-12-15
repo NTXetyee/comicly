@@ -7,7 +7,6 @@ use serde::Deserialize;
 use std::io::{Cursor, Read};
 
 #[derive(Debug, Clone)]
-#[allow(dead_code)] // wasm, filters and settings are read by the WASM runtime
 pub struct Package {
     pub manifest: SourceManifest,
     /// Listings declared statically in source.json.

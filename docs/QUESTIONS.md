@@ -33,4 +33,5 @@ Format: question · default in use · who asked · date.
 | 10 | iOS hides the folder row while the library is empty. |
 | 12 | Tracker folders are shown even without a tracker. |
 | 13 | Settings that don't apply to a platform are hidden there, not shown disabled. |
+| 16 | First official source is MangaDex. Comix is parked: its API requires forged signed tokens and decrypting responses, which Comicly won't do. Revisit only if Comix offers an official API. |
 | 14 | Incognito becomes functional with history (M1) and sync (M3); Donate waits for #2. |
