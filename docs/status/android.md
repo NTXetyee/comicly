@@ -4,7 +4,7 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 
 ## M0 — done
 - **Project**: Gradle 9.9.4 wrapper, AGP 9.5.3 (built-in Kotlin, Kotlin 2.5.0), Compose BOM 2026.12.00
-  (Material 3 1.5.0, adaptive navigation suite 1.5.0), minSdk 26, target/compile 36, id `app.comicly`.
+  (Material 3 1.5.0, adaptive navigation suite 1.5.0), minSdk 26, target/compile 37, id `app.comicly`.
   Modules `:core` (UniFFI Kotlin + `jniLibs`, JNA 5.19.1 `@aar`, generated in CI, git-ignored) and `:app`.
 - **Core linked**: `ComiclyApplication` opens `Core(CoreConfig(filesDir))`; all calls go through
   `CoreGateway` on `Dispatchers.IO`; `EventListener` → `SharedFlow`, collected on the main thread.

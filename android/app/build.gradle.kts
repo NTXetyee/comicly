@@ -7,12 +7,12 @@ val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toI
 
 android {
     namespace = "app.comicly"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.comicly"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         // CI builds count up so a newer artifact installs over an older one.
         versionCode = ciRunNumber ?: 1
         versionName = "0.1.0"
