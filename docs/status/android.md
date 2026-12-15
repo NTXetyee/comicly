@@ -78,6 +78,24 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 - Debug builds: Settings › Advanced › Developer › Demo sources (restart to apply).
 - Core 0.2.2 runs real Aidoku sources (WASM); errors show as friendly messages.
 
+## App size (branch `android/size`)
+Release builds use R8 + resource shrinking (`app/proguard-rules.pro`: UniFFI bindings, JNA, our
+callback implementations) and store native libraries compressed (`jniLibs.useLegacyPackaging`).
+A `minified` build type (release R8 setup, debug-signed) is the `testBuildType`: CI runs the
+instrumented tests (`CoreBindingsTest`: events, typed errors, streaming search callback, byte arrays,
+records/enums; `AppLaunchTest`) on an emulator against shrunk code, and the JVM tests as
+`testMinifiedUnitTest` (AGP 9 creates host tests only for the test build type). The R8 mapping is the
+`comicly-android-r8-mapping` artifact.
+
+| Release APK | Before | After | dex before → after |
+|---|---|---|---|
+| arm64-v8a | 20.7 MB | 6.0 MB | 27.4 → 3.3 MB |
+| armeabi-v7a | 17.9 MB | 5.5 MB | 27.4 → 3.3 MB |
+| x86_64 | 20.4 MB | 6.0 MB | 27.4 → 3.3 MB |
+| universal | 39.0 MB | 13.5 MB | 27.4 → 3.3 MB |
+The core .so (10.2 MB arm64 unpacked) is now the largest part; shrinking it is a core/ matter
+(e.g. `opt-level = "z"`, `panic = "abort"`).
+
 ## M2 plan (reader + downloads) — not started
 Based on R1–R8, design chapter 9 and the core's `pages()` (0.2.5). UI only after the M2 brief.
 
