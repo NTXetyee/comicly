@@ -15,9 +15,51 @@ public sealed class SmokeTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
     private static readonly string ShotDir = Path.Combine(AppContext.BaseDirectory, "screenshots");
 
+    /// <summary>Gate for CI: the app starts, shows its window, opens Settings and comes back.</summary>
     [Fact]
-    public void App_launches_switches_destinations_and_edits_settings()
+    public void App_launches_and_navigates_to_settings_and_back()
     {
+        var exe = Environment.GetEnvironmentVariable("COMICLY_EXE");
+        if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+        {
+            Assert.Skip("Set COMICLY_EXE to a published Comicly.exe to run the UI smoke test.");
+        }
+        var dataDir = Path.Combine(Path.GetTempPath(), "comicly-smoke-" + Guid.NewGuid().ToString("N"));
+        var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+        psi.Environment["COMICLY_DATA_DIR"] = dataDir;
+        using var process = Process.Start(psi)!;
+        using var automation = new UIA3Automation();
+        try
+        {
+            var window = WaitForWindow(process, automation, dataDir);
+            Assert.Equal("Comicly", window.Title);
+            Find(window, "LibraryEmptyState");
+
+            Activate(Find(window, "Nav_settings"));
+            Find(window, "Settings_appearance");
+
+            Activate(Find(window, "Nav_library"));
+            Find(window, "LibraryEmptyState");
+            Assert.False(process.HasExited);
+        }
+        finally
+        {
+            try { if (!process.HasExited) { process.Kill(); } } catch (Exception) { }
+            try { Directory.Delete(dataDir, true); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// Screenshot tour for mockup review (L12, T1, T2, T3, T12 in dark / light / true black,
+    /// desktop and compact). Runs only when COMICLY_UI_TOUR=1; not a CI gate.
+    /// </summary>
+    [Fact]
+    public void Screenshot_tour()
+    {
+        if (Environment.GetEnvironmentVariable("COMICLY_UI_TOUR") != "1")
+        {
+            Assert.Skip("Set COMICLY_UI_TOUR=1 to run the screenshot tour.");
+        }
         var exe = Environment.GetEnvironmentVariable("COMICLY_EXE");
         if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
         {

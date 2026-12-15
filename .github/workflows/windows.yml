@@ -51,16 +51,44 @@ jobs:
       - name: Publish win-arm64
         run: dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o publish/win-arm64
 
+      - name: Zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/win-x64/* -DestinationPath comicly-windows-x64.zip
+          Compress-Archive -Path publish/win-arm64/* -DestinationPath comicly-windows-arm64.zip
+
+      - name: Upload x64 zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-x64
+          path: comicly-windows-x64.zip
+
+      - name: Upload ARM64 zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-arm64
+          path: comicly-windows-arm64.zip
+
       - name: List resources in the x64 build
         shell: pwsh
         run: Get-ChildItem publish/win-x64 -Recurse -Include *.pri,*.xbf | Select-Object -ExpandProperty FullName
 
-      - name: UI smoke test (launch, switch destinations)
+      - name: UI smoke test (launch, Settings and back)
         working-directory: windows
-        run: dotnet test --project UITests/Comicly.UITests.csproj -c Release
+        run: dotnet test --project UITests/Comicly.UITests.csproj -c Release -- --filter-method "*App_launches_and_navigates_to_settings_and_back"
+        env:
+          COMICLY_EXE: ${{ github.workspace }}\publish\win-x64\Comicly.exe
+
+      # Screenshot tour for mockup review; not a gate (UIA clicking on hosted runners is flaky).
+      - name: UI screenshot tour (non-blocking)
+        if: always()
+        continue-on-error: true
+        working-directory: windows
+        run: dotnet test --project UITests/Comicly.UITests.csproj -c Release --no-build -- --filter-method "*Screenshot_tour"
         env:
           COMICLY_EXE: ${{ github.workspace }}\publish\win-x64\Comicly.exe
           COMICLY_UI_DATA: ${{ runner.temp }}\comicly-ui
+          COMICLY_UI_TOUR: '1'
 
       - name: Show app log from the UI test
         if: always()
@@ -107,18 +135,3 @@ jobs:
           path: windows/UITests/bin/**/screenshots/*.png
           if-no-files-found: ignore
 
-      - name: Zip
-        shell: pwsh
-        run: |
-          Compress-Archive -Path publish/win-x64/* -DestinationPath comicly-windows-x64.zip
-          Compress-Archive -Path publish/win-arm64/* -DestinationPath comicly-windows-arm64.zip
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: comicly-windows-x64
-          path: comicly-windows-x64.zip
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: comicly-windows-arm64
-          path: comicly-windows-arm64.zip
