@@ -1,4 +1,5 @@
 using Comicly.Core;
+using Page = Microsoft.UI.Xaml.Controls.Page;
 using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
