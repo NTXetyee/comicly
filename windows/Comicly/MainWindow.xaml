@@ -51,13 +51,14 @@
             <TitleBar.RightHeader>
                 <StackPanel Orientation="Horizontal">
                 <!-- U14: incognito is visible everywhere, not only in Settings and History. -->
-                <FontIcon
+                <PathIcon
                     x:Name="IncognitoIcon"
+                    AutomationProperties.AutomationId="IncognitoIcon"
+                    Width="16"
+                    Height="16"
                     Margin="0,0,10,0"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="Incognito mode is on"
-                    FontSize="15"
-                    Glyph="&#xED1A;"
                     ToolTipService.ToolTip="Incognito mode is on: history is paused"
                     Visibility="Collapsed" />
                 <Button

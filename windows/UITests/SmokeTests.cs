@@ -132,6 +132,15 @@ public sealed class SmokeTests
             // T1 → T12 About shows the core version.
             Activate(Find(window, "Nav_settings"));
             Shot(window, "T1-dark-desktop");
+
+            // Incognito: the title-bar icon must draw (it is a vector shape, not a font glyph).
+            var incognito = Find(window, "IncognitoToggle");
+            incognito.Patterns.Toggle.Pattern.Toggle();
+            Find(window, "IncognitoIcon");
+            Thread.Sleep(500);
+            Shot(window, "T1-incognito-desktop");
+            incognito.Patterns.Toggle.Pattern.Toggle();
+
             Activate(Find(window, "Settings_about"));
             var core = Find(window, "CoreVersion");
             Assert.StartsWith("Core ", core.Name);

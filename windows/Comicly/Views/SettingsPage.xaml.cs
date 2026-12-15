@@ -115,7 +115,7 @@ public sealed partial class SettingsPage : Page
         {
             Header = row.Title,
             Description = row.Description,
-            HeaderIcon = new FontIcon { Glyph = row.Glyph },
+            HeaderIcon = Services.Icons.Incognito(),
             Content = toggle,
         };
         AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);

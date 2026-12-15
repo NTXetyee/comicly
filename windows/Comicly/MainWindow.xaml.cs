@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
         try
         {
             InitializeComponent();
+            IncognitoIcon.Data = Icons.IncognitoGeometry();
         }
         catch (Microsoft.UI.Xaml.Markup.XamlParseException)
         {
