@@ -193,6 +193,11 @@ public sealed class SmokeTests
 
     private static void Activate(AutomationElement e)
     {
+        // Rows below the fold (the CI screen is small) must be scrolled into view first.
+        if (e.Patterns.ScrollItem.TryGetPattern(out var scroll))
+        {
+            try { scroll.ScrollIntoView(); Thread.Sleep(200); } catch (Exception) { }
+        }
         if (e.Patterns.Invoke.TryGetPattern(out var invoke))
         {
             try
