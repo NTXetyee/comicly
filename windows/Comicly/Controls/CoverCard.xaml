@@ -3,6 +3,7 @@
     x:Class="Comicly.Controls.CoverCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
     xmlns:services="using:Comicly.Services">
 
     <!-- Cover card (design 6.4): 2:3, 6 epx radius, badges top-left, title on or below the cover. -->
@@ -11,13 +12,13 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <controls:AspectRatioPanel>
         <Grid
             x:Name="CoverArea"
             Background="{ThemeResource ComiclyCard2Brush}"
             BorderBrush="{ThemeResource ComiclyStrokeBrush}"
             BorderThickness="1"
-            CornerRadius="6"
-            SizeChanged="OnCoverSizeChanged">
+            CornerRadius="6">
             <FontIcon
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
@@ -54,6 +55,7 @@
                     TextWrapping="Wrap" />
             </Border>
         </Grid>
+        </controls:AspectRatioPanel>
         <TextBlock
             x:Name="BelowText"
             Grid.Row="1"

@@ -49,30 +49,20 @@ public sealed partial class CoverCard : UserControl
         OnCoverTitle.Visibility = TitleOnCover && !TitleHidden ? Visibility.Visible : Visibility.Collapsed;
         BelowText.Visibility = !TitleOnCover && !TitleHidden ? Visibility.Visible : Visibility.Collapsed;
         UnreadText.Text = Unread ?? "";
-        UnreadBadge.Visibility = Unread is null ? Visibility.Collapsed : Visibility.Visible;
+        UnreadBadge.Visibility = string.IsNullOrEmpty(Unread) ? Visibility.Collapsed : Visibility.Visible;
         DownloadedText.Text = Downloaded ?? "";
-        DownloadedBadge.Visibility = Downloaded is null ? Visibility.Collapsed : Visibility.Visible;
+        DownloadedBadge.Visibility = string.IsNullOrEmpty(Downloaded) ? Visibility.Collapsed : Visibility.Visible;
         ImageLoader.SetSourceId(CoverImage, SourceId);
         ImageLoader.SetUrl(CoverImage, CoverUrl);
         var name = Title;
-        if (Unread is not null)
+        if (!string.IsNullOrEmpty(Unread))
         {
             name += $", {Unread} unread";
         }
-        if (Subtitle is not null)
+        if (!string.IsNullOrEmpty(Subtitle))
         {
             name += $", {Subtitle}";
         }
         AutomationProperties.SetName(this, name);
-    }
-
-    // Covers keep 2:3 whatever width the layout gives them.
-    private void OnCoverSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var height = Math.Round(e.NewSize.Width * 1.5);
-        if (Math.Abs(CoverArea.Height - height) > 0.5)
-        {
-            CoverArea.Height = height;
-        }
     }
 }
