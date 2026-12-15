@@ -70,6 +70,32 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             | tee build/test.log | xcbeautify --renderer github-actions
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/build/screenshots
+
+      - name: Screenshots on iPad
+        working-directory: ios
+        continue-on-error: true
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/build/screenshots
+        run: |
+          set -o pipefail
+          IPAD=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py iPad)
+          xcodebuild test-without-building \
+            -project Comicly.xcodeproj -scheme Comicly \
+            -destination "id=$IPAD" \
+            -derivedDataPath "$DERIVED" \
+            -only-testing:ComiclyUITests/ScreenshotTests \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/ipad.log | xcbeautify --renderer github-actions
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ios/build/screenshots
+          if-no-files-found: ignore
 
       - name: Package simulator build
         working-directory: ios

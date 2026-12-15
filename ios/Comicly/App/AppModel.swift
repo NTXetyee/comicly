@@ -22,6 +22,10 @@ final class AppModel {
 
     let client: CoreClient?
     let coreVersion: String
+    /// UI tests only: appearance written to the in-memory core before the first load.
+    var initialAppearance: AppearanceSettings?
+    /// UI tests only: custom folders created before the first load.
+    var initialFolders: [String] = []
 
     init(client: CoreClient?, startupError: String? = nil) {
         self.client = client
@@ -32,8 +36,23 @@ final class AppModel {
     /// Opens the on-disk core, or an in-memory one for UI tests (`-ui-testing`).
     static func live(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
         do {
-            let client = arguments.contains("-ui-testing") ? try CoreClient.inMemory() : try CoreClient.openDefault()
-            return AppModel(client: client)
+            guard arguments.contains("-ui-testing") else {
+                return AppModel(client: try CoreClient.openDefault())
+            }
+            let model = AppModel(client: try CoreClient.inMemory())
+            // `-ui-theme light|dark|black` presets the theme for screenshot tests.
+            if let index = arguments.firstIndex(of: "-ui-theme"), index + 1 < arguments.count {
+                let value = arguments[index + 1]
+                model.initialAppearance = AppearanceSettings(
+                    theme: value == "light" ? .light : .dark,
+                    trueBlack: value == "black",
+                    gridColumnsPortrait: 3
+                )
+            }
+            if arguments.contains("-ui-sample-folders") {
+                model.initialFolders = ["Favorites", "Weekend binge"]
+            }
+            return model
         } catch {
             return AppModel(client: nil, startupError: error.localizedDescription)
         }
@@ -54,6 +73,13 @@ final class AppModel {
     func load() async {
         guard let client else { return }
         do {
+            if let initial = initialAppearance {
+                initialAppearance = nil
+                try await client.setAppearance(initial)
+            }
+            let seed = initialFolders
+            initialFolders = []
+            for name in seed { try await client.createFolder(name: name) }
             folders = try await client.folders()
             appearance = try await client.appearance()
             phase = .ready
