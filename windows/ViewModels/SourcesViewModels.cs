@@ -51,13 +51,13 @@ public abstract partial class CoreViewModel(CoreHost core) : ObservableObject
 
 // Source lists (T9) ----------------------------------------------------------------------
 
-public sealed record SourceListRow(string Url, string Name, uint SourceCount, string? Error, bool Official)
+public sealed record SourceListRow(string Url, string Name, uint SourceCount, string? Error)
 {
     public string Subtitle => $"{Url} · {(SourceCount == 1 ? "1 source" : $"{SourceCount} sources")}";
     public bool HasError => Error is not null;
     public string RemoveLabel => $"Remove {Name}";
 
-    public static SourceListRow From(SourceList l) => new(l.Url, l.Name, l.SourceCount, l.Error, l.Official);
+    public static SourceListRow From(SourceList l) => new(l.Url, l.Name, l.SourceCount, l.Error);
 }
 
 /// <summary>Settings › Source Lists (T9): list, add by URL, remove, refresh.</summary>
