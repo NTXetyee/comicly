@@ -12,7 +12,16 @@ public sealed partial class AppearanceViewModel(CoreHost core) : SettingsEditor(
 
     /// <summary>0 = System, 1 = Light, 2 = Dark (the segmented control's order = Theme's order).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTrueBlack))]
     public partial int ThemeIndex { get; set; }
+
+    /// <summary>Whether Windows itself is in dark mode (set by the page; matters for System).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTrueBlack))]
+    public partial bool SystemIsDark { get; set; }
+
+    /// <summary>True black only applies to dark, so it's hidden when the app ends up light (W2).</summary>
+    public bool ShowTrueBlack => ThemeIndex == (int)Theme.Dark || (ThemeIndex == (int)Theme.System && SystemIsDark);
 
     [ObservableProperty]
     public partial bool TrueBlack { get; set; }

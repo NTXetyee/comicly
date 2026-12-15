@@ -39,6 +39,11 @@ public sealed class SmokeTests
 
             Activate(Find(window, "Nav_settings"));
             Find(window, "Settings_appearance");
+            AssertSelected(window, "Nav_settings");
+
+            Activate(Find(window, "Nav_history"));
+            Find(window, "HistoryEmptyState");
+            AssertSelected(window, "Nav_history"); // W3: the item shown gets the selection, not the previous one
 
             Activate(Find(window, "Nav_library"));
             Find(window, "LibraryEmptyState");
@@ -115,6 +120,7 @@ public sealed class SmokeTests
             {
                 Activate(Find(window, "Nav_" + tag));
                 Find(window, expect);
+                AssertSelected(window, "Nav_" + tag);
                 Shot(window, $"{tag}-dark-desktop");
             }
 
@@ -265,6 +271,18 @@ public sealed class SmokeTests
             Thread.Sleep(500);
         }
         throw new InvalidOperationException("Comicly's window didn't appear within 90 s.", last);
+    }
+
+    private static void AssertSelected(Window window, string automationId)
+    {
+        var selected = Retry.WhileFalse(
+            () => Find(window, automationId).Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true,
+            TimeSpan.FromSeconds(5)).Result;
+        if (!selected)
+        {
+            Shot(window, "failed-selected-" + automationId);
+        }
+        Assert.True(selected, $"{automationId} should be the selected navigation item.");
     }
 
     private static void PassOnboarding(Window window)

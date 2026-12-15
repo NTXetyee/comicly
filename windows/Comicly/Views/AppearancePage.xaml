@@ -46,7 +46,8 @@
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
                     Description="Pure black backgrounds for OLED screens. Turns off Mica."
-                    Header="True black">
+                    Header="True black"
+                    Visibility="{x:Bind ViewModel.ShowTrueBlack, Mode=OneWay}">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE708;" />
                     </toolkit:SettingsCard.HeaderIcon>

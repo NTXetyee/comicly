@@ -123,6 +123,8 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(page, parameter, new EntranceNavigationTransitionInfo());
         ContentFrame.BackStack.Clear();
         UpdateBackButton();
+        // W3: Navigated ran while the old page was still on the back stack and picked the old tab.
+        SyncSelection();
     }
 
     /// <summary>Opens a sub page (Settings › Appearance, Coming soon …) that Back returns from.</summary>

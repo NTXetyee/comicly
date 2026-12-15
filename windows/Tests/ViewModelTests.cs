@@ -104,6 +104,21 @@ public sealed class ViewModelTests
     });
 
     [Fact]
+    public void True_black_shows_only_for_dark() => UiThread.Run(async _core =>
+    {
+        var vm = new AppearanceViewModel(_core) { SystemIsDark = false };
+        await vm.LoadAsync();
+        Assert.False(vm.ShowTrueBlack); // System + light Windows
+        vm.SystemIsDark = true;
+        Assert.True(vm.ShowTrueBlack);  // System + dark Windows
+        vm.ThemeIndex = 1;
+        Assert.False(vm.ShowTrueBlack); // Light
+        vm.ThemeIndex = 2;
+        Assert.True(vm.ShowTrueBlack);  // Dark
+        await vm.PendingSave;
+    });
+
+    [Fact]
     public void Appearance_keeps_fields_it_does_not_edit() => UiThread.Run(async _core =>
     {
         var start = await _core.GetSettingsAsync();
