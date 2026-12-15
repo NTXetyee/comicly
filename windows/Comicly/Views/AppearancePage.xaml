@@ -18,9 +18,10 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <InfoBar
                     IsClosable="False"
@@ -112,6 +113,7 @@
                     </ComboBox>
                 </toolkit:SettingsCard>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

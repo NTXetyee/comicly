@@ -134,6 +134,54 @@ public sealed class SourcesTests
     });
 
     [Fact]
+    public void Overlapping_searches_finish_with_one_section_per_source() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var title = browse.Items[0].Title;
+
+        // Opening Search with a query used to start a second search from the scope selector.
+        var vm = new SearchViewModel(core) { Query = title };
+        var first = vm.SearchAsync();
+        var second = vm.SearchAsync();
+        var both = Task.WhenAll(first, second);
+        Assert.Same(both, await Task.WhenAny(both, Task.Delay(TimeSpan.FromSeconds(20))));
+
+        var demo = Assert.Single(vm.Sections, s => s.Id == Demo);
+        Assert.False(demo.IsLoading);
+        Assert.Contains(demo.Items, i => i.Title == title);
+        Assert.False(vm.IsBusy);
+    });
+
+    [Fact]
+    public void Library_search_ignores_case_in_turkish_culture() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var item = browse.Items.First(i => i.Title.Contains('i', StringComparison.Ordinal) || i.Title.Contains('I', StringComparison.Ordinal));
+        await core.AddToLibraryAsync(Demo, item.Key, []);
+
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        try
+        {
+            var vm = new SearchViewModel(core) { Query = item.Title.ToUpperInvariant(), Scope = 1 };
+            await vm.SearchAsync();
+            var library = Assert.Single(vm.Sections, s => s.Id == SearchViewModel.LibrarySectionId);
+            Assert.Contains(library.Items, i => i.Key == item.Key);
+
+            vm.Query = item.Title.ToLowerInvariant();
+            await vm.SearchAsync();
+            library = Assert.Single(vm.Sections, s => s.Id == SearchViewModel.LibrarySectionId);
+            Assert.Contains(library.Items, i => i.Key == item.Key);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = previous;
+        }
+    });
+
+    [Fact]
     public void Title_page_loads_adds_to_a_folder_and_records_history() => UiThread.Run(async core =>
     {
         var browse = new SourceBrowseViewModel(core, Demo);

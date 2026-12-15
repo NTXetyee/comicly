@@ -18,10 +18,11 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 x:Name="Rows"
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <Border
                     Padding="24"
@@ -129,6 +130,7 @@
                     IsClickEnabled="True"
                     Tag="https://www.gnu.org/licenses/gpl-3.0.html" />
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

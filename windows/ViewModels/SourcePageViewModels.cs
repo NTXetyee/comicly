@@ -437,6 +437,10 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
         {
             SourceInfo[] installed = [];
             await Attempt(async () => installed = await Core.GetInstalledSourcesAsync(), busy: false);
+            if (generation != _generation)
+            {
+                return; // A newer search started meanwhile and owns Sections now.
+            }
             HasSources = installed.Length > 0;
             foreach (var s in installed)
             {
@@ -449,8 +453,13 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
         // Library matches are local and instant.
         IReadOnlyList<Models.LibraryEntry> entries = [];
         await Attempt(async () => entries = await Core.GetLibraryAsync(null), busy: false);
+        if (generation != _generation)
+        {
+            return;
+        }
         library.Fill(entries
-            .Where(e => e.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            // Invariant, not current culture: in Turkish "i" and "I" are different letters.
+            .Where(e => e.Name.Contains(query, StringComparison.InvariantCultureIgnoreCase))
             .Select(e => new MangaSummary(e.SourceId, e.Key, e.Name, e.CoverUrl, e.TitleId)), null);
 
         if (sourcesSections.Count == 0)

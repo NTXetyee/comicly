@@ -37,9 +37,13 @@ public sealed partial class SearchPage : Page
     private async void OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
         await SearchAsync(args.QueryText);
 
+    private int _searchedScope = -1;
+
     private async void OnScopeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ViewModel.HasSearched)
+        // The selector also raises SelectionChanged while it loads; only a real change of scope
+        // re-runs the search (it used to start a second, overlapping search).
+        if (ViewModel.HasSearched && ScopeSelector.SelectedIndex != _searchedScope)
         {
             await SearchAsync(QueryBox.Text);
         }
@@ -48,6 +52,7 @@ public sealed partial class SearchPage : Page
     private async Task SearchAsync(string query)
     {
         ViewModel.Query = query;
+        _searchedScope = ViewModel.Scope;
         await ViewModel.SearchAsync();
     }
 

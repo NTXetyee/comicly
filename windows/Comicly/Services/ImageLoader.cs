@@ -16,6 +16,10 @@ namespace Comicly.Services;
 public static class ImageLoader
 {
     private const int MaxCached = 400;
+    // Some image hosts reject requests without a User-Agent (HTTP 400). Headers from the source's
+    // image_request win; otherwise the app identifies itself honestly, like the core's own requests.
+    private static readonly string AppUserAgent =
+        $"Comicly/{typeof(ImageLoader).Assembly.GetName().Version?.ToString(3) ?? "0"} (Windows)";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
     private static readonly SemaphoreSlim Gate = new(6);
     private static readonly ConcurrentDictionary<string, byte[]> Cache = new();
@@ -91,9 +95,14 @@ public static class ImageLoader
             {
                 message.Headers.TryAddWithoutValidation(name, value);
             }
+            if (!message.Headers.Contains("User-Agent"))
+            {
+                message.Headers.TryAddWithoutValidation("User-Agent", AppUserAgent);
+            }
             using var response = await Http.SendAsync(message);
             if (!response.IsSuccessStatusCode)
             {
+                System.Diagnostics.Debug.WriteLine($"Image {(int)response.StatusCode}: {request.Url}");
                 return null;
             }
             var bytes = await response.Content.ReadAsByteArrayAsync();

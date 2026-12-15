@@ -17,12 +17,13 @@
             Style="{StaticResource PageTitleTextStyle}"
             Text="Settings" />
         <ScrollViewer Grid.Row="1">
-            <StackPanel
-                x:Name="Rows"
-                MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
-                HorizontalAlignment="Stretch"
-                Spacing="{StaticResource SettingsCardSpacing}" />
+            <Grid Margin="{StaticResource PageContentMargin}">
+                <StackPanel
+                    x:Name="Rows"
+                    MaxWidth="{StaticResource SettingsMaxWidth}"
+                    HorizontalAlignment="Stretch"
+                    Spacing="{StaticResource SettingsCardSpacing}" />
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

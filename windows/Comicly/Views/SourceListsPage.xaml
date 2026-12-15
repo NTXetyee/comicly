@@ -28,9 +28,10 @@
             </CommandBar>
         </Grid>
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <InfoBar
                     AutomationProperties.AutomationId="SourceListError"
@@ -104,6 +105,7 @@
                 </toolkit:SettingsCard>
                 <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Comicly ships with no sources. You add lists and install sources from them in Browse. Any Aidoku-compatible list works." />
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>
