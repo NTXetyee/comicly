@@ -58,7 +58,7 @@ Branch: `ios/m1-b` (M0 merged; Phase A on `ios/m1-a`) · Workflow: `.github/work
   stub until core 0.2.0 (`onboarding_state` / `complete_onboarding_step`). UI tests pass
   `-ui-onboarding` to see it.
 
-## M1 Phase B — in progress (core 0.2.0)
+## M1 Phase B — done (core 0.2.7, run 49531518195)
 - `CoreClient` is now a `Sendable` class that runs every core call on a concurrent background
   queue, so a slow source never blocks covers or library reads. `globalSearch` streams
   `global_search_streaming` results through an `AsyncStream`.
@@ -78,6 +78,11 @@ Branch: `ios/m1-b` (M0 merged; Phase A on `ios/m1-a`) · Workflow: `.github/work
 - **Library (L1/L2)**: real titles with covers loaded with `image_request` headers, grid or
   list, badges, cover title, columns, context menu (folders, remove), Resume button.
 - **History (H1)**: grouped by day, remove, clear, incognito note.
+- **Library layout** (grid/list) is stored in the core (`library_list_view`).
+- **Tests**: view-model tests on the in-memory demo source (browse, install/update, preferred,
+  paging, search, filters, streaming global search, title load/add/remove, incognito, folder
+  rules, history grouping) and a UI test of the done-when flow: Browse → Demo → title → Add to
+  library → Library → History.
 - **Developer toggle**: tap the version in About 7×, then Settings › Advanced › Demo sources
   (opens the core with `demo_sources: true` on next launch).
 - Source errors (e.g. `.aix` sources the runtime can't run yet) show a friendly message.
