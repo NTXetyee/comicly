@@ -26,7 +26,7 @@ struct ThemedRoot: View {
                 StartupErrorView(message: message)
             }
         }
-        .preferredColorScheme(model.appearance.theme.colorScheme)
+        .preferredColorScheme(model.preferences.theme.colorScheme)
     }
 }
 
@@ -37,7 +37,7 @@ private struct PaletteProvider<Content: View>: View {
     @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
-        let palette = Palette.resolve(scheme: colorScheme, trueBlack: model.appearance.trueBlack)
+        let palette = Palette.resolve(scheme: colorScheme, trueBlack: model.preferences.trueBlack)
         content
             .environment(\.palette, palette)
             .tint(palette.accentText)

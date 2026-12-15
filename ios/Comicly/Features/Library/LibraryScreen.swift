@@ -42,6 +42,11 @@ struct LibraryScreen: View {
         .onChange(of: app.folders) { _, folders in
             Task { await model?.validateSelection(against: folders) }
         }
+        .onChange(of: app.preferences.showAllFolder, initial: true) { _, showsAll in
+            // Without an "All" pill the row starts on the first folder.
+            guard showsFolderRow, !showsAll, model?.selectedFolderID == nil, let first = app.folders.first else { return }
+            Task { await model?.select(folderID: first.id) }
+        }
     }
 
     @ViewBuilder
@@ -56,6 +61,8 @@ struct LibraryScreen: View {
                     if showsFolderRow {
                         FolderPillRow(
                             folders: app.folders,
+                            showsAll: app.preferences.showAllFolder,
+                            allCount: app.libraryCount,
                             selection: model.selectedFolderID
                         ) { id in
                             Task { await model.select(folderID: id) }
@@ -67,7 +74,7 @@ struct LibraryScreen: View {
                     case .empty:
                         emptyLibrary
                     case .titles(let items):
-                        LibraryGrid(items: items, portraitColumns: app.appearance.gridColumnsPortrait)
+                        LibraryGrid(items: items, preferences: app.preferences)
                     case .failed(let message):
                         EmptyStateView(systemImage: "exclamationmark.triangle", title: "Couldn’t load your library", message: LocalizedStringKey(message))
                     }
@@ -103,13 +110,17 @@ extension LibraryModel {
 /// Horizontally scrolling folder pills: All, then tracker folders, then custom folders.
 struct FolderPillRow: View {
     let folders: [FolderItem]
+    var showsAll = true
+    var allCount = 0
     let selection: Int64?
     let onSelect: (Int64?) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                FolderPill(title: String(localized: "All"), count: nil, isSelected: selection == nil) { onSelect(nil) }
+                if showsAll {
+                    FolderPill(title: String(localized: "All"), count: allCount, isSelected: selection == nil) { onSelect(nil) }
+                }
                 ForEach(folders) { folder in
                     FolderPill(title: folder.name, count: folder.titleCount, isSelected: selection == folder.id) {
                         onSelect(folder.id)
@@ -154,34 +165,38 @@ struct FolderPill: View {
 /// Cover grid. Titles only arrive with sources in M1; covers are placeholders until then.
 struct LibraryGrid: View {
     let items: [LibraryEntry]
-    let portraitColumns: Int
+    let preferences: Preferences
     @Environment(\.horizontalSizeClass) var sizeClass
+    @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(\.palette) var palette
 
     var body: some View {
-        let columns = sizeClass == .regular
-            ? [GridItem(.adaptive(minimum: 130), spacing: 12)]
-            : Array(repeating: GridItem(.flexible(), spacing: 10), count: portraitColumns)
+        // Portrait phones use the portrait count; landscape and iPad use the landscape count.
+        let count = sizeClass == .compact && verticalSizeClass == .regular
+            ? preferences.gridColumnsPortrait
+            : preferences.gridColumnsLandscape
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: max(count, 1))
         LazyVGrid(columns: columns, spacing: 12) {
             ForEach(items) { item in
-                ZStack(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(palette.surfaceRaised)
-                        .aspectRatio(2 / 3, contentMode: .fit)
-                    Text(item.name)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(palette.label)
-                        .lineLimit(2)
-                        .padding(8)
-                }
-                .overlay(alignment: .topTrailing) {
-                    if item.unreadCount > 0 {
-                        Text(item.unreadCount, format: .number)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(palette.onAccent)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(palette.accent, in: Capsule())
-                            .padding(6)
+                VStack(alignment: .leading, spacing: 4) {
+                    ZStack(alignment: .bottomLeading) {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(palette.surfaceRaised)
+                            .aspectRatio(2 / 3, contentMode: .fit)
+                        if preferences.coverTitle == .onCover {
+                            Text(item.name)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(palette.label)
+                                .lineLimit(2)
+                                .padding(8)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) { badges(for: item) }
+                    if preferences.coverTitle == .below {
+                        Text(item.name)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(palette.label)
+                            .lineLimit(2)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -189,5 +204,26 @@ struct LibraryGrid: View {
             }
         }
         .padding(.horizontal, 16)
+    }
+
+    @ViewBuilder
+    func badges(for item: LibraryEntry) -> some View {
+        HStack(spacing: 4) {
+            if preferences.badgeUnread, item.unreadCount > 0 {
+                badge(item.unreadCount, fill: palette.accent, text: palette.onAccent)
+            }
+            if preferences.badgeDownloaded, item.downloadedCount > 0 {
+                badge(item.downloadedCount, fill: palette.surface, text: palette.label)
+            }
+        }
+        .padding(6)
+    }
+
+    func badge(_ value: Int, fill: Color, text: Color) -> some View {
+        Text(value, format: .number)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(text)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(fill, in: Capsule())
     }
 }

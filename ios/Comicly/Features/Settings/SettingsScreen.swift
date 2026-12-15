@@ -69,9 +69,8 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     /// Pages not built yet open a "Coming in M<n>" page.
     var upcoming: Upcoming? {
         switch self {
-        case .appearance, .library, .about: nil
+        case .appearance, .library, .about, .incognito: nil
         case .tracking: .tracker
-        case .incognito: .incognito
         case .reader: .reader
         case .upscaling: .upscaling
         case .downloads: .downloads
@@ -246,21 +245,21 @@ struct TrackerCard: View {
 }
 
 struct IncognitoRow: View {
+    @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
 
     var body: some View {
-        Toggle(isOn: .constant(false)) {
+        Toggle(isOn: app.binding({ $0.incognito }, { $0.incognito = $1 })) {
             HStack(spacing: 12) {
                 IconTile(systemImage: SettingsPage.incognito.systemImage, color: SettingsPage.incognito.tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Incognito mode").foregroundStyle(palette.label)
-                    Text("Pauses history and tracker sync · coming in M2")
+                    Text("Pauses history and tracker sync")
                         .font(.footnote)
                         .foregroundStyle(palette.secondaryLabel)
                 }
             }
         }
         .accentToggle()
-        .disabled(true)
     }
 }

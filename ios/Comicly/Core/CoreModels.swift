@@ -76,15 +76,60 @@ enum ThemeMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Appearance part of the core's `AppSettings`.
-struct AppearanceSettings: Equatable, Sendable {
-    var theme: ThemeMode
-    var trueBlack: Bool
-    /// Library grid columns on phones in portrait, 2–5.
-    var gridColumnsPortrait: Int
+enum CoverTitleMode: String, CaseIterable, Identifiable, Sendable {
+    case onCover, below, hidden
 
-    static let `default` = AppearanceSettings(theme: .system, trueBlack: false, gridColumnsPortrait: 3)
-    static let gridColumnRange = 2...5
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .onCover: String(localized: "On cover")
+        case .below: String(localized: "Below cover")
+        case .hidden: String(localized: "Hidden")
+        }
+    }
+}
+
+enum CoverTap: String, CaseIterable, Identifiable, Sendable {
+    case openDetails, resumeReading
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .openDetails: String(localized: "Open details")
+        case .resumeReading: String(localized: "Resume reading")
+        }
+    }
+}
+
+/// The core's `AppSettings` as the UI edits it. Validation and clamping stay in the core.
+struct Preferences: Equatable, Sendable {
+    var theme: ThemeMode = .system
+    var trueBlack = false
+    /// Library grid columns on phones in portrait, 2–5.
+    var gridColumnsPortrait = 3
+    /// Library grid columns in landscape and on iPad, 2–10.
+    var gridColumnsLandscape = 5
+    var coverTitle: CoverTitleMode = .onCover
+    var badgeUnread = true
+    var badgeDownloaded = true
+    var badgeTrackerStatus = false
+    var badgeUpscaled = false
+    /// nil = ask every time.
+    var defaultFolderID: Int64?
+    var showAllFolder = true
+    var tapOnCover: CoverTap = .openDetails
+    var resumeButton = true
+    var refreshOngoingOnly = true
+    var refreshWifiOnly = false
+    var incognito = false
+
+    static let `default` = Preferences()
+    static let portraitColumnRange = 2...5
+    static let landscapeColumnRange = 2...10
+
+    init() {}
 
     init(theme: ThemeMode, trueBlack: Bool, gridColumnsPortrait: Int) {
         self.theme = theme
@@ -92,23 +137,65 @@ struct AppearanceSettings: Equatable, Sendable {
         self.gridColumnsPortrait = gridColumnsPortrait
     }
 
-    init(_ settings: AppSettings) {
-        let theme: ThemeMode = switch settings.theme {
+    init(_ s: AppSettings) {
+        theme = switch s.theme {
         case .system: .system
         case .light: .light
         case .dark: .dark
         }
-        self.init(theme: theme, trueBlack: settings.trueBlack, gridColumnsPortrait: Int(settings.gridColumnsPortrait))
+        trueBlack = s.trueBlack
+        gridColumnsPortrait = Int(s.gridColumnsPortrait)
+        gridColumnsLandscape = Int(s.gridColumnsLandscape)
+        coverTitle = switch s.coverTitle {
+        case .onCover: .onCover
+        case .below: .below
+        case .hidden: .hidden
+        }
+        badgeUnread = s.badgeUnread
+        badgeDownloaded = s.badgeDownloaded
+        badgeTrackerStatus = s.badgeTrackerStatus
+        badgeUpscaled = s.badgeUpscaled
+        defaultFolderID = s.defaultFolderId
+        showAllFolder = s.showAllFolder
+        tapOnCover = switch s.tapOnCover {
+        case .openDetails: .openDetails
+        case .resumeReading: .resumeReading
+        }
+        resumeButton = s.resumeButton
+        refreshOngoingOnly = s.refreshOngoingOnly
+        refreshWifiOnly = s.refreshWifiOnly
+        incognito = s.incognito
     }
 
-    var coreSettings: AppSettings {
-        let theme: Theme = switch self.theme {
+    /// Writes every modelled field onto settings read from the core.
+    func apply(to s: inout AppSettings) {
+        s.theme = switch theme {
         case .system: .system
         case .light: .light
         case .dark: .dark
         }
-        let columns = min(max(gridColumnsPortrait, Self.gridColumnRange.lowerBound), Self.gridColumnRange.upperBound)
-        return AppSettings(theme: theme, trueBlack: trueBlack, gridColumnsPortrait: UInt8(columns))
+        s.trueBlack = trueBlack
+        s.gridColumnsPortrait = UInt8(clamping: gridColumnsPortrait)
+        s.gridColumnsLandscape = UInt8(clamping: gridColumnsLandscape)
+        s.coverTitle = switch coverTitle {
+        case .onCover: .onCover
+        case .below: .below
+        case .hidden: .hidden
+        }
+        s.badgeUnread = badgeUnread
+        s.badgeDownloaded = badgeDownloaded
+        s.badgeTrackerStatus = badgeTrackerStatus
+        s.badgeUpscaled = badgeUpscaled
+        s.defaultFolderId = defaultFolderID
+        s.showAllFolder = showAllFolder
+        s.tapOnCover = switch tapOnCover {
+        case .openDetails: .openDetails
+        case .resumeReading: .resumeReading
+        }
+        s.resumeButton = resumeButton
+        s.refreshOngoingOnly = refreshOngoingOnly
+        s.refreshWifiOnly = refreshWifiOnly
+        s.incognito = incognito
     }
 }
 

@@ -72,14 +72,30 @@ actor CoreClient {
         try mapped { try core.library(folderId: folderID).map(LibraryEntry.init) }
     }
 
-    // MARK: Settings
-
-    func appearance() throws -> AppearanceSettings {
-        try mapped { AppearanceSettings(try core.settings()) }
+    func libraryCount() throws -> Int {
+        try mapped { Int(try core.libraryCount()) }
     }
 
-    func setAppearance(_ value: AppearanceSettings) throws {
-        try mapped { try core.setSettings(settings: value.coreSettings) }
+    // MARK: Folder order
+
+    /// New order for custom folders; every custom folder id exactly once.
+    func reorderFolders(ids: [Int64]) throws {
+        try mapped { try core.reorderFolders(ids: ids) }
+    }
+
+    // MARK: Settings
+
+    func preferences() throws -> Preferences {
+        try mapped { Preferences(try core.settings()) }
+    }
+
+    /// Starts from the core's current settings so fields the app doesn't model survive.
+    func setPreferences(_ value: Preferences) throws {
+        try mapped {
+            var settings = try core.settings()
+            value.apply(to: &settings)
+            try core.setSettings(settings: settings)
+        }
     }
 
     private func mapped<T>(_ body: () throws -> T) throws -> T {

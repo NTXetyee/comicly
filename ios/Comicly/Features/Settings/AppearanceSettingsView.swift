@@ -8,7 +8,7 @@ struct AppearanceSettingsView: View {
     var body: some View {
         List {
             Section("Theme") {
-                Picker("Theme", selection: themeBinding) {
+                Picker("Theme", selection: app.binding({ $0.theme }, { $0.theme = $1 })) {
                     ForEach(ThemeMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
@@ -17,7 +17,7 @@ struct AppearanceSettingsView: View {
                 .accessibilityIdentifier("settings.theme")
                 .themedRow()
 
-                Toggle(isOn: trueBlackBinding) {
+                Toggle(isOn: app.binding({ $0.trueBlack }, { $0.trueBlack = $1 })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("True black")
                         Text("Pure black backgrounds for OLED screens")
@@ -65,23 +65,29 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                Stepper(value: columnsBinding, in: AppearanceSettings.gridColumnRange) {
+                Stepper(value: app.binding({ $0.gridColumnsPortrait }, { $0.gridColumnsPortrait = $1 }), in: Preferences.portraitColumnRange) {
                     LabeledContent("Covers per row (portrait)") {
-                        Text(app.appearance.gridColumnsPortrait, format: .number)
+                        Text(app.preferences.gridColumnsPortrait, format: .number)
                             .foregroundStyle(palette.secondaryLabel)
                     }
                 }
                 .themedRow()
-                LabeledContent("Covers per row (landscape)", value: String(localized: "Automatic"))
-                    .foregroundStyle(palette.tertiaryLabel)
-                    .themedRow()
-                LabeledContent("Title", value: String(localized: "On cover"))
-                    .foregroundStyle(palette.tertiaryLabel)
-                    .themedRow()
+                Stepper(value: app.binding({ $0.gridColumnsLandscape }, { $0.gridColumnsLandscape = $1 }), in: Preferences.landscapeColumnRange) {
+                    LabeledContent("Covers per row (landscape)") {
+                        Text(app.preferences.gridColumnsLandscape, format: .number)
+                            .foregroundStyle(palette.secondaryLabel)
+                    }
+                }
+                .themedRow()
+                Picker("Title", selection: app.binding({ $0.coverTitle }, { $0.coverTitle = $1 })) {
+                    ForEach(CoverTitleMode.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .themedRow()
             } header: {
                 Text("Library grid")
             } footer: {
-                Text("Landscape columns and title placement become adjustable with the library grid in M1.")
+                Text("Landscape columns also apply on iPad.")
             }
         }
         .themedList()
@@ -95,27 +101,5 @@ struct AppearanceSettingsView: View {
         } message: {
             Text(app.settingsError ?? "")
         }
-    }
-
-    // Reads come from the app model; writes go through the core and re-theme immediately.
-    var themeBinding: Binding<ThemeMode> {
-        Binding(
-            get: { app.appearance.theme },
-            set: { value in Task { await app.updateAppearance { $0.theme = value } } }
-        )
-    }
-
-    var trueBlackBinding: Binding<Bool> {
-        Binding(
-            get: { app.appearance.trueBlack },
-            set: { value in Task { await app.updateAppearance { $0.trueBlack = value } } }
-        )
-    }
-
-    var columnsBinding: Binding<Int> {
-        Binding(
-            get: { app.appearance.gridColumnsPortrait },
-            set: { value in Task { await app.updateAppearance { $0.gridColumnsPortrait = value } } }
-        )
     }
 }

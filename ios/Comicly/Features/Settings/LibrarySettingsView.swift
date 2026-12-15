@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// T3. Folders are live (core); the other rows are drawn and land with sources in M1.
+/// T3. Every row with a core setting is live; refresh-on-open, notifications and "not started"
+/// arrive with library refresh in M1.
 struct LibrarySettingsView: View {
     @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
@@ -20,32 +21,43 @@ struct LibrarySettingsView: View {
                 }
                 .accessibilityIdentifier("settings.editFolders")
                 .themedRow()
-                pendingValue("Default folder for new titles", value: String(localized: "Ask every time"))
-                pendingToggle("Show “All” folder", isOn: true)
+                Picker("Default folder for new titles", selection: app.binding({ $0.defaultFolderID }, { $0.defaultFolderID = $1 })) {
+                    Text("Ask every time").tag(Int64?.none)
+                    ForEach(app.folders) { folder in
+                        Text(folder.name).tag(Int64?.some(folder.id))
+                    }
+                }
+                .pickerStyle(.menu)
+                .themedRow()
+                toggle("Show “All” folder", { $0.showAllFolder }, { $0.showAllFolder = $1 })
             }
 
             Section("Badges") {
-                pendingToggle("Unread chapters", isOn: true)
-                pendingToggle("Downloaded chapters", isOn: true)
-                pendingToggle("Tracker status", isOn: false)
-                pendingToggle("Upscaled downloads", isOn: true)
+                toggle("Unread chapters", { $0.badgeUnread }, { $0.badgeUnread = $1 })
+                toggle("Downloaded chapters", { $0.badgeDownloaded }, { $0.badgeDownloaded = $1 })
+                toggle("Tracker status", { $0.badgeTrackerStatus }, { $0.badgeTrackerStatus = $1 })
+                toggle("Upscaled downloads", { $0.badgeUpscaled }, { $0.badgeUpscaled = $1 })
             }
 
             Section("Opening titles") {
-                pendingValue("Tap on cover", value: String(localized: "Open details"))
-                pendingToggle("Resume button", subtitle: "Floating button continues your last read title", isOn: true)
+                Picker("Tap on cover", selection: app.binding({ $0.tapOnCover }, { $0.tapOnCover = $1 })) {
+                    ForEach(CoverTap.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .themedRow()
+                toggle("Resume button", subtitle: "Floating button continues your last read title", { $0.resumeButton }, { $0.resumeButton = $1 })
             }
 
             Section {
                 pendingToggle("Refresh when the app opens", isOn: true)
                 pendingToggle("New chapter notifications", isOn: true)
-                pendingToggle("Only on Wi-Fi", isOn: false)
-                pendingToggle("Skip completed titles", isOn: true)
+                toggle("Only on Wi-Fi", { $0.refreshWifiOnly }, { $0.refreshWifiOnly = $1 })
+                toggle("Skip completed titles", { $0.refreshOngoingOnly }, { $0.refreshOngoingOnly = $1 })
                 pendingToggle("Skip titles not started", isOn: false)
             } header: {
                 Text("Library refresh")
             } footer: {
-                Text("Refreshing the library also pulls changes from your preferred tracker. Badges, tap behaviour and library refresh become adjustable with sources in M1.")
+                Text("Refreshing the library also pulls changes from your preferred tracker. Refresh on open, notifications and skipping unstarted titles arrive with library refresh in M1.")
             }
         }
         .themedList()
@@ -53,7 +65,26 @@ struct LibrarySettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// Present but not adjustable yet.
+    /// A toggle bound to one core setting.
+    func toggle(
+        _ title: LocalizedStringKey,
+        subtitle: LocalizedStringKey? = nil,
+        _ get: @escaping @Sendable (Preferences) -> Bool,
+        _ set: @escaping @Sendable (inout Preferences, Bool) -> Void
+    ) -> some View {
+        Toggle(isOn: app.binding(get, set)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let subtitle {
+                    Text(subtitle).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                }
+            }
+        }
+        .accentToggle()
+        .themedRow()
+    }
+
+    /// Present but not adjustable yet (no core setting until library refresh exists).
     func pendingToggle(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, isOn: Bool) -> some View {
         Toggle(isOn: .constant(isOn)) {
             VStack(alignment: .leading, spacing: 2) {
@@ -139,6 +170,9 @@ struct FoldersEditor: View {
                     }
                     .themedRow()
                 }
+                .onMove { source, destination in
+                    Task { await app.moveCustomFolders(fromOffsets: source, toOffset: destination) }
+                }
 
                 Button {
                     nameField = ""
@@ -158,6 +192,11 @@ struct FoldersEditor: View {
         .themedList()
         .navigationTitle("Folders")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !app.customFolders.isEmpty {
+                ToolbarItem(placement: .primaryAction) { EditButton() }
+            }
+        }
         .task { if editor == nil { editor = FolderEditorModel(app: app) } }
         .alert("New folder", isPresented: $isCreating) {
             TextField("Name", text: $nameField)

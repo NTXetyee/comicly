@@ -20,17 +20,49 @@ struct AppModelTests {
     @Test func defaultAppearanceIsSystemTheme() async throws {
         let model = try makeModel()
         await model.load()
-        #expect(model.appearance == .default)
+        #expect(model.preferences == .default)
     }
 
     @Test func appearanceChangesPersistThroughCore() async throws {
         let client = try CoreClient.inMemory()
         let model = AppModel(client: client)
         await model.load()
-        await model.updateAppearance { $0.theme = .light; $0.trueBlack = true; $0.gridColumnsPortrait = 4 }
-        #expect(model.appearance.theme == .light)
-        let stored = try await client.appearance()
-        #expect(stored == AppearanceSettings(theme: .light, trueBlack: true, gridColumnsPortrait: 4))
+        await model.updatePreferences { $0.theme = .light; $0.trueBlack = true; $0.gridColumnsPortrait = 4 }
+        #expect(model.preferences.theme == .light)
+        let stored = try await client.preferences()
+        #expect(stored == Preferences(theme: .light, trueBlack: true, gridColumnsPortrait: 4))
+    }
+
+    @Test func editKeepsOtherSettings() async throws {
+        let client = try CoreClient.inMemory()
+        let model = AppModel(client: client)
+        await model.load()
+        await model.updatePreferences { $0.incognito = true; $0.coverTitle = .below; $0.tapOnCover = .resumeReading }
+        await model.updatePreferences { $0.badgeUnread = false }
+        let stored = try await client.preferences()
+        #expect(stored.incognito && stored.coverTitle == .below && stored.tapOnCover == .resumeReading)
+        #expect(stored.badgeUnread == false && stored.badgeDownloaded)
+    }
+
+    @Test func defaultFolderResetsWhenDeleted() async throws {
+        let client = try CoreClient.inMemory()
+        let folder = try await client.createFolder(name: "Inbox")
+        var prefs = try await client.preferences()
+        prefs.defaultFolderID = folder.id
+        try await client.setPreferences(prefs)
+        try await client.deleteFolder(id: folder.id)
+        #expect(try await client.preferences().defaultFolderID == nil)
+    }
+
+    @Test func reordersCustomFolders() async throws {
+        let model = try makeModel()
+        await model.load()
+        for name in ["A", "B", "C"] { try await model.client!.createFolder(name: name) }
+        await model.handle(.folders)
+        await model.moveCustomFolders(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+        #expect(model.customFolders.map(\.name) == ["C", "A", "B"])
+        #expect(model.settingsError == nil)
+        #expect(model.libraryCount == 0)
     }
 
     @Test func followsCoreEvents() async throws {
@@ -45,8 +77,8 @@ struct AppModelTests {
         try await waitUntil { model.customFolders.map(\.name) == ["Favorites"] }
 
         // SettingsChanged re-themes live.
-        try await client.setAppearance(AppearanceSettings(theme: .dark, trueBlack: true, gridColumnsPortrait: 3))
-        try await waitUntil { model.appearance.trueBlack }
+        try await client.setPreferences(Preferences(theme: .dark, trueBlack: true, gridColumnsPortrait: 3))
+        try await waitUntil { model.preferences.trueBlack }
     }
 }
 
@@ -133,7 +165,7 @@ struct SettingsTests {
 
     @Test func unbuiltPagesOpenComingSoon() {
         for page in SettingsPage.allCases {
-            let built: Set<SettingsPage> = [.appearance, .library, .about]
+            let built: Set<SettingsPage> = [.appearance, .library, .about, .incognito]
             #expect((page.upcoming == nil) == built.contains(page))
         }
     }
@@ -144,9 +176,15 @@ struct SettingsTests {
         #expect(Palette.resolve(scheme: .dark, trueBlack: true).variant == .trueBlack)
     }
 
-    @Test func gridColumnsAreClamped() {
-        let settings = AppearanceSettings(theme: .system, trueBlack: false, gridColumnsPortrait: 9)
-        #expect(AppearanceSettings(settings.coreSettings).gridColumnsPortrait == 5)
+    @Test func coreClampsGridColumns() async throws {
+        let client = try CoreClient.inMemory()
+        var prefs = try await client.preferences()
+        prefs.gridColumnsPortrait = 9
+        prefs.gridColumnsLandscape = 40
+        try await client.setPreferences(prefs)
+        let stored = try await client.preferences()
+        #expect(stored.gridColumnsPortrait == 5)
+        #expect(stored.gridColumnsLandscape == 10)
     }
 }
 
