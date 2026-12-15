@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors the light "surface" token so the first frame matches ComiclyTheme. -->
+    <color name="window_background">#FAFAF1</color>
+    <!-- Launcher icon (lime 500 squircle). -->
+    <color name="ic_launcher_background">#9FC131</color>
+</resources>

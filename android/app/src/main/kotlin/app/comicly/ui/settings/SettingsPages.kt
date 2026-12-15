@@ -1,0 +1,550 @@
+package app.comicly.ui.settings
+
+import android.content.ActivityNotFoundException
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.comicly.R
+import app.comicly.core.Folder
+import app.comicly.core.Theme
+import app.comicly.ui.LocalAppearance
+import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.LocalShowMessage
+import app.comicly.ui.common.AccentTextButton
+import app.comicly.ui.common.PageScaffold
+import app.comicly.ui.common.RowIcon
+import app.comicly.ui.common.SettingsGroup
+import app.comicly.ui.common.SettingsRow
+import app.comicly.ui.common.SwitchRow
+import app.comicly.ui.theme.ComiclyTheme
+
+// ---------------------------------------------------------------------------------------------
+// T2 · Appearance
+
+@Composable
+fun AppearancePage(onBack: (() -> Unit)?) {
+    val core = LocalCoreGateway.current
+    val vm = LocalAppearance.current ?: viewModel { AppearanceViewModel(core) }
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+    val show = LocalShowMessage.current
+    val errorText = error?.let { stringResource(it) }
+    LaunchedEffect(errorText) {
+        if (errorText != null) {
+            show(errorText)
+            vm.errorShown()
+        }
+    }
+
+    PageScaffold(title = stringResource(R.string.settings_appearance), onBack = onBack) {
+        val s = settings ?: return@PageScaffold
+        val colors = MaterialTheme.colorScheme
+
+        SettingsGroup(header = stringResource(R.string.appearance_theme)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colors.surfaceContainer)
+                    .padding(16.dp),
+            ) {
+                val options = listOf(
+                    Theme.SYSTEM to R.string.theme_system,
+                    Theme.LIGHT to R.string.theme_light,
+                    Theme.DARK to R.string.theme_dark,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { index, (theme, label) ->
+                        SegmentedButton(
+                            selected = s.theme == theme,
+                            onClick = { vm.setTheme(theme) },
+                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = colors.secondaryContainer,
+                                activeContentColor = colors.onSecondaryContainer,
+                            ),
+                        ) { Text(stringResource(label), maxLines = 1) }
+                    }
+                }
+            }
+            SwitchRow(
+                title = stringResource(R.string.appearance_true_black),
+                subtitle = stringResource(R.string.appearance_true_black_sub),
+                checked = s.trueBlack,
+                onCheckedChange = vm::setTrueBlack,
+            )
+        }
+
+        SettingsGroup(header = stringResource(R.string.appearance_accent)) {
+            val selectedLabel = stringResource(R.string.selected)
+            SettingsRow(
+                title = stringResource(R.string.appearance_lime),
+                subtitle = stringResource(R.string.appearance_lime_sub),
+                leading = { Swatch(filled = true) },
+                trailing = {
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = selectedLabel,
+                        tint = ComiclyTheme.colors.accentText,
+                    )
+                },
+            )
+            SettingsRow(
+                title = stringResource(R.string.appearance_custom_accent),
+                subtitle = stringResource(R.string.coming_later),
+                leading = { Swatch(filled = false) },
+                value = stringResource(R.string.later),
+                enabled = false,
+            )
+        }
+
+        SettingsGroup(header = stringResource(R.string.appearance_grid)) {
+            MenuRow(
+                title = stringResource(R.string.appearance_columns_portrait),
+                value = s.gridColumnsPortrait.toString(),
+                options = (2..5).map { it.toString() },
+                onSelect = { vm.setGridColumns(it.toInt()) },
+            )
+            SettingsRow(
+                title = stringResource(R.string.appearance_columns_landscape),
+                value = stringResource(R.string.appearance_columns_landscape_value),
+                enabled = false,
+            )
+            SettingsRow(
+                title = stringResource(R.string.appearance_cover_title),
+                value = stringResource(R.string.appearance_cover_title_value),
+                enabled = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Swatch(filled: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .then(
+                if (filled) {
+                    Modifier.background(colors.primary)
+                } else {
+                    Modifier.border(2.dp, colors.outline, CircleShape)
+                },
+            ),
+    )
+}
+
+/** Row with a dropdown value (md kit .m-ldd). */
+@Composable
+private fun MenuRow(title: String, value: String, options: List<String>, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box {
+        SettingsRow(
+            title = title,
+            onClick = { open = true },
+            trailing = {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp))
+                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                    Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null)
+                }
+            },
+            modifier = Modifier.semantics { contentDescription = "$title, $value" },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        open = false
+                        onSelect(option)
+                    },
+                    trailingIcon = if (option == value) {
+                        { Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.selected)) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// T3 · Library settings
+
+@Composable
+fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
+    val core = LocalCoreGateway.current
+    val vm: FoldersViewModel = viewModel { FoldersViewModel(core) }
+    val state by vm.state.collectAsStateWithLifecycle()
+
+    PageScaffold(title = stringResource(R.string.settings_library), onBack = onBack) {
+        SettingsGroup(header = stringResource(R.string.libset_folders)) {
+            SettingsRow(
+                title = stringResource(R.string.libset_edit_folders),
+                subtitle = stringResource(R.string.libset_folders_summary, state.trackerFolders.size, state.customFolders.size),
+                icon = R.drawable.ic_folder,
+                onClick = onEditFolders,
+            )
+            SettingsRow(
+                title = stringResource(R.string.libset_default_folder),
+                value = stringResource(R.string.libset_default_folder_value),
+                enabled = false,
+            )
+            SwitchRow(stringResource(R.string.libset_show_all), checked = true, onCheckedChange = null)
+        }
+        SettingsGroup(header = stringResource(R.string.libset_badges)) {
+            SwitchRow(stringResource(R.string.libset_badge_unread), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_badge_downloaded), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_badge_tracker), checked = false, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_badge_upscaled), checked = true, onCheckedChange = null)
+        }
+        SettingsGroup(header = stringResource(R.string.libset_opening)) {
+            SettingsRow(
+                title = stringResource(R.string.libset_tap_cover),
+                value = stringResource(R.string.libset_tap_cover_value),
+                enabled = false,
+            )
+            SwitchRow(
+                stringResource(R.string.libset_resume_button),
+                subtitle = stringResource(R.string.libset_resume_button_sub),
+                checked = true,
+                onCheckedChange = null,
+            )
+        }
+        SettingsGroup(
+            header = stringResource(R.string.libset_refresh),
+            footer = stringResource(R.string.libset_refresh_footer) + " " + stringResource(R.string.libset_later_footer),
+        ) {
+            SwitchRow(stringResource(R.string.libset_refresh_open), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_new_chapter_notif), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_wifi_only), checked = false, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_skip_completed), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_skip_not_started), checked = false, onCheckedChange = null)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// T3 › Edit folders
+
+@Composable
+fun EditFoldersPage(onBack: () -> Unit) {
+    val core = LocalCoreGateway.current
+    val vm: FoldersViewModel = viewModel { FoldersViewModel(core) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val show = LocalShowMessage.current
+    val message = state.message?.let { stringResource(it) }
+    LaunchedEffect(message) {
+        if (message != null) {
+            show(message)
+            vm.messageShown()
+        }
+    }
+
+    PageScaffold(title = stringResource(R.string.libset_edit_folders), onBack = onBack) {
+        SettingsGroup(
+            header = stringResource(R.string.folders_tracker),
+            footer = stringResource(R.string.folders_tracker_footer),
+        ) {
+            val locked = stringResource(R.string.folders_locked_cd)
+            state.trackerFolders.forEach { folder ->
+                SettingsRow(
+                    title = folder.name,
+                    subtitle = stringResource(R.string.folders_titles, folder.titleCount.toInt()),
+                    icon = R.drawable.ic_folder,
+                    trailing = {
+                        Icon(
+                            painterResource(R.drawable.ic_lock),
+                            contentDescription = locked,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
+        }
+        SettingsGroup(
+            header = stringResource(R.string.folders_custom),
+            footer = stringResource(R.string.folders_custom_footer),
+        ) {
+            if (state.customFolders.isEmpty()) {
+                SettingsRow(title = stringResource(R.string.folders_none), enabled = false)
+            }
+            state.customFolders.forEach { folder -> CustomFolderRow(folder, vm::startRename, vm::startDelete) }
+            SettingsRow(
+                title = stringResource(R.string.folders_new),
+                leading = { RowIcon(R.drawable.ic_create_new_folder) },
+                tint = true,
+                onClick = vm::startCreate,
+            )
+        }
+    }
+
+    when (val dialog = state.dialog) {
+        null -> Unit
+        FolderDialog.Create -> NameDialog(
+            title = stringResource(R.string.folders_new),
+            initial = "",
+            confirmLabel = stringResource(R.string.create),
+            error = state.dialogError?.let { stringResource(it) },
+            onNameChange = { vm.clearDialogError() },
+            onConfirm = vm::confirm,
+            onDismiss = vm::dismissDialog,
+        )
+        is FolderDialog.Rename -> NameDialog(
+            title = stringResource(R.string.folders_rename_title),
+            initial = dialog.folder.name,
+            confirmLabel = stringResource(R.string.save),
+            error = state.dialogError?.let { stringResource(it) },
+            onNameChange = { vm.clearDialogError() },
+            onConfirm = vm::confirm,
+            onDismiss = vm::dismissDialog,
+        )
+        is FolderDialog.Delete -> AlertDialog(
+            onDismissRequest = vm::dismissDialog,
+            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+            title = { Text(stringResource(R.string.folders_delete_title, dialog.folder.name)) },
+            text = { Text(stringResource(R.string.folders_delete_text)) },
+            confirmButton = {
+                TextButton(onClick = { vm.confirm() }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { AccentTextButton(stringResource(R.string.cancel), vm::dismissDialog) },
+        )
+    }
+}
+
+@Composable
+private fun CustomFolderRow(folder: Folder, onRename: (Folder) -> Unit, onDelete: (Folder) -> Unit) {
+    SettingsRow(
+        title = folder.name,
+        subtitle = stringResource(R.string.folders_titles, folder.titleCount.toInt()),
+        icon = R.drawable.ic_folder,
+        onClick = { onRename(folder) },
+        trailing = {
+            Row {
+                IconButton(onClick = { onRename(folder) }) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.folders_rename_cd, folder.name))
+                }
+                IconButton(onClick = { onDelete(folder) }) {
+                    Icon(
+                        painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(R.string.folders_delete_cd, folder.name),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun NameDialog(
+    title: String,
+    initial: String,
+    confirmLabel: String,
+    error: String?,
+    onNameChange: () -> Unit,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable(initial) { mutableStateOf(initial) }
+    val accent = ComiclyTheme.colors.accentText
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    onNameChange()
+                },
+                label = { Text(stringResource(R.string.folders_name)) },
+                singleLine = true,
+                isError = error != null,
+                supportingText = error?.let { { Text(it) } },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onConfirm(name) }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    focusedLabelColor = accent,
+                    cursorColor = accent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { AccentTextButton(confirmLabel, { onConfirm(name) }) },
+        dismissButton = { AccentTextButton(stringResource(R.string.cancel), onDismiss) },
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// T12 · About
+
+private const val REPO_URL = "https://github.com/ntxetyee/comicly"
+
+@Composable
+fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
+    val core = LocalCoreGateway.current
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val show = LocalShowMessage.current
+    val noBrowser = stringResource(R.string.about_no_browser)
+    val donateComing = stringResource(R.string.about_donate_coming)
+    val open: (String) -> Unit = { url ->
+        try {
+            uriHandler.openUri(url)
+        } catch (e: ActivityNotFoundException) {
+            show(noBrowser)
+        } catch (e: IllegalArgumentException) {
+            show(noBrowser)
+        }
+    }
+    val (versionName, versionCode) = remember(context) {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        (info.versionName ?: "") to PackageInfoCompat.getLongVersionCode(info).toInt()
+    }
+    val coreVersion = remember(core) { core.coreVersion }
+
+    PageScaffold(title = stringResource(R.string.settings_about), onBack = onBack) {
+        SettingsGroup {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(vertical = 24.dp, horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AppLogo()
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(R.string.about_version, versionName, versionCode),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.about_core_version, coreVersion),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.about_license),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.about_placeholder_icon),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+        SettingsGroup {
+            SettingsRow(title = stringResource(R.string.about_source), icon = R.drawable.ic_code, onClick = { open(REPO_URL) })
+            SettingsRow(
+                title = stringResource(R.string.settings_donate),
+                subtitle = stringResource(R.string.about_donate_sub),
+                icon = R.drawable.ic_favorite,
+                onClick = { show(donateComing) },
+            )
+            SettingsRow(
+                title = stringResource(R.string.about_updates),
+                subtitle = stringResource(R.string.about_updates_sub),
+                icon = R.drawable.ic_update,
+                onClick = { open("$REPO_URL/releases") },
+            )
+        }
+        SettingsGroup(header = stringResource(R.string.about_built_on)) {
+            SettingsRow(title = "Aidoku", subtitle = stringResource(R.string.about_aidoku_sub), onClick = { open("https://aidoku.app") })
+            SettingsRow(
+                title = "Real-ESRGAN (animevideov3)",
+                subtitle = stringResource(R.string.about_esrgan_sub),
+                onClick = { open("https://github.com/xinntao/Real-ESRGAN") },
+            )
+            SettingsRow(title = "Anime4K", subtitle = stringResource(R.string.about_anime4k_sub), onClick = { open("https://github.com/bloc97/Anime4K") })
+            SettingsRow(title = stringResource(R.string.settings_licenses), onClick = onOpenLicenses)
+        }
+    }
+}
+
+/** Placeholder icon: lime squircle with the dark "C" arc and spark, drawn from theme tokens. */
+@Composable
+fun AppLogo(size: androidx.compose.ui.unit.Dp = 72.dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.26f))
+            .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = stringResource(R.string.about_logo_cd),
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.requiredSize(size * 1.5f),
+        )
+    }
+}

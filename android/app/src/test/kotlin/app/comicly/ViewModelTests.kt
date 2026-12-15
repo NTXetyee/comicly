@@ -1,0 +1,140 @@
+package app.comicly
+
+import app.comicly.core.Theme
+import app.comicly.ui.library.LibraryViewModel
+import app.comicly.ui.settings.AppearanceViewModel
+import app.comicly.ui.settings.FolderDialog
+import app.comicly.ui.settings.FoldersViewModel
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class LibraryViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test
+    fun `All comes first, then the six tracker folders`() = runTest {
+        val vm = LibraryViewModel(FakeCoreGateway())
+        val tabs = vm.state.value.folders
+        assertEquals(7, tabs.size)
+        assertNull(tabs.first().id)
+        assertEquals("Reading", tabs[1].name)
+        assertTrue(vm.state.value.items.isEmpty())
+        assertEquals(false, vm.state.value.loading)
+    }
+
+    @Test
+    fun `folder row refreshes on FoldersChanged`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = LibraryViewModel(core)
+        core.createFolder("Weekend")
+        assertEquals("Weekend", vm.state.value.folders.last().name)
+    }
+
+    @Test
+    fun `deleting the selected folder falls back to All`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = LibraryViewModel(core)
+        val folder = core.createFolder("Weekend")
+        vm.selectFolder(folder.id)
+        assertEquals(folder.id, vm.state.value.selectedFolderId)
+        core.deleteFolder(folder.id)
+        assertNull(vm.state.value.selectedFolderId)
+        assertEquals(0, vm.state.value.selectedIndex)
+    }
+}
+
+class FoldersViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test
+    fun `splits tracker and custom folders`() = runTest {
+        val core = FakeCoreGateway()
+        core.createFolder("Favorites")
+        val vm = FoldersViewModel(core)
+        assertEquals(6, vm.state.value.trackerFolders.size)
+        assertEquals(listOf("Favorites"), vm.state.value.customFolders.map { it.name })
+    }
+
+    @Test
+    fun `create closes the dialog and lists the folder`() = runTest {
+        val vm = FoldersViewModel(FakeCoreGateway())
+        vm.startCreate()
+        vm.confirm("Weekend")
+        assertNull(vm.state.value.dialog)
+        assertEquals(listOf("Weekend"), vm.state.value.customFolders.map { it.name })
+    }
+
+    @Test
+    fun `blank and duplicate names keep the dialog open with the core's error`() = runTest {
+        val vm = FoldersViewModel(FakeCoreGateway())
+        vm.startCreate()
+        vm.confirm("   ")
+        assertEquals(FolderDialog.Create, vm.state.value.dialog)
+        assertEquals(R.string.error_invalid_name, vm.state.value.dialogError)
+
+        vm.confirm("reading")
+        assertEquals(R.string.error_duplicate_name, vm.state.value.dialogError)
+        vm.clearDialogError()
+        assertNull(vm.state.value.dialogError)
+    }
+
+    @Test
+    fun `rename and delete`() = runTest {
+        val core = FakeCoreGateway()
+        val folder = core.createFolder("Faves")
+        val vm = FoldersViewModel(core)
+        vm.startRename(folder)
+        vm.confirm("Favorites")
+        assertEquals("Favorites", vm.state.value.customFolders.single().name)
+
+        vm.startDelete(vm.state.value.customFolders.single())
+        vm.confirm()
+        assertTrue(vm.state.value.customFolders.isEmpty())
+        assertNull(vm.state.value.dialog)
+    }
+
+    @Test
+    fun `locked tracker folder reports a message instead of a dialog error`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = FoldersViewModel(core)
+        vm.startDelete(vm.state.value.trackerFolders.first())
+        vm.confirm()
+        assertNull(vm.state.value.dialog)
+        assertEquals(R.string.error_folder_locked, vm.state.value.message)
+        vm.messageShown()
+        assertNull(vm.state.value.message)
+    }
+}
+
+class AppearanceViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test
+    fun `loads settings and writes theme changes to the core`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = AppearanceViewModel(core)
+        assertEquals(Theme.SYSTEM, vm.settings.value?.theme)
+        vm.setTheme(Theme.LIGHT)
+        assertEquals(Theme.LIGHT, core.settings.theme)
+        assertEquals(Theme.LIGHT, vm.settings.value?.theme)
+        vm.setTrueBlack(true)
+        assertTrue(core.settings.trueBlack)
+    }
+
+    @Test
+    fun `grid columns are clamped to 2-5 and unchanged values are not written`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = AppearanceViewModel(core)
+        vm.setGridColumns(9)
+        assertEquals(5, core.settings.gridColumnsPortrait.toInt())
+        val calls = core.setSettingsCalls
+        vm.setGridColumns(5)
+        assertEquals(calls, core.setSettingsCalls)
+        vm.setGridColumns(1)
+        assertEquals(2, core.settings.gridColumnsPortrait.toInt())
+    }
+}
