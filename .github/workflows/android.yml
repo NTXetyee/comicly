@@ -61,6 +61,16 @@ jobs:
         working-directory: android
         run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
 
+      - name: Test summary and screenshots
+        run: |
+          for f in android/app/build/test-results/testDebugUnitTest/*.xml; do
+            grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
+          done
+          # Screenshots as base64 so they can be reviewed from the log as well as the artifact.
+          for p in android/app/build/screenshots/*.png; do
+            echo "SHOT $(basename "$p")"; base64 -w 0 "$p"; echo; echo "ENDSHOT"
+          done
+
       - name: Collect APKs
         run: |
           mkdir -p dist
@@ -85,4 +95,5 @@ jobs:
           path: |
             android/app/build/reports/
             android/app/build/test-results/
+            android/app/build/screenshots/
           if-no-files-found: ignore
