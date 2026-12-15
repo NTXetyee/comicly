@@ -24,9 +24,12 @@ Branch `core/m1-runtime` (off main), core **0.2.2** (milestone M1). Step 1 (0.2.
   Swift, Kotlin and C# bindings.
 
 ## Not done / known gaps
-- **Real Comix not tested yet.** `NTXetyee/comicly-sources` `index.min.json` is still 404. A live test
-  is ready: `cargo test --test live -- --ignored --nocapture` (owner's M1 scenario: refresh lists,
-  install `en.comix`, search "solo leveling", details + chapters, add to a folder, history).
+- **No real source tested yet.** `NTXetyee/comicly-sources` `index.min.json` is still 404 (the first source
+  will be `en.mangadex`; Comix is dropped). A live test is ready:
+  `cargo test --test live -- --ignored --nocapture` (refresh lists, install `en.mangadex`, search, details +
+  chapters, add to a folder, history). `COMICLY_LIVE_LIST` / `COMICLY_LIVE_SOURCE` / `COMICLY_LIVE_QUERY`
+  point it elsewhere. Running it against Aidoku's community MangaDex build was blocked by this session's
+  auto-mode permissions (it downloads and runs a third-party package); it needs the owner's approval or a CI run.
 - Sources that need JavaScript, a WebView (e.g. Cloudflare challenges) or canvas fail on the affected
   calls. HTML mutation imports (`set_text`, `remove`, …) return errors, as in the upstream runner.
 - Home layouts (`get_home`), source settings UI, page lists (M2) are not exposed yet.
@@ -36,5 +39,5 @@ Branch `core/m1-runtime` (off main), core **0.2.2** (milestone M1). Step 1 (0.2.
   `opt-level = "s"` doesn't help (15.0 MB with LTO), so the release profile stays as is.
 
 ## Next
-- Run the live test as soon as the Comix source is published; fix whatever it hits.
+- Run the live test as soon as MangaDex is published in Comicly Official; fix whatever it hits.
 - If size matters: drop chrono-tz in favour of a small zone table, or feature-gate brotli/http2.

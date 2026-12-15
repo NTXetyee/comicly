@@ -1,4 +1,4 @@
-//! Live test against the Comicly Official list and the real Comix source. Ignored by default
+//! Live test against the Comicly Official list and its first real source (MangaDex). Ignored by default
 //! (needs the network and the published list):
 //! `cargo test --test live -- --ignored --nocapture`
 //! `COMICLY_LIVE_LIST` overrides the list URL, `COMICLY_LIVE_SOURCE` the source id.
@@ -11,8 +11,8 @@ fn env_or(key: &str, default: &str) -> String {
 
 #[test]
 #[ignore]
-fn comix_search_details_library() {
-    let id = env_or("COMICLY_LIVE_SOURCE", "en.comix");
+fn official_search_details_library() {
+    let id = env_or("COMICLY_LIVE_SOURCE", "en.mangadex");
     let dir = tempfile::tempdir().unwrap();
     let core = Core::new(CoreConfig {
         data_dir: dir.path().to_string_lossy().into(),
