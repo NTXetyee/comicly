@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.4**: `AppSettings.library_list_view` (default false), so grid/list is saved in the core and in backups.
+- **0.2.3** (no API change, branch `core/size`): about 3.5 MB smaller (Linux x86_64 stripped .so 12.3 → 8.7 MB).
+  HTTP/1.1 with gzip/deflate only (no HTTP/2, brotli or charset decoding); `parse_date` uses a built-in zone
+  table instead of the IANA database.
 - **0.2.2** (additive, branch `core/m1-runtime`): the Aidoku WASM runtime (wasmi). Real `.aix` sources install,
   update and browse; `js`/`canvas` are stubs. No API changes.
 - **0.2.1** (breaking, C# would not compile): `Chapter.chapter` → `Chapter.number`; `FilterKind::Note.text` → `content`.
@@ -188,7 +192,7 @@ sources: `comicly.demo` (English, installed at v1 so an update to v2 shows) and 
 ### Runtime
 Aidoku sources (`.aix`, current aidoku-rs API) run in **wasmi**, a pure-Rust interpreter (no JIT; iOS-safe).
 Networking is reqwest (blocking) + rustls with ring and the Mozilla roots, a cookie store, per-source rate
-limits and a Safari-like User-Agent. Extra root certificates are read from `SSL_CERT_FILE` if set.
+limits and a Safari-like User-Agent. HTTP/1.1 only, gzip/deflate. Extra root certificates are read from `SSL_CERT_FILE` if set.
 `js` (JavaScript, WebView) and `canvas` imports return errors for now; sources that need them fail with
 `Source(...)` on the affected call. HTML mutation imports (`set_text`, `remove`, `add_class`, …) also
 return errors, as in the upstream test runner. A source's `println!` output is kept in memory (64 KB) and
