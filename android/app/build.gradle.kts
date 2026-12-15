@@ -120,6 +120,8 @@ dependencies {
     implementation(libs.compose.material3.adaptive.navigation.suite)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
+    // The minified build type is the test build type: its Compose UI tests need the test activity.
+    "minifiedImplementation"(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
