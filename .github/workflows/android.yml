@@ -54,7 +54,9 @@ jobs:
       - name: Live MangaDex check (network, informational)
         continue-on-error: true
         working-directory: android
-        run: ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveMangaDexRunner' -i 2>&1 | grep -E "LIVE:|LiveMangaDexRunner|FAILED|Exception" | head -40
+        run: |
+          ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveMangaDexRunner' || true
+          sed -e 's/&#10;/\n/g' app/build/test-results/testDebugUnitTest/TEST-app.comicly.LiveMangaDexRunner.xml | grep -vE "^\s+at (java|kotlin|org\.junit|jdk|org\.gradle|worker)" | head -60
 
       - name: Build signed release APKs
         # Only once android/release.p12 is committed and the secret is set (QUESTIONS #4).
