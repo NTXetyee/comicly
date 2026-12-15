@@ -75,4 +75,5 @@ Fixed on branch `windows/feedback-3` (built and unit-tested; owner tests in the 
   middle-click autoscroll (hold and move, or click once; any click or Esc stops); W26 recently decoded pages go
   back at full size at once (recycled strip pages shrank to the placeholder and the strip jumped); W28 listing
   row scrolls with the wheel and has arrows; the band above the reader was the closed startup InfoBar's margin.
-  W27 waits for the owner's answer.
+  W27: the owner answered "removing here updates, removing there flags here" (decision 24, CORE_REQUESTS #16);
+  the remove dialog now says the title leaves the tracker list once a tracker is connected.
