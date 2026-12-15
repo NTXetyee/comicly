@@ -39,13 +39,16 @@ Windows on `main` also has:
 
 **Not merged, waiting on branches.** Merge when you get to them; check each one's CI first.
 
-| Branch | What | State |
-|---|---|---|
-| `android/size` | R8 code shrinking (APK ~21 → ~10 MB); maybe W2 true-black and multi-file install | see `docs/status/android.md` on the branch |
-| `ios/icon` | Icon spark gap (W1), maybe W2 and multi-file install | see `docs/status/ios.md` on the branch |
-| `core/webview` | **0.2.8** B6 in-app browser: `CoreError::Challenge(url)`, `set_web_session`, cookie/UA sessions | green |
-| `core/m2-reader` | **0.2.9** reader: progress, mark read, resume point, adjacent chapters, reading mode per title | green, contains webview |
-| `core/m2-downloads` | **0.2.10** download queue, events, offline `pages()` | green, contains both above |
+| Branch | Head | What | State |
+|---|---|---|---|
+| `android/size` | see branch | R8 code shrinking (APK ~21 → ~10 MB), plus W2 true black and multi-file install if the session finished them | CI was running at handoff; read `docs/status/android.md` on the branch |
+| `ios/icon` | `63b5283` | Icon spark gap (W1), W2 true black (UI-tested), multi-file `.aix` install | CI not confirmed at handoff (runs 49551400600 / 49554612178) |
+| `core/webview` | `663abb3` | **0.2.8**, migration 4: B6 in-app browser, `CoreError::Challenge(url)`, `set_web_session` | green |
+| `core/m2-reader` | `938d0e9` | **0.2.9**, migration 5: reader progress, mark read, resume point, adjacent chapters, reading mode per title | green, contains webview |
+| `core/m2-downloads` | `7e25e1a` | **0.2.10**, migration 6: download queue, events, offline `pages()`; `docs/status/core.md` has a "Parked branches" table | contains both above |
+
+Other repos at handoff: `comicly-sources` main `a4dae21` (MangaDex v2 only; README has the publish flow),
+`comicly-lab` main `1eaa9dc` (README has manual and weekly runs).
 
 Core merge order is **webview → m2-reader → m2-downloads** (migrations 4, 5, 6). `core/m2-downloads` contains all three,
 so merging it alone is enough. Adding `CoreError::Challenge` and the new `CoreEvent` cases breaks exhaustive
