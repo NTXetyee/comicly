@@ -47,11 +47,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.comicly.R
 import app.comicly.data.CoreGateway
 import app.comicly.ui.library.LibraryScreen
-import app.comicly.ui.placeholder.BrowseScreen
-import app.comicly.ui.placeholder.DownloadsScreen
-import app.comicly.ui.placeholder.HistoryScreen
-import app.comicly.ui.placeholder.SearchScreen
-import app.comicly.ui.placeholder.UpdatesScreen
+import app.comicly.ui.browse.BrowseScreen
+import app.comicly.ui.history.HistoryScreen
+import app.comicly.ui.nav.TabNavHost
+import app.comicly.ui.search.SearchScreen
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -145,6 +144,21 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
     val resumeLabel = stringResource(R.string.nav_resume)
     val showResume = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value?.resumeButton ?: true
     val nothingToResume = stringResource(R.string.nothing_to_resume)
+    val core = LocalCoreGateway.current
+    // Rail Resume: switch to Library and open the last opened title there (replay 1 so the
+    // Library tab gets it after it composes).
+    val openInLibrary = remember { MutableSharedFlow<Pair<String, String>>(replay = 1) }
+    val resume: () -> Unit = {
+        scope.launch {
+            val last = runCatching { core.history(1, 0).firstOrNull() }.getOrNull()
+            if (last == null) {
+                showMessage(nothingToResume)
+            } else {
+                selected = Destination.Library
+                openInLibrary.emit(last.sourceId to last.key)
+            }
+        }
+    }
 
     NavigationSuiteScaffold(
         modifier = modifier,
@@ -184,12 +198,12 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                         // Resume button turned off in Settings › Library.
                     } else if (railExpanded) {
                         ExtendedFloatingActionButton(
-                            onClick = { showMessage(nothingToResume) },
+                            onClick = resume,
                             icon = { Icon(painterResource(R.drawable.ic_play_arrow_fill), contentDescription = null) },
                             text = { Text(resumeLabel) },
                         )
                     } else {
-                        FloatingActionButton(onClick = { showMessage(nothingToResume) }) {
+                        FloatingActionButton(onClick = resume) {
                             Icon(painterResource(R.drawable.ic_play_arrow_fill), contentDescription = resumeLabel)
                         }
                     }
@@ -205,12 +219,14 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
             ) {
                 stateHolder.SaveableStateProvider(current.name) {
                     when (current) {
-                        Destination.Library -> LibraryScreen(onBrowse = { selected = Destination.Browse })
-                        Destination.Updates -> UpdatesScreen()
-                        Destination.Downloads -> DownloadsScreen()
-                        Destination.Browse -> BrowseScreen()
-                        Destination.History -> HistoryScreen()
-                        Destination.Search -> SearchScreen()
+                        Destination.Library -> TabNavHost(Destination.Library, openRequests = openInLibrary) { nav ->
+                            LibraryScreen(nav, onBrowse = { selected = Destination.Browse })
+                        }
+                        Destination.Updates -> app.comicly.ui.common.SimpleEmptyTab(Destination.Updates, R.string.updates_empty_title, R.string.updates_empty_text)
+                        Destination.Downloads -> app.comicly.ui.common.SimpleEmptyTab(Destination.Downloads, R.string.downloads_empty_title, R.string.downloads_empty_text)
+                        Destination.Browse -> TabNavHost(Destination.Browse) { BrowseScreen(it) }
+                        Destination.History -> TabNavHost(Destination.History) { HistoryScreen(it) }
+                        Destination.Search -> TabNavHost(Destination.Search) { SearchScreen(it) }
                         Destination.Settings -> SettingsScreen()
                     }
                 }

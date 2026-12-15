@@ -50,6 +50,11 @@
                     <SolidColorBrush x:Key="ComiclyAccentFillBrush" Color="#FF9FC131" />
                     <SolidColorBrush x:Key="ComiclyOnAccentBrush" Color="#FF11170A" />
                     <SolidColorBrush x:Key="ComiclyAccentTextBrush" Color="#FFB4D454" />
+                    <SolidColorBrush x:Key="ComiclyDownloadedBrush" Color="#FF3A4530" />
+                    <SolidColorBrush x:Key="ComiclyOnDownloadedBrush" Color="#FFF3F6EE" />
+                    <!-- Scrim under titles drawn on covers (covers themselves are never tinted). -->
+                    <SolidColorBrush x:Key="ComiclyCoverScrimBrush" Color="#B3000000" />
+                    <SolidColorBrush x:Key="ComiclyOnCoverTextBrush" Color="#FFFFFFFF" />
                     <Color x:Key="ComiclyCaptionForegroundColor">#FFFFFFFF</Color>
                     <Color x:Key="ComiclyCaptionInactiveForegroundColor">#87FFFFFF</Color>
                     <Color x:Key="ComiclyCaptionHoverBackgroundColor">#0FFFFFFF</Color>
@@ -85,6 +90,10 @@
                     <SolidColorBrush x:Key="ComiclyAccentFillBrush" Color="#FF9FC131" />
                     <SolidColorBrush x:Key="ComiclyOnAccentBrush" Color="#FF11170A" />
                     <SolidColorBrush x:Key="ComiclyAccentTextBrush" Color="#FF4C6700" />
+                    <SolidColorBrush x:Key="ComiclyDownloadedBrush" Color="#FF3A4530" />
+                    <SolidColorBrush x:Key="ComiclyOnDownloadedBrush" Color="#FFF3F6EE" />
+                    <SolidColorBrush x:Key="ComiclyCoverScrimBrush" Color="#B3000000" />
+                    <SolidColorBrush x:Key="ComiclyOnCoverTextBrush" Color="#FFFFFFFF" />
                     <Color x:Key="ComiclyCaptionForegroundColor">#FF1B1B1B</Color>
                     <Color x:Key="ComiclyCaptionInactiveForegroundColor">#72000000</Color>
                     <Color x:Key="ComiclyCaptionHoverBackgroundColor">#09000000</Color>
@@ -120,6 +129,10 @@
                     <SolidColorBrush x:Key="ComiclyAccentFillBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="ComiclyOnAccentBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="ComiclyAccentTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="ComiclyDownloadedBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+                    <SolidColorBrush x:Key="ComiclyOnDownloadedBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
+                    <SolidColorBrush x:Key="ComiclyCoverScrimBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ComiclyOnCoverTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <Color x:Key="ComiclyCaptionForegroundColor">#FFFFFFFF</Color>
                     <Color x:Key="ComiclyCaptionInactiveForegroundColor">#FFFFFFFF</Color>
                     <Color x:Key="ComiclyCaptionHoverBackgroundColor">#00000000</Color>

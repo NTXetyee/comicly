@@ -23,6 +23,20 @@ public sealed partial class AboutPage : Page
 
     public string[] Crumbs { get; } = ["Settings", "About"];
 
+    private int _versionTaps;
+
+    // Clicking the version five times shows the Developer section in Settings › Advanced.
+    private void OnVersionTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        if (++_versionTaps < 5 || App.Prefs.DeveloperMode)
+        {
+            return;
+        }
+        App.Prefs.DeveloperMode = true;
+        App.Prefs.Save();
+        DeveloperInfo.IsOpen = true;
+    }
+
     private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
     {
         if (args.Index == 0)

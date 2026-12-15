@@ -25,8 +25,13 @@ public partial class App : Application
 
     public static MainWindow MainWindow { get; private set; } = null!;
 
-    /// <summary>STUB until core 0.2.0: onboarding progress in memory (see InMemoryOnboardingStore).</summary>
-    public static IOnboardingStore OnboardingStore { get; } = new InMemoryOnboardingStore();
+    /// <summary>Onboarding progress, kept by the core.</summary>
+    public static IOnboardingStore OnboardingStore { get; private set; } = null!;
+
+    public static UiPrefs Prefs { get; private set; } = new();
+
+    /// <summary>Demo list and source (Advanced › Developer, or COMICLY_DEMO_SOURCES=1 for UI tests).</summary>
+    public static bool DemoSources => Prefs.DemoSources || Environment.GetEnvironmentVariable("COMICLY_DEMO_SOURCES") == "1";
 
     /// <summary>
     /// %LOCALAPPDATA%\Comicly (the app is unpackaged). COMICLY_DATA_DIR overrides it, which the
@@ -43,7 +48,9 @@ public partial class App : Application
         try
         {
             var dispatcher = new DispatcherQueueUiDispatcher(DispatcherQueue.GetForCurrentThread());
-            Core = CoreHost.Open(DataDirectory, dispatcher);
+            Prefs = UiPrefs.Load();
+            Core = CoreHost.Open(DataDirectory, dispatcher, DemoSources);
+            OnboardingStore = new CoreOnboardingStore(Core);
             Shell = new ShellViewModel(Core);
 
             MainWindow = new MainWindow(Shell);
