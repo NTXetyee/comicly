@@ -8,8 +8,8 @@ function browseBody(k, f) {
   const S = D.SRC;
   return k.list([
     { header: 'Installed', rows: [srcRow(k, S.comix, { pref: true, nav: true }), srcRow(k, S.mangadex, { nav: true })] },
-    { header: 'Updates', rows: [srcRow(k, S.mangadex, { sub: 'v1.4.2 → v1.4.3 · Comicly Official', trailing: k.button('Update', { style: 'tinted', small: true }) })] },
-    { header: 'Available · Comicly Official', footer: '1 adult source hidden · change in Settings › Source Lists', rows: [S.example1, S.example2, S.example3].map(s => srcRow(k, s, { trailing: k.button('Get', { style: 'glass', small: true }) })) },
+    { header: 'Updates', rows: [srcRow(k, S.mangadex, { sub: 'v1.4.2 → v1.4.3 · My list', trailing: k.button('Update', { style: 'tinted', small: true }) })] },
+    { header: 'Available · My list', footer: '1 adult source hidden · change in Settings › Source Lists', rows: [S.example1, S.example2, S.example3].map(s => srcRow(k, s, { trailing: k.button('Get', { style: 'glass', small: true }) })) },
   ]);
 }
 
@@ -41,13 +41,13 @@ module.exports = {
   sourceHome: { id: 'B2', name: 'Source home (Comix)', group: 'Browse', desc: 'Source landing page with listings (Popular / Latest / New / Completed), featured items and grids. Content comes from the WASM source.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Comix', back: true, actions: [{ icon: 'search', label: 'Search' }, { icon: 'filter', label: 'Filters' }, { icon: 'web', label: 'Open in browser' }, { icon: 'more', label: 'More' }], header: k.tabsRow([{ label: 'Home' }, { label: 'Popular' }, { label: 'Latest' }, { label: 'New' }, { label: 'Completed' }], 0), body: sourceHome(k, f) }) },
   sourceSearch: { id: 'B3', name: 'Source search & filters', group: 'Browse', desc: 'Search inside one source with its own filters (sort, type, status, include/exclude genres).', render: (k, f) => k.app(f, { tab: 'browse', title: 'Comix', back: true, search: { placeholder: 'Search Comix', value: 'blade' }, actions: [{ icon: 'filter', label: 'Filters' }], body: coverGrid(['ninth', 'iron', 'ashen', 'neon', 'frost', 'janitor'], { cols: gcols(k, f), kit: k.K, gap: 10, cover: { overlay: k.K !== 'win', below: k.K === 'win', radius: 8 }, pad: k.K === 'win' ? '0 36px' : '0 16px' }), overlay: filterSheet(k, f) }) },
   sourceSettings: { id: 'B4', name: 'Source settings', group: 'Browse', desc: 'Per-source info and options: preferred source, language, image quality, content rating, login via browser, cookies, uninstall.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Comix', back: true, grouped: true, body: k.list([
-    { rows: [{ custom: `<div class="src-hero">${sourceIcon('comix', 60)}<div><b>Comix</b><span>comix.st · English · v1.0.0</span><span>From Comicly Official</span></div></div>` }] },
+    { rows: [{ custom: `<div class="src-hero">${sourceIcon('comix', 60)}<div><b>Comix</b><span>comix.st · English · v1.0.0</span><span>From My list</span></div></div>` }] },
     { header: 'Matching', footer: 'Titles that come from your tracker are searched here first.', rows: [{ title: 'Preferred source', toggle: true }] },
     { header: 'Options (from the source)', rows: [{ title: 'Language', menu: 'English' }, { title: 'Image quality', menu: 'Original' }, { title: 'Content rating', menu: 'Safe + Suggestive' }, { title: 'Hide titles already in library', toggle: false }] },
     { header: 'Account & network', rows: [{ title: 'Log in through browser', nav: true, sub: 'Some sources unlock more chapters when signed in' }, { title: 'Clear cookies', tint: true }] },
     { rows: [{ title: 'Uninstall Comix', danger: true }] },
   ]) }) },
-  sourceLists: { id: 'B5', name: 'Add a source list', group: 'Browse', desc: 'Paste a list URL. Any Aidoku-compatible list works. Comicly Official hosts Comix.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Source Lists', back: true, grouped: true, actions: [{ icon: 'add', label: 'Add' }], body: k.list(require('./settings').G.lists(k, f)) }) },
+  sourceLists: { id: 'B5', name: 'Add a source list', group: 'Browse', desc: 'Paste a list URL. Any Aidoku-compatible list works.My list hosts Comix.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Source Lists', back: true, grouped: true, actions: [{ icon: 'add', label: 'Add' }], body: k.list(require('./settings').G.lists(k, f)) }) },
   webview: { id: 'B6', name: 'Browser check (Cloudflare)', group: 'Browse', desc: 'In-app browser for challenges and logins. Closes itself once the source works again.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Comix', back: true, body: sourceHome(k, f), overlay: webview(k, f) }) },
   gcols, srcRow,
 };

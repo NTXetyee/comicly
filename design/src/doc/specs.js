@@ -101,7 +101,7 @@ module.exports = (P) => {
         <p class="note" style="margin-top:8px">Goal: an Aidoku source runs unchanged. Compatibility is checked against a set of real sources in CI (fixtures recorded with HTTP replays).</p>
       </div>
       <div>
-        <div class="box lime"><h3>Source lists</h3><p>A list is a URL to <code>index.min.json</code> (Aidoku format). Comicly Official is hosted in our own GitHub repository (<code>comicly-sources</code>) and starts with <b>Comix (comix.st)</b>. Users can add any compatible list.</p></div><div style="height:14px"></div>
+        <div class="box lime"><h3>Source lists</h3><p>A list is a URL to <code>index.min.json</code> (Aidoku format). Comicly ships with no lists and links to none: the user adds a list URL or installs a source file themselves (owner decision 21).</p></div><div style="height:14px"></div>
         <div class="box"><h3>Install, update, trust</h3><ul><li>Install shows name, language, version, hosts it talks to, and 18+ flag.</li><li>Updates appear in Browse (B1) and are one tap.</li><li>Sources can only reach the network through the host — no file system, no other apps.</li><li>Adult sources are hidden unless enabled in Settings › Source Lists.</li></ul></div><div style="height:14px"></div>
         <div class="box"><h3>Browser checks</h3><p>On a Cloudflare-style challenge the core asks the UI to open B6 (WKWebView / Android WebView / WebView2). Cookies flow back to the source’s jar and the request retries automatically.</p></div>
       </div>
