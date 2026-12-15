@@ -10,9 +10,11 @@
 
 mod db;
 mod db_m1;
+mod db_m2;
 mod error;
 mod http;
 mod model;
+mod reader;
 mod runtime;
 mod source;
 
@@ -29,6 +31,14 @@ uniffi::setup_scaffolding!();
 #[uniffi::export]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// Previous and next chapter for the reader, in reading order (the reverse of the source's
+/// newest-first list). Other versions of the current chapter number are skipped; for the next
+/// number, the version from the same scanlator is preferred.
+#[uniffi::export]
+pub fn adjacent_chapters(chapters: Vec<Chapter>, current_key: String) -> AdjacentChapters {
+    reader::adjacent(&chapters, &current_key)
 }
 
 /// Receives change notifications. Implemented in Swift, Kotlin and C#.
@@ -498,6 +508,145 @@ impl Core {
         Ok(pages)
     }
 
+    // ---- reader (M2) ---------------------------------------------------------------------------
+
+    /// Chapters as last fetched for a known title, source order (newest first). Works offline.
+    pub fn stored_chapters(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<Vec<Chapter>, CoreError> {
+        let db = self.db.lock().unwrap();
+        let id = db
+            .title_id(&source_id, &manga_key)?
+            .ok_or(CoreError::TitleNotFound)?;
+        db.stored_chapters(id)
+    }
+
+    /// Progress of every chapter of a title that has any.
+    pub fn chapter_progress(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<Vec<ChapterProgress>, CoreError> {
+        let db = self.db.lock().unwrap();
+        match db.title_id(&source_id, &manga_key)? {
+            Some(id) => db.progress(id),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Records the page the reader shows (0-based) out of `page_count`. The last page marks the
+    /// chapter read. Updates History. Does nothing in incognito mode. Call after `manga_details`.
+    pub fn record_progress(
+        &self,
+        source_id: String,
+        manga_key: String,
+        chapter: Chapter,
+        page: u32,
+        page_count: u32,
+    ) -> Result<(), CoreError> {
+        let became_read;
+        {
+            let db = self.db.lock().unwrap();
+            if db.settings()?.incognito {
+                return Ok(());
+            }
+            let id = db
+                .title_id(&source_id, &manga_key)?
+                .ok_or(CoreError::TitleNotFound)?;
+            let was_read = db
+                .progress(id)?
+                .iter()
+                .any(|p| p.chapter_key == chapter.key && p.read);
+            db.set_progress(id, &chapter.key, page, page_count)?;
+            became_read = !was_read && page_count > 0 && page + 1 >= page_count;
+            db.record_history(id, Some(&chapter.key), Some(&reader::label(&chapter)))?;
+        }
+        self.emit(CoreEvent::HistoryChanged);
+        if became_read {
+            self.emit(CoreEvent::LibraryChanged);
+        }
+        Ok(())
+    }
+
+    /// Marks chapters read or unread (unread also clears their page progress).
+    pub fn mark_read(
+        &self,
+        source_id: String,
+        manga_key: String,
+        chapter_keys: Vec<String>,
+        read: bool,
+    ) -> Result<(), CoreError> {
+        {
+            let mut db = self.db.lock().unwrap();
+            let id = db
+                .title_id(&source_id, &manga_key)?
+                .ok_or(CoreError::TitleNotFound)?;
+            db.mark_read(id, &chapter_keys, read)?;
+        }
+        self.emit(CoreEvent::LibraryChanged);
+        Ok(())
+    }
+
+    /// Where Resume/Start opens: the chapter in progress most recently, else the first unread
+    /// chapter after the last read one, else the first chapter. None without stored chapters.
+    pub fn resume_point(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<Option<ResumePoint>, CoreError> {
+        let db = self.db.lock().unwrap();
+        let Some(id) = db.title_id(&source_id, &manga_key)? else {
+            return Ok(None);
+        };
+        let chapters = db.stored_chapters(id)?;
+        let progress = db.progress(id)?;
+        Ok(reader::resume(&chapters, &progress))
+    }
+
+    /// The user's reading mode for a title; None = automatic.
+    pub fn title_reading_mode(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<Option<ReadingMode>, CoreError> {
+        let db = self.db.lock().unwrap();
+        match db.title_id(&source_id, &manga_key)? {
+            Some(id) => Ok(db.reading_modes(id)?.0),
+            None => Ok(None),
+        }
+    }
+
+    /// Sets (or with None, clears) a title's reading mode. Call after `manga_details`.
+    pub fn set_title_reading_mode(
+        &self,
+        source_id: String,
+        manga_key: String,
+        mode: Option<ReadingMode>,
+    ) -> Result<(), CoreError> {
+        let db = self.db.lock().unwrap();
+        let id = db
+            .title_id(&source_id, &manga_key)?
+            .ok_or(CoreError::TitleNotFound)?;
+        db.set_reading_mode(id, mode)
+    }
+
+    /// The mode the reader should use: the user's choice, else the source's suggestion from the
+    /// last details, else right to left.
+    pub fn effective_reading_mode(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<ReadingMode, CoreError> {
+        let db = self.db.lock().unwrap();
+        let (o, v) = match db.title_id(&source_id, &manga_key)? {
+            Some(id) => db.reading_modes(id)?,
+            None => (None, None),
+        };
+        Ok(o.or(v).unwrap_or(ReadingMode::RightToLeft))
+    }
+
     // ---- in-app browser sessions (B6) -------------------------------------------------------
 
     /// Hands the core the in-app browser's cookies and User-Agent after the user solved a
@@ -702,28 +851,40 @@ impl Core {
             known.cover_url = cover;
             known.url = url;
         }
+        let chapters_requested = chapters;
         let (mut d, ch) = src.manga(&known, details, chapters)?;
         d.source_id = source_id.to_string();
         d.key = key.to_string();
         if d.title.is_empty() {
             d.title = known.title;
         }
+        let chapters = ch.unwrap_or_default();
         {
-            let db = self.db.lock().unwrap();
+            let mut db = self.db.lock().unwrap();
             if details && !d.title.is_empty() {
-                db.upsert_title(
+                let id = db.upsert_title(
                     source_id,
                     key,
                     &d.title,
                     d.cover_url.as_deref(),
                     d.url.as_deref(),
                 )?;
+                db.set_viewer(id, d.viewer)?;
+            }
+            // Keep chapters of known titles for progress, unread counts and offline use.
+            if chapters_requested {
+                if let Some(id) = db.title_id(source_id, key)? {
+                    db.store_chapters(id, &chapters)?;
+                }
             }
             d.in_library = db.in_library(source_id, key)?;
         }
+        if chapters_requested && d.in_library.is_some() {
+            self.emit(CoreEvent::LibraryChanged);
+        }
         Ok(MangaWithChapters {
             details: d,
-            chapters: ch.unwrap_or_default(),
+            chapters,
         })
     }
 
@@ -1619,5 +1780,106 @@ mod tests {
         core.clear_web_sessions(None).unwrap();
         assert!(core.web_sessions().unwrap().is_empty());
         assert!(matches!(browse(&core), Err(CoreError::Challenge(_))));
+    }
+
+    #[test]
+    fn reader_progress_unread_resume_modes() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let key = "demo-4".to_string(); // 33 chapters, webtoon viewer
+        let t = core
+            .add_to_library(id.clone(), key.clone(), vec![])
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, 0);
+        let all = core.manga_with_chapters(id.clone(), key.clone()).unwrap();
+        let n = all.chapters.len() as u32;
+        assert_eq!(n, 33);
+        assert_eq!(core.library(None).unwrap()[0].unread_count, n);
+        assert_eq!(
+            core.stored_chapters(id.clone(), key.clone()).unwrap(),
+            all.chapters
+        );
+
+        // Start → first chapter (oldest), not started.
+        let r = core.resume_point(id.clone(), key.clone()).unwrap().unwrap();
+        assert_eq!(r.chapter.number, Some(1.0));
+        assert!(!r.started);
+
+        let ch1 = all.chapters.last().unwrap().clone();
+        core.record_progress(id.clone(), key.clone(), ch1.clone(), 3, 10)
+            .unwrap();
+        let r = core.resume_point(id.clone(), key.clone()).unwrap().unwrap();
+        assert_eq!(
+            (r.chapter.key.clone(), r.page, r.started),
+            (ch1.key.clone(), 3, true)
+        );
+        assert_eq!(core.library(None).unwrap()[0].unread_count, n);
+        let h = core.history(1, 0).unwrap();
+        assert_eq!(h[0].chapter_label.as_deref(), Some("Vol. 1 Ch. 1"));
+        assert_eq!(h[0].chapter_key.as_deref(), Some(ch1.key.as_str()));
+
+        core.record_progress(id.clone(), key.clone(), ch1.clone(), 9, 10)
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, n - 1);
+        let r = core.resume_point(id.clone(), key.clone()).unwrap().unwrap();
+        assert_eq!(r.chapter.number, Some(2.0));
+        // Going back a page keeps it read.
+        core.record_progress(id.clone(), key.clone(), ch1.clone(), 2, 10)
+            .unwrap();
+        let p = core.chapter_progress(id.clone(), key.clone()).unwrap();
+        assert!(p[0].read);
+        assert_eq!(p[0].page, 2);
+
+        let keys: Vec<String> = all.chapters.iter().map(|c| c.key.clone()).collect();
+        core.mark_read(id.clone(), key.clone(), keys.clone(), true)
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, 0);
+        core.mark_read(id.clone(), key.clone(), keys[..5].to_vec(), false)
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, 5);
+        assert_eq!(core.library(None).unwrap()[0].title_id, t);
+
+        let adj = adjacent_chapters(all.chapters.clone(), ch1.key.clone());
+        assert!(adj.previous.is_none());
+        assert_eq!(adj.next.unwrap().number, Some(2.0));
+
+        // Reading mode: source suggestion (webtoon), then the user's override.
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::Webtoon
+        );
+        assert_eq!(
+            core.title_reading_mode(id.clone(), key.clone()).unwrap(),
+            None
+        );
+        core.set_title_reading_mode(id.clone(), key.clone(), Some(ReadingMode::LeftToRight))
+            .unwrap();
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::LeftToRight
+        );
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), "demo-5".into())
+                .unwrap(),
+            ReadingMode::RightToLeft
+        );
+        assert!(matches!(
+            core.record_progress(id.clone(), "demo-50".into(), ch1.clone(), 0, 1),
+            Err(CoreError::TitleNotFound)
+        ));
+
+        // Incognito records nothing.
+        core.set_settings(AppSettings {
+            incognito: true,
+            ..core.settings().unwrap()
+        })
+        .unwrap();
+        core.mark_read(id.clone(), key.clone(), keys.clone(), false)
+            .unwrap();
+        core.record_progress(id.clone(), key.clone(), ch1, 9, 10)
+            .unwrap();
+        assert!(core.chapter_progress(id, key).unwrap().is_empty());
     }
 }

@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.9** (additive, branch `core/m2-reader`, on top of `core/webview`): M2 reader core: stored chapters,
+  progress, mark read/unread, resume point, adjacent chapters, reading mode per title. `LibraryItem.unread_count`
+  now counts stored chapters not read. See "M2 reader".
 - **0.2.8** (additive, branch `core/webview`): B6 in-app browser support. `CoreError::Challenge(url)`,
   `set_web_session`, `web_sessions`, `clear_web_sessions`, record `WebSession`. Exhaustive `when`/`switch`
   over `CoreError` needs the new case.
@@ -231,7 +234,7 @@ clear_web_sessions(url: String?)       // null = all
   cookies sites set).
 - The core has no UI dependency: it never opens a browser itself.
 
-### M2 reader (design, branch `core/m2-reader`, core 0.2.9) — additive
+### M2 reader (branch `core/m2-reader`, core 0.2.9) — additive
 ```
 // Chapters are stored when fetched (chapters(), manga_with_chapters()) for any title the core knows
 // (opened or in the library), so progress, unread counts and resume work offline.
@@ -265,7 +268,8 @@ effective_reading_mode(source_id, manga_key) -> ReadingMode // override, else th
                                                             // last details, else RightToLeft
 ```
 `LibraryItem.unread_count` becomes the number of stored chapters not marked read (0 until chapters
-were fetched once).
+were fetched once). Notes: `mark_read` is an explicit user action and works in incognito; `record_progress`
+does not. `adjacent_chapters` is a top-level function (no Core needed).
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

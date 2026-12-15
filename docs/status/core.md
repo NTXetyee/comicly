@@ -1,6 +1,6 @@
 # Core status
 
-Core **0.2.8** on `core/webview` (B6 in-app browser support). Up to 0.2.7 is merged.
+Core **0.2.9** on `core/m2-reader` (on top of `core/webview`, 0.2.8). Up to 0.2.7 is merged.
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
@@ -30,6 +30,10 @@ Core **0.2.8** on `core/webview` (B6 in-app browser support). Up to 0.2.7 is mer
 - **B6 (0.2.8):** challenge detection (`CoreError::Challenge(url)`) and web sessions (cookies + UA from the
   apps' WebView, persisted, applied to source and image requests). Tested end to end with a small test source
   (`tests/fixtures/net-test-source`, built with aidoku-rs) against a local fake Cloudflare server.
+
+- **M2 reader core (0.2.9):** stored chapters, page progress, read/unread, unread counts, resume point,
+  previous/next chapter (skipping other scanlators' versions), reading mode per title (override → source
+  viewer → right to left). Migration 5.
 
 ## Not done / known gaps
 - Sources that need JavaScript, a WebView (e.g. Cloudflare challenges) or canvas fail on the affected

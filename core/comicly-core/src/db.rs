@@ -113,6 +113,35 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         updated_at INTEGER NOT NULL
     );
     "#,
+    // 5: M2 reader: stored chapters, progress, reading mode per title
+    r#"
+    ALTER TABLE title ADD COLUMN viewer INTEGER;
+    ALTER TABLE title ADD COLUMN reading_mode INTEGER;
+    CREATE TABLE chapter (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        key TEXT NOT NULL,
+        sort INTEGER NOT NULL,
+        name TEXT,
+        number REAL,
+        volume REAL,
+        date_uploaded INTEGER,
+        scanlators TEXT NOT NULL DEFAULT '',
+        lang TEXT,
+        url TEXT,
+        thumbnail TEXT,
+        locked INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (title_id, key)
+    );
+    CREATE TABLE chapter_progress (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        read INTEGER NOT NULL DEFAULT 0,
+        page INTEGER NOT NULL DEFAULT 0,
+        page_count INTEGER,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (title_id, chapter_key)
+    );
+    "#,
 ];
 
 pub struct Db {
@@ -229,7 +258,11 @@ impl Db {
 
     pub fn library(&self, folder_id: Option<i64>) -> Result<Vec<LibraryItem>, CoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.id, t.name, t.cover_url, t.source_id, l.unread_count, l.downloaded_count, t.source_key
+            "SELECT t.id, t.name, t.cover_url, t.source_id,
+                    (SELECT COUNT(*) FROM chapter c WHERE c.title_id = t.id AND NOT EXISTS
+                        (SELECT 1 FROM chapter_progress p WHERE p.title_id = t.id
+                            AND p.chapter_key = c.key AND p.read = 1)),
+                    l.downloaded_count, t.source_key
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",
