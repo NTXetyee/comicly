@@ -49,12 +49,12 @@ jobs:
 
       - name: Build, unit test, lint
         working-directory: android
-        run: ./gradlew --stacktrace assembleDebug assembleMinified assembleMinifiedAndroidTest testDebugUnitTest lint
+        run: ./gradlew --stacktrace assembleDebug assembleMinified assembleMinifiedAndroidTest testMinifiedUnitTest lint
 
       - name: Test summary and screenshots
         if: always()
         run: |
-          for f in android/app/build/test-results/testDebugUnitTest/*.xml; do
+          for f in android/app/build/test-results/testMinifiedUnitTest/*.xml; do
             grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
           done
           # Screenshots as base64 so they can be reviewed from the log as well as the artifact.
@@ -93,8 +93,8 @@ jobs:
           COMICLY_LIVE_QUERY: ${{ secrets.COMICLY_LIVE_QUERY }}
           COMICLY_LIVE_CHAPTERS: ${{ secrets.COMICLY_LIVE_CHAPTERS }}
         run: |
-          ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
-          f=app/build/test-results/testDebugUnitTest/TEST-app.comicly.LiveSourceTest.xml
+          ./gradlew testMinifiedUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
+          f=app/build/test-results/testMinifiedUnitTest/TEST-app.comicly.LiveSourceTest.xml
           [ -f "$f" ] && sed -e 's/&#10;/\n/g' "$f" | grep -E "LIVE:|<skipped|<failure|testsuite " | head -20
 
       - name: Build signed release APKs
