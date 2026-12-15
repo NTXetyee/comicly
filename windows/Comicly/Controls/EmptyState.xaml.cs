@@ -27,10 +27,10 @@ public sealed partial class EmptyState : UserControl
     /// <summary>Re-reads the properties (for pages that change them after loading).</summary>
     public void Refresh()
     {
-        IconElement.Glyph = Glyph;
-        TitleElement.Text = Title;
-        TextElement.Text = Text;
-        TextElement.Visibility = string.IsNullOrEmpty(Text) ? Visibility.Collapsed : Visibility.Visible;
+        GlyphIcon.Glyph = Glyph;
+        TitleText.Text = Title;
+        BodyText.Text = Text;
+        BodyText.Visibility = string.IsNullOrEmpty(Text) ? Visibility.Collapsed : Visibility.Visible;
         PrimaryButton.Content = PrimaryText;
         PrimaryButton.Visibility = PrimaryText is null ? Visibility.Collapsed : Visibility.Visible;
         SecondaryButton.Content = SecondaryText;
