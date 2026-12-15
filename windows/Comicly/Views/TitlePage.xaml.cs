@@ -261,6 +261,17 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         }
     }
 
+    // Enter opens the focused chapter (the keyboard's double click).
+    private void OnChapterListKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter
+            && FocusManager.GetFocusedElement(XamlRoot) is ListViewItem { Content: ChapterRow row })
+        {
+            e.Handled = true;
+            OpenChapter(row);
+        }
+    }
+
     private void OnChapterPointerEntered(object sender, PointerRoutedEventArgs e) => SetPlayVisible(sender, true);
 
     private void OnChapterPointerExited(object sender, PointerRoutedEventArgs e) => SetPlayVisible(sender, false);

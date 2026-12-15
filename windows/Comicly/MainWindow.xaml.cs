@@ -445,6 +445,16 @@ public sealed partial class MainWindow : Window
     // title or a source stay in the tab they were opened from).
     private (string Tag, long? Folder) CurrentDestination()
     {
+        // A top-level page opened from a button on another page (W37: Library › Updates) keeps
+        // the back stack, but it is its own tab.
+        if (ContentFrame.Content is LibraryPage current)
+        {
+            return ("library", current.FolderId);
+        }
+        if (ContentFrame.Content is { } content && TopLevelPages.FirstOrDefault(p => p.Value == content.GetType()).Key is { } own)
+        {
+            return (own, null);
+        }
         var (type, parameter) = ContentFrame.BackStack.Count > 0
             ? (ContentFrame.BackStack[0].SourcePageType, ContentFrame.BackStack[0].Parameter)
             : (ContentFrame.Content?.GetType(), ContentFrame.Content is LibraryPage page ? (object?)page.FolderId : null);
@@ -462,7 +472,9 @@ public sealed partial class MainWindow : Window
 
     private void PopToRootOrScrollToTop()
     {
-        if (ContentFrame.CanGoBack)
+        // On a top-level page itself (W37: Updates opened from Library) there is nothing to pop.
+        var onTopLevel = ContentFrame.Content is { } content && TopLevelPages.ContainsValue(content.GetType());
+        if (ContentFrame.CanGoBack && !onTopLevel)
         {
             var root = ContentFrame.BackStack[0];
             ContentFrame.Navigate(root.SourcePageType, root.Parameter, new DrillInNavigationTransitionInfo());

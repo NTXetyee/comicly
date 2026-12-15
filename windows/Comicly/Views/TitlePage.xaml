@@ -69,6 +69,7 @@
             AutomationProperties.AutomationId="Chapters"
             AutomationProperties.Name="Chapters"
             ItemsSource="{x:Bind ViewModel.Chapters}"
+            KeyDown="OnChapterListKeyDown"
             SelectionChanged="OnChapterSelectionChanged"
             SelectionMode="Extended">
             <ListView.Header>
@@ -310,6 +311,7 @@
                             Background="Transparent"
                             BorderThickness="0"
                             Click="OnPlayChapterClick"
+                            IsTabStop="False"
                             Opacity="{x:Bind PlayOpacity}"
                             Tag="{x:Bind}"
                             ToolTipService.ToolTip="Read">
