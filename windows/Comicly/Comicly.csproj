@@ -21,6 +21,7 @@
     <ComiclyCopyNative>true</ComiclyCopyNative>
     <!-- XAML x:Bind generated code + CommunityToolkit partial properties. -->
     <NoWarn>$(NoWarn);CS8305</NoWarn>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

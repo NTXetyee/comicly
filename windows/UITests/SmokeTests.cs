@@ -28,12 +28,12 @@ public sealed class SmokeTests
 
         var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
         psi.Environment["COMICLY_DATA_DIR"] = dataDir;
-        using var app = FlaUI.Core.Application.Launch(psi);
+        using var process = Process.Start(psi)!;
+        using var app = FlaUI.Core.Application.Attach(process);
         using var automation = new UIA3Automation();
         try
         {
-            var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(90))
-                ?? throw new InvalidOperationException("Comicly's window didn't appear.");
+            var window = WaitForWindow(app, process, automation, dataDir);
             Assert.Equal("Comicly", window.Title);
             Resize(window, 1440, 900);
 
@@ -121,10 +121,38 @@ public sealed class SmokeTests
         }
         finally
         {
-            try { app.Close(); } catch (Exception) { }
-            if (!app.HasExited) { app.Kill(); }
+            try { if (!process.HasExited) { process.Kill(); } } catch (Exception) { }
             try { Directory.Delete(dataDir, true); } catch (Exception) { }
         }
+    }
+
+    // Waits for the main window; if the app dies first, the failure says why (exit code + crash.log).
+    private static Window WaitForWindow(FlaUI.Core.Application app, Process process, UIA3Automation automation, string dataDir)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(90);
+        Exception? last = null;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (process.HasExited)
+            {
+                var log = Path.Combine(dataDir, "crash.log");
+                var details = File.Exists(log) ? File.ReadAllText(log) : "(no crash.log)";
+                throw new InvalidOperationException($"Comicly exited before showing a window (exit code 0x{process.ExitCode:X8}).\n{details}");
+            }
+            try
+            {
+                var w = app.GetMainWindow(automation, TimeSpan.FromSeconds(5));
+                if (w is not null)
+                {
+                    return w;
+                }
+            }
+            catch (Exception e)
+            {
+                last = e;
+            }
+        }
+        throw new InvalidOperationException("Comicly's window didn't appear within 90 s.", last);
     }
 
     // In compact mode Settings is reached through Ctrl+5.
