@@ -24,6 +24,8 @@ pub struct LibraryItem {
     pub name: String,
     pub cover_url: Option<String>,
     pub source_id: String,
+    /// The title's key in its source; pass it with `source_id` to `manga_details`/`chapters`.
+    pub key: String,
     pub unread_count: u32,
     pub downloaded_count: u32,
 }
@@ -131,4 +133,285 @@ pub enum CoreEvent {
     FoldersChanged,
     LibraryChanged,
     SettingsChanged,
+    /// Installed sources, source lists or available sources changed.
+    SourcesChanged,
+    HistoryChanged,
+}
+
+// ---------------------------------------------------------------------------------------------
+// M1: onboarding, sources, titles, history
+// ---------------------------------------------------------------------------------------------
+
+/// A step of the welcome setup. Later milestones append steps; existing users then see only
+/// the new ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum OnboardingStep {
+    /// O1 Welcome.
+    Welcome,
+    /// O4 "Add where to read from" (source lists and sources).
+    Sources,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct OnboardingState {
+    /// Steps still to show, in order. Empty = onboarding done.
+    pub pending_steps: Vec<OnboardingStep>,
+}
+
+/// A source list (Settings › Source Lists).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SourceList {
+    pub url: String,
+    /// Name from the list itself, or the URL's host until it has been fetched.
+    pub name: String,
+    pub source_count: u32,
+    /// Unix seconds of the last successful fetch; None = never fetched.
+    pub last_refreshed: Option<i64>,
+    /// Error from the last fetch attempt, if it failed.
+    pub error: Option<String>,
+    /// The pre-added Comicly Official list.
+    pub official: bool,
+}
+
+/// How much adult content a source carries (Aidoku's source content rating).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SourceContentRating {
+    Safe,
+    ContainsNsfw,
+    PrimarilyNsfw,
+}
+
+/// A source, installed or available from a list.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SourceInfo {
+    /// Aidoku source id, e.g. `en.comix`.
+    pub id: String,
+    pub name: String,
+    /// First language, or "multi" when there are several.
+    pub lang: String,
+    pub languages: Vec<String>,
+    /// Installed version if installed, else the newest version in the lists.
+    pub version: u32,
+    pub icon_url: Option<String>,
+    pub content_rating: SourceContentRating,
+    pub base_url: Option<String>,
+    pub installed: bool,
+    /// A list offers a newer version than the installed one.
+    pub update_available: bool,
+    pub preferred: bool,
+    /// Source list the source came from; None for sideloaded or built-in sources.
+    pub list_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ListingKind {
+    /// Cover grid.
+    Default,
+    /// Plain list.
+    List,
+}
+
+/// A browse listing offered by a source (Popular, Latest, …).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Listing {
+    pub id: String,
+    pub name: String,
+    pub kind: ListingKind,
+}
+
+/// Aidoku's filter model.
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum FilterKind {
+    Text {
+        placeholder: Option<String>,
+    },
+    Sort {
+        can_ascend: bool,
+        options: Vec<String>,
+        default_index: Option<i32>,
+        default_ascending: bool,
+    },
+    Check {
+        name: Option<String>,
+        can_exclude: bool,
+        default_value: Option<bool>,
+    },
+    Select {
+        is_genre: bool,
+        uses_tag_style: bool,
+        options: Vec<String>,
+        /// Values to send back; when None, send the option text.
+        ids: Option<Vec<String>>,
+        default_value: Option<String>,
+    },
+    MultiSelect {
+        is_genre: bool,
+        can_exclude: bool,
+        uses_tag_style: bool,
+        options: Vec<String>,
+        ids: Option<Vec<String>>,
+        default_included: Vec<String>,
+        default_excluded: Vec<String>,
+    },
+    Note {
+        text: String,
+    },
+    Range {
+        min: Option<f32>,
+        max: Option<f32>,
+        decimal: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Filter {
+    pub id: String,
+    pub title: Option<String>,
+    pub hide_from_header: bool,
+    pub kind: FilterKind,
+}
+
+/// A filter as set by the user. Select/MultiSelect values are the option's id (or its text
+/// when the filter has no ids).
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum FilterValue {
+    Text {
+        id: String,
+        value: String,
+    },
+    Sort {
+        id: String,
+        index: i32,
+        ascending: bool,
+    },
+    /// value: 1 = included, 0 = excluded (only when can_exclude), absent = off.
+    Check {
+        id: String,
+        value: i32,
+    },
+    Select {
+        id: String,
+        value: String,
+    },
+    MultiSelect {
+        id: String,
+        included: Vec<String>,
+        excluded: Vec<String>,
+    },
+    Range {
+        id: String,
+        from: Option<f32>,
+        to: Option<f32>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct MangaSummary {
+    pub source_id: String,
+    pub key: String,
+    pub title: String,
+    pub cover_url: Option<String>,
+    /// Library title id if this title is in the library.
+    pub in_library: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct MangaPage {
+    pub items: Vec<MangaSummary>,
+    pub has_next: bool,
+}
+
+/// One source's part of a global search.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SourceResults {
+    pub source_id: String,
+    pub source_name: String,
+    pub items: Vec<MangaSummary>,
+    pub has_next: bool,
+    /// Set when this source failed; the others still return results.
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MangaStatus {
+    Unknown,
+    Ongoing,
+    Completed,
+    Cancelled,
+    Hiatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ContentRating {
+    Unknown,
+    Safe,
+    Suggestive,
+    Nsfw,
+}
+
+/// Reading mode the source suggests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Viewer {
+    Unknown,
+    LeftToRight,
+    RightToLeft,
+    Vertical,
+    Webtoon,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct MangaDetails {
+    pub source_id: String,
+    pub key: String,
+    pub title: String,
+    pub authors: Vec<String>,
+    pub artists: Vec<String>,
+    pub description: Option<String>,
+    pub tags: Vec<String>,
+    pub status: MangaStatus,
+    pub content_rating: ContentRating,
+    pub viewer: Viewer,
+    pub cover_url: Option<String>,
+    /// Web page of the title.
+    pub url: Option<String>,
+    /// Library title id if the title is in the library.
+    pub in_library: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Chapter {
+    pub key: String,
+    pub title: Option<String>,
+    pub chapter: Option<f32>,
+    pub volume: Option<f32>,
+    /// Unix seconds.
+    pub date_uploaded: Option<i64>,
+    pub scanlators: Vec<String>,
+    pub lang: Option<String>,
+    pub url: Option<String>,
+    pub thumbnail: Option<String>,
+    /// Needs a login or purchase on the site.
+    pub locked: bool,
+}
+
+/// How to load an image (cover or page): the URL plus the headers the source needs.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ImageRequest {
+    pub url: String,
+    pub headers: std::collections::HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct HistoryEntry {
+    pub id: i64,
+    pub title_id: i64,
+    pub title: String,
+    pub source_id: String,
+    pub key: String,
+    pub cover_url: Option<String>,
+    /// M2: last chapter read. None in M1 (opening a title page only).
+    pub chapter_key: Option<String>,
+    pub chapter_label: Option<String>,
+    /// Unix seconds.
+    pub last_read_at: i64,
 }

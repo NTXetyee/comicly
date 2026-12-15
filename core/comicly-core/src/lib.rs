@@ -1,20 +1,26 @@
 //! Comicly shared core.
 //!
 //! Everything that must behave the same on every platform lives here: the database, library
-//! folders, settings and (in later milestones) sync, sources, downloads and upscale scheduling.
-//! Native apps talk to it only through the UniFFI interface exported from this crate.
+//! folders, settings, sources (Aidoku WASM runtime), history and (in later milestones) sync,
+//! downloads and upscale scheduling. Native apps talk to it only through the UniFFI interface
+//! exported from this crate.
 //!
-//! M0 surface: open the core, read library folders, create/rename/delete custom folders,
-//! read/write app settings, list the (still empty) library and subscribe to change events.
+//! All calls are synchronous. Calls that touch a source may block on the network: call them off
+//! the UI thread.
 
 mod db;
+mod db_m1;
 mod error;
+mod http;
 mod model;
+mod source;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 pub use error::CoreError;
 pub use model::*;
+use source::{demo, package, DynSource};
 
 uniffi::setup_scaffolding!();
 
@@ -25,22 +31,46 @@ pub fn core_version() -> String {
 }
 
 /// Receives change notifications. Implemented in Swift, Kotlin and C#.
-/// Callbacks arrive on a core thread: hop to the UI thread before touching UI state.
+/// Callbacks arrive on the thread of the call that caused them: hop to the UI thread.
 #[uniffi::export(with_foreign)]
 pub trait EventListener: Send + Sync {
     fn on_event(&self, event: CoreEvent);
+}
+
+/// Receives global search results as each source finishes (`global_search_streaming`).
+/// Called from worker threads.
+#[uniffi::export(with_foreign)]
+pub trait SearchListener: Send + Sync {
+    fn on_source_results(&self, results: SourceResults);
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct CoreConfig {
     /// Directory for comicly.db and other app data. Must exist and be writable.
     pub data_dir: String,
+    /// Adds the built-in demo source list and installs the demo source. For UI tests and
+    /// screenshots; `in_memory()` always has it.
+    #[uniffi(default = false)]
+    pub demo_sources: bool,
 }
+
+/// A title's details and chapters from one source call.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct MangaWithChapters {
+    pub details: MangaDetails,
+    pub chapters: Vec<Chapter>,
+}
+
+/// Steps of the welcome setup in M1, in order.
+const ONBOARDING_STEPS: [OnboardingStep; 2] = [OnboardingStep::Welcome, OnboardingStep::Sources];
 
 #[derive(uniffi::Object)]
 pub struct Core {
     db: Mutex<db::Db>,
     listeners: Mutex<Vec<Arc<dyn EventListener>>>,
+    /// Sources instantiated so far, by id.
+    loaded: Mutex<HashMap<String, DynSource>>,
+    demo: bool,
 }
 
 #[uniffi::export]
@@ -49,25 +79,20 @@ impl Core {
     #[uniffi::constructor]
     pub fn new(config: CoreConfig) -> Result<Arc<Self>, CoreError> {
         let path = std::path::Path::new(&config.data_dir).join("comicly.db");
-        let db = db::Db::open(&path)?;
-        Ok(Arc::new(Self {
-            db: Mutex::new(db),
-            listeners: Mutex::new(Vec::new()),
-        }))
+        Self::build(db::Db::open(&path)?, config.demo_sources)
     }
 
-    /// In-memory core for previews and tests.
+    /// In-memory core for previews and tests, with the demo source installed.
     #[uniffi::constructor]
     pub fn in_memory() -> Result<Arc<Self>, CoreError> {
-        Ok(Arc::new(Self {
-            db: Mutex::new(db::Db::open_in_memory()?),
-            listeners: Mutex::new(Vec::new()),
-        }))
+        Self::build(db::Db::open_in_memory()?, true)
     }
 
     pub fn subscribe(&self, listener: Arc<dyn EventListener>) {
         self.listeners.lock().unwrap().push(listener);
     }
+
+    // ---- folders, library, settings (M0) ---------------------------------------------------
 
     /// Library folders in display order: tracker-status folders first, then custom folders.
     pub fn folders(&self) -> Result<Vec<Folder>, CoreError> {
@@ -106,7 +131,7 @@ impl Core {
         self.db.lock().unwrap().library_count()
     }
 
-    /// Library titles, optionally limited to one folder. Empty until sources land in M1.
+    /// Library titles, optionally limited to one folder, sorted by name.
     pub fn library(&self, folder_id: Option<i64>) -> Result<Vec<LibraryItem>, CoreError> {
         self.db.lock().unwrap().library(folder_id)
     }
@@ -120,14 +145,551 @@ impl Core {
         self.emit(CoreEvent::SettingsChanged);
         Ok(())
     }
+
+    // ---- onboarding ------------------------------------------------------------------------
+
+    /// Welcome-setup steps still to show. Drive the flow from this list.
+    pub fn onboarding_state(&self) -> Result<OnboardingState, CoreError> {
+        let db = self.db.lock().unwrap();
+        let mut pending_steps = Vec::new();
+        for s in ONBOARDING_STEPS {
+            if !db.step_done(s)? {
+                pending_steps.push(s);
+            }
+        }
+        Ok(OnboardingState { pending_steps })
+    }
+
+    /// Marks a step done, whether the user finished or skipped it.
+    pub fn complete_onboarding_step(&self, step: OnboardingStep) -> Result<(), CoreError> {
+        self.db.lock().unwrap().complete_step(step)
+    }
+
+    // ---- source lists ----------------------------------------------------------------------
+
+    /// Source lists, Comicly Official first.
+    pub fn source_lists(&self) -> Result<Vec<SourceList>, CoreError> {
+        self.db.lock().unwrap().source_lists()
+    }
+
+    /// Fetches and validates a list, then adds it. Blocks on the network.
+    pub fn add_source_list(&self, url: String) -> Result<SourceList, CoreError> {
+        let url = url.trim().to_string();
+        if self.db.lock().unwrap().source_list(&url)?.is_some() {
+            return Err(CoreError::DuplicateSourceList);
+        }
+        let parsed = self.fetch_list(&url)?;
+        {
+            let mut db = self.db.lock().unwrap();
+            db.add_source_list(&url, false)?;
+            db.store_list(&url, Ok(&parsed))?;
+        }
+        self.emit(CoreEvent::SourcesChanged);
+        self.db
+            .lock()
+            .unwrap()
+            .source_list(&url)?
+            .ok_or(CoreError::DuplicateSourceList)
+    }
+
+    /// Removes a list. Sources installed from it stay installed but get no updates.
+    pub fn remove_source_list(&self, url: String) -> Result<(), CoreError> {
+        if self.db.lock().unwrap().remove_source_list(&url)? {
+            self.emit(CoreEvent::SourcesChanged);
+        }
+        Ok(())
+    }
+
+    /// Re-fetches every list. A list that fails keeps its old entries and reports `error`.
+    /// Blocks on the network.
+    pub fn refresh_source_lists(&self) -> Result<Vec<SourceList>, CoreError> {
+        let urls = self.db.lock().unwrap().source_list_urls()?;
+        let results: Vec<_> = std::thread::scope(|s| {
+            let handles: Vec<_> = urls
+                .iter()
+                .map(|u| s.spawn(move || (u, self.fetch_list(u))))
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        {
+            let mut db = self.db.lock().unwrap();
+            for (url, r) in &results {
+                db.store_list(url, r.as_ref().map_err(|e| e.to_string()))?;
+            }
+        }
+        self.emit(CoreEvent::SourcesChanged);
+        self.source_lists()
+    }
+
+    // ---- sources ---------------------------------------------------------------------------
+
+    /// Every source offered by the lists (newest version per id), installed or not, sorted by
+    /// language then name.
+    pub fn available_sources(&self) -> Result<Vec<SourceInfo>, CoreError> {
+        self.db.lock().unwrap().source_infos(false)
+    }
+
+    /// Installed sources: the preferred one first, then the user's order.
+    pub fn installed_sources(&self) -> Result<Vec<SourceInfo>, CoreError> {
+        self.db.lock().unwrap().source_infos(true)
+    }
+
+    /// Downloads and installs a source from the lists. Blocks on the network.
+    pub fn install_source(&self, id: String) -> Result<SourceInfo, CoreError> {
+        let (list_url, entry) = self
+            .db
+            .lock()
+            .unwrap()
+            .list_entry(&id)?
+            .ok_or_else(|| CoreError::SourceNotFound(id.clone()))?;
+        if let Some(demo_id) = entry.download_url.strip_prefix("comicly-demo://") {
+            if !self.demo || demo_id != id {
+                return Err(CoreError::SourceNotFound(id));
+            }
+            self.db.lock().unwrap().install(
+                &entry.manifest,
+                entry.icon_url.as_deref(),
+                Some(&list_url),
+                None,
+            )?;
+        } else {
+            let bytes = http::get_app(&entry.download_url)?;
+            let pkg = package::parse(&bytes)?;
+            if pkg.manifest.id != id {
+                return Err(CoreError::InvalidPackage(format!(
+                    "package is {}, expected {id}",
+                    pkg.manifest.id
+                )));
+            }
+            source::runtime_check(&pkg)?;
+            self.db.lock().unwrap().install(
+                &pkg.manifest,
+                entry.icon_url.as_deref(),
+                Some(&list_url),
+                Some(&bytes),
+            )?;
+        }
+        self.after_install(&id)
+    }
+
+    /// Installs the newest version from the lists. Same as `install_source` for an installed
+    /// source; fails with SourceNotInstalled otherwise.
+    pub fn update_source(&self, id: String) -> Result<SourceInfo, CoreError> {
+        if self.db.lock().unwrap().installed_row(&id)?.is_none() {
+            return Err(CoreError::SourceNotInstalled(id));
+        }
+        self.install_source(id)
+    }
+
+    /// Installs an `.aix` package directly (sideloading, "Open with Comicly").
+    pub fn install_source_package(&self, data: Vec<u8>) -> Result<SourceInfo, CoreError> {
+        let pkg = package::parse(&data)?;
+        source::runtime_check(&pkg)?;
+        let id = pkg.manifest.id.clone();
+        self.db
+            .lock()
+            .unwrap()
+            .install(&pkg.manifest, None, None, Some(&data))?;
+        self.after_install(&id)
+    }
+
+    /// Uninstalls a source. Its library titles and history stay.
+    pub fn uninstall_source(&self, id: String) -> Result<(), CoreError> {
+        if !self.db.lock().unwrap().uninstall(&id)? {
+            return Err(CoreError::SourceNotInstalled(id));
+        }
+        self.loaded.lock().unwrap().remove(&id);
+        self.emit(CoreEvent::SourcesChanged);
+        Ok(())
+    }
+
+    /// Sets the preferred source (listed and searched first). None clears it.
+    pub fn set_preferred_source(&self, id: Option<String>) -> Result<(), CoreError> {
+        self.db.lock().unwrap().set_preferred(id.as_deref())?;
+        self.emit(CoreEvent::SourcesChanged);
+        Ok(())
+    }
+
+    /// Sets the order of installed sources. Pass every installed id once.
+    pub fn reorder_sources(&self, ids: Vec<String>) -> Result<(), CoreError> {
+        self.db.lock().unwrap().reorder_sources(&ids)?;
+        self.emit(CoreEvent::SourcesChanged);
+        Ok(())
+    }
+
+    /// Browse listings of a source (Popular, Latest, …). May block on the network.
+    pub fn source_listings(&self, source_id: String) -> Result<Vec<Listing>, CoreError> {
+        self.source(&source_id)?.listings()
+    }
+
+    /// Search filters of a source. May block on the network.
+    pub fn source_filters(&self, source_id: String) -> Result<Vec<Filter>, CoreError> {
+        self.source(&source_id)?.filters()
+    }
+
+    /// One page (1-based) of a listing, or of a search when `listing_id` is None. Filters
+    /// apply to searches only. Blocks on the network.
+    pub fn browse(
+        &self,
+        source_id: String,
+        listing_id: Option<String>,
+        query: Option<String>,
+        filters: Vec<FilterValue>,
+        page: u32,
+    ) -> Result<MangaPage, CoreError> {
+        let src = self.source(&source_id)?;
+        let page = page.max(1);
+        let mut result = match listing_id {
+            Some(lid) => {
+                let listing =
+                    src.listings()?
+                        .into_iter()
+                        .find(|l| l.id == lid)
+                        .unwrap_or(Listing {
+                            name: lid.clone(),
+                            id: lid,
+                            kind: ListingKind::Default,
+                        });
+                src.listing(&listing, page)?
+            }
+            None => src.search(
+                query.as_deref().filter(|q| !q.trim().is_empty()),
+                page,
+                &filters,
+            )?,
+        };
+        self.mark_in_library(&mut result.items)?;
+        Ok(result)
+    }
+
+    /// Searches every installed source (in parallel); preferred first, then the user's order.
+    /// Blocks until all sources answered.
+    pub fn global_search(&self, query: String) -> Result<Vec<SourceResults>, CoreError> {
+        self.global_search_impl(&query, None)
+    }
+
+    /// Like `global_search`, but also hands each source's results to `listener` as soon as
+    /// that source finishes. Still blocks until all are done.
+    pub fn global_search_streaming(
+        &self,
+        query: String,
+        listener: Arc<dyn SearchListener>,
+    ) -> Result<Vec<SourceResults>, CoreError> {
+        self.global_search_impl(&query, Some(listener))
+    }
+
+    /// Title details. Blocks on the network.
+    pub fn manga_details(&self, source_id: String, key: String) -> Result<MangaDetails, CoreError> {
+        Ok(self.fetch_manga(&source_id, &key, true, false)?.details)
+    }
+
+    /// Chapters, newest first (as the source orders them). Blocks on the network.
+    pub fn chapters(&self, source_id: String, key: String) -> Result<Vec<Chapter>, CoreError> {
+        Ok(self.fetch_manga(&source_id, &key, false, true)?.chapters)
+    }
+
+    /// Details and chapters in one source call (cheaper for most sources).
+    pub fn manga_with_chapters(
+        &self,
+        source_id: String,
+        key: String,
+    ) -> Result<MangaWithChapters, CoreError> {
+        self.fetch_manga(&source_id, &key, true, true)
+    }
+
+    /// Adds a title to the library and the given folders (may be empty). Uses stored details
+    /// when the title page was opened before, otherwise fetches them. Returns the title id.
+    pub fn add_to_library(
+        &self,
+        source_id: String,
+        key: String,
+        folder_ids: Vec<i64>,
+    ) -> Result<i64, CoreError> {
+        let known = self.db.lock().unwrap().title_by_key(&source_id, &key)?;
+        let title_id = match known {
+            Some((name, ..)) if !name.is_empty() => self
+                .db
+                .lock()
+                .unwrap()
+                .upsert_title(&source_id, &key, &name, None, None)?,
+            _ => {
+                self.manga_details(source_id.clone(), key.clone())?;
+                self.db
+                    .lock()
+                    .unwrap()
+                    .upsert_title(&source_id, &key, "", None, None)?
+            }
+        };
+        self.db
+            .lock()
+            .unwrap()
+            .add_to_library(title_id, &folder_ids)?;
+        self.emit(CoreEvent::LibraryChanged);
+        self.emit(CoreEvent::FoldersChanged);
+        Ok(title_id)
+    }
+
+    /// Removes a title from the library and all folders. History keeps it.
+    pub fn remove_from_library(&self, title_id: i64) -> Result<(), CoreError> {
+        self.db.lock().unwrap().remove_from_library(title_id)?;
+        self.emit(CoreEvent::LibraryChanged);
+        self.emit(CoreEvent::FoldersChanged);
+        Ok(())
+    }
+
+    /// Folder ids a title is in.
+    pub fn title_folders(&self, title_id: i64) -> Result<Vec<i64>, CoreError> {
+        self.db.lock().unwrap().title_folders(title_id)
+    }
+
+    /// Replaces a library title's folders.
+    pub fn set_title_folders(&self, title_id: i64, folder_ids: Vec<i64>) -> Result<(), CoreError> {
+        self.db
+            .lock()
+            .unwrap()
+            .set_title_folders(title_id, &folder_ids)?;
+        self.emit(CoreEvent::LibraryChanged);
+        self.emit(CoreEvent::FoldersChanged);
+        Ok(())
+    }
+
+    /// URL and headers to load a cover or page image. Titles whose source is no longer
+    /// installed get the plain URL.
+    pub fn image_request(&self, source_id: String, url: String) -> Result<ImageRequest, CoreError> {
+        match self.source(&source_id) {
+            Ok(src) => src.image_request(&url),
+            Err(CoreError::SourceNotInstalled(_)) => Ok(ImageRequest {
+                url,
+                headers: HashMap::new(),
+            }),
+            Err(e) => Err(e),
+        }
+    }
+
+    // ---- history ---------------------------------------------------------------------------
+
+    /// Records that a title page was opened. Call after `manga_details` (or for a library
+    /// title). Does nothing in incognito mode.
+    pub fn record_opened(&self, source_id: String, key: String) -> Result<(), CoreError> {
+        {
+            let db = self.db.lock().unwrap();
+            if db.settings()?.incognito {
+                return Ok(());
+            }
+            if db.title_by_key(&source_id, &key)?.is_none() {
+                return Err(CoreError::TitleNotFound);
+            }
+            let id = db.upsert_title(&source_id, &key, "", None, None)?;
+            db.record_history(id, None, None)?;
+        }
+        self.emit(CoreEvent::HistoryChanged);
+        Ok(())
+    }
+
+    /// History, newest first.
+    pub fn history(&self, limit: u32, offset: u32) -> Result<Vec<HistoryEntry>, CoreError> {
+        self.db.lock().unwrap().history(limit, offset)
+    }
+
+    pub fn remove_history(&self, entry_id: i64) -> Result<(), CoreError> {
+        self.db.lock().unwrap().remove_history(entry_id)?;
+        self.emit(CoreEvent::HistoryChanged);
+        Ok(())
+    }
+
+    pub fn clear_history(&self) -> Result<(), CoreError> {
+        self.db.lock().unwrap().clear_history()?;
+        self.emit(CoreEvent::HistoryChanged);
+        Ok(())
+    }
 }
 
 impl Core {
+    fn build(db: db::Db, demo: bool) -> Result<Arc<Self>, CoreError> {
+        let core = Self {
+            db: Mutex::new(db),
+            listeners: Mutex::new(Vec::new()),
+            loaded: Mutex::new(HashMap::new()),
+            demo,
+        };
+        if demo {
+            core.seed_demo()?;
+        }
+        Ok(Arc::new(core))
+    }
+
+    /// Adds the demo list and installs the main demo source at version 1 (so an update shows).
+    fn seed_demo(&self) -> Result<(), CoreError> {
+        let mut db = self.db.lock().unwrap();
+        if db.source_list(demo::LIST_URL)?.is_none() {
+            db.add_source_list(demo::LIST_URL, false)?;
+            let parsed = demo_list();
+            db.store_list(demo::LIST_URL, Ok(&parsed))?;
+            if db.installed_row(demo::MAIN_ID)?.is_none() {
+                let m = demo::manifest(demo::MAIN_ID, 1).expect("demo manifest");
+                db.install(&m, None, Some(demo::LIST_URL), None)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn fetch_list(&self, url: &str) -> Result<source::list::ParsedList, CoreError> {
+        if url == demo::LIST_URL && self.demo {
+            return Ok(demo_list());
+        }
+        let parsed = url::Url::parse(url)
+            .map_err(|e| CoreError::InvalidSourceList(format!("invalid URL: {e}")))?;
+        if !matches!(parsed.scheme(), "https" | "http") {
+            return Err(CoreError::InvalidSourceList("URL must use https".into()));
+        }
+        source::list::parse(url, &http::get_app(url)?)
+    }
+
+    fn after_install(&self, id: &str) -> Result<SourceInfo, CoreError> {
+        self.loaded.lock().unwrap().remove(id);
+        self.emit(CoreEvent::SourcesChanged);
+        self.db
+            .lock()
+            .unwrap()
+            .source_infos(true)?
+            .into_iter()
+            .find(|s| s.id == id)
+            .ok_or_else(|| CoreError::SourceNotInstalled(id.into()))
+    }
+
+    /// The loaded source for an installed id, instantiating it on first use.
+    fn source(&self, id: &str) -> Result<DynSource, CoreError> {
+        if let Some(s) = self.loaded.lock().unwrap().get(id) {
+            return Ok(s.clone());
+        }
+        let (row, pkg) = {
+            let db = self.db.lock().unwrap();
+            let row = db
+                .installed_row(id)?
+                .ok_or_else(|| CoreError::SourceNotInstalled(id.into()))?;
+            (row, db.package(id)?.flatten())
+        };
+        let src: DynSource = match pkg {
+            None if self.demo && demo::manifest(id, 1).is_some() => {
+                Arc::new(demo::DemoSource::new(row.manifest))
+            }
+            None => return Err(CoreError::SourceNotInstalled(id.into())),
+            Some(bytes) => source::load(&package::parse(&bytes)?)?,
+        };
+        self.loaded
+            .lock()
+            .unwrap()
+            .entry(id.to_string())
+            .or_insert(src.clone());
+        Ok(src)
+    }
+
+    fn mark_in_library(&self, items: &mut [MangaSummary]) -> Result<(), CoreError> {
+        let db = self.db.lock().unwrap();
+        for i in items {
+            i.in_library = db.in_library(&i.source_id, &i.key)?;
+        }
+        Ok(())
+    }
+
+    fn fetch_manga(
+        &self,
+        source_id: &str,
+        key: &str,
+        details: bool,
+        chapters: bool,
+    ) -> Result<MangaWithChapters, CoreError> {
+        let src = self.source(source_id)?;
+        let mut known = source::bare_manga(source_id, key);
+        if let Some((name, cover, url)) = self.db.lock().unwrap().title_by_key(source_id, key)? {
+            known.title = name;
+            known.cover_url = cover;
+            known.url = url;
+        }
+        let (mut d, ch) = src.manga(&known, details, chapters)?;
+        d.source_id = source_id.to_string();
+        d.key = key.to_string();
+        if d.title.is_empty() {
+            d.title = known.title;
+        }
+        {
+            let db = self.db.lock().unwrap();
+            if details && !d.title.is_empty() {
+                db.upsert_title(
+                    source_id,
+                    key,
+                    &d.title,
+                    d.cover_url.as_deref(),
+                    d.url.as_deref(),
+                )?;
+            }
+            d.in_library = db.in_library(source_id, key)?;
+        }
+        Ok(MangaWithChapters {
+            details: d,
+            chapters: ch.unwrap_or_default(),
+        })
+    }
+
+    fn global_search_impl(
+        &self,
+        query: &str,
+        listener: Option<Arc<dyn SearchListener>>,
+    ) -> Result<Vec<SourceResults>, CoreError> {
+        let installed = self.installed_sources()?;
+        let listener = listener.as_ref();
+        let results: Vec<SourceResults> = std::thread::scope(|s| {
+            let handles: Vec<_> = installed
+                .iter()
+                .map(|info| {
+                    s.spawn(move || {
+                        let r = self.browse(
+                            info.id.clone(),
+                            None,
+                            Some(query.to_string()),
+                            Vec::new(),
+                            1,
+                        );
+                        let res = match r {
+                            Ok(p) => SourceResults {
+                                source_id: info.id.clone(),
+                                source_name: info.name.clone(),
+                                items: p.items,
+                                has_next: p.has_next,
+                                error: None,
+                            },
+                            Err(e) => SourceResults {
+                                source_id: info.id.clone(),
+                                source_name: info.name.clone(),
+                                items: Vec::new(),
+                                has_next: false,
+                                error: Some(e.to_string()),
+                            },
+                        };
+                        if let Some(l) = listener {
+                            l.on_source_results(res.clone());
+                        }
+                        res
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        Ok(results)
+    }
+
     fn emit(&self, event: CoreEvent) {
         let listeners = self.listeners.lock().unwrap().clone();
         for l in listeners {
             l.on_event(event.clone());
         }
+    }
+}
+
+fn demo_list() -> source::list::ParsedList {
+    source::list::ParsedList {
+        name: Some(demo::LIST_NAME.into()),
+        entries: demo::list_entries(),
     }
 }
 
@@ -209,6 +771,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cfg = CoreConfig {
             data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
         };
         let core = Core::new(cfg.clone()).unwrap();
         assert_eq!(core.settings().unwrap(), AppSettings::default());
@@ -291,5 +854,298 @@ mod tests {
             }),
             Err(CoreError::FolderNotFound)
         ));
+    }
+
+    fn demo() -> Arc<Core> {
+        Core::in_memory().unwrap()
+    }
+
+    #[test]
+    fn onboarding_steps() {
+        let core = demo();
+        assert_eq!(
+            core.onboarding_state().unwrap().pending_steps,
+            [OnboardingStep::Welcome, OnboardingStep::Sources]
+        );
+        core.complete_onboarding_step(OnboardingStep::Welcome)
+            .unwrap();
+        assert_eq!(
+            core.onboarding_state().unwrap().pending_steps,
+            [OnboardingStep::Sources]
+        );
+        core.complete_onboarding_step(OnboardingStep::Sources)
+            .unwrap();
+        assert!(core.onboarding_state().unwrap().pending_steps.is_empty());
+    }
+
+    #[test]
+    fn official_and_demo_lists() {
+        let core = demo();
+        let lists = core.source_lists().unwrap();
+        assert_eq!(lists[0].name, "Comicly Official");
+        assert!(lists[0].official);
+        assert_eq!(lists[0].last_refreshed, None);
+        assert_eq!(lists[1].url, demo::LIST_URL);
+        assert_eq!(lists[1].source_count, 2);
+        assert!(matches!(
+            core.add_source_list(demo::LIST_URL.into()),
+            Err(CoreError::DuplicateSourceList)
+        ));
+        assert!(matches!(
+            core.add_source_list("ftp://example.com/x.json".into()),
+            Err(CoreError::InvalidSourceList(_))
+        ));
+        // A real core without the demo flag has only the official list and no sources.
+        let dir = tempfile::tempdir().unwrap();
+        let real = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        assert_eq!(real.source_lists().unwrap().len(), 1);
+        assert!(real.installed_sources().unwrap().is_empty());
+        assert!(real.available_sources().unwrap().is_empty());
+    }
+
+    #[test]
+    fn sources_install_update_order() {
+        let core = demo();
+        let c = Arc::new(Counter(AtomicUsize::new(0)));
+        core.subscribe(c.clone());
+        let installed = core.installed_sources().unwrap();
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].id, demo::MAIN_ID);
+        assert_eq!(installed[0].version, 1);
+        assert!(installed[0].update_available);
+        let avail = core.available_sources().unwrap();
+        assert_eq!(avail.len(), 2);
+        assert!(avail
+            .iter()
+            .any(|s| s.id == demo::SECOND_ID && !s.installed));
+
+        let up = core.update_source(demo::MAIN_ID.into()).unwrap();
+        assert_eq!(up.version, 2);
+        assert!(!up.update_available);
+        assert!(matches!(
+            core.update_source(demo::SECOND_ID.into()),
+            Err(CoreError::SourceNotInstalled(_))
+        ));
+        core.install_source(demo::SECOND_ID.into()).unwrap();
+        let ids = |core: &Core| -> Vec<String> {
+            core.installed_sources()
+                .unwrap()
+                .into_iter()
+                .map(|s| s.id)
+                .collect()
+        };
+        assert_eq!(ids(&core), [demo::MAIN_ID, demo::SECOND_ID]);
+        core.reorder_sources(vec![demo::SECOND_ID.into(), demo::MAIN_ID.into()])
+            .unwrap();
+        assert_eq!(ids(&core), [demo::SECOND_ID, demo::MAIN_ID]);
+        core.set_preferred_source(Some(demo::MAIN_ID.into()))
+            .unwrap();
+        assert_eq!(ids(&core), [demo::MAIN_ID, demo::SECOND_ID]);
+        assert!(core.installed_sources().unwrap()[0].preferred);
+        assert!(core.reorder_sources(vec![demo::MAIN_ID.into()]).is_err());
+        assert!(core.set_preferred_source(Some("nope".into())).is_err());
+        core.uninstall_source(demo::SECOND_ID.into()).unwrap();
+        assert_eq!(ids(&core), [demo::MAIN_ID]);
+        assert!(matches!(
+            core.install_source("missing".into()),
+            Err(CoreError::SourceNotFound(_))
+        ));
+        assert_eq!(c.0.load(Ordering::SeqCst), 5);
+        assert!(matches!(
+            core.install_source_package(b"junk".to_vec()),
+            Err(CoreError::InvalidPackage(_))
+        ));
+    }
+
+    #[test]
+    fn browse_search_and_filters() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let listings = core.source_listings(id.clone()).unwrap();
+        assert_eq!(listings[0].id, "popular");
+        assert!(!core.source_filters(id.clone()).unwrap().is_empty());
+        let p1 = core
+            .browse(id.clone(), Some("popular".into()), None, vec![], 1)
+            .unwrap();
+        assert_eq!(p1.items.len(), 20);
+        assert!(p1.has_next);
+        let p4 = core
+            .browse(id.clone(), Some("popular".into()), None, vec![], 4)
+            .unwrap();
+        assert_eq!(p4.items.len(), 4);
+        assert!(!p4.has_next);
+        let found = core
+            .browse(id.clone(), None, Some("crimson".into()), vec![], 1)
+            .unwrap();
+        assert!(!found.items.is_empty());
+        assert!(found.items.iter().all(|m| m.title.contains("Crimson")));
+        let done = core
+            .browse(
+                id.clone(),
+                None,
+                None,
+                vec![FilterValue::Check {
+                    id: "completed".into(),
+                    value: 1,
+                }],
+                1,
+            )
+            .unwrap();
+        assert_eq!(done.items[0].key, "demo-0");
+        assert_eq!(done.items[1].key, "demo-3");
+        assert!(matches!(
+            core.browse("x".into(), None, None, vec![], 1),
+            Err(CoreError::SourceNotInstalled(_))
+        ));
+    }
+
+    #[test]
+    fn details_library_and_history() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let d = core.manga_details(id.clone(), "demo-5".into()).unwrap();
+        assert_eq!(d.title, "The Lunar Blade");
+        assert_eq!(d.in_library, None);
+        let ch = core.chapters(id.clone(), "demo-5".into()).unwrap();
+        assert_eq!(ch.len(), 40);
+        assert_eq!(ch[0].chapter, Some(40.0));
+        let both = core
+            .manga_with_chapters(id.clone(), "demo-5".into())
+            .unwrap();
+        assert_eq!(both.details.title, d.title);
+        assert_eq!(both.chapters.len(), 40);
+
+        let fav = core.create_folder("Favorites".into()).unwrap();
+        // Not opened before: add_to_library fetches the details itself.
+        let t2 = core
+            .add_to_library(id.clone(), "demo-9".into(), vec![])
+            .unwrap();
+        let t1 = core
+            .add_to_library(id.clone(), "demo-5".into(), vec![fav.id])
+            .unwrap();
+        assert_eq!(core.library_count().unwrap(), 2);
+        let all = core.library(None).unwrap();
+        assert_eq!(all[0].name, "The Crimson Garden");
+        assert_eq!(all[1].name, "The Lunar Blade");
+        assert_eq!(all[1].key, "demo-5");
+        assert!(all[1].cover_url.is_some());
+        assert_eq!(core.library(Some(fav.id)).unwrap().len(), 1);
+        assert_eq!(core.title_folders(t1).unwrap(), [fav.id]);
+        let reading = core.folders().unwrap()[0].id;
+        core.set_title_folders(t2, vec![reading, fav.id]).unwrap();
+        assert_eq!(core.title_folders(t2).unwrap(), [reading, fav.id]);
+        assert_eq!(
+            core.manga_details(id.clone(), "demo-5".into())
+                .unwrap()
+                .in_library,
+            Some(t1)
+        );
+        let page = core
+            .browse(id.clone(), Some("popular".into()), None, vec![], 1)
+            .unwrap();
+        assert_eq!(page.items[5].in_library, Some(t1));
+        assert!(matches!(
+            core.add_to_library(id.clone(), "demo-1".into(), vec![9999]),
+            Err(CoreError::FolderNotFound)
+        ));
+
+        core.record_opened(id.clone(), "demo-5".into()).unwrap();
+        core.record_opened(id.clone(), "demo-9".into()).unwrap();
+        assert!(matches!(
+            core.record_opened(id.clone(), "demo-30".into()),
+            Err(CoreError::TitleNotFound)
+        ));
+        let h = core.history(10, 0).unwrap();
+        assert_eq!(h.len(), 2);
+        assert!(h.iter().any(|e| e.title == "The Lunar Blade"));
+        core.remove_history(h[0].id).unwrap();
+        assert_eq!(core.history(10, 0).unwrap().len(), 1);
+
+        core.remove_from_library(t1).unwrap();
+        assert_eq!(core.library_count().unwrap(), 1);
+        assert_eq!(core.library(Some(fav.id)).unwrap()[0].key, "demo-9");
+        assert!(matches!(
+            core.remove_from_library(t1),
+            Err(CoreError::TitleNotFound)
+        ));
+
+        core.clear_history().unwrap();
+        let s = AppSettings {
+            incognito: true,
+            ..core.settings().unwrap()
+        };
+        core.set_settings(s).unwrap();
+        core.record_opened(id, "demo-5".into()).unwrap();
+        assert!(core.history(10, 0).unwrap().is_empty());
+    }
+
+    struct Collect(Mutex<Vec<String>>);
+    impl SearchListener for Collect {
+        fn on_source_results(&self, r: SourceResults) {
+            self.0.lock().unwrap().push(r.source_id);
+        }
+    }
+
+    #[test]
+    fn global_search_and_images() {
+        let core = demo();
+        core.install_source(demo::SECOND_ID.into()).unwrap();
+        core.set_preferred_source(Some(demo::SECOND_ID.into()))
+            .unwrap();
+        let l = Arc::new(Collect(Mutex::new(Vec::new())));
+        let r = core
+            .global_search_streaming("golden".into(), l.clone())
+            .unwrap();
+        assert_eq!(r[0].source_id, demo::SECOND_ID);
+        assert_eq!(r.len(), 2);
+        assert!(r.iter().all(|x| x.error.is_none() && !x.items.is_empty()));
+        assert_eq!(l.0.lock().unwrap().len(), 2);
+        assert_eq!(core.global_search("golden".into()).unwrap().len(), 2);
+
+        let img = core
+            .image_request(demo::MAIN_ID.into(), "https://x/y.png".into())
+            .unwrap();
+        assert_eq!(img.url, "https://x/y.png");
+        assert!(img.headers.contains_key("Referer"));
+        let plain = core
+            .image_request("gone".into(), "https://x/y.png".into())
+            .unwrap();
+        assert!(plain.headers.is_empty());
+    }
+
+    #[test]
+    fn migrates_m0_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("comicly.db");
+        {
+            let conn = rusqlite::Connection::open(&path).unwrap();
+            conn.execute_batch(db::MIGRATIONS[0]).unwrap();
+            conn.pragma_update(None, "user_version", 1).unwrap();
+            conn.execute(
+                "INSERT INTO folder (name, kind, sort) VALUES ('Mine', 'custom', 7)",
+                [],
+            )
+            .unwrap();
+        }
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: true,
+        })
+        .unwrap();
+        assert_eq!(core.folders().unwrap().len(), 7);
+        assert_eq!(core.source_lists().unwrap().len(), 2);
+        assert_eq!(core.installed_sources().unwrap().len(), 1);
+        drop(core);
+        // Re-opening doesn't re-seed or fail.
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: true,
+        })
+        .unwrap();
+        assert_eq!(core.installed_sources().unwrap().len(), 1);
     }
 }

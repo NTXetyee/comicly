@@ -11,6 +11,22 @@ pub enum CoreError {
     InvalidName,
     #[error("a folder with this name already exists")]
     DuplicateName,
+    #[error("network error: {0}")]
+    Network(String),
+    #[error("source error: {0}")]
+    Source(String),
+    #[error("source not found: {0}")]
+    SourceNotFound(String),
+    #[error("source not installed: {0}")]
+    SourceNotInstalled(String),
+    #[error("invalid source list: {0}")]
+    InvalidSourceList(String),
+    #[error("source list already added")]
+    DuplicateSourceList,
+    #[error("invalid source package: {0}")]
+    InvalidPackage(String),
+    #[error("title not found")]
+    TitleNotFound,
 }
 
 impl From<rusqlite::Error> for CoreError {
