@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.5.0** (M3 slice 3a: automatic matching, 3.4). After a sync, unlinked AniList entries are searched for
+  in the installed sources (preferred first) and confident matches link by themselves. New event
+  `CoreEvent.TrackerMatching { done, total, linked }` (exhaustive matches need it). See "M3 matching".
 - **0.4.0** (M3 slice 2: two-way AniList sync). `tracker_sync`, linking, the sync queue and list backups;
   reading, tracker folder moves and removal now queue changes for AniList. See "M3 sync". Not purely
   additive: `TrackerEntry` gains `entry_id`, and `tracker_export` now writes AniList's whole answer under
@@ -403,6 +406,20 @@ tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
 - **Incognito** queues nothing from reading and sends nothing. **Signed out:** the queue waits
   (`queue_error` "Sign in to AniList again").
 - Events: `TrackersChanged` (list, queue or account), plus `LibraryChanged` / `FoldersChanged` after a pull.
+
+### M3 matching, slice 3a (core 0.5.0)
+- **When:** after a sync that left entries unlinked, and when a source is installed (entries that found
+  nothing are searched again). It runs on the core's sync thread, 2 searches at a time, and reports
+  `TrackerMatching { done, total, linked }`; links raise `LibraryChanged` / `FoldersChanged` as usual.
+- **How:** library titles first (no network), then each installed source in the user's order, searching
+  the main name and one other. A result links when its normalised name scores ≥ 0.90 and leads the
+  source's next different result by 0.08. Normalising: lowercase, accents and long vowels folded
+  (ō/ou/oo), punctuation, articles, "[…]" and "(Official)" dropped, words sorted.
+- **Deviation from 3.4:** the score is the name alone. The list query has no authors, years or source
+  chapter counts, so the threshold and lead do the work. Ambiguous names stay unlinked.
+- **Adding a title** from a source links it to an unlinked entry with a confidently matching name, so it
+  takes AniList's status and progress.
+- **Never automatic:** an entry the user linked or unlinked (`tracker_link` / `tracker_unlink`).
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

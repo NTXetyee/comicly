@@ -198,6 +198,10 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         UNIQUE (tracker, media_id, kind)
     );
     "#,
+    // 8: M3 matching (3.4): 0 not searched yet, 1 nothing confident, 2 linked or unlinked by hand.
+    r#"
+    ALTER TABLE tracker_entry ADD COLUMN match_state INTEGER NOT NULL DEFAULT 0;
+    "#,
 ];
 
 pub struct Db {

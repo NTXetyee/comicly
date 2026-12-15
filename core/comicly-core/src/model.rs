@@ -232,8 +232,15 @@ pub enum CoreEvent {
         manga_key: String,
         chapter_key: String,
     },
-    /// A tracker account was signed in or out (M3).
+    /// A tracker account was signed in or out, or its list or waiting changes changed (M3).
     TrackersChanged,
+    /// Finding sources for unlinked tracker titles (3.4): `done` of `total` searched, `linked`
+    /// so far. Ends with done == total.
+    TrackerMatching {
+        done: u32,
+        total: u32,
+        linked: u32,
+    },
 }
 
 // ---------------------------------------------------------------------------------------------

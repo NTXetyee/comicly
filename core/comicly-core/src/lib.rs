@@ -14,6 +14,7 @@ mod db_m2;
 mod downloads;
 mod error;
 mod http;
+mod matching;
 mod model;
 mod reader;
 mod runtime;
@@ -453,6 +454,8 @@ impl Core {
             .lock()
             .unwrap()
             .add_to_library(title_id, &folder_ids)?;
+        // An AniList entry with this name links to it (3.4), taking its status and progress.
+        self.match_added_title(title_id);
         self.emit(CoreEvent::LibraryChanged);
         self.emit(CoreEvent::FoldersChanged);
         Ok(title_id)
@@ -822,6 +825,7 @@ impl Core {
     fn after_install(&self, id: &str) -> Result<SourceInfo, CoreError> {
         self.loaded.lock().unwrap().remove(id);
         self.emit(CoreEvent::SourcesChanged);
+        self.sync_sources_changed();
         self.db
             .lock()
             .unwrap()

@@ -153,6 +153,8 @@ pub(crate) struct Ctl {
 #[derive(Default)]
 struct CtlState {
     due: Option<Instant>,
+    /// Unlinked entries are waiting to be matched to sources (3.4).
+    match_requested: bool,
     stop: bool,
     last_pull: Option<Instant>,
 }
@@ -161,6 +163,15 @@ impl Ctl {
     pub(crate) fn stop(&self) {
         self.state.lock().unwrap().stop = true;
         self.wake.notify_all();
+    }
+
+    pub(crate) fn request_match(&self) {
+        self.state.lock().unwrap().match_requested = true;
+        self.wake.notify_all();
+    }
+
+    fn stopped(&self) -> bool {
+        self.state.lock().unwrap().stop
     }
 
     fn schedule(&self) {
@@ -195,18 +206,27 @@ pub(crate) fn start_worker(core: &Arc<Core>) {
         .ok();
 }
 
+enum Job {
+    Send,
+    Match,
+}
+
 fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
     loop {
-        {
+        let job = {
             let mut s = ctl.state.lock().unwrap();
             loop {
                 if s.stop {
                     return;
                 }
+                if s.match_requested {
+                    s.match_requested = false;
+                    break Job::Match;
+                }
                 match s.due {
                     Some(due) if due <= Instant::now() => {
                         s.due = None;
-                        break;
+                        break Job::Send;
                     }
                     Some(due) => {
                         let wait = due.saturating_duration_since(Instant::now());
@@ -215,9 +235,17 @@ fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
                     None => s = ctl.wake.wait(s).unwrap(),
                 }
             }
-        }
+        };
         let Some(core) = weak.upgrade() else { return };
-        let _ = core.send_queue(Tracker::AniList);
+        match job {
+            Job::Send => {
+                let _ = core.send_queue(Tracker::AniList);
+            }
+            Job::Match => {
+                let stop = || ctl.stopped();
+                core.auto_link(Tracker::AniList, &stop);
+            }
+        }
     }
 }
 
@@ -727,6 +755,10 @@ impl Core {
         result.sent = sent;
         result.queue_error = error;
         result.queued = queue_rows(&self.db.lock().unwrap(), Some(tracker))?.len() as u32;
+        // Find sources for new entries in the background (3.4).
+        if result.unlinked > 0 {
+            self.sync_ctl.request_match();
+        }
         Ok(Some(result))
     }
 
@@ -768,47 +800,15 @@ impl Core {
         source_id: String,
         key: String,
     ) -> Result<i64, CoreError> {
-        let status = {
-            let db = self.db.lock().unwrap();
-            let row = row_by_media(&db, tracker, media_id)?.ok_or(CoreError::TitleNotFound)?;
-            TrackerStatus::from_anilist(&row.remote_status).unwrap_or(TrackerStatus::Reading)
-        };
-        self.manga_with_chapters(source_id.clone(), key.clone())?;
-        {
-            let mut db = self.db.lock().unwrap();
-            let title_id = db
-                .title_id(&source_id, &key)?
-                .ok_or(CoreError::TitleNotFound)?;
-            db.add_to_library(title_id, &[])?;
-            db.conn.execute(
-                "UPDATE tracker_entry SET title_id = NULL WHERE title_id = ?1",
-                [title_id],
-            )?;
-            db.conn.execute(
-                "UPDATE tracker_entry SET title_id = ?3, last_synced_progress = NULL
-                 WHERE tracker = ?1 AND media_id = ?2",
-                params![tracker.key(), media_id, title_id],
-            )?;
-            set_status_folder(&db, title_id, status)?;
-            let row = row_by_media(&db, tracker, media_id)?.expect("linked above");
-            let (_, queued) = apply_progress(&mut db, tracker, &row, title_id)?;
-            if queued {
-                self.sync_ctl.schedule();
-            }
-        }
-        self.emit(CoreEvent::LibraryChanged);
-        self.emit(CoreEvent::FoldersChanged);
-        self.emit(CoreEvent::TrackersChanged);
-        let db = self.db.lock().unwrap();
-        db.title_id(&source_id, &key)?
-            .ok_or(CoreError::TitleNotFound)
+        self.link_entry(tracker, media_id, source_id, key, true)
     }
 
-    /// Unlinks a library title from its tracker entry. Nothing changes on the tracker.
+    /// Unlinks a library title from its tracker entry. Nothing changes on the tracker, and the
+    /// entry isn't matched automatically again.
     pub fn tracker_unlink(&self, title_id: i64) -> Result<(), CoreError> {
         self.db.lock().unwrap().conn.execute(
-            "UPDATE tracker_entry SET title_id = NULL WHERE title_id = ?1",
-            [title_id],
+            "UPDATE tracker_entry SET title_id = NULL, match_state = ?2 WHERE title_id = ?1",
+            params![title_id, crate::matching::MANUAL],
         )?;
         self.emit(CoreEvent::TrackersChanged);
         Ok(())
@@ -853,6 +853,59 @@ impl Core {
 // ---- hooks from library and reader --------------------------------------------------------------
 
 impl Core {
+    /// Links an entry to a source title (see `tracker_link`). `manual`: the user chose it, so
+    /// matching never changes it.
+    pub(crate) fn link_entry(
+        &self,
+        tracker: Tracker,
+        media_id: i64,
+        source_id: String,
+        key: String,
+        manual: bool,
+    ) -> Result<i64, CoreError> {
+        let status = {
+            let db = self.db.lock().unwrap();
+            let row = row_by_media(&db, tracker, media_id)?.ok_or(CoreError::TitleNotFound)?;
+            TrackerStatus::from_anilist(&row.remote_status).unwrap_or(TrackerStatus::Reading)
+        };
+        self.manga_with_chapters(source_id.clone(), key.clone())?;
+        {
+            let mut db = self.db.lock().unwrap();
+            let title_id = db
+                .title_id(&source_id, &key)?
+                .ok_or(CoreError::TitleNotFound)?;
+            db.add_to_library(title_id, &[])?;
+            db.conn.execute(
+                "UPDATE tracker_entry SET title_id = NULL WHERE title_id = ?1",
+                [title_id],
+            )?;
+            db.conn.execute(
+                "UPDATE tracker_entry SET title_id = ?3, last_synced_progress = NULL,
+                    match_state = CASE WHEN ?4 THEN ?5 ELSE match_state END
+                 WHERE tracker = ?1 AND media_id = ?2",
+                params![
+                    tracker.key(),
+                    media_id,
+                    title_id,
+                    manual,
+                    crate::matching::MANUAL
+                ],
+            )?;
+            set_status_folder(&db, title_id, status)?;
+            let row = row_by_media(&db, tracker, media_id)?.expect("linked above");
+            let (_, queued) = apply_progress(&mut db, tracker, &row, title_id)?;
+            if queued {
+                self.sync_ctl.schedule();
+            }
+        }
+        self.emit(CoreEvent::LibraryChanged);
+        self.emit(CoreEvent::FoldersChanged);
+        self.emit(CoreEvent::TrackersChanged);
+        let db = self.db.lock().unwrap();
+        db.title_id(&source_id, &key)?
+            .ok_or(CoreError::TitleNotFound)
+    }
+
     /// A chapter was read (reader or by hand): queue the new highest chapter (3.5).
     pub(crate) fn sync_after_read(&self, title_id: i64) {
         let queued = (|| -> Result<bool, CoreError> {
