@@ -18,6 +18,7 @@ mod model;
 mod reader;
 mod runtime;
 mod source;
+mod tracker;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -26,6 +27,7 @@ pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use model::*;
 use source::{demo, package, DynSource};
+pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 
 uniffi::setup_scaffolding!();
 

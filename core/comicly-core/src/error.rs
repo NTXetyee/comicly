@@ -31,6 +31,13 @@ pub enum CoreError {
     /// to open in the in-app browser; afterwards pass its cookies to `set_web_session` and retry.
     #[error("{0}")]
     Challenge(String),
+    /// A tracker call failed (the message says why, for the user).
+    #[error("{0}")]
+    Tracker(String),
+    /// The tracker no longer accepts the token (expired or revoked). The message names the
+    /// tracker; the app asks the user to sign in again (design 3.2 "Queue and ask").
+    #[error("Sign in to {0} again")]
+    TrackerSignedOut(String),
 }
 
 impl From<rusqlite::Error> for CoreError {

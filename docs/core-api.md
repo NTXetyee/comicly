@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.3.0** (additive, starts M3; `CoreEvent` and `CoreError` gain cases, so exhaustive matches need them):
+  AniList sign-in, the stored account and a read-only list pull, plus `cancel_all_downloads`. See "M3 trackers".
+  Nothing writes to a tracker yet.
 - **0.2.12** (changes the 0.2.9 mode API, which no app had used yet): reader settings and a per-title reading mode
   choice. `TitleReadingMode { Default, Automatic, LeftToRight, RightToLeft, Vertical, Webtoon }` replaces
   `Option<ReadingMode>` in `title_reading_mode` / `set_title_reading_mode`. `effective_reading_mode` resolves Default
@@ -333,6 +336,33 @@ ChapterDownloaded { source_id, manga_key, chapter_key }          // for the plat
   queue (see `downloaded_chapters`). Pausing stops the chapter in progress; it restarts from its first page.
 - **Not in the core.** Wi-Fi-only and battery rules: the platform calls `pause_downloads()` /
   `resume_downloads()` when its network or power state changes (it can see them; the core can't).
+
+### M3 trackers, slice 1 (core 0.3.0) — additive
+AniList only for now (decision 25). Tokens live in the platform's secure store (Keychain / Keystore /
+PasswordVault), never in the database: the platform passes them in at start, the core keeps them in memory.
+```
+enum Tracker { AniList }
+tracker_sign_in_url(tracker) -> String        // AniList implicit grant (no secret). Errors when the build has no
+                                              // client id (COMICLY_ANILIST_CLIENT_ID at build time, until it's filled in)
+tracker_redirect_uri(tracker) -> String       // "comicly://auth/anilist": stop the sign-in web view there
+tracker_sign_in(tracker, callback_url) -> TrackerSignIn { account, token }   🌐 parses #access_token, checks it
+                                              // (Viewer), stores the account's public part. Save `token` securely.
+                                              // A bare pasted token works too (AniList's pin page).
+tracker_use_token(tracker, token)             // at every start, from the secure store; no network
+tracker_sign_out(tracker)                     // forgets account + token here; the list on AniList is untouched
+tracker_account(tracker) -> TrackerAccount?   // { tracker, user_id, name, avatar_url?, expires_at? } (stored)
+tracker_list(tracker) -> [TrackerEntry]       🌐 read only: { media_id, title, alt_titles, cover_url?, status,
+                                              // remote_status, progress, progress_volumes, score, chapters, updated_at }
+tracker_export(tracker) -> String             🌐 the list as JSON for a backup file (take one before slice 2 pushes)
+enum TrackerStatus { Reading, Planning, Completed, OnHold, Dropped, Rereading }   // = tracker folder status_key
+CoreEvent.TrackersChanged                     // signed in / out
+CoreError.Tracker(message), CoreError.TrackerSignedOut(tracker name)   // the latter: ask to sign in again
+cancel_all_downloads()                        // L11 "Cancel all"
+```
+- **Rate limits.** AniList allows 90 requests a minute (30 while its API is degraded). The core waits out one 429
+  (Retry-After, at most 60 s) and then reports "AniList is busy".
+- **Next slices.** 2: pull into tracker folders, the sync queue and pushes (3.1/3.2, decision 24 for removals).
+  3: matching tracker titles to sources (3.4), Sync center, Link title.
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

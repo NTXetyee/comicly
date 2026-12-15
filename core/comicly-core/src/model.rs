@@ -232,6 +232,8 @@ pub enum CoreEvent {
         manga_key: String,
         chapter_key: String,
     },
+    /// A tracker account was signed in or out (M3).
+    TrackersChanged,
 }
 
 // ---------------------------------------------------------------------------------------------

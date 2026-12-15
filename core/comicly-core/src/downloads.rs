@@ -324,6 +324,24 @@ impl Core {
         Ok(())
     }
 
+    /// Empties the queue: the chapter downloading stops and its partial files go; downloaded
+    /// chapters stay (L11 "Cancel all", W34).
+    pub fn cancel_all_downloads(&self) -> Result<(), CoreError> {
+        {
+            let mut s = self.downloads_ctl.state.lock().unwrap();
+            if s.current.is_some() {
+                s.cancel = true;
+            }
+        }
+        self.db
+            .lock()
+            .unwrap()
+            .conn
+            .execute("DELETE FROM download", [])?;
+        self.emit(CoreEvent::DownloadsChanged);
+        Ok(())
+    }
+
     /// Puts a failed item back in the queue.
     pub fn retry_download(&self, id: i64) -> Result<(), CoreError> {
         self.db.lock().unwrap().conn.execute(
