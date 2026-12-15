@@ -201,7 +201,12 @@ public sealed partial class LibraryPage : Page
     }
 
     // B9: these are Settings pages; open them inside the Settings tab so the pane and Back agree.
-    private void OnConnectTrackerClick(object sender, RoutedEventArgs e) => OpenSetting("tracking");
+    // M3: Settings › Tracking, where AniList connects.
+    private void OnConnectTrackerClick(object sender, RoutedEventArgs e)
+    {
+        App.MainWindow.Navigate("settings");
+        App.MainWindow.NavigateSub(typeof(TrackingSettingsPage));
+    }
 
     private void OnBrowseSourcesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
 

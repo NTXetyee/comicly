@@ -109,7 +109,7 @@
             PrimaryText="Browse sources"
             SecondaryClick="OnConnectTrackerClick"
             SecondaryText="Connect a tracker"
-            Text="Browse your sources and add titles. Trackers, which bring your lists over, arrive in a later update."
+            Text="Browse your sources and add titles, or connect AniList. Bringing your AniList list into the library comes in the next update."
             Title="Your library is empty"
             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
 
