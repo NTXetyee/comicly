@@ -1,0 +1,22 @@
+{
+  "name": "comicly-design",
+  "version": "1.0.0",
+  "description": "Comicly app design document (HTML mockups printed to PDF)",
+  "scripts": {
+    "build": "node src/build.js",
+    "html": "node src/build.js --html-only"
+  },
+  "author": "",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "@fluentui/svg-icons": "^1.1.348",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/roboto-mono": "^5.3.1",
+    "@fontsource/selawik": "^5.2.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "@material-symbols/svg-400": "^0.51.0",
+    "lucide-static": "^1.91.0"
+  },
+  "private": true
+}

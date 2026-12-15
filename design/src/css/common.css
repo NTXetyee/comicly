@@ -1,0 +1,56 @@
+@font-face{font-family:Roboto;font-weight:400;src:url(../../node_modules/@fontsource/roboto/files/roboto-latin-400-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:500;src:url(../../node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:700;src:url(../../node_modules/@fontsource/roboto/files/roboto-latin-700-normal.woff2)}
+@font-face{font-family:Selawik;font-weight:300;src:url(../../node_modules/@fontsource/selawik/files/selawik-latin-300-normal.woff2)}
+@font-face{font-family:Selawik;font-weight:400;src:url(../../node_modules/@fontsource/selawik/files/selawik-latin-400-normal.woff2)}
+@font-face{font-family:Selawik;font-weight:600;src:url(../../node_modules/@fontsource/selawik/files/selawik-latin-600-normal.woff2)}
+@font-face{font-family:Selawik;font-weight:700;src:url(../../node_modules/@fontsource/selawik/files/selawik-latin-700-normal.woff2)}
+@font-face{font-family:'Space Grotesk';font-weight:500;src:url(../../node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2)}
+@font-face{font-family:'Space Grotesk';font-weight:700;src:url(../../node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2)}
+@font-face{font-family:'JetBrains Mono';font-weight:400;src:url(../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2)}
+
+*{box-sizing:border-box;margin:0;padding:0}
+.dev{position:relative;overflow:hidden;flex:none;-webkit-font-smoothing:antialiased}
+.dev .ic{flex:none;display:block}
+.dev b{font-weight:inherit}
+.ovl{position:absolute;inset:0;z-index:50}
+.scrim{position:absolute;inset:0;background:var(--scrim,rgba(0,0,0,.45))}
+.scrim.light{background:rgba(0,0,0,.18)}
+.scrim.blur{background:rgba(0,0,0,.55)}
+
+/* covers */
+.cv{flex:none;min-width:0}
+.cv-img{position:relative;overflow:hidden;background:#222}
+.cv-img img{width:100%;height:100%;object-fit:cover;display:block}
+.cv-ov{position:absolute;left:0;right:0;bottom:0;padding:28px 8px 7px;background:linear-gradient(transparent,rgba(0,0,0,.82))}
+.cv-t{color:#fff;font-weight:600;line-height:1.18;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.cv-br{position:absolute;top:6px;right:6px;display:flex;gap:3px}
+.cv-tl{position:absolute;top:6px;left:6px;display:flex;gap:3px}
+.cb{min-width:20px;height:20px;padding:0 6px;border-radius:10px;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;font-family:Inter,sans-serif}
+.cb-unread{background:#9FC131;color:#11170A}
+.cb-dl{background:rgba(20,22,18,.86);color:#E8F2D0}
+.cb-warn{background:#F5A524;color:#2A1A00;padding:0;width:20px}
+.cb-flag{background:#FF6B5E;color:#2A0500;padding:0;width:20px}
+.cb-up{background:rgba(20,22,18,.86);color:#9FC131;padding:0;width:20px}
+.cv-bt{font-size:13px;font-weight:600;margin-top:6px;line-height:1.22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cv-bs{font-size:11.5px;opacity:.6;margin-top:2px}
+.cv-sel{position:absolute;bottom:7px;right:7px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;color:#11170A}
+.cv-sel.on{background:#9FC131;border-color:#9FC131}
+.cv-prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
+.cv-prog i{display:block;height:100%;background:#9FC131}
+.cgrid{display:grid}
+.cgrid .cv{width:auto!important}
+.cgrid .cv-img{height:auto!important;aspect-ratio:2/3}
+
+.tlogo,.slogo{display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-family:Inter,sans-serif;flex:none;letter-spacing:-.02em}
+.applogo{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#B5D550,#9FC131 55%,#86A725);flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+
+/* reader page art helper */
+.pg{background:#F4F2EC;display:block}
+
+.warn-t{color:#F5B547;font-weight:600}
+.danger-t{color:#FF6B5E;font-weight:600}
+.lime-t{color:#9FC131;font-weight:600}
+.pill-unread{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 7px;border-radius:11px;background:#9FC131;color:#11170A;font-size:12.5px;font-weight:700;font-family:Inter,sans-serif}
+.inl{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
+.dev .tlogo,.dev .slogo{vertical-align:middle}
