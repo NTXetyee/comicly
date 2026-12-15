@@ -84,6 +84,33 @@ public sealed partial class MainWindow : Window
         }
 
         Navigate("library");
+        await StartOnboardingAsync();
+    }
+
+    private bool OnboardingVisible => OnboardingHost.Visibility == Visibility.Visible;
+
+    // Pending onboarding steps cover the shell until they are done or skipped.
+    private async Task StartOnboardingAsync()
+    {
+        var onboarding = new OnboardingViewModel(App.OnboardingStore);
+        await onboarding.LoadAsync();
+        if (!onboarding.IsActive)
+        {
+            return;
+        }
+        onboarding.Finished += (_, _) =>
+        {
+            OnboardingHost.Visibility = Visibility.Collapsed;
+            Nav.Visibility = Visibility.Visible;
+            TitleSearchBox.IsEnabled = true;
+            CompactSearchButton.IsEnabled = true;
+            Navigate("library");
+        };
+        OnboardingHost.Attach(onboarding);
+        Nav.Visibility = Visibility.Collapsed;
+        TitleSearchBox.IsEnabled = false;
+        CompactSearchButton.IsEnabled = false;
+        OnboardingHost.Visibility = Visibility.Visible;
     }
 
     /// <summary>Opens a top-level destination; clears the back stack like the platform's own apps.</summary>
@@ -157,8 +184,7 @@ public sealed partial class MainWindow : Window
         var count = new TextBlock
         {
             Text = folder.CountText,
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
+            Style = (Style)Application.Current.Resources["TertiaryCaptionTextStyle"],
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(count, 1);
@@ -181,7 +207,19 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        switch (args.InvokedItemContainer?.Tag)
+        var invoked = args.InvokedItemContainer?.Tag;
+        var isCurrent = invoked switch
+        {
+            NavFolderViewModel f => IsCurrent("library", f.Id),
+            string t => IsCurrent(t, null), // "Library" itself stands for All
+            _ => false,
+        };
+        if (isCurrent)
+        {
+            PopToRootOrScrollToTop();
+            return;
+        }
+        switch (invoked)
         {
             case NavFolderViewModel folder:
                 OpenLibraryFolder(folder.Id);
@@ -190,6 +228,55 @@ public sealed partial class MainWindow : Window
                 Navigate(tag);
                 break;
         }
+    }
+
+    // F1: invoking the destination already shown pops its sub-pages, then scrolls to the top.
+    private bool IsCurrent(string tag, long? folderId)
+    {
+        var (currentTag, currentFolder) = CurrentDestination();
+        return currentTag == tag && (tag != "library" || currentFolder == folderId || ContentFrame.Content is not LibraryPage);
+    }
+
+    private (string Tag, long? Folder) CurrentDestination() => ContentFrame.Content switch
+    {
+        LibraryPage page => ("library", page.FolderId),
+        ComingSoonPage { Info.Section: "Library" } => ("library", null),
+        UpdatesPage or DownloadsPage or BrowsePage or HistoryPage or SearchPage => (TagOf(ContentFrame.Content)!, null),
+        _ => ("settings", null),
+    };
+
+    private void PopToRootOrScrollToTop()
+    {
+        if (ContentFrame.CanGoBack)
+        {
+            var root = ContentFrame.BackStack[0];
+            ContentFrame.Navigate(root.SourcePageType, root.Parameter, new DrillInNavigationTransitionInfo());
+            ContentFrame.BackStack.Clear();
+            UpdateBackButton();
+            return;
+        }
+        if (ContentFrame.Content is DependencyObject page && FindScroller(page) is { } scroller)
+        {
+            scroller.ChangeView(null, 0, null);
+        }
+    }
+
+    private static ScrollViewer? FindScroller(DependencyObject root)
+    {
+        var queue = new Queue<DependencyObject>([root]);
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+            if (node is ScrollViewer { ScrollableHeight: > 0 } sv)
+            {
+                return sv;
+            }
+            for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                queue.Enqueue(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i));
+            }
+        }
+        return null;
     }
 
     private void OnFrameNavigated(object sender, NavigationEventArgs e)
@@ -255,6 +342,10 @@ public sealed partial class MainWindow : Window
     private void OnSearchAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
+        if (OnboardingVisible)
+        {
+            return;
+        }
         if (TitleSearchBox.Visibility == Visibility.Visible)
         {
             TitleSearchBox.Focus(FocusState.Keyboard);
@@ -268,6 +359,11 @@ public sealed partial class MainWindow : Window
     private void OnDestinationAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         var index = sender.Key - Windows.System.VirtualKey.Number1;
+        if (OnboardingVisible)
+        {
+            args.Handled = true;
+            return;
+        }
         if (index >= 0 && index < NumberedDestinations.Length)
         {
             Navigate(NumberedDestinations[index]);

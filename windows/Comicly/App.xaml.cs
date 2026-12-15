@@ -25,6 +25,9 @@ public partial class App : Application
 
     public static MainWindow MainWindow { get; private set; } = null!;
 
+    /// <summary>STUB until core 0.2.0: onboarding progress in memory (see InMemoryOnboardingStore).</summary>
+    public static IOnboardingStore OnboardingStore { get; } = new InMemoryOnboardingStore();
+
     /// <summary>
     /// %LOCALAPPDATA%\Comicly (the app is unpackaged). COMICLY_DATA_DIR overrides it, which the
     /// UI tests use to start from an empty library.
