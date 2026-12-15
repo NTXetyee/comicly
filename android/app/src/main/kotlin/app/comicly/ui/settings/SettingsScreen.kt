@@ -62,7 +62,7 @@ enum class SettingsPage(
     Upscaling("upscaling", R.string.settings_upscaling, R.drawable.ic_wand_stars, "M4"),
     Downloads("downloads", R.string.settings_downloads, R.drawable.ic_download, "M2"),
     Tracking("tracking", R.string.settings_tracking, R.drawable.ic_sync, "M3"),
-    SourceLists("source_lists", R.string.settings_source_lists, R.drawable.ic_list_alt, "M1"),
+    SourceLists("source_lists", R.string.settings_source_lists, R.drawable.ic_list_alt),
     Backups("backups", R.string.settings_backups, R.drawable.ic_archive, "M5"),
     Advanced("advanced", R.string.settings_advanced, R.drawable.ic_build, "M2"),
     About("about", R.string.settings_about, R.drawable.ic_info),
@@ -161,6 +161,8 @@ private fun androidx.navigation.NavGraphBuilder.settingsPages(nav: NavHostContro
                 SettingsPage.Library -> LibrarySettingsPage(onBack, onEditFolders = { nav.navigate(ROUTE_FOLDERS) })
                 SettingsPage.About -> AboutPage(onBack, onOpenLicenses = { nav.navigate(SettingsPage.Licenses.route) })
                 SettingsPage.Licenses -> ComingSoonPage(page, back)
+                SettingsPage.SourceLists -> app.comicly.ui.browse.SourceListsPage(onBack)
+                SettingsPage.Advanced -> if (app.comicly.BuildConfig.DEBUG) AdvancedPage(onBack) else ComingSoonPage(page, onBack)
                 else -> ComingSoonPage(page, onBack)
             }
         }

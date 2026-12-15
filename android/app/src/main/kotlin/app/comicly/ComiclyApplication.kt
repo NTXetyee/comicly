@@ -5,7 +5,7 @@ import android.util.Log
 import app.comicly.core.Core
 import app.comicly.core.CoreConfig
 import app.comicly.data.CoreGateway
-import app.comicly.data.RustCoreGateway
+import app.comicly.data.DevSettings
 
 class ComiclyApplication : Application() {
     /** The opened core, or null if it failed to open (see [coreError]). */
@@ -19,7 +19,9 @@ class ComiclyApplication : Application() {
         // Opening is a quick local SQLite open + migration; everything after this runs off the
         // main thread through CoreGateway.
         try {
-            core = RustCoreGateway(Core(CoreConfig(dataDir = filesDir.absolutePath)))
+            // Demo sources only in debug builds, behind Settings › Advanced › Developer.
+            val demo = BuildConfig.DEBUG && DevSettings.demoSources(this)
+            core = CoreGateway(Core(CoreConfig(dataDir = filesDir.absolutePath, demoSources = demo)))
         } catch (t: Throwable) {
             coreError = t
             Log.e("Comicly", "Could not open the core", t)

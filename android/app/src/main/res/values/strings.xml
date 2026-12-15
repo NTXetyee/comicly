@@ -41,13 +41,12 @@
     <string name="library_import_backup">Import a backup</string>
     <string name="trackers_coming">Trackers arrive in M3. Comicly works fully without one.</string>
     <string name="import_coming">Importing backups arrives in M5.</string>
-    <string name="display_coming">Display options arrive with titles in M1.</string>
 
     <!-- Browse / History / Search / Updates / Downloads -->
     <string name="browse_empty_title">No sources yet</string>
     <string name="browse_empty_text">Comicly doesn’t include any sources. Add a source list, then install the sources you want.</string>
     <string name="browse_add_list">Add a source list</string>
-    <string name="sources_coming">Sources arrive in M1.</string>
+    <string name="sources_coming">Updates arrive with the reader in M2.</string>
     <string name="history_empty_title">No reading history</string>
     <string name="history_empty_text">Chapters you read show up here by day, so you can pick up where you left off.</string>
     <string name="search_placeholder">Search library and sources</string>
@@ -187,14 +186,112 @@
     <string name="ob_feat_upscale">Sharper pages on device</string>
     <string name="ob_feat_upscale_sub">Optional AI upscaling on your NPU or GPU.</string>
     <string name="ob_feat_sources">Bring your own sources</string>
-    <string name="ob_feat_sources_sub">Aidoku-compatible source lists, starting with Comix.</string>
+    <string name="ob_feat_sources_sub">Any Aidoku-compatible source list, starting with Comicly Official.</string>
     <string name="ob_sources_title">Add where to read from</string>
     <string name="ob_sources_text">Comicly doesn’t include any sources. Add a source list, then install the sources you want.</string>
-    <string name="ob_sources_stub">Preview: source lists aren’t connected in this build yet. Continue, and add them later from Browse.</string>
-    <string name="ob_official">Comicly Official</string>
-    <string name="ob_official_sub">Maintained by the Comicly project</string>
-    <string name="ob_comix">Comix</string>
-    <string name="ob_comix_sub">comix.st · English</string>
     <string name="ob_by_url">Add a list by URL</string>
-    <string name="ob_by_url_sub">Any Aidoku-compatible source list</string>
+
+    <!-- M1 Phase B -->
+    <string name="retry">Try again</string>
+    <string name="reader_coming">The reader arrives in M2.</string>
+    <string name="resume_cd">Resume %1$s</string>
+    <string name="lang_multi">Multiple languages</string>
+    <string name="lang_unknown">Other</string>
+    <string name="badge_in_library">In library</string>
+    <string name="badge_downloaded">downloaded</string>
+    <plurals name="badge_unread">
+        <item quantity="one">%1$d unread</item>
+        <item quantity="other">%1$d unread</item>
+    </plurals>
+    <string name="library_grid">Grid</string>
+    <string name="library_list">List</string>
+
+    <string name="browse_refresh">Refresh source lists</string>
+    <string name="browse_installed">Installed</string>
+    <string name="browse_available_in">Available · %1$s</string>
+    <string name="browse_install">Install</string>
+    <string name="browse_update">Update</string>
+    <string name="browse_uninstall">Uninstall</string>
+    <string name="browse_uninstall_title">Uninstall %1$s?</string>
+    <string name="browse_uninstall_text">Titles in your library and your history stay.</string>
+    <string name="browse_preferred">Preferred</string>
+    <string name="browse_set_preferred">Make preferred source</string>
+    <string name="browse_unset_preferred">Remove as preferred</string>
+    <string name="browse_nsfw">18+</string>
+
+    <string name="lists_yours">Your source lists</string>
+    <string name="lists_footer">Comicly ships with no sources. You add lists and install sources from them. Any Aidoku-compatible list works.</string>
+    <string name="lists_count">%1$d sources</string>
+    <string name="lists_error">Couldn’t refresh: %1$s</string>
+    <string name="lists_remove_cd">Remove %1$s</string>
+    <string name="lists_add">Add a list</string>
+    <string name="lists_url">Source list URL</string>
+    <string name="lists_add_button">Add</string>
+
+    <string name="source_search">Search %1$s</string>
+    <string name="source_results">Search results</string>
+    <string name="source_filters">Filters</string>
+    <string name="source_reset">Reset</string>
+    <string name="source_apply">Apply</string>
+    <string name="source_ascending">Ascending</string>
+    <string name="source_descending">Descending</string>
+    <string name="source_included">Included</string>
+    <string name="source_excluded">Excluded</string>
+    <string name="source_from">From</string>
+    <string name="source_to">To</string>
+    <string name="source_error_title">Couldn’t load this</string>
+    <string name="source_no_results">No results</string>
+
+    <string name="search_no_sources_title">No sources installed</string>
+    <string name="search_no_sources_text">Install a source from Browse, then search here.</string>
+    <string name="search_open_source">Open</string>
+    <string name="search_source_failed">This source failed: %1$s</string>
+
+    <string name="title_open_web">Open in browser</string>
+    <string name="title_add_to_library">Add to library</string>
+    <string name="title_in_library">In library</string>
+    <string name="title_pick_folders">Add to library</string>
+    <string name="title_edit_folders">Folders</string>
+    <string name="title_pick_folders_hint">Choose folders for this title. You can leave them all unchecked.</string>
+    <string name="title_add">Add</string>
+    <string name="title_remove">Remove from library</string>
+    <string name="title_more">Show more</string>
+    <string name="title_less">Show less</string>
+    <string name="title_chapters">%1$d chapters</string>
+    <string name="chapter_numbered">Chapter %1$s</string>
+    <string name="chapter_numbered_titled">Chapter %1$s · %2$s</string>
+    <string name="chapter_locked">Locked</string>
+    <string name="status_ongoing">Ongoing</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_cancelled">Cancelled</string>
+    <string name="status_hiatus">On hiatus</string>
+    <string name="status_unknown">Status unknown</string>
+
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_title">Clear all history?</string>
+    <string name="history_clear_text">Titles stay in your library.</string>
+    <string name="history_incognito">Incognito is on, so nothing new is recorded.</string>
+    <string name="history_remove_cd">Remove %1$s from history</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+
+    <string name="ob_installed">Installed</string>
+    <string name="ob_list_empty">No sources in this list yet</string>
+
+    <string name="dev_header">Developer</string>
+    <string name="dev_footer">Debug builds only. Changes apply after a restart.</string>
+    <string name="dev_demo_sources">Demo sources</string>
+    <string name="dev_demo_sources_sub">Adds the “Comicly Demo” list and source for testing</string>
+    <string name="dev_restart">Restart to apply</string>
+    <string name="dev_rest">Caches, logs and resets</string>
+
+    <string name="error_network">Couldn’t reach the server. Check your connection and try again.</string>
+    <string name="error_source">The source ran into a problem.</string>
+    <string name="error_runtime_missing">This source can’t run yet: the source runtime arrives in the next update.</string>
+    <string name="error_source_not_found">This source isn’t in any of your lists.</string>
+    <string name="error_source_not_installed">Install this source first.</string>
+    <string name="error_invalid_list">That address isn’t a source list Comicly can read.</string>
+    <string name="error_duplicate_list">That list is already added.</string>
+    <string name="error_invalid_package">That file isn’t a valid source package.</string>
+    <string name="error_title_not_found">This title couldn’t be found.</string>
 </resources>
