@@ -42,7 +42,7 @@ Windows on `main` also has:
 | Branch | Head | What | State |
 |---|---|---|---|
 | `android/size` | see branch | R8 code shrinking (APK ~21 → ~10 MB), plus W2 true black and multi-file install if the session finished them | CI was running at handoff; read `docs/status/android.md` on the branch |
-| `ios/icon` | `63b5283` | Icon spark gap (W1), W2 true black (UI-tested), multi-file `.aix` install | CI not confirmed at handoff (runs 49551400600 / 49554612178) |
+| `ios/icon` | see branch | Icon spark gap (W1), W2 true black (UI-tested), multi-file `.aix` install | Icon run green; run 49554612178 failed only `testRetappingSettingsPopsToRoot` (unrelated, possibly flaky). Re-run before merging |
 | `core/webview` | `663abb3` | **0.2.8**, migration 4: B6 in-app browser, `CoreError::Challenge(url)`, `set_web_session` | green |
 | `core/m2-reader` | `938d0e9` | **0.2.9**, migration 5: reader progress, mark read, resume point, adjacent chapters, reading mode per title | green, contains webview |
 | `core/m2-downloads` | `7e25e1a` | **0.2.10**, migration 6: download queue, events, offline `pages()`; `docs/status/core.md` has a "Parked branches" table | contains both above |
