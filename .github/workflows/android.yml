@@ -79,12 +79,19 @@ jobs:
           working-directory: android
           script: ./gradlew --stacktrace connectedMinifiedAndroidTest
 
-      - name: Instrumented test summary
+      - name: Instrumented test summary (fails on any failed or missing test)
         if: always()
         run: |
-          find android/app/build/outputs/androidTest-results android/app/build/outputs/connected_android_test_additional_output -type f 2>/dev/null | head -20
-          find android/app/build/outputs/androidTest-results -name '*.xml' -exec grep -ho '<testsuite [^>]*>' {} + || true
-          find android/app/build/outputs/androidTest-results -name '*.xml' -exec grep -ho '<testcase name="[^"]*" classname="[^"]*"' {} + || true
+          shopt -s globstar nullglob
+          files=(android/app/build/outputs/androidTest-results/connected/**/TEST-*.xml)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::no instrumented test results"; exit 1; }
+          for f in "${files[@]}"; do
+            grep -o '<testsuite [^>]*>' "$f"
+            grep -o '<testcase name="[^"]*" classname="[^"]*"' "$f"
+            sed -n '/<failure/,/<\/failure>/p' "$f" | grep -vE "^\s+at (java|kotlin|android\.|androidx\.test|org\.junit|dalvik)" | head -60
+          done
+          if grep -lE 'failures="[1-9]|errors="[1-9]' "${files[@]}"; then echo "::error::instrumented tests failed"; exit 1; fi
+          grep -q 'classname="app.comicly.CoreBindingsTest"' "${files[@]}" || { echo "::error::CoreBindingsTest did not run"; exit 1; }
 
       - name: Live source check (network, informational; skipped without the secrets)
         continue-on-error: true
