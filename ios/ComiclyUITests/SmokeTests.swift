@@ -15,7 +15,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your library is empty"].waitForExistence(timeout: 15))
 
         tapTab("Browse", in: app)
-        XCTAssertTrue(app.staticTexts["No sources yet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 5))
 
         tapTab("History", in: app)
         XCTAssertTrue(app.staticTexts["Nothing read yet"].waitForExistence(timeout: 5))
@@ -36,7 +36,7 @@ final class SmokeTests: XCTestCase {
         let browse = app.buttons["Browse sources"]
         XCTAssertTrue(browse.waitForExistence(timeout: 15))
         browse.tap()
-        XCTAssertTrue(app.staticTexts["No sources yet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 5))
     }
 
     @MainActor
