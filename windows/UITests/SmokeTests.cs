@@ -29,11 +29,10 @@ public sealed class SmokeTests
         var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
         psi.Environment["COMICLY_DATA_DIR"] = dataDir;
         using var process = Process.Start(psi)!;
-        using var app = FlaUI.Core.Application.Attach(process);
         using var automation = new UIA3Automation();
         try
         {
-            var window = WaitForWindow(app, process, automation, dataDir);
+            var window = WaitForWindow(process, automation, dataDir);
             Assert.Equal("Comicly", window.Title);
             Resize(window, 1440, 900);
 
@@ -127,7 +126,7 @@ public sealed class SmokeTests
     }
 
     // Waits for the main window; if the app dies first, the failure says why (exit code + crash.log).
-    private static Window WaitForWindow(FlaUI.Core.Application app, Process process, UIA3Automation automation, string dataDir)
+    private static Window WaitForWindow(Process process, UIA3Automation automation, string dataDir)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(90);
         Exception? last = null;
@@ -141,16 +140,18 @@ public sealed class SmokeTests
             }
             try
             {
-                var w = app.GetMainWindow(automation, TimeSpan.FromSeconds(5));
+                var w = automation.GetDesktop().FindFirstChild(cf =>
+                    cf.ByProcessId(process.Id).And(cf.ByControlType(ControlType.Window)));
                 if (w is not null)
                 {
-                    return w;
+                    return w.AsWindow();
                 }
             }
             catch (Exception e)
             {
                 last = e;
             }
+            Thread.Sleep(500);
         }
         throw new InvalidOperationException("Comicly's window didn't appear within 90 s.", last);
     }
