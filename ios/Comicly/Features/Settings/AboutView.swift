@@ -4,7 +4,6 @@ import SwiftUI
 struct AboutView: View {
     @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
-    @State var upcoming: Upcoming?
 
     static let repository = URL(string: "https://github.com/ntxetyee/comicly")!
     static let releases = URL(string: "https://github.com/ntxetyee/comicly/releases")!
@@ -21,12 +20,7 @@ struct AboutView: View {
                     AboutRow(systemImage: "globe", title: "Source code on GitHub", external: true)
                 }
                 .themedRow()
-                Button {
-                    upcoming = .donate
-                } label: {
-                    AboutRow(systemImage: "heart", title: "Donate", subtitle: "GitHub Sponsors · Ko-fi")
-                }
-                .themedRow()
+                // Donate is hidden until a payment platform is chosen (owner decision #2).
                 Link(destination: Self.releases) {
                     AboutRow(systemImage: "arrow.clockwise", title: "Check for updates", subtitle: "From GitHub Releases", external: true)
                 }
@@ -40,9 +34,7 @@ struct AboutView: View {
                     }
                     .themedRow()
                 }
-                NavigationLink {
-                    LicensesView()
-                } label: {
+                NavigationLink(value: SettingsRoute.licenses) {
                     Text("Open source licenses").foregroundStyle(palette.label)
                 }
                 .themedRow()
@@ -51,7 +43,6 @@ struct AboutView: View {
         .themedList()
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $upcoming) { ComingSoonSheet(upcoming: $0) }
     }
 }
 

@@ -3,11 +3,14 @@ import SwiftUI
 @main
 struct ComiclyApp: App {
     @State var model = AppModel.live()
+    @State var onboarding = OnboardingModel.live()
 
     var body: some Scene {
         WindowGroup {
             ThemedRoot()
                 .environment(model)
+                .environment(onboarding)
+                .task { await onboarding.load() }
                 .task { await model.run() }
         }
     }
@@ -16,12 +19,16 @@ struct ComiclyApp: App {
 /// Applies the user's theme (System / Light / Dark + true black) and provides the palette.
 struct ThemedRoot: View {
     @Environment(AppModel.self) var model
+    @Environment(OnboardingModel.self) var onboarding
 
     var body: some View {
         PaletteProvider {
             switch model.phase {
             case .loading, .ready:
                 RootView()
+                    .fullScreenCover(isPresented: Binding(get: { onboarding.isPresented }, set: { _ in })) {
+                        PaletteProvider { OnboardingView() }
+                    }
             case .failed(let message):
                 StartupErrorView(message: message)
             }
