@@ -460,7 +460,11 @@ impl Core {
         let (token, expires_at) = token_from_redirect(&callback_url)?;
         let account = viewer(tracker, &token, expires_at)?;
         set_token(tracker, Some(token.clone()));
-        save_account(&self.db.lock().unwrap(), Some(&account), tracker)?;
+        {
+            let db = self.db.lock().unwrap();
+            crate::sync::switch_account(&db, tracker, account.user_id)?;
+            save_account(&db, Some(&account), tracker)?;
+        }
         self.emit(crate::CoreEvent::TrackersChanged);
         Ok(TrackerSignIn { account, token })
     }

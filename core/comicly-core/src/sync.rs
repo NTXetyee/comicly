@@ -145,6 +145,9 @@ pub(crate) fn reconcile(local: Option<u32>, remote: u32, last_synced: Option<u32
 pub(crate) struct Ctl {
     state: Mutex<CtlState>,
     wake: Condvar,
+    /// Held while pulling or sending, so a pull never reads AniList while a change is half sent
+    /// (it would look like a re-read) and the worker and "Send now" never send twice.
+    busy: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -661,6 +664,28 @@ fn backup_key(tracker: Tracker) -> String {
     format!("tracker_backup_{}", tracker.key())
 }
 
+/// Signing in as a different account than last time: the old account's list, links, waiting
+/// changes and backup marker don't carry over (they'd be sent to the wrong list).
+pub(crate) fn switch_account(db: &Db, tracker: Tracker, user_id: i64) -> Result<(), CoreError> {
+    let key = format!("tracker_last_user_{}", tracker.key());
+    let previous = db.get(&key)?.and_then(|v| v.parse::<i64>().ok());
+    if previous.is_some_and(|p| p != user_id) {
+        db.conn
+            .execute("DELETE FROM sync_queue WHERE tracker = ?1", [tracker.key()])?;
+        db.conn.execute(
+            "DELETE FROM tracker_entry WHERE tracker = ?1",
+            [tracker.key()],
+        )?;
+        db.conn
+            .execute("DELETE FROM setting WHERE key = ?1", [backup_key(tracker)])?;
+    }
+    db.conn.execute(
+        "INSERT INTO setting (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        params![key, user_id.to_string()],
+    )?;
+    Ok(())
+}
+
 // ---- exported API -------------------------------------------------------------------------------
 
 #[uniffi::export]
@@ -680,6 +705,7 @@ impl Core {
                 return Ok(None);
             }
         }
+        let _busy = self.sync_ctl.busy.lock().unwrap();
         let account = self.signed_in(tracker)?;
         let (entries, raw) = tracker::list_raw(&account)?;
         self.sync_ctl.state.lock().unwrap().last_pull = Some(Instant::now());
@@ -697,7 +723,7 @@ impl Core {
         self.emit(CoreEvent::LibraryChanged);
         self.emit(CoreEvent::FoldersChanged);
         self.emit(CoreEvent::TrackersChanged);
-        let (sent, error) = self.send_queue(tracker);
+        let (sent, error) = self.send_queue_locked(tracker);
         result.sent = sent;
         result.queue_error = error;
         result.queued = queue_rows(&self.db.lock().unwrap(), Some(tracker))?.len() as u32;
@@ -949,6 +975,11 @@ impl Core {
     /// waits for the next trigger). Nothing goes out before a backup of the list exists, or in
     /// incognito mode. Returns how many were sent and why it stopped early.
     pub(crate) fn send_queue(&self, tracker: Tracker) -> (u32, Option<String>) {
+        let _busy = self.sync_ctl.busy.lock().unwrap();
+        self.send_queue_locked(tracker)
+    }
+
+    fn send_queue_locked(&self, tracker: Tracker) -> (u32, Option<String>) {
         let items = {
             let db = self.db.lock().unwrap();
             if db.settings().map(|s| s.incognito).unwrap_or(false) {
@@ -1037,9 +1068,11 @@ impl Core {
                             ],
                         ),
                     };
-                    let _ = db
-                        .conn
-                        .execute("DELETE FROM sync_queue WHERE id = ?1", [item.id]);
+                    // A newer change coalesced into this row while it was on its way stays queued.
+                    let _ = db.conn.execute(
+                        "DELETE FROM sync_queue WHERE id = ?1 AND value = ?2",
+                        params![item.id, item.value],
+                    );
                     sent += 1;
                 }
                 Err(e @ (CoreError::TrackerSignedOut(_) | CoreError::Network(_))) => {
@@ -1047,6 +1080,20 @@ impl Core {
                     note(item.id, &msg);
                     stopped = Some(msg);
                     break;
+                }
+                // Already gone from the list (deleted on AniList meanwhile): the removal is done.
+                Err(CoreError::Tracker(m))
+                    if item.kind == SyncKind::Remove
+                        && (m.contains("validation") || m.contains("Not Found")) =>
+                {
+                    let db = self.db.lock().unwrap();
+                    let _ = db.conn.execute(
+                        "DELETE FROM tracker_entry WHERE tracker = ?1 AND media_id = ?2",
+                        params![tracker.key(), item.media_id],
+                    );
+                    let _ = db
+                        .conn
+                        .execute("DELETE FROM sync_queue WHERE id = ?1", [item.id]);
                 }
                 Err(e) => note(item.id, &e.to_string()),
             }
@@ -1077,6 +1124,32 @@ mod tests {
         assert_eq!(reconcile(Some(20), 3, Some(20)), Reconcile::ClearAbove(3));
         // Equal.
         assert_eq!(reconcile(Some(7), 7, Some(7)), Reconcile::Nothing);
+    }
+
+    #[test]
+    fn another_account_starts_clean() {
+        let core = Core::in_memory().unwrap();
+        let db = core.db.lock().unwrap();
+        switch_account(&db, Tracker::AniList, 7).unwrap();
+        db.conn.execute("INSERT INTO tracker_entry (tracker, media_id, title, remote_status) VALUES ('anilist', 1, 'One', 'CURRENT')", []).unwrap();
+        enqueue(&db, Tracker::AniList, 1, SyncKind::Progress, "4").unwrap();
+        enqueue(&db, Tracker::AniList, 1, SyncKind::Progress, "2").unwrap();
+        // Coalesced: one row, progress never goes down.
+        assert_eq!(
+            queue_rows(&db, None)
+                .unwrap()
+                .iter()
+                .map(|q| q.value.clone())
+                .collect::<Vec<_>>(),
+            ["4"]
+        );
+        // Same account again: kept.
+        switch_account(&db, Tracker::AniList, 7).unwrap();
+        assert_eq!(queue_rows(&db, None).unwrap().len(), 1);
+        // Someone else: their list must not get these changes.
+        switch_account(&db, Tracker::AniList, 8).unwrap();
+        assert!(queue_rows(&db, None).unwrap().is_empty());
+        assert!(rows_where(&db, "1 = 1", []).unwrap().is_empty());
     }
 
     /// The fake list: (media id, list entry id, status, progress).

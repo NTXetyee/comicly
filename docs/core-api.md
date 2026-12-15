@@ -76,8 +76,11 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
-- **0.4.0** (additive, M3 slice 2: two-way AniList sync). `tracker_sync`, linking, the sync queue and list
-  backups; reading, tracker folder moves and removal now queue changes for AniList. See "M3 sync".
+- **0.4.0** (M3 slice 2: two-way AniList sync). `tracker_sync`, linking, the sync queue and list backups;
+  reading, tracker folder moves and removal now queue changes for AniList. See "M3 sync". Not purely
+  additive: `TrackerEntry` gains `entry_id`, and `tracker_export` now writes AniList's whole answer under
+  `list` (every field, so a backup can restore dates, notes and custom lists). Signing in as a different
+  account than last time clears the old account's list, links and waiting changes.
 - **0.3.1** (no API change): Comicly's AniList client id (60281, registered by the owner) is built in, so
   sign-in works in every build. `COMICLY_ANILIST_CLIENT_ID` at build time still overrides it.
 - **0.3.0** (additive, starts M3; `CoreEvent` and `CoreError` gain cases, so exhaustive matches need them):
