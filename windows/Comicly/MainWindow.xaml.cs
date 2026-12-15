@@ -173,6 +173,8 @@ public sealed partial class MainWindow : Window
     public void SetReaderMode(bool on)
     {
         Nav.IsPaneVisible = !on;
+        // The empty header row still takes space above the content.
+        Nav.AlwaysShowHeader = !on;
         FlattenContentHost(on);
         if (!on)
         {

@@ -53,6 +53,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         Root.AddHandler(PointerMovedEvent, new PointerEventHandler(OnRootPointerDragged), handledEventsToo: true);
         Root.ContextRequested += OnContextRequested;
         Root.PointerCaptureLost += (_, _) => EndPan();
+        TopBar.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
+        BottomBar.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
+        TopBar.GotFocus += OnBarGotFocus;
+        BottomBar.GotFocus += OnBarGotFocus;
         Paged.SizeChanged += (_, _) => OnPagedSizeChanged();
         Paged.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Paged); } };
         Strip.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Strip); } };
@@ -790,7 +794,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private void ShowBars()
     {
         _barsVisible = true;
-        TopBar.Visibility = BottomBar.Visibility = Visibility.Visible;
+        SetBarsShown(true);
         Chip.Visibility = Visibility.Collapsed;
         _hideTimer.Stop();
         if (ViewModel?.Settings.ReaderHideBars == true)
@@ -810,11 +814,30 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             && IsInside(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject, TopBar, BottomBar);
         _barsVisible = false;
         _hideTimer.Stop();
-        TopBar.Visibility = BottomBar.Visibility = Visibility.Collapsed;
+        SetBarsShown(false);
         Chip.Visibility = ViewModel?.Pages.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (focusInBars)
         {
             Focus(FocusState.Programmatic);
+        }
+    }
+
+    // Hidden bars fade out but stay in the tree, so screen readers and Tab still reach them;
+    // focus moving into a bar brings it back.
+    private void SetBarsShown(bool shown)
+    {
+        foreach (var bar in new[] { TopBar, BottomBar })
+        {
+            bar.Opacity = shown ? 1 : 0;
+            bar.IsHitTestVisible = shown;
+        }
+    }
+
+    private void OnBarGotFocus(object sender, RoutedEventArgs e)
+    {
+        if (!_barsVisible)
+        {
+            ShowBars();
         }
     }
 
