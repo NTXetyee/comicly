@@ -135,6 +135,8 @@ pub struct TrackerEntry {
     pub score: f64,
     /// Chapters the title has (0 when unknown or ongoing).
     pub chapters: u32,
+    /// AniList's format: MANGA, NOVEL or ONE_SHOT (empty when unknown).
+    pub format: String,
     /// Unix seconds of the entry's last change on the tracker.
     pub updated_at: i64,
 }
@@ -413,6 +415,7 @@ fn parse_list(data: &Value) -> Vec<TrackerEntry> {
                 progress_volumes: e["progressVolumes"].as_u64().unwrap_or(0) as u32,
                 score: e["score"].as_f64().unwrap_or(0.0),
                 chapters: m["chapters"].as_u64().unwrap_or(0) as u32,
+                format: m["format"].as_str().unwrap_or_default().to_string(),
                 updated_at: e["updatedAt"].as_i64().unwrap_or(0),
             });
         }

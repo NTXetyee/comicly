@@ -419,7 +419,13 @@ tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
   chapter counts, so the threshold and lead do the work. Ambiguous names stay unlinked.
 - **Adding a title** from a source links it to an unlinked entry with a confidently matching name, so it
   takes AniList's status and progress.
-- **Never automatic:** an entry the user linked or unlinked (`tracker_link` / `tracker_unlink`).
+- **Never automatic:** an entry the user linked or unlinked (`tracker_link` / `tracker_unlink`), entries
+  sharing a name with another entry, and novels.
+- **Failures:** a source that errors (offline, busy, browser check) is skipped for the rest of the run and
+  its entries are searched again next time; with no source installed nothing is searched.
+  `tracker_search_again(tracker)` searches every entry that found nothing again. Matching runs on its own
+  thread, so changes still go out while it runs.
+- `TrackerEntry` gains `format` (MANGA, NOVEL, ONE_SHOT).
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

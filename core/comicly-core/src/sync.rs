@@ -145,6 +145,8 @@ pub(crate) fn reconcile(local: Option<u32>, remote: u32, last_synced: Option<u32
 pub(crate) struct Ctl {
     state: Mutex<CtlState>,
     wake: Condvar,
+    /// A matching run is going (on its own thread, so sends never wait for it).
+    matching: std::sync::atomic::AtomicBool,
     /// Held while pulling or sending, so a pull never reads AniList while a change is half sent
     /// (it would look like a re-read) and the worker and "Send now" never send twice.
     busy: Mutex<()>,
@@ -242,8 +244,26 @@ fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
                 let _ = core.send_queue(Tracker::AniList);
             }
             Job::Match => {
-                let stop = || ctl.stopped();
-                core.auto_link(Tracker::AniList, &stop);
+                use std::sync::atomic::Ordering;
+                if ctl.matching.swap(true, Ordering::SeqCst) {
+                    // One run at a time; it picks up what's new when it's done.
+                    ctl.state.lock().unwrap().match_requested = true;
+                    std::thread::sleep(Duration::from_secs(2));
+                    continue;
+                }
+                let weak = Arc::downgrade(&core);
+                let ctl = ctl.clone();
+                drop(core);
+                std::thread::Builder::new()
+                    .name("comicly-matching".into())
+                    .spawn(move || {
+                        if let Some(core) = weak.upgrade() {
+                            let stop = || ctl.stopped();
+                            core.auto_link(Tracker::AniList, &stop);
+                        }
+                        ctl.matching.store(false, Ordering::SeqCst);
+                    })
+                    .ok();
             }
         }
     }
@@ -464,13 +484,13 @@ fn upsert_entry(db: &Db, tracker: Tracker, e: &TrackerEntry) -> Result<bool, Cor
     let existed = row_by_media(db, tracker, e.media_id)?.is_some();
     db.conn.execute(
         "INSERT INTO tracker_entry (tracker, media_id, entry_id, title, alt_titles, cover_url,
-            remote_status, progress, score, chapters, updated_at, removed)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0)
+            remote_status, progress, score, chapters, updated_at, removed, format)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, ?12)
          ON CONFLICT (tracker, media_id) DO UPDATE SET entry_id = excluded.entry_id,
             title = excluded.title, alt_titles = excluded.alt_titles, cover_url = excluded.cover_url,
             remote_status = excluded.remote_status, progress = excluded.progress,
             score = excluded.score, chapters = excluded.chapters, updated_at = excluded.updated_at,
-            removed = 0",
+            removed = 0, format = excluded.format",
         params![
             tracker.key(),
             e.media_id,
@@ -482,7 +502,8 @@ fn upsert_entry(db: &Db, tracker: Tracker, e: &TrackerEntry) -> Result<bool, Cor
             e.progress,
             e.score,
             e.chapters,
-            e.updated_at
+            e.updated_at,
+            e.format
         ],
     )?;
     Ok(!existed)
@@ -822,6 +843,21 @@ impl Core {
             params![tracker.key(), media_id],
         )?;
         self.emit(CoreEvent::TrackersChanged);
+        Ok(())
+    }
+
+    /// Searches the sources again for every entry that found nothing ("Search again"). Runs in the
+    /// background; progress comes as `TrackerMatching`.
+    pub fn tracker_search_again(&self, tracker: Tracker) -> Result<(), CoreError> {
+        self.db.lock().unwrap().conn.execute(
+            "UPDATE tracker_entry SET match_state = ?2 WHERE tracker = ?1 AND match_state = ?3",
+            params![
+                tracker.key(),
+                crate::matching::UNTRIED,
+                crate::matching::NO_MATCH
+            ],
+        )?;
+        self.sync_ctl.request_match();
         Ok(())
     }
 

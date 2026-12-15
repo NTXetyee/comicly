@@ -201,6 +201,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     // 8: M3 matching (3.4): 0 not searched yet, 1 nothing confident, 2 linked or unlinked by hand.
     r#"
     ALTER TABLE tracker_entry ADD COLUMN match_state INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE tracker_entry ADD COLUMN format TEXT;
     "#,
 ];
 

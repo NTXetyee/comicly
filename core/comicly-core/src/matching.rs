@@ -14,7 +14,9 @@ use crate::db::Db;
 use crate::tracker::Tracker;
 use crate::{Core, CoreError, CoreEvent};
 use rusqlite::params;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 /// Matching state of a tracker entry (`tracker_entry.match_state`).
 pub(crate) const UNTRIED: i64 = 0;
@@ -138,8 +140,17 @@ pub(crate) fn pick<'a, T>(
 /// (tracker key, media id, normalised names)
 type NamedEntry = (String, i64, Vec<String>);
 
+/// One matching run: the sources to search, those that failed during it, and the link lock.
+struct Run {
+    sources: Vec<crate::SourceInfo>,
+    failed: Mutex<HashSet<String>>,
+    linking: Mutex<()>,
+}
+
 struct Entry {
     media_id: i64,
+    /// AniList's format (MANGA, NOVEL, ONE_SHOT).
+    format: String,
     names: Vec<String>,
     /// Names to search for, in order.
     queries: Vec<String>,
@@ -147,7 +158,7 @@ struct Entry {
 
 fn untried(db: &Db, tracker: Tracker) -> Result<Vec<Entry>, CoreError> {
     let mut st = db.conn.prepare(
-        "SELECT media_id, title, alt_titles FROM tracker_entry
+        "SELECT media_id, title, alt_titles, COALESCE(format, '') FROM tracker_entry
          WHERE tracker = ?1 AND title_id IS NULL AND removed = 0 AND match_state = ?2
          ORDER BY title COLLATE NOCASE",
     )?;
@@ -156,11 +167,12 @@ fn untried(db: &Db, tracker: Tracker) -> Result<Vec<Entry>, CoreError> {
             r.get::<_, i64>(0)?,
             r.get::<_, String>(1)?,
             r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
         ))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (media_id, title, alt) = row?;
+        let (media_id, title, alt, format) = row?;
         let mut queries = vec![title.clone()];
         for a in alt.lines().filter(|a| !a.is_empty()) {
             if !queries.iter().any(|q| normalize(q) == normalize(a)) {
@@ -170,6 +182,7 @@ fn untried(db: &Db, tracker: Tracker) -> Result<Vec<Entry>, CoreError> {
         let names = queries.iter().map(|q| normalize(q)).collect();
         out.push(Entry {
             media_id,
+            format,
             names,
             queries,
         });
@@ -211,10 +224,31 @@ impl Core {
     /// Matches every untried unlinked entry. Runs on the sync worker; emits `TrackerMatching` as it
     /// goes and the usual library events when something links. Stops early when the core closes.
     pub(crate) fn auto_link(&self, tracker: Tracker, stop: &(dyn Fn() -> bool + Sync)) {
-        let Ok(entries) = untried(&self.db.lock().unwrap(), tracker) else {
+        let Ok(mut entries) = untried(&self.db.lock().unwrap(), tracker) else {
             return;
         };
+        let sources = self.installed_sources().unwrap_or_default();
+        // No sources yet: nothing to search; the entries wait for the first install.
+        if entries.is_empty() || sources.is_empty() {
+            return;
+        }
+        // Two list entries with the same name (a novel and its manga, a remake): whichever were
+        // searched first would take the source title. Leave them, and novels, to the user.
+        let mut by_name: HashMap<String, u32> = HashMap::new();
+        for e in &entries {
+            *by_name.entry(e.names[0].clone()).or_default() += 1;
+        }
+        let db = self.db.lock().unwrap();
+        entries.retain(|e| {
+            let skip = by_name[&e.names[0]] > 1 || e.format == "NOVEL";
+            if skip {
+                set_state(&db, tracker, e.media_id, NO_MATCH);
+            }
+            !skip
+        });
+        drop(db);
         if entries.is_empty() {
+            self.emit(CoreEvent::TrackersChanged);
             return;
         }
         let total = entries.len() as u32;
@@ -225,7 +259,11 @@ impl Core {
             total,
             linked: 0,
         });
-        let sources = self.installed_sources().unwrap_or_default();
+        let run = Run {
+            sources,
+            failed: Mutex::new(HashSet::new()),
+            linking: Mutex::new(()),
+        };
         let next = AtomicUsize::new(0);
         std::thread::scope(|s| {
             for _ in 0..WORKERS {
@@ -235,7 +273,7 @@ impl Core {
                     if stop() {
                         return;
                     }
-                    if self.match_entry(tracker, entry, &sources) {
+                    if self.match_entry(tracker, entry, &run) {
                         linked.fetch_add(1, Ordering::SeqCst);
                     }
                     let d = done.fetch_add(1, Ordering::SeqCst) + 1;
@@ -250,8 +288,10 @@ impl Core {
         self.emit(CoreEvent::TrackersChanged);
     }
 
-    /// Library first, then each source in the user's order. Returns whether it linked.
-    fn match_entry(&self, tracker: Tracker, entry: &Entry, sources: &[crate::SourceInfo]) -> bool {
+    /// Library first, then each source in the user's order. Returns whether it linked. Marks the
+    /// entry "no match" only when every source answered; a source that failed (offline, busy, a
+    /// browser check) is skipped for the rest of the run and the entry is tried again next time.
+    fn match_entry(&self, tracker: Tracker, entry: &Entry, run: &Run) -> bool {
         let free = free_library_titles(&self.db.lock().unwrap()).unwrap_or_default();
         if let Some((title_id, _)) = pick(&entry.names, &free, |t| &t.1, |t| &t.1) {
             let ids = {
@@ -265,30 +305,49 @@ impl Core {
                     .ok()
             };
             if let Some((source_id, key)) = ids {
+                let _one = run.linking.lock().unwrap();
                 if self.link_auto(tracker, entry.media_id, source_id, key) {
                     return true;
                 }
             }
         }
-        for source in sources {
+        let mut complete = true;
+        for source in &run.sources {
+            if run.failed.lock().unwrap().contains(&source.id) {
+                complete = false;
+                continue;
+            }
             for query in entry.queries.iter().take(QUERIES_PER_SOURCE) {
-                let Ok(page) =
-                    self.browse(source.id.clone(), None, Some(query.clone()), Vec::new(), 1)
-                else {
-                    break;
+                let page = match self.browse(
+                    source.id.clone(),
+                    None,
+                    Some(query.clone()),
+                    Vec::new(),
+                    1,
+                ) {
+                    Ok(page) => page,
+                    Err(_) => {
+                        run.failed.lock().unwrap().insert(source.id.clone());
+                        complete = false;
+                        break;
+                    }
                 };
-                let found = pick(&entry.names, &page.items, |m| &m.title, |m| &m.key);
-                if let Some(m) = found {
-                    if title_linked(&self.db.lock().unwrap(), &m.source_id, &m.key) {
-                        continue;
-                    }
-                    if self.link_auto(tracker, entry.media_id, m.source_id.clone(), m.key.clone()) {
-                        return true;
-                    }
+                let Some(m) = pick(&entry.names, &page.items, |m| &m.title, |m| &m.key) else {
+                    continue;
+                };
+                // One link at a time, so two searches never take the same source title.
+                let _one = run.linking.lock().unwrap();
+                if title_linked(&self.db.lock().unwrap(), &m.source_id, &m.key) {
+                    continue;
+                }
+                if self.link_auto(tracker, entry.media_id, m.source_id.clone(), m.key.clone()) {
+                    return true;
                 }
             }
         }
-        set_state(&self.db.lock().unwrap(), tracker, entry.media_id, NO_MATCH);
+        if complete {
+            set_state(&self.db.lock().unwrap(), tracker, entry.media_id, NO_MATCH);
+        }
         false
     }
 
@@ -462,6 +521,22 @@ mod tests {
         assert_eq!(state(&core, 2), (None, UNTRIED));
         core.auto_link(Tracker::AniList, &|| false);
         assert_eq!(state(&core, 1).0, None);
+
+        // Two AniList entries with the same name: neither is linked automatically.
+        let page = core
+            .browse(
+                crate::source::demo::MAIN_ID.into(),
+                None,
+                Some("lunar".into()),
+                Vec::new(),
+                1,
+            )
+            .unwrap();
+        add_entry(&core, 4, &page.items[0].title);
+        add_entry(&core, 5, &page.items[0].title);
+        core.auto_link(Tracker::AniList, &|| false);
+        assert_eq!(state(&core, 4), (None, NO_MATCH));
+        assert_eq!(state(&core, 5), (None, NO_MATCH));
 
         // Adding a title from a source links it to the entry with its name.
         let page = core
