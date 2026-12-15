@@ -8,9 +8,7 @@ struct LibrarySettingsView: View {
     var body: some View {
         List {
             Section("Folders") {
-                NavigationLink {
-                    FoldersEditor()
-                } label: {
+                NavigationLink(value: SettingsRoute.folders) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Edit folders").foregroundStyle(palette.label)
                         Text(FolderEditorModel.summary(trackerCount: app.trackerFolders.count, customCount: app.customFolders.count))
