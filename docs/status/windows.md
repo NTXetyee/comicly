@@ -2,6 +2,19 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Where things stand (2026-12-15, handoff to local work)
+- **Done and on `main`:** M0, M1 (Phase A + B), app-size cut, signed MSIX with `Install-Comicly.ps1`, owner feedback W1–W3, multi-file source install. Last green `windows.yml` runs are linked in the sections below.
+- **Open:**
+  - **M2** (reader + downloads): plan below; waits for the M2 core API (read state / page position / history chapter, download queue + progress events).
+  - **Core 0.2.8** (B6 browser check): `CoreError::Challenge` + `set_web_session` → WebView2 pane; `CoreHost.Translate` has a default branch, so it builds before the explicit case is added.
+  - **Trimming** stays off (crash in CsWinRT, see “App size”); retry with a newer CsWinRT / Windows App SDK.
+  - **Cross-platform follow-ups passed to the orchestrator:** W1 (iOS icon spark also touches the C), W2 (true black visible in light mode — check iOS/Android).
+- **Building locally on Windows:** install rustup (+ `x86_64`/`aarch64-pc-windows-msvc`), VS Build Tools with ARM64, .NET 10 SDK; run `core/scripts/build-windows.ps1`, then
+  `dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64 -o publish/win-x64`.
+  Tests: `cd windows; dotnet test --project Tests/Comicly.Tests.csproj` (view models against the real core) and
+  `COMICLY_EXE=<path>\Comicly.exe dotnet test --project UITests/Comicly.UITests.csproj` (UI; set `COMICLY_UI_TOUR=1` for the screenshot tour).
+  Developer options: click the version in Settings › About five times → Settings › Advanced › Demo sources.
+
 ## Stack
 - C# / .NET 10 (LTS), WinUI 3, **Windows App SDK 2.7.2**, CommunityToolkit.Mvvm 8.4.2,
   CommunityToolkit.WinUI SettingsControls + Segmented 8.3.
@@ -113,12 +126,12 @@ and events, the download queue API with progress events, and `Challenge` + `set_
 ## Owner feedback
 | # | Feedback | Status |
 |---|---|---|
-| W1 | The spark in the logo touches the “C”; on the other platforms it doesn't. | Fixed on `windows/feedback-1`: icon, window logo and MSIX tiles redrawn from the Android vector (`ic_launcher_foreground.xml`): same arc and spark, with a gap. (The iOS AppIcon also overlaps; passed to the orchestrator.) |
-| W2 | True black can be switched on in light mode; it should disappear there. | Fixed on `windows/feedback-1`: the row shows only when the app is dark (Dark, or System while Windows is dark). Cross-platform: passed to the orchestrator for iOS and Android. |
-| W3 | Side navigation: grey highlights on tabs I'm not on; the page I'm on doesn't get the lime bar. | Fixed on `windows/feedback-1`: switching tabs re-synced the selection while the old page was still on the back stack, so the previous tab was re-selected (and selection flipped under the click). Selection now syncs after the back stack is cleared; the smoke test checks the selected item. |
+| W1 | The spark in the logo touches the “C”; on the other platforms it doesn't. | Fixed, merged to main: icon, window logo and MSIX tiles redrawn from the Android vector (`ic_launcher_foreground.xml`): same arc and spark, with a gap. (The iOS AppIcon also overlaps; passed to the orchestrator.) |
+| W2 | True black can be switched on in light mode; it should disappear there. | Fixed, merged to main: the row shows only when the app is dark (Dark, or System while Windows is dark). Cross-platform: passed to the orchestrator for iOS and Android. |
+| W3 | Side navigation: grey highlights on tabs I'm not on; the page I'm on doesn't get the lime bar. | Fixed, merged to main: switching tabs re-synced the selection while the old page was still on the back stack, so the previous tab was re-selected (and selection flipped under the click). Selection now syncs after the back stack is cleared; the smoke test checks the selected item. |
 
 ## M1 follow-ups
-- **Several source files at once** (branch `windows/feedback-2`): “Install source files” in Browse and onboarding O4 uses `PickMultipleFilesAsync`, installs each `.aix` with `install_source_package` and shows one summary, e.g. “Installed 12 sources, 1 failed: broken.aix: …” (success or warning InfoBar in Browse, text in O4).
+- **Several source files at once** (merged to main): “Install source files” in Browse and onboarding O4 uses `PickMultipleFilesAsync`, installs each `.aix` with `install_source_package` and shows one summary, e.g. “Installed 12 sources, 1 failed: broken.aix: …” (success or warning InfoBar in Browse, text in O4).
 
 ## Blockers / notes
 - None blocking. CI runners' screen is 1024×768 and in light theme, so “desktop” shots are ~1040 wide; the tour scrolls rows into view.
