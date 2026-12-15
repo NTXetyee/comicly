@@ -100,6 +100,29 @@ public sealed class CoreHost : IDisposable
 
     public Task<string> TrackerExportAsync(Tracker tracker) => Run(() => _core.TrackerExport(tracker));
 
+    // Sync (M3 slice 2, core 0.4.0): the core pulls, applies the rules and sends the queue. ----------
+
+    public Task<TrackerSyncResult?> TrackerSyncAsync(Tracker tracker, bool force) => Run(() => _core.TrackerSync(tracker, force));
+
+    public Task<TrackedTitle[]> GetTrackedTitlesAsync(Tracker tracker) => Run(() => _core.TrackerTitles(tracker));
+
+    public Task<TrackedTitle?> GetTrackedTitleAsync(long titleId) => Run(() => _core.TrackerTitle(titleId));
+
+    public Task<long> TrackerLinkAsync(Tracker tracker, long mediaId, string sourceId, string key) =>
+        RunSource(() => _core.TrackerLink(tracker, mediaId, sourceId, key));
+
+    public Task TrackerUnlinkAsync(long titleId) => Run(() => { _core.TrackerUnlink(titleId); return true; });
+
+    public Task TrackerForgetAsync(Tracker tracker, long mediaId) => Run(() => { _core.TrackerForget(tracker, mediaId); return true; });
+
+    public Task<SyncQueueItem[]> GetSyncQueueAsync(Tracker? tracker = null) => Run(() => _core.SyncQueue(tracker));
+
+    public Task<uint> TrackerSendNowAsync(Tracker tracker) => Run(() => _core.TrackerSendNow(tracker));
+
+    public Task<string?> GetTrackerBackupPathAsync(Tracker tracker) => Run(() => _core.TrackerBackupPath(tracker));
+
+    public string TrackerBackupFolder() => _core.TrackerBackupFolder();
+
     public Task RetryDownloadAsync(long id) => Run(() => { _core.RetryDownload(id); return true; });
 
     public Task MoveDownloadAsync(long id, int toIndex) => Run(() => { _core.MoveDownload(id, (uint)Math.Max(0, toIndex)); return true; });

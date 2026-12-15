@@ -28,6 +28,9 @@ public partial class App : Application
     /// <summary>Onboarding progress, kept by the core.</summary>
     public static IOnboardingStore OnboardingStore { get; private set; } = null!;
 
+    /// <summary>AniList sync runs (M3).</summary>
+    public static TrackerSync Sync { get; private set; } = null!;
+
     public static UiPrefs Prefs { get; private set; } = new();
 
     /// <summary>Demo list and source (Advanced › Developer, or COMICLY_DEMO_SOURCES=1 for UI tests).</summary>
@@ -61,6 +64,7 @@ public partial class App : Application
             {
                 Core.TrackerUseToken(Comicly.Core.Tracker.AniList, token);
             }
+            Sync = new TrackerSync(Core);
             OnboardingStore = new CoreOnboardingStore(Core);
             Shell = new ShellViewModel(Core);
 
@@ -72,6 +76,16 @@ public partial class App : Application
             }));
             MainWindow.Activate();
             await MainWindow.InitializeAsync();
+            // Design 3.1: pull on app open and when the window comes back (the core waits 5 minutes
+            // between pulls); there is no background timer.
+            _ = Sync.SyncAsync(force: false);
+            MainWindow.Activated += (_, a) =>
+            {
+                if (a.WindowActivationState != WindowActivationState.Deactivated)
+                {
+                    _ = Sync.SyncAsync(force: false);
+                }
+            };
         }
         catch (Exception e)
         {

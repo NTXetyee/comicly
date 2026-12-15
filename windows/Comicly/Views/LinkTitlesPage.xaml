@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.LinkTitlesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
+    AutomationProperties.AutomationId="LinkTitlesPage">
+
+    <Page.Resources>
+        <DataTemplate x:Key="CandidateTemplate" x:DataType="vm:LinkCandidate">
+            <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}">
+                <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind SourceName}" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
+    <!-- L9 Link titles (M3 slice 2): AniList entries without a source, and entries removed on AniList. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked"
+            ItemsSource="{x:Bind Crumbs}" />
+        <ScrollViewer Grid.Row="1">
+            <Grid Margin="{StaticResource PageContentMargin}">
+                <StackPanel MaxWidth="{StaticResource SettingsMaxWidth}" Spacing="{StaticResource SettingsCardSpacing}">
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+                    <TextBlock
+                        Margin="1,0,0,8"
+                        Style="{StaticResource SecondaryBodyTextStyle}"
+                        Text="These titles are on your AniList but Comicly doesn't know which source to read them from. Link one and it joins your library in its AniList folder, with AniList's progress. Finding sources for them automatically comes in the next update."
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Margin="1,8,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="{x:Bind UnlinkedHeader, Mode=OneWay}" />
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Unlinked}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="{StaticResource SettingsCardSpacing}" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TrackedRow">
+                                <toolkit:SettingsCard Description="{x:Bind Detail}">
+                                    <toolkit:SettingsCard.Header>
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <Border
+                                                Width="32"
+                                                Height="45"
+                                                Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                CornerRadius="4">
+                                                <Image services:ImageLoader.Url="{x:Bind CoverUrl}" Stretch="UniformToFill" />
+                                            </Border>
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind Title}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </toolkit:SettingsCard.Header>
+                                    <Button
+                                        AutomationProperties.Name="{x:Bind LinkName}"
+                                        Click="OnLinkClick"
+                                        Content="Link…"
+                                        Tag="{x:Bind}" />
+                                </toolkit:SettingsCard>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+
+                    <TextBlock
+                        Margin="1,16,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Removed on AniList"
+                        Visibility="{x:Bind ViewModel.HasRemoved, Mode=OneWay}" />
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Removed}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="{StaticResource SettingsCardSpacing}" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TrackedRow">
+                                <toolkit:SettingsCard Description="No longer on your AniList. Keep it here, or remove it from your library too." Header="{x:Bind Title}">
+                                    <toolkit:SettingsCard.HeaderIcon>
+                                        <FontIcon Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE7BA;" />
+                                    </toolkit:SettingsCard.HeaderIcon>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button AutomationProperties.Name="{x:Bind KeepName}" Click="OnKeepClick" Content="Keep" Tag="{x:Bind}" />
+                                        <Button AutomationProperties.Name="{x:Bind RemoveName}" Click="OnRemoveClick" Content="Remove" Tag="{x:Bind}" />
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -73,7 +73,7 @@ public sealed partial class OnboardingView : UserControl
         var panel = new StackPanel { Spacing = 16 };
         foreach (var (glyph, title, text) in new[]
         {
-            ("", "Your tracker is the hub", "Pick one tracker. Lists come in, progress goes out. AniList sign-in is in Settings; syncing comes next."),
+            ("", "Your tracker is the hub", "Pick one tracker. Lists come in, progress goes out. AniList works now, in Settings › Tracking."),
             ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU. Coming in a later update."),
             ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
         })

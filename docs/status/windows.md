@@ -212,8 +212,15 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
     Sign out.
   - AniList client id 60281 (registered by the owner 2026-12-16, redirect `comicly://auth/anilist`) is built
     into the core (0.3.1). Owner decision: one built-in id, so users only press Connect and log in.
-- **Slice 2:** pull into the tracker folders, plus the sync queue and pushes (3.1/3.2). Removals follow
-  decision 24. Start only after the owner has a backup file.
+- **Slice 2 (core 0.4.0, done 2026-12-16):** two-way sync.
+  - The core pulls on start and when the window comes back (at most every 5 minutes), and on "Sync now".
+  - Every sync first saves the list to `%LOCALAPPDATA%\Comicly\tracker-backups` (the first one is kept for
+    good), and nothing is sent before a backup exists.
+  - Reading, tracker folder moves and removing a linked title (decision 24) are sent 3 s later.
+  - Settings › Tracking: Sync now, Waiting to send, List backups, and Link titles. That page lists AniList
+    titles without a source: Link… searches the sources and adds the title to the library in its AniList
+    folder with AniList's progress. It also lists titles removed on AniList (Keep / Remove).
+  - Not verified on the owner's real list yet.
 - **Slice 3:** matching tracker titles to sources (3.4), Unlinked titles, Sync center, Link title (L9), tracker
   chip on the title page.
 

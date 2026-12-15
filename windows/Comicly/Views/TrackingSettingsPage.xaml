@@ -28,7 +28,7 @@
                     <InfoBar
                         IsClosable="False"
                         IsOpen="True"
-                        Message="This version only reads your AniList list. Comicly doesn't change it yet; syncing comes next."
+                        Message="Comicly and AniList stay in sync: your AniList list fills the library's AniList folders, and chapters you read, folder moves and titles you remove go back to AniList. Before every sync your list is saved to the backup folder."
                         Severity="Informational" />
 
                     <TextBlock
@@ -59,8 +59,31 @@
                                 Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
                         </Grid>
                         <toolkit:SettingsExpander.Items>
-                            <toolkit:SettingsCard Description="{x:Bind ViewModel.ExpiryText, Mode=OneWay}" Header="{x:Bind ViewModel.ListText, Mode=OneWay}">
-                                <Button Click="OnCheckListClick" Content="Check list" />
+                            <toolkit:SettingsCard Description="{x:Bind Sync.StatusText, Mode=OneWay}" Header="Sync">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <ProgressRing
+                                        Width="20"
+                                        Height="20"
+                                        IsActive="{x:Bind Sync.IsSyncing, Mode=OneWay}" />
+                                    <Button
+                                        AutomationProperties.AutomationId="SyncAniList"
+                                        Click="OnSyncClick"
+                                        Content="Sync now"
+                                        IsEnabled="{x:Bind Sync.CanSync, Mode=OneWay}" />
+                                </StackPanel>
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard
+                                AutomationProperties.AutomationId="LinkTitles"
+                                Click="OnLinkTitlesClick"
+                                Description="{x:Bind ViewModel.LinkText, Mode=OneWay}"
+                                Header="Link titles"
+                                IsClickEnabled="True" />
+                            <toolkit:SettingsCard Description="{x:Bind ViewModel.QueueText, Mode=OneWay}" Header="Waiting to send">
+                                <Button Click="OnSendNowClick" Content="Send now" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard Description="{x:Bind ViewModel.ExpiryText, Mode=OneWay}" Header="{x:Bind ViewModel.ListText, Mode=OneWay}" />
+                            <toolkit:SettingsCard Description="Comicly saves your list here before every sync. The first one is kept for good." Header="List backups">
+                                <Button Click="OnOpenBackupsClick" Content="Open folder" />
                             </toolkit:SettingsCard>
                             <toolkit:SettingsCard Description="Saves your whole AniList manga list as a file on this PC. Keep it before syncing starts." Header="Back up my list">
                                 <Button

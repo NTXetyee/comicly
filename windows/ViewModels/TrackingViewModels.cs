@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Comicly.Core;
+using Comicly.ViewModels.Models;
 using Comicly.ViewModels.Services;
 
 namespace Comicly.ViewModels;
@@ -80,10 +81,257 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
 
     public Task<string> ExportAsync() => Core.TrackerExportAsync(AniList);
 
+    /// <summary>"12 AniList titles need a source" for the Link titles row.</summary>
+    [ObservableProperty]
+    public partial string LinkText { get; private set; } = "";
+
+    /// <summary>"Nothing waiting" / "2 changes waiting: …" for the queue row.</summary>
+    [ObservableProperty]
+    public partial string QueueText { get; private set; } = "";
+
+    public async Task RefreshSyncInfoAsync()
+    {
+        await Attempt(async () =>
+        {
+            var titles = await Core.GetTrackedTitlesAsync(AniList);
+            var unlinked = titles.Count(t => t.TitleId is null && !t.Removed);
+            var removed = titles.Count(t => t.Removed);
+            LinkText = (unlinked, removed) switch
+            {
+                (0, 0) when titles.Length == 0 => "Sync to bring your AniList list in",
+                (0, 0) => "Every AniList title has a source",
+                (_, 0) => unlinked == 1 ? "1 AniList title needs a source" : $"{unlinked} AniList titles need a source",
+                (0, _) => removed == 1 ? "1 title was removed on AniList" : $"{removed} titles were removed on AniList",
+                _ => $"{unlinked} need a source · {removed} removed on AniList",
+            };
+            var queue = await Core.GetSyncQueueAsync(AniList);
+            QueueText = queue.Length switch
+            {
+                0 => "Nothing waiting",
+                var n => (n == 1 ? "1 change waiting" : $"{n} changes waiting")
+                    + (queue.FirstOrDefault(q => q.Error is not null)?.Error is { } why ? $": {why}" : ""),
+            };
+        }, busy: false);
+    }
+
+    public async Task<uint> SendNowAsync()
+    {
+        uint sent = 0;
+        await Attempt(async () => sent = await Core.TrackerSendNowAsync(AniList));
+        await RefreshSyncInfoAsync();
+        return sent;
+    }
+
     public async Task SignOutAsync()
     {
         await Attempt(() => Core.TrackerSignOutAsync(AniList), busy: false);
         Account = null;
         ListText = "";
+    }
+}
+
+/// <summary>
+/// Runs AniList syncs for the whole app (M3 slice 2): on start and when the window comes back
+/// (the core skips a pull within 5 minutes), and on "Sync now". Keeps the last result for Settings.
+/// </summary>
+public sealed partial class TrackerSync(CoreHost core) : ObservableObject
+{
+    private bool _running;
+
+    [ObservableProperty]
+    public partial string StatusText { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSync))]
+    public partial bool IsSyncing { get; private set; }
+
+    public bool CanSync => !IsSyncing;
+
+    /// <summary>"Sign in to AniList again", when the token stopped working.</summary>
+    [ObservableProperty]
+    public partial string? SignInNeeded { get; private set; }
+
+    public async Task SyncAsync(bool force)
+    {
+        if (_running || await core.GetTrackerAccountAsync(Tracker.AniList) is null)
+        {
+            return;
+        }
+        _running = true;
+        IsSyncing = true;
+        try
+        {
+            if (await core.TrackerSyncAsync(Tracker.AniList, force) is { } r)
+            {
+                SignInNeeded = null;
+                StatusText = Describe(r, DateTime.Now);
+            }
+        }
+        catch (CoreFailure e)
+        {
+            StatusText = $"Last sync didn't finish: {e.Message}";
+            SignInNeeded = e.Message.StartsWith("Sign in to", StringComparison.Ordinal) ? e.Message : null;
+        }
+        finally
+        {
+            _running = false;
+            IsSyncing = false;
+        }
+    }
+
+    public static string Describe(TrackerSyncResult r, DateTime at)
+    {
+        var parts = new List<string>();
+        if (r.Added > 0) parts.Add($"{r.Added} new");
+        if (r.Updated > 0) parts.Add($"{r.Updated} updated");
+        if (r.Sent > 0) parts.Add($"{r.Sent} sent");
+        if (r.Flagged > 0) parts.Add($"{r.Flagged} removed on AniList");
+        var head = $"Synced at {at.ToString("t", CultureInfo.CurrentCulture)}";
+        var text = parts.Count > 0 ? $"{head}: {string.Join(", ", parts)}" : $"{head}. Everything matches.";
+        if (r.Queued > 0)
+        {
+            text += r.QueueError is { } why ? $" {r.Queued} waiting: {why}." : $" {r.Queued} waiting.";
+        }
+        return text;
+    }
+}
+
+/// <summary>One AniList entry on the Link titles page.</summary>
+public sealed class TrackedRow(TrackedTitle t)
+{
+    public TrackedTitle Item { get; } = t;
+    public string Title => Item.Title;
+    public string? CoverUrl => Item.CoverUrl;
+    public bool IsLinked => Item.TitleId is not null;
+    public string LinkName => $"Link {Item.Title} to a source";
+    public string KeepName => $"Keep {Item.Title} and stop tracking it";
+    public string RemoveName => $"Remove {Item.Title} from the library";
+    public string Detail
+    {
+        get
+        {
+            var status = Item.Status switch
+            {
+                TrackerStatus.Reading => "Reading",
+                TrackerStatus.Planning => "Plan to Read",
+                TrackerStatus.Completed => "Completed",
+                TrackerStatus.OnHold => "On Hold",
+                TrackerStatus.Dropped => "Dropped",
+                _ => "Rereading",
+            };
+            return Item.Progress > 0 ? $"{status} · Ch. {Item.Progress}" : status;
+        }
+    }
+}
+
+/// <summary>A search result to link an AniList entry to.</summary>
+public sealed class LinkCandidate(MangaSummary m, string sourceName)
+{
+    public MangaSummary Manga { get; } = m;
+    public string Title => Manga.Title;
+    public string SourceName { get; } = sourceName;
+    public string AutomationName => $"{Manga.Title}, {SourceName}";
+}
+
+/// <summary>
+/// Link titles (L9, M3 slice 2): AniList entries without a source, and entries removed on
+/// AniList. Linking adds the title to the library in its status folder with AniList's progress.
+/// Matching them automatically (design 3.4) comes next.
+/// </summary>
+public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(core)
+{
+    public System.Collections.ObjectModel.ObservableCollection<TrackedRow> Unlinked { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<TrackedRow> Removed { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<LinkCandidate> Candidates { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNothing))]
+    public partial int UnlinkedCount { get; private set; }
+
+    [ObservableProperty]
+    public partial bool HasRemoved { get; private set; }
+
+    public bool HasNothing => UnlinkedCount == 0 && !HasRemoved && !IsBusy;
+
+    public async Task LoadAsync()
+    {
+        await Attempt(async () =>
+        {
+            var all = await Core.GetTrackedTitlesAsync(Tracker.AniList);
+            Unlinked.Clear();
+            Removed.Clear();
+            foreach (var t in all)
+            {
+                if (t.Removed)
+                {
+                    Removed.Add(new TrackedRow(t));
+                }
+                else if (t.TitleId is null)
+                {
+                    Unlinked.Add(new TrackedRow(t));
+                }
+            }
+            UnlinkedCount = Unlinked.Count;
+            HasRemoved = Removed.Count > 0;
+        });
+        OnPropertyChanged(nameof(HasNothing));
+    }
+
+    /// <summary>Searches every installed source for the title; results arrive per source.</summary>
+    public async Task SearchAsync(string query)
+    {
+        Candidates.Clear();
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return;
+        }
+        await Attempt(() => Core.GlobalSearchAsync(query, results =>
+        {
+            foreach (var m in results.Items.Take(8))
+            {
+                Candidates.Add(new LinkCandidate(m, results.SourceName));
+            }
+        }), busy: false);
+    }
+
+    public async Task<bool> LinkAsync(TrackedRow row, LinkCandidate pick)
+    {
+        var failed = await Attempt(() => Core.TrackerLinkAsync(Tracker.AniList, row.Item.MediaId, pick.Manga.SourceId, pick.Manga.Key));
+        if (failed is null)
+        {
+            Unlinked.Remove(row);
+            UnlinkedCount = Unlinked.Count;
+        }
+        return failed is null;
+    }
+
+    /// <summary>Removed on AniList → "Keep (stop tracking)".</summary>
+    public async Task KeepAsync(TrackedRow row)
+    {
+        await Attempt(() => Core.TrackerForgetAsync(Tracker.AniList, row.Item.MediaId), busy: false);
+        Removed.Remove(row);
+        HasRemoved = Removed.Count > 0;
+        OnPropertyChanged(nameof(HasNothing));
+    }
+
+    /// <summary>Removed on AniList → "Remove from library".</summary>
+    public async Task RemoveAsync(TrackedRow row)
+    {
+        await Attempt(async () =>
+        {
+            if (row.Item.TitleId is { } id)
+            {
+                await Core.RemoveFromLibraryAsync(id);
+            }
+            else
+            {
+                await Core.TrackerForgetAsync(Tracker.AniList, row.Item.MediaId);
+            }
+        }, busy: false);
+        Removed.Remove(row);
+        HasRemoved = Removed.Count > 0;
+        OnPropertyChanged(nameof(HasNothing));
     }
 }

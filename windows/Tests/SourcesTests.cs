@@ -829,6 +829,28 @@ public sealed class SourcesTests
         Assert.Equal("Sign in to AniList again", vm.ErrorMessage);
     });
 
+    [Fact]
+    public void Sync_summary_and_empty_link_page() => UiThread.Run(async core =>
+    {
+        var at = new DateTime(2026, 12, 16, 9, 5, 0);
+        var quiet = new TrackerSyncResult(0, 0, 0, 0, 0, 0, null, null);
+        Assert.EndsWith("Everything matches.", TrackerSync.Describe(quiet, at));
+        var busy = new TrackerSyncResult(3, 1, 1, 2, 4, 2, "Sign in to AniList again", "x.json");
+        var text = TrackerSync.Describe(busy, at);
+        Assert.Contains("3 new, 1 updated, 4 sent, 1 removed on AniList", text);
+        Assert.EndsWith("2 waiting: Sign in to AniList again.", text);
+
+        // Not signed in: no sync runs, nothing is listed and nothing waits.
+        var sync = new TrackerSync(core);
+        await sync.SyncAsync(force: true);
+        Assert.Equal("", sync.StatusText);
+        var page = new LinkTitlesViewModel(core);
+        await page.LoadAsync();
+        Assert.Equal(0, page.UnlinkedCount);
+        Assert.True(page.HasNothing);
+        Assert.Empty(await core.GetSyncQueueAsync());
+    });
+
     [Theory]
     [InlineData(0UL, "0 bytes")]
     [InlineData(2048UL, "2 KB")]

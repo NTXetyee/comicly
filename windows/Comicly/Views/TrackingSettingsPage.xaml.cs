@@ -15,6 +15,8 @@ public sealed partial class TrackingSettingsPage : Page
 
     public TrackingViewModel ViewModel { get; } = new(App.Core);
 
+    public TrackerSync Sync => App.Sync;
+
     public string[] Crumbs { get; } = ["Settings", "Tracking"];
 
     public string UnavailableText => ViewModel.SignInUnavailable
@@ -26,10 +28,43 @@ public sealed partial class TrackingSettingsPage : Page
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
         Bindings.Update();
+        App.Core.TrackersChanged += OnTrackersChanged;
         if (ViewModel.IsConnected)
         {
+            await ViewModel.RefreshSyncInfoAsync();
             await ViewModel.CountListAsync();
         }
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        App.Core.TrackersChanged -= OnTrackersChanged;
+    }
+
+    private async void OnTrackersChanged(object? sender, EventArgs e)
+    {
+        if (ViewModel.IsConnected)
+        {
+            await ViewModel.RefreshSyncInfoAsync();
+        }
+    }
+
+    private async void OnSyncClick(object sender, RoutedEventArgs e)
+    {
+        await App.Sync.SyncAsync(force: true);
+        await ViewModel.RefreshSyncInfoAsync();
+    }
+
+    private void OnLinkTitlesClick(object sender, RoutedEventArgs e) => App.MainWindow.NavigateSub(typeof(LinkTitlesPage));
+
+    private async void OnSendNowClick(object sender, RoutedEventArgs e) => await ViewModel.SendNowAsync();
+
+    private void OnOpenBackupsClick(object sender, RoutedEventArgs e)
+    {
+        var folder = App.Core.TrackerBackupFolder();
+        Directory.CreateDirectory(folder);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
     }
 
     private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
@@ -59,6 +94,9 @@ public sealed partial class TrackingSettingsPage : Page
         if (await ViewModel.CompleteSignInAsync(callback) is { } token)
         {
             TokenStore.Save("anilist", token);
+            // The first sync writes the list backup before anything is sent.
+            await App.Sync.SyncAsync(force: true);
+            await ViewModel.RefreshSyncInfoAsync();
         }
     }
 
@@ -80,8 +118,6 @@ public sealed partial class TrackingSettingsPage : Page
             TokenStore.Delete("anilist");
         }
     }
-
-    private async void OnCheckListClick(object sender, RoutedEventArgs e) => await ViewModel.CountListAsync();
 
     // Owner decision 25: back the list up before anything syncs. The file goes where the user picks.
     private async void OnBackUpClick(object sender, RoutedEventArgs e)
