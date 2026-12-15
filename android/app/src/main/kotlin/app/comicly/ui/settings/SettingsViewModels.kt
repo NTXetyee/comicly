@@ -105,6 +105,20 @@ class FoldersViewModel(private val core: CoreGateway) : ViewModel() {
     fun clearDialogError() = _state.update { it.copy(dialogError = null) }
     fun messageShown() = _state.update { it.copy(message = null) }
 
+    /** New order for custom folders (every custom id once). Optimistic; the core confirms. */
+    fun reorder(ids: List<Long>) {
+        val byId = _state.value.customFolders.associateBy { it.id }
+        _state.update { s -> s.copy(customFolders = ids.mapNotNull { byId[it] }) }
+        viewModelScope.launch {
+            try {
+                core.reorderFolders(ids)
+            } catch (e: CoreException) {
+                _state.update { it.copy(message = e.messageRes()) }
+                reload()
+            }
+        }
+    }
+
     /** Confirms the open dialog. [name] is ignored for deletes. */
     fun confirm(name: String = "") {
         val dialog = _state.value.dialog ?: return

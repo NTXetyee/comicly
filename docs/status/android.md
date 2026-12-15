@@ -40,7 +40,6 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
   `comicly-x86_64.apk`, `comicly-universal.apk` (debug-signed; QUESTIONS #4).
 
 ## Next (M1)
-- Drag to reorder custom folders in Edit folders (`reorder_folders` is in the core and the gateway).
 - Browse: source lists + installed sources, source home/search once the core exposes sources.
 - Library: real cover grid (image loading), badges, Display menu, pull to refresh.
 - Run `AppLaunchTest` on an emulator in CI (or a nightly job).
@@ -54,7 +53,10 @@ Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (
 - Core 0.1.1 merged: T2/T3 settings (landscape columns, cover title, default folder, show "All",
   badges, tap on cover, resume button, Wi-Fi only / skip completed refresh, incognito) are live and
   stored in the core; the "All" tab shows `library_count()`. CI calls `build-android.sh` again.
-  "Refresh when the app opens", "New chapter notifications" and "Skip titles not started" stay
-  disabled (no core field; they belong with library refresh in M1).
+  Core 0.1.2 adds the last three refresh options (refresh on open, skip unstarted, new-chapter
+  notifications); every T3 row is now live.
+- L6 Edit folders: custom folders reorder by dragging the handle (TalkBack: Move up / Move down
+  actions); the order is saved with `reorder_folders`.
+- `android.yml` also builds on pushes to `main`.
 - Tablet rail has no divider line to the content as in the mockup (NavigationSuiteScaffold draws
   none); cosmetic, revisit in M1.
