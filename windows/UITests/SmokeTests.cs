@@ -106,7 +106,7 @@ public sealed class SmokeTests
             {
                 ("updates", "UpdatesEmptyState"),
                 ("downloads", "DownloadsEmptyState"),
-                ("browse", "BrowseEmptyState"),
+                ("browse", "OpenSourceLists"),
                 ("history", "HistoryEmptyState"),
                 ("search", "SearchEmptyState"),
                 ("settings", "Settings_appearance"),
