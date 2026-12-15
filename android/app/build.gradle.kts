@@ -4,6 +4,7 @@ plugins {
 }
 
 val coreHostLibDir: String = rootProject.file("../core/target/release").absolutePath
+val liveTests = providers.gradleProperty("comicly.live").orNull == "true"
 val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
 
 // Release signing (owner decision #4): android/release.p12 (PKCS12, alias "comicly", key password =
@@ -71,6 +72,8 @@ android {
         unitTests.all {
             // Host build of the core from core/scripts/build-android.sh (target/release).
             it.systemProperty("jna.library.path", coreHostLibDir)
+            // Live network test only on request (-Pcomicly.live=true).
+            if (!liveTests) it.exclude("**/LiveMangaDexRunner*")
         }
     }
     lint {

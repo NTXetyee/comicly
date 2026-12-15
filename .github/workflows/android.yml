@@ -51,6 +51,11 @@ jobs:
         working-directory: android
         run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
 
+      - name: Live MangaDex check (network, informational)
+        continue-on-error: true
+        working-directory: android
+        run: ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveMangaDexRunner' -i 2>&1 | grep -E "LIVE:|LiveMangaDexRunner|FAILED|Exception" | head -40
+
       - name: Build signed release APKs
         # Only once android/release.p12 is committed and the secret is set (QUESTIONS #4).
         if: hashFiles('android/release.p12') != ''

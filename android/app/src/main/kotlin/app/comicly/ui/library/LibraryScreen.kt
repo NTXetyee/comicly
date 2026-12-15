@@ -78,8 +78,10 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
     val show = LocalShowMessage.current
     val compact = LocalWidthClass.current == WidthClass.Compact
     val settings = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value
-    // Grid or list: a per-device view choice (core request: store it in AppSettings).
-    var listLayout by rememberSaveable { mutableStateOf(false) }
+    // Grid or list, stored in the core (AppSettings.library_list_view).
+    val appearance = LocalAppearance.current
+    val listLayout = settings?.libraryListView ?: false
+    val setListLayout: (Boolean) -> Unit = { on -> appearance?.update { it.copy(libraryListView = on) } }
     var displayMenu by remember { mutableStateOf(false) }
 
     val listScroll = rememberScrollState()
@@ -113,13 +115,13 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                         text = { Text(stringResource(R.string.library_grid)) },
                         leadingIcon = { Icon(painterResource(R.drawable.ic_grid_view), contentDescription = null) },
                         trailingIcon = if (!listLayout) { { Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.selected)) } } else null,
-                        onClick = { listLayout = false; displayMenu = false },
+                        onClick = { setListLayout(false); displayMenu = false },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.library_list)) },
                         leadingIcon = { Icon(painterResource(R.drawable.ic_view_list), contentDescription = null) },
                         trailingIcon = if (listLayout) { { Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.selected)) } } else null,
-                        onClick = { listLayout = true; displayMenu = false },
+                        onClick = { setListLayout(true); displayMenu = false },
                     )
                 }
             }
