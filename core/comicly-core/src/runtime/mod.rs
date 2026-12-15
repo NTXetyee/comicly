@@ -152,7 +152,13 @@ pub struct WasmSource {
     inner: Mutex<Inner>,
     cached_listings: Mutex<Option<Vec<Listing>>>,
     cached_filters: Mutex<Option<Vec<Filter>>>,
+    /// Entries from recent search/listing results, by key. Aidoku hands a source the entry it
+    /// returned earlier (with its URL and other fields), and some sources rely on that.
+    seen: Mutex<HashMap<String, aidoku::Manga>>,
 }
+
+/// Cap on remembered result entries per source.
+const SEEN_CAP: usize = 2000;
 
 impl WasmSource {
     /// Instantiates a package. `db` persists the source's defaults (None in validation).
@@ -213,6 +219,7 @@ impl WasmSource {
             inner: Mutex::new(inner),
             cached_listings: Mutex::new(None),
             cached_filters: Mutex::new(None),
+            seen: Mutex::new(HashMap::new()),
         })
     }
 
@@ -267,6 +274,15 @@ impl WasmSource {
 
     fn page(&self, name: &str, bytes: Vec<u8>) -> Result<MangaPage, CoreError> {
         let r: aidoku::MangaPageResult = Self::decode(name, &bytes)?;
+        {
+            let mut seen = self.seen.lock().unwrap();
+            if seen.len() + r.entries.len() > SEEN_CAP {
+                seen.clear();
+            }
+            for m in &r.entries {
+                seen.insert(m.key.clone(), m.clone());
+            }
+        }
         Ok(MangaPage {
             items: r
                 .entries
@@ -275,6 +291,26 @@ impl WasmSource {
                 .collect(),
             has_next: r.has_next_page,
         })
+    }
+
+    /// What the core knows about a title, filled in from the source's own earlier result entry.
+    fn base_manga(&self, known: &MangaDetails) -> aidoku::Manga {
+        let mut m = aidoku::Manga::from_details(known);
+        if let Some(s) = self.seen.lock().unwrap().get(&known.key) {
+            if m.title.is_empty() {
+                m.title = s.title.clone();
+            }
+            m.cover = m.cover.or_else(|| s.cover.clone());
+            m.url = m.url.or_else(|| s.url.clone());
+            m.authors = m.authors.or_else(|| s.authors.clone());
+            m.artists = m.artists.or_else(|| s.artists.clone());
+            m.description = m.description.or_else(|| s.description.clone());
+            m.tags = m.tags.or_else(|| s.tags.clone());
+            m.status = s.status;
+            m.content_rating = s.content_rating;
+            m.viewer = s.viewer;
+        }
+        m
     }
 
     /// The source's log (its `println!` output), for diagnostics.
@@ -431,7 +467,7 @@ impl Source for WasmSource {
         details: bool,
         chapters: bool,
     ) -> Result<(MangaDetails, Option<Vec<Chapter>>), CoreError> {
-        let m = aidoku::Manga::from_details(known);
+        let m = self.base_manga(known);
         let bytes = self.call(
             "get_manga_update",
             vec![
@@ -453,6 +489,64 @@ impl Source for WasmSource {
     }
 
     fn image_request(&self, url: &str) -> Result<ImageRequest, CoreError> {
+        self.image_request_ctx(url, None)
+    }
+
+    fn pages(
+        &self,
+        manga: &MangaDetails,
+        chapter: &Chapter,
+    ) -> Result<Vec<crate::Page>, CoreError> {
+        let m = self.base_manga(manga);
+        let c = aidoku::Chapter::from(chapter);
+        let bytes = self.call("get_page_list", vec![encoded(&m)?, encoded(&c)?])?;
+        let pages: Vec<aidoku::Page> = Self::decode("get_page_list", &bytes)?;
+        pages
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let (url, text, headers) = match p.content {
+                    aidoku::PageContent::Url(url, ctx) => {
+                        let req = self.image_request_ctx(&url, ctx.as_ref())?;
+                        (Some(req.url), None, req.headers)
+                    }
+                    aidoku::PageContent::Text(t) => (None, Some(t), HashMap::new()),
+                    aidoku::PageContent::Image(_) => {
+                        return Err(CoreError::Source(
+                            "this chapter uses canvas images, which aren't supported yet".into(),
+                        ))
+                    }
+                    aidoku::PageContent::Zip(..) => {
+                        return Err(CoreError::Source(
+                            "this chapter is a zip archive, which isn't supported yet".into(),
+                        ))
+                    }
+                };
+                Ok(crate::Page {
+                    index: i as u32,
+                    url,
+                    text,
+                    headers,
+                    thumbnail: p.thumbnail,
+                    description: if p.has_description {
+                        p.description
+                    } else {
+                        None
+                    },
+                })
+            })
+            .collect()
+    }
+}
+
+impl WasmSource {
+    /// URL and headers for an image, using the source's `get_image_request` (with the page's
+    /// context, if any) when it has one.
+    fn image_request_ctx(
+        &self,
+        url: &str,
+        context: Option<&HashMap<String, String>>,
+    ) -> Result<ImageRequest, CoreError> {
         let default = || {
             let mut headers = HashMap::new();
             headers.insert(
@@ -483,7 +577,13 @@ impl Source for WasmSource {
         let url_rid = store.data_mut().store.store(StoreItem::Encoded(
             postcard::to_allocvec(&url.to_string()).unwrap_or_default(),
         ));
-        let ret = func.call(&mut *store, (url_rid, -1));
+        let ctx_rid = match context {
+            Some(c) => store.data_mut().store.store(StoreItem::Encoded(
+                postcard::to_allocvec(c).unwrap_or_default(),
+            )),
+            None => -1,
+        };
+        let ret = func.call(&mut *store, (url_rid, ctx_rid));
         let out = match ret {
             Err(e) => Err(CoreError::Source(format!("get_image_request crashed: {e}"))),
             Ok(ret) => read_result(store, instance, "get_image_request", ret).and_then(|b| {

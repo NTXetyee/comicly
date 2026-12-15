@@ -62,7 +62,7 @@ impl Db {
 
     pub fn source_lists(&self) -> Result<Vec<SourceList>, CoreError> {
         let mut st = self.conn.prepare(
-            "SELECT l.url, l.name, l.last_refreshed, l.error, l.official,
+            "SELECT l.url, l.name, l.last_refreshed, l.error,
                     (SELECT COUNT(*) FROM source_list_entry e WHERE e.list_url = l.url)
              FROM source_list l ORDER BY l.sort, l.url",
         )?;
@@ -74,8 +74,7 @@ impl Db {
                 url,
                 last_refreshed: r.get(2)?,
                 error: r.get(3)?,
-                official: r.get::<_, i64>(4)? != 0,
-                source_count: r.get(5)?,
+                source_count: r.get(4)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -85,11 +84,11 @@ impl Db {
         Ok(self.source_lists()?.into_iter().find(|l| l.url == url))
     }
 
-    pub fn add_source_list(&self, url: &str, official: bool) -> Result<(), CoreError> {
+    pub fn add_source_list(&self, url: &str) -> Result<(), CoreError> {
         let n = self.conn.execute(
-            "INSERT OR IGNORE INTO source_list (url, sort, official)
-             VALUES (?1, (SELECT COALESCE(MAX(sort), 0) + 1 FROM source_list), ?2)",
-            params![url, official as i64],
+            "INSERT OR IGNORE INTO source_list (url, sort)
+             VALUES (?1, (SELECT COALESCE(MAX(sort), 0) + 1 FROM source_list))",
+            params![url],
         )?;
         if n == 0 {
             return Err(CoreError::DuplicateSourceList);
