@@ -79,6 +79,28 @@
                         Margin="1,16,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Linked"
+                        Visibility="{x:Bind ViewModel.HasLinked, Mode=OneWay}" />
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Linked}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="{StaticResource SettingsCardSpacing}" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TrackedRow">
+                                <toolkit:SettingsCard Description="{x:Bind Detail}" Header="{x:Bind Title}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button AutomationProperties.Name="{x:Bind ChangeName}" Click="OnLinkClick" Content="Change source…" Tag="{x:Bind}" />
+                                        <Button AutomationProperties.Name="{x:Bind UnlinkName}" Click="OnUnlinkClick" Content="Unlink" Tag="{x:Bind}" />
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+
+                    <TextBlock
+                        Margin="1,16,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="Removed on AniList"
                         Visibility="{x:Bind ViewModel.HasRemoved, Mode=OneWay}" />
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Removed}">

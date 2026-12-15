@@ -220,7 +220,12 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
   - Settings › Tracking: Sync now, Waiting to send, List backups, and Link titles. That page lists AniList
     titles without a source: Link… searches the sources and adds the title to the library in its AniList
     folder with AniList's progress. It also lists titles removed on AniList (Keep / Remove).
-  - Not verified on the owner's real list yet.
+  - Linked titles can be re-linked (Change source…) or unlinked without touching AniList.
+  - The queries were checked against AniList's live schema without a token (nothing written).
+  - Not verified on the owner's real list yet. Adding a title from a source doesn't create an AniList entry
+    yet (that needs matching, slice 3). QUESTIONS #27: unread on a linked title doesn't lower AniList.
+  - Known flake: core test `download_queue_order` failed once in four runs (the worker can start before
+    the pause); not from M3.
 - **Slice 3:** matching tracker titles to sources (3.4), Unlinked titles, Sync center, Link title (L9), tracker
   chip on the title page.
 

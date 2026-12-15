@@ -206,6 +206,8 @@ public sealed class TrackedRow(TrackedTitle t)
     public string LinkName => $"Link {Item.Title} to a source";
     public string KeepName => $"Keep {Item.Title} and stop tracking it";
     public string RemoveName => $"Remove {Item.Title} from the library";
+    public string ChangeName => $"Change the source of {Item.Title}";
+    public string UnlinkName => $"Unlink {Item.Title}";
     public string Detail
     {
         get
@@ -244,6 +246,12 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
 
     public System.Collections.ObjectModel.ObservableCollection<TrackedRow> Removed { get; } = [];
 
+    /// <summary>Linked titles, so a wrong pick can be changed or undone without touching AniList.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<TrackedRow> Linked { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasLinked { get; private set; }
+
     public System.Collections.ObjectModel.ObservableCollection<LinkCandidate> Candidates { get; } = [];
 
     [ObservableProperty]
@@ -262,6 +270,7 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
             var all = await Core.GetTrackedTitlesAsync(Tracker.AniList);
             Unlinked.Clear();
             Removed.Clear();
+            Linked.Clear();
             foreach (var t in all)
             {
                 if (t.Removed)
@@ -272,9 +281,14 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
                 {
                     Unlinked.Add(new TrackedRow(t));
                 }
+                else
+                {
+                    Linked.Add(new TrackedRow(t));
+                }
             }
             UnlinkedCount = Unlinked.Count;
             HasRemoved = Removed.Count > 0;
+            HasLinked = Linked.Count > 0;
         });
         OnPropertyChanged(nameof(HasNothing));
     }
@@ -296,15 +310,33 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
         }), busy: false);
     }
 
+    /// <summary>
+    /// Links (or re-links) an entry. Changing the source of a linked title takes the old title out of
+    /// the library here only: it is no longer linked, so AniList keeps the entry.
+    /// </summary>
     public async Task<bool> LinkAsync(TrackedRow row, LinkCandidate pick)
     {
-        var failed = await Attempt(() => Core.TrackerLinkAsync(Tracker.AniList, row.Item.MediaId, pick.Manga.SourceId, pick.Manga.Key));
-        if (failed is null)
+        var old = row.Item.TitleId;
+        var failed = await Attempt(async () =>
         {
-            Unlinked.Remove(row);
-            UnlinkedCount = Unlinked.Count;
-        }
+            var id = await Core.TrackerLinkAsync(Tracker.AniList, row.Item.MediaId, pick.Manga.SourceId, pick.Manga.Key);
+            if (old is { } oldId && oldId != id)
+            {
+                await Core.RemoveFromLibraryAsync(oldId);
+            }
+        });
+        await LoadAsync();
         return failed is null;
+    }
+
+    /// <summary>Unlinks: the title stays in the library, AniList is untouched.</summary>
+    public async Task UnlinkAsync(TrackedRow row)
+    {
+        if (row.Item.TitleId is { } id)
+        {
+            await Attempt(() => Core.TrackerUnlinkAsync(id), busy: false);
+        }
+        await LoadAsync();
     }
 
     /// <summary>Removed on AniList → "Keep (stop tracking)".</summary>

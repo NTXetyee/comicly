@@ -126,6 +126,15 @@ public sealed partial class LinkTitlesPage : Page
         ViewModel.Candidates.Clear();
     }
 
+    private async void OnUnlinkClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is TrackedRow row)
+        {
+            await ViewModel.UnlinkAsync(row);
+            Bindings.Update();
+        }
+    }
+
     private async void OnKeepClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is TrackedRow row)

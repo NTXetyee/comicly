@@ -28,7 +28,7 @@
                     <InfoBar
                         IsClosable="False"
                         IsOpen="True"
-                        Message="Comicly and AniList stay in sync: your AniList list fills the library's AniList folders, and chapters you read, folder moves and titles you remove go back to AniList. Before every sync your list is saved to the backup folder."
+                        Message="Your AniList list comes in on every sync. Titles join your library once they're linked to a source (Link titles). For linked titles, chapters you read, moves between AniList folders and removing them go back to AniList. Your list is saved to the backup folder before every sync."
                         Severity="Informational" />
 
                     <TextBlock
