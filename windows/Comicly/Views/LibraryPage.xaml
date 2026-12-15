@@ -80,34 +80,42 @@
             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
 
         <GridView
+            x:Name="Grid"
             Grid.Row="2"
             Padding="36,0,36,36"
             AutomationProperties.Name="Library titles"
             IsItemClickEnabled="True"
             ItemsSource="{x:Bind ViewModel.Items}"
             SelectionMode="None"
+            SizeChanged="OnGridSizeChanged"
             Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
             <GridView.ItemTemplate>
                 <DataTemplate x:DataType="models:LibraryEntry">
-                    <StackPanel
-                        Width="150"
-                        Margin="0,0,0,12"
-                        AutomationProperties.Name="{x:Bind Name}"
-                        Spacing="6">
-                        <!-- Cover card: 2:3, 6 epx radius (design 6.4). Covers load with sources in M1. -->
+                    <!-- Cover card: 2:3, 6 epx radius (design 6.4). Covers load with sources in M1. -->
+                    <!-- The panel sizes each item (width × 1.5 + title), so the cover row keeps ~2:3. -->
+                    <Grid Margin="0,0,0,12" AutomationProperties.Name="{x:Bind Name}" RowSpacing="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Border
-                            Height="225"
                             Background="{ThemeResource ComiclyCard2Brush}"
                             BorderBrush="{ThemeResource ComiclyStrokeBrush}"
                             BorderThickness="1"
                             CornerRadius="6" />
                         <TextBlock
+                            Grid.Row="1"
                             MaxLines="2"
                             Style="{StaticResource BodyStrongTextBlockStyle}"
                             Text="{x:Bind Name}"
                             TextTrimming="CharacterEllipsis"
                             TextWrapping="Wrap" />
-                    </StackPanel>
+                    </Grid>
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>

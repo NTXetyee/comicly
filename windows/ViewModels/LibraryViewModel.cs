@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Comicly.Core;
 using Comicly.ViewModels.Models;
 using Comicly.ViewModels.Services;
 
@@ -15,7 +16,19 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _core = core;
         _core.LibraryChanged += OnChanged;
         _core.FoldersChanged += OnChanged;
+        _core.SettingsChanged += OnSettingsChanged;
     }
+
+    /// <summary>Covers per row (core grid_columns_landscape, which Windows uses for its grid).</summary>
+    [ObservableProperty]
+    public partial int Columns { get; private set; } = 5;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleBelowCover), nameof(TitleOnCover))]
+    public partial CoverTitle CoverTitle { get; private set; } = CoverTitle.OnCover;
+
+    public bool TitleBelowCover => CoverTitle == CoverTitle.Below;
+    public bool TitleOnCover => CoverTitle == CoverTitle.OnCover;
 
     public ObservableCollection<LibraryEntry> Items { get; } = [];
 
@@ -49,6 +62,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public async Task LoadAsync(long? folderId)
     {
         FolderId = folderId;
+        await LoadSettingsAsync();
         IsLoading = true;
         try
         {
@@ -82,8 +96,35 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task LoadSettingsAsync()
+    {
+        try
+        {
+            var s = await _core.GetSettingsAsync();
+            Columns = s.GridColumnsLandscape;
+            CoverTitle = s.CoverTitle;
+        }
+        catch (CoreFailure e)
+        {
+            ErrorMessage = e.Message;
+        }
+    }
+
+    private async void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        try
+        {
+            await LoadSettingsAsync();
+        }
+        catch (Exception)
+        {
+            // Reported through ErrorMessage.
+        }
+    }
+
     public void Dispose()
     {
+        _core.SettingsChanged -= OnSettingsChanged;
         _core.LibraryChanged -= OnChanged;
         _core.FoldersChanged -= OnChanged;
     }

@@ -49,6 +49,23 @@ public sealed class ViewModelTests
     });
 
     [Fact]
+    public void Library_follows_grid_settings() => UiThread.Run(async _core =>
+    {
+        var vm = new LibraryViewModel(_core);
+        await vm.LoadAsync(null);
+        Assert.Equal(5, vm.Columns);
+        Assert.True(vm.TitleOnCover);
+
+        var changed = new TaskCompletionSource();
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.CoverTitle)) changed.TrySetResult(); };
+        await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { GridColumnsLandscape = 8, CoverTitle = CoverTitle.Below });
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(8, vm.Columns);
+        Assert.True(vm.TitleBelowCover);
+    });
+
+    [Fact]
     public void Library_shows_folder_name_for_a_folder() => UiThread.Run(async _core =>
     {
         var shell = new ShellViewModel(_core);
@@ -161,6 +178,9 @@ public sealed class ViewModelTests
         vm.BadgeUpscaled = true;
         vm.TapOnCoverIndex = 1;
         vm.RefreshWifiOnly = true;
+        vm.RefreshOnAppOpen = true;
+        vm.RefreshSkipUnstarted = true;
+        vm.NotifyNewChapters = false;
         await vm.PendingSave;
 
         var s = await _core.GetSettingsAsync();
@@ -168,6 +188,9 @@ public sealed class ViewModelTests
         Assert.True(s.BadgeUpscaled);
         Assert.Equal(CoverTapAction.ResumeReading, s.TapOnCover);
         Assert.True(s.RefreshWifiOnly);
+        Assert.True(s.RefreshOnAppOpen);
+        Assert.True(s.RefreshSkipUnstarted);
+        Assert.False(s.NotifyNewChapters);
     });
 
     [Fact]
