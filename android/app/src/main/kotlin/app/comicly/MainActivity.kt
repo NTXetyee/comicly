@@ -1,0 +1,86 @@
+package app.comicly
+
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.comicly.core.Theme
+import app.comicly.ui.ComiclyApp
+import app.comicly.ui.LocalAppearance
+import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.common.EmptyState
+import app.comicly.ui.settings.AppearanceViewModel
+import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.theme.isDark
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val app = application as ComiclyApplication
+        val core = app.core
+        setContent {
+            if (core == null) {
+                ComiclyTheme { CoreErrorScreen(app.coreError?.message.orEmpty()) }
+            } else {
+                CompositionLocalProvider(LocalCoreGateway provides core) { ComiclyRoot() }
+            }
+        }
+    }
+}
+
+/** Applies the core's theme settings live (CoreEvent.SettingsChanged) around the whole app. */
+@Composable
+fun ComiclyRoot() {
+    val core = LocalCoreGateway.current
+    val appearance: AppearanceViewModel = viewModel { AppearanceViewModel(core) }
+    val settings by appearance.settings.collectAsStateWithLifecycle()
+    val theme = settings?.theme ?: Theme.SYSTEM
+    val dark = theme.isDark()
+
+    val activity = LocalActivity.current as? ComponentActivity
+    LaunchedEffect(activity, dark) {
+        // System bar icons follow the app theme, not only the system's.
+        val style = if (dark) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
+    ComiclyTheme(theme = theme, trueBlack = settings?.trueBlack ?: false) {
+        CompositionLocalProvider(LocalAppearance provides appearance) {
+            ComiclyApp()
+        }
+    }
+}
+
+@Composable
+private fun CoreErrorScreen(detail: String) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Box(contentAlignment = Alignment.Center) {
+            EmptyState(
+                icon = R.drawable.ic_collections_bookmark,
+                title = stringResource(R.string.error_core_open),
+                text = detail,
+            )
+        }
+    }
+}

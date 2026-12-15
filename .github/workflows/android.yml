@@ -1,29 +1,78 @@
 name: Android
+
 on:
   push:
     branches: ['android/**']
+    paths: ['android/**', 'core/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', 'core/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  probe:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - run: |
-          G=https://dl.google.com/dl/android/maven2
-          curl -s $G/androidx/compose/compose-bom/2026.12.00/compose-bom-2026.12.00.pom | grep -B1 -A1 "material3\|<artifactId>ui<\|foundation<" | grep -E "artifactId|version"
-          mkdir s && cd s
-          for a in androidx/compose/material3/material3-adaptive-navigation-suite/1.5.0/material3-adaptive-navigation-suite-1.5.0 androidx/compose/material3/material3/1.5.0/material3-1.5.0 androidx/compose/material3/adaptive/adaptive/1.3.0/adaptive-1.3.0; do
-            curl -sfO $G/$a-sources.jar || echo "missing $a"
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up NDK
+        # The runner image ships NDK r27 (LTS); point the build at it instead of downloading.
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt
+          cat "$ANDROID_NDK_HOME/source.properties"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked || cargo install cargo-ndk
+
+      - name: Build core (.so per ABI + Kotlin bindings)
+        run: core/scripts/build-android.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build, unit test, lint
+        working-directory: android
+        run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          for f in android/app/build/outputs/apk/debug/app-*-debug.apk; do
+            abi=$(basename "$f" | sed -E 's/^app-(.*)-debug\.apk$/\1/')
+            cp "$f" "dist/comicly-$abi.apk"
           done
-          for j in *.jar; do unzip -qo $j -d src; done
-          show() { grep -rn -A${3:-30} "$1" src --include=*.kt | grep -vE "^\S+-[0-9]+-\s*(\*|/\*)" | head -${2:-80}; }
-          echo "=== NSS"; show "^public fun NavigationSuiteScaffold(" 200 40
-          echo "=== NSSLayout"; show "^public fun NavigationSuiteScaffoldLayout(" 80
-          echo "=== NavigationSuite"; show "^public fun NavigationSuite(" 80
-          echo "=== NSIScope"; show "fun NavigationSuiteScope.item(" 60 25
-          echo "=== NSItem"; show "^public fun NavigationSuiteItem(" 60 25
-          echo "=== Rail"; show "^public fun NavigationRail(" 40 14
-          echo "=== WideRail"; show "^public fun WideNavigationRail(" 40 16
-          echo "=== ListItem"; show "^public fun ListItem(" 80 16
-          echo "=== SegList"; grep -rln "SegmentedListItem\|fun ListItem" src | head
-          echo "=== Tabs"; show "^public fun PrimaryScrollableTabRow(" 30 14
-          echo "=== Seg"; sed -n 200,240p src/commonMain/androidx/compose/material3/SegmentedButton.kt; sed -n 590,610p src/commonMain/androidx/compose/material3/SegmentedButton.kt
-          echo "=== AdaptiveInfo"; sed -n 30,70p src/commonMain/androidx/compose/material3/adaptive/WindowAdaptiveInfo.kt; grep -rn "class WindowAdaptiveInfo" -A6 src | head
+          ls -la dist
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-android-apks
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+          if-no-files-found: ignore
