@@ -142,6 +142,29 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (title_id, chapter_key)
     );
     "#,
+    // 6: M2 downloads: queue and finished chapters
+    r#"
+    CREATE TABLE download (
+        id INTEGER PRIMARY KEY,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('queued', 'failed')),
+        sort INTEGER NOT NULL,
+        page_count INTEGER,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        UNIQUE (title_id, chapter_key)
+    );
+    CREATE TABLE downloaded (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        path TEXT NOT NULL,
+        page_count INTEGER NOT NULL,
+        bytes INTEGER NOT NULL,
+        downloaded_at INTEGER NOT NULL,
+        PRIMARY KEY (title_id, chapter_key)
+    );
+    "#,
 ];
 
 pub struct Db {
@@ -262,7 +285,7 @@ impl Db {
                     (SELECT COUNT(*) FROM chapter c WHERE c.title_id = t.id AND NOT EXISTS
                         (SELECT 1 FROM chapter_progress p WHERE p.title_id = t.id
                             AND p.chapter_key = c.key AND p.read = 1)),
-                    l.downloaded_count, t.source_key
+                    (SELECT COUNT(*) FROM downloaded d WHERE d.title_id = t.id), t.source_key
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",

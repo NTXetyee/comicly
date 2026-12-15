@@ -140,6 +140,20 @@ pub enum CoreEvent {
     /// Installed sources, source lists or available sources changed.
     SourcesChanged,
     HistoryChanged,
+    /// The download queue changed (added, removed, state, order).
+    DownloadsChanged,
+    /// Progress of the chapter downloading now (a few per second at most).
+    DownloadProgress {
+        id: i64,
+        pages_done: u32,
+        page_count: u32,
+    },
+    /// A chapter finished downloading.
+    ChapterDownloaded {
+        source_id: String,
+        manga_key: String,
+        chapter_key: String,
+    },
 }
 
 // ---------------------------------------------------------------------------------------------

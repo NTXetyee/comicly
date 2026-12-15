@@ -1,6 +1,6 @@
 # Core status
 
-Core **0.2.9** on `core/m2-reader` (on top of `core/webview`, 0.2.8). Up to 0.2.7 is merged.
+Core **0.2.10** on `core/m2-downloads` (stacked: webview 0.2.8 → m2-reader 0.2.9 → m2-downloads). Up to 0.2.7 is merged.
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
@@ -34,6 +34,10 @@ Core **0.2.9** on `core/m2-reader` (on top of `core/webview`, 0.2.8). Up to 0.2.
 - **M2 reader core (0.2.9):** stored chapters, page progress, read/unread, unread counts, resume point,
   previous/next chapter (skipping other scanlators' versions), reading mode per title (override → source
   viewer → right to left). Migration 5.
+
+- **M2 downloads (0.2.10):** queue (enqueue, pause/resume, cancel, retry, reorder), one background worker,
+  3 images at a time with retries, atomic chapter folders with a manifest, offline `pages()` from disk,
+  downloaded counts and sizes, events. Challenges pause the queue. Migration 6.
 
 ## Not done / known gaps
 - Sources that need JavaScript, a WebView (e.g. Cloudflare challenges) or canvas fail on the affected

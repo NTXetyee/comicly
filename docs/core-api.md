@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.10** (additive, branch `core/m2-downloads`, on top of `core/m2-reader`): the download queue, worker and
+  offline pages. `CoreEvent` gains `DownloadsChanged`, `DownloadProgress`, `ChapterDownloaded` (exhaustive
+  matches need them). `LibraryItem.downloaded_count` counts downloaded chapters. See "M2 downloads".
 - **0.2.9** (additive, branch `core/m2-reader`, on top of `core/webview`): M2 reader core: stored chapters,
   progress, mark read/unread, resume point, adjacent chapters, reading mode per title. `LibraryItem.unread_count`
   now counts stored chapters not read. See "M2 reader".
@@ -271,7 +274,7 @@ effective_reading_mode(source_id, manga_key) -> ReadingMode // override, else th
 were fetched once). Notes: `mark_read` is an explicit user action and works in incognito; `record_progress`
 does not. `adjacent_chapters` is a top-level function (no Core needed).
 
-### M2 downloads (design, not implemented yet) — additive
+### M2 downloads (branch `core/m2-downloads`, core 0.2.10) — additive
 The core owns the queue, the worker and the files; the platform only picks the folder and shows progress.
 ```
 download_dir() -> String                      // default <data_dir>/downloads
@@ -303,6 +306,10 @@ ChapterDownloaded { source_id, manga_key, chapter_key }          // for the plat
   pages are written (written to a temp folder, then renamed).
 - **Offline.** `pages()` returns a downloaded chapter from disk without touching the source: `url` is a
   `file://` URL and `headers` is empty. `LibraryItem.downloaded_count` counts downloaded chapters.
+- **As built.** The worker starts with every core (`new` and `in_memory`; an in-memory core downloads to a
+  temp folder). `DownloadProgress` counts text pages too, fires at most 4 times a second plus once at the end.
+  `downloads()` lists the item downloading first, then queued/paused, then failed; finished items leave the
+  queue (see `downloaded_chapters`). Pausing stops the chapter in progress; it restarts from its first page.
 - **Not in the core.** Wi-Fi-only and battery rules: the platform calls `pause_downloads()` /
   `resume_downloads()` when its network or power state changes (it can see them; the core can't).
 
