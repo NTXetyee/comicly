@@ -8,17 +8,13 @@ struct LibraryScreen: View {
 
     @Environment(AppModel.self) var app
     @Environment(Navigator.self) var navigator
-    @Environment(\.horizontalSizeClass) var sizeClass
     @Environment(\.palette) var palette
     @State var model: LibraryModel?
     @State var upcoming: Upcoming?
 
-    /// Folder pills show on compact widths, and on iOS 17 where there's no sidebar.
-    var showsFolderRow: Bool {
-        guard sidebarFolder == nil else { return false }
-        if #available(iOS 18, *) { return sizeClass != .regular }
-        return true
-    }
+    /// Folder pills show on the Library destination at every width: iPad opens with the sidebar
+    /// collapsed into a tab bar, so the sidebar's folders aren't always visible.
+    var showsFolderRow: Bool { sidebarFolder == nil }
 
     var body: some View {
         NavigationStack {
