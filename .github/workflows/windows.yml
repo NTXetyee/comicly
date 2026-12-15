@@ -51,6 +51,10 @@ jobs:
       - name: Publish win-arm64
         run: dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o publish/win-arm64
 
+      - name: List resources in the x64 build
+        shell: pwsh
+        run: Get-ChildItem publish/win-x64 -Recurse -Include *.pri,*.xbf | Select-Object -ExpandProperty FullName
+
       - name: UI smoke test (launch, switch destinations)
         working-directory: windows
         run: dotnet test --project UITests/Comicly.UITests.csproj -c Release
