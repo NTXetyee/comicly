@@ -33,7 +33,8 @@ Format: question · default in use · who asked · date.
 | 10 | iOS hides the folder row while the library is empty. |
 | 12 | Tracker folders are shown even without a tracker. |
 | 13 | Settings that don't apply to a platform are hidden there, not shown disabled. |
-| 18 | Comicly Official holds only official/legal sources (MangaDex first). Unofficial sites are only surveyed for compatibility via public Aidoku community lists, in private CI; results in docs/status/source-compat.md. Users can add any list by URL themselves. |
+| 19 | `comicly` and `comicly-sources` are public (free unlimited CI, Open Collective eligible). Nothing about unofficial sites goes in either repo or their CI artifacts. |
+| 18 | Comicly Official holds only official/legal sources (MangaDex first). Unofficial sites are only surveyed for compatibility via public Aidoku community lists, in a private repo (see #19), never in the public ones. Users can add any list by URL themselves. |
 | 17 | Backup import stays in M5; the welcome screen's "Import a backup" says "coming in M5" until then. |
 | 16 | First official source is MangaDex. Comix is parked: its API requires forged signed tokens and decrypting responses, which Comicly won't do. Revisit only if Comix offers an official API. |
 | 14 | Incognito becomes functional with history (M1) and sync (M3); Donate waits for #2. |
