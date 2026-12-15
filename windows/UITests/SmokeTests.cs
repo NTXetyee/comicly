@@ -260,7 +260,7 @@ public sealed class SmokeTests
         }
         else if (e.Patterns.SelectionItem.TryGetPattern(out var select))
         {
-            select.Select();
+            try { select.Select(); } catch (Exception) { e.Click(); }
         }
         else
         {
@@ -271,14 +271,19 @@ public sealed class SmokeTests
 
     private static void Select(AutomationElement e)
     {
-        if (e.Patterns.SelectionItem.TryGetPattern(out var select))
+        try
         {
-            select.Select();
+            if (e.Patterns.SelectionItem.TryGetPattern(out var select))
+            {
+                select.Select();
+                return;
+            }
         }
-        else
+        catch (Exception)
         {
-            e.Click();
+            // Segmented items sometimes reject UIA Select; click instead.
         }
+        e.Click();
     }
 
     private static void Toggle(AutomationElement e, bool on)

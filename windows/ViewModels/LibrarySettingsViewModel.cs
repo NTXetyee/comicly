@@ -82,6 +82,15 @@ public sealed partial class LibrarySettingsViewModel : SettingsEditor
     [ObservableProperty]
     public partial bool RefreshWifiOnly { get; set; }
 
+    [ObservableProperty]
+    public partial bool RefreshOnAppOpen { get; set; }
+
+    [ObservableProperty]
+    public partial bool RefreshSkipUnstarted { get; set; }
+
+    [ObservableProperty]
+    public partial bool NotifyNewChapters { get; set; } = true;
+
     public override async Task LoadAsync()
     {
         await LoadFoldersAsync();
@@ -156,6 +165,9 @@ public sealed partial class LibrarySettingsViewModel : SettingsEditor
         ResumeButton = s.ResumeButton;
         RefreshOngoingOnly = s.RefreshOngoingOnly;
         RefreshWifiOnly = s.RefreshWifiOnly;
+        RefreshOnAppOpen = s.RefreshOnAppOpen;
+        RefreshSkipUnstarted = s.RefreshSkipUnstarted;
+        NotifyNewChapters = s.NotifyNewChapters;
     }
 
     partial void OnDefaultFolderIndexChanged(int value)
@@ -178,6 +190,9 @@ public sealed partial class LibrarySettingsViewModel : SettingsEditor
     partial void OnResumeButtonChanged(bool value) => Update(s => s with { ResumeButton = value });
     partial void OnRefreshOngoingOnlyChanged(bool value) => Update(s => s with { RefreshOngoingOnly = value });
     partial void OnRefreshWifiOnlyChanged(bool value) => Update(s => s with { RefreshWifiOnly = value });
+    partial void OnRefreshOnAppOpenChanged(bool value) => Update(s => s with { RefreshOnAppOpen = value });
+    partial void OnRefreshSkipUnstartedChanged(bool value) => Update(s => s with { RefreshSkipUnstarted = value });
+    partial void OnNotifyNewChaptersChanged(bool value) => Update(s => s with { NotifyNewChapters = value });
 
     private void SelectDefaultFolder()
     {

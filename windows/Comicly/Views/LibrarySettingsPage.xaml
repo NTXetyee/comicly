@@ -176,17 +176,26 @@
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Library refresh" />
                 <toolkit:SettingsCard
-                    Description="Only refresh titles that are still ongoing"
-                    Header="Skip completed titles">
-                    <ToggleSwitch
-                        AutomationProperties.Name="Skip completed titles"
-                        IsOn="{x:Bind ViewModel.RefreshOngoingOnly, Mode=TwoWay}" />
+                    Description="Your tracker is always pulled on open; this also checks sources for new chapters"
+                    Header="Refresh when the app opens">
+                    <ToggleSwitch AutomationProperties.Name="Refresh when the app opens" IsOn="{x:Bind ViewModel.RefreshOnAppOpen, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Header="New chapter notifications">
+                    <ToggleSwitch AutomationProperties.Name="New chapter notifications" IsOn="{x:Bind ViewModel.NotifyNewChapters, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
                     Header="Only on unmetered networks">
-                    <ToggleSwitch
-                        AutomationProperties.Name="Only on unmetered networks"
-                        IsOn="{x:Bind ViewModel.RefreshWifiOnly, Mode=TwoWay}" />
+                    <ToggleSwitch AutomationProperties.Name="Only on unmetered networks" IsOn="{x:Bind ViewModel.RefreshWifiOnly, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Description="Only refresh titles that are still ongoing"
+                    Header="Skip completed titles">
+                    <ToggleSwitch AutomationProperties.Name="Skip completed titles" IsOn="{x:Bind ViewModel.RefreshOngoingOnly, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard
+                    Header="Skip titles not started">
+                    <ToggleSwitch AutomationProperties.Name="Skip titles not started" IsOn="{x:Bind ViewModel.RefreshSkipUnstarted, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Refreshing the library also pulls changes from your preferred tracker. Refresh arrives with sources in M1; these choices are saved now." />
             </StackPanel>
