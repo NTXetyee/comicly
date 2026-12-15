@@ -139,7 +139,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 16) {
                 Feature(systemImage: "dot.radiowaves.left.and.right", title: "Your tracker is the hub", text: "Pick one tracker. Lists come in, progress goes out.")
                 Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling on your Neural Engine or GPU.")
-                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Aidoku-compatible source lists, starting with Comix.")
+                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Add the Aidoku-compatible source lists you choose. Comicly includes none.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {
@@ -189,29 +189,82 @@ struct Feature: View {
 
 // MARK: O4 Sources
 
-/// STUB(core 0.2.0): shows what the step will offer. Source lists and installs need the Phase B
-/// source API, so the rows are previews and only Continue / Later work.
+/// O4. Comicly ships with no sources (owner decision #21): add a list by URL or install a
+/// source file (.aix). Sources from lists the user added can be installed right here.
 struct SourcesStep: View {
     @Environment(OnboardingModel.self) var model
+    @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
+    @State var browse: BrowseModel?
+    @State var lists: [SourceList] = []
+    @State var isAddingList = false
+    @State var listURL = ""
+    @State var isImporting = false
+    @State var installedFromFile: String?
+    @State var errorMessage: String?
 
     var body: some View {
         OnboardingPage(
             title: "Add where to read from",
-            message: "Comicly doesn’t include any sources. Add a source list, then install the sources you want."
+            message: "Comicly doesn’t include any sources. Add an Aidoku-compatible source list, or install a source file you have."
         ) {
             EmptyView()
         } details: {
             VStack(spacing: 10) {
-                Label("Preview — sources arrive in the next update", systemImage: "hammer")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.onAccent)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(palette.accent, in: Capsule())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                SourceOption(systemImage: "list.bullet.rectangle", title: "Comicly Official", detail: "Maintained by the Comicly project · includes Comix", selected: true)
-                SourceOption(systemImage: "link", title: "Add a list by URL", detail: "Any Aidoku-compatible source list", selected: false)
+                Button {
+                    listURL = ""
+                    isAddingList = true
+                } label: {
+                    SourceOption(systemImage: "link", title: "Add a list by URL", detail: "Any Aidoku-compatible source list", selected: false)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("onboarding.addList")
+
+                Button {
+                    isImporting = true
+                } label: {
+                    SourceOption(systemImage: "doc.badge.plus", title: "Install a source file", detail: "An .aix file from Files", selected: false)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("onboarding.installFile")
+
+                if let installedFromFile {
+                    Label("Installed \(installedFromFile)", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.accentText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                ForEach(lists) { list in
+                    Text(list.name)
+                        .font(.headline)
+                        .foregroundStyle(palette.label)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                    ForEach(sources(in: list)) { source in
+                        HStack(spacing: 12) {
+                            SourceIcon(source: source, size: 30)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(source.name).font(.headline).foregroundStyle(palette.label)
+                                Text(source.lang == "multi" ? String(localized: "Multi-language") : source.lang.uppercased())
+                                    .font(.footnote)
+                                    .foregroundStyle(palette.secondaryLabel)
+                            }
+                            Spacer()
+                            if source.installed {
+                                Label("Installed", systemImage: "checkmark")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(palette.accentText)
+                            } else {
+                                SourceActionButton(title: "Install", busy: browse?.busy.contains(source.id) == true) {
+                                    Task { await browse?.install(source) }
+                                }
+                            }
+                        }
+                        .padding(12)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
             }
         } actions: {
             Button {
@@ -221,6 +274,53 @@ struct SourcesStep: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("onboarding.continue")
+        }
+        .task(id: app.sourcesRevision) { await load() }
+        .alert("Add a source list", isPresented: $isAddingList) {
+            TextField("https://…", text: $listURL)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+            Button("Add") { Task { await addList() } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes) { result in
+            Task { await installFile(result) }
+        }
+        .errorAlert($errorMessage)
+    }
+
+    func load() async {
+        if browse == nil { browse = BrowseModel(client: app.client) }
+        await browse?.load()
+        if let message = browse?.errorMessage {
+            errorMessage = message
+            browse?.errorMessage = nil
+        }
+        lists = (try? await app.client?.sourceLists()) ?? []
+    }
+
+    func sources(in list: SourceList) -> [SourceInfo] {
+        (browse?.available ?? []).filter { $0.listUrl == list.url }
+    }
+
+    func addList() async {
+        guard let client = app.client else { return }
+        do {
+            try await client.addSourceList(url: listURL.trimmingCharacters(in: .whitespacesAndNewlines))
+            await load()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func installFile(_ result: Result<URL, any Error>) async {
+        guard let client = app.client else { return }
+        do {
+            let source = try await SourcePackage.install(from: result.get(), client: client)
+            installedFromFile = source.name
+            await load()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }
@@ -256,9 +356,7 @@ struct SourceOption: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(selected ? palette.accent : palette.separator, lineWidth: selected ? 1.5 : 1)
         }
-        .opacity(0.7)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint("Not available yet")
     }
 }

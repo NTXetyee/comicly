@@ -1,25 +1,31 @@
 import Foundation
 import Observation
 
-/// Onboarding steps, in the order the core returns them. Later milestones add steps (tracker,
-/// first sync, upscaling); an existing user then sees only the new ones.
-enum OnboardingStep: String, CaseIterable, Sendable {
-    case welcome
-    case sources
-}
-
 /// Where completed steps are remembered.
 protocol OnboardingStore: Sendable {
     func pendingSteps() async throws -> [OnboardingStep]
     func complete(_ step: OnboardingStep) async throws
 }
 
-/// STUB(core 0.2.0): keeps completion in memory only, so onboarding shows on every launch until
-/// `core.onboardingState()` / `core.completeOnboardingStep()` land and replace this.
+/// Steps come from the core (`onboarding_state`); later milestones append steps (tracker, first
+/// sync, upscaling) and an existing user then sees only the new ones.
+struct CoreOnboardingStore: OnboardingStore {
+    let client: CoreClient
+
+    func pendingSteps() async throws -> [OnboardingStep] {
+        try await client.pendingOnboardingSteps()
+    }
+
+    func complete(_ step: OnboardingStep) async throws {
+        try await client.completeOnboardingStep(step)
+    }
+}
+
+/// In-memory store for tests and for UI tests that skip onboarding.
 actor InMemoryOnboardingStore: OnboardingStore {
     private var pending: [OnboardingStep]
 
-    init(pending: [OnboardingStep] = OnboardingStep.allCases) {
+    init(pending: [OnboardingStep] = [.welcome, .sources]) {
         self.pending = pending
     }
 
@@ -39,16 +45,19 @@ final class OnboardingModel {
     private(set) var index = 0
     private(set) var isFinished = true
 
-    private let store: OnboardingStore
+    private let store: any OnboardingStore
 
-    init(store: OnboardingStore) {
+    init(store: any OnboardingStore) {
         self.store = store
     }
 
-    /// Normal launch: in-memory stub. UI tests skip onboarding unless `-ui-onboarding` is passed.
-    static func live(arguments: [String] = ProcessInfo.processInfo.arguments) -> OnboardingModel {
-        let skip = arguments.contains("-ui-testing") && !arguments.contains("-ui-onboarding")
-        return OnboardingModel(store: InMemoryOnboardingStore(pending: skip ? [] : OnboardingStep.allCases))
+    /// Normal launch: steps from the core. UI tests skip onboarding unless `-ui-onboarding` is passed.
+    static func live(client: CoreClient?, arguments: [String] = ProcessInfo.processInfo.arguments) -> OnboardingModel {
+        if arguments.contains("-ui-testing") && !arguments.contains("-ui-onboarding") {
+            return OnboardingModel(store: InMemoryOnboardingStore(pending: []))
+        }
+        guard let client else { return OnboardingModel(store: InMemoryOnboardingStore(pending: [])) }
+        return OnboardingModel(store: CoreOnboardingStore(client: client))
     }
 
     var current: OnboardingStep? { isFinished || steps.isEmpty ? nil : steps[index] }

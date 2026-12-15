@@ -1,0 +1,120 @@
+import SwiftUI
+import UIKit
+
+/// Loads covers with the source's request headers (`image_request`), downsampled and cached.
+actor ImageLoader {
+    static let shared = ImageLoader()
+
+    private let cache = NSCache<NSString, UIImage>()
+    private var inFlight: [String: Task<UIImage?, Never>] = [:]
+
+    init() {
+        cache.totalCostLimit = 64 * 1024 * 1024
+    }
+
+    func image(client: CoreClient, sourceID: String, url: String) async -> UIImage? {
+        let cacheKey = "\(sourceID)|\(url)" as NSString
+        if let cached = cache.object(forKey: cacheKey) { return cached }
+        if let task = inFlight[cacheKey as String] { return await task.value }
+
+        let task = Task<UIImage?, Never> {
+            guard let request = try? await client.imageRequest(sourceID: sourceID, url: url),
+                  let target = URL(string: request.url) else { return nil }
+            var urlRequest = URLRequest(url: target)
+            for (name, value) in request.headers {
+                urlRequest.setValue(value, forHTTPHeaderField: name)
+            }
+            guard let response = try? await URLSession.shared.data(for: urlRequest),
+                  let image = UIImage(data: response.0) else { return nil }
+            return await image.byPreparingThumbnail(ofSize: CGSize(width: 480, height: 720)) ?? image
+        }
+        inFlight[cacheKey as String] = task
+        let image = await task.value
+        inFlight[cacheKey as String] = nil
+        if let image {
+            cache.setObject(image, forKey: cacheKey, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
+        }
+        return image
+    }
+}
+
+/// A 2:3 cover. Shows a themed placeholder until (or unless) the image loads.
+struct CoverImage: View {
+    let sourceID: String
+    let url: String?
+    var cornerRadius: CGFloat = 10
+
+    @Environment(AppModel.self) var app
+    @Environment(\.palette) var palette
+    @State var image: UIImage?
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(palette.surfaceRaised)
+            .aspectRatio(2 / 3, contentMode: .fit)
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .transition(.opacity)
+                } else {
+                    Image(systemName: "book.closed")
+                        .font(.title2)
+                        .foregroundStyle(palette.tertiaryLabel)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .accessibilityHidden(true)
+            .task(id: url) {
+                guard let url, let client = app.client else { return }
+                let loaded = await ImageLoader.shared.image(client: client, sourceID: sourceID, url: url)
+                withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+            }
+    }
+}
+
+/// Cover with the title on it or below it, used in browse, search and library grids.
+struct CoverTile<Badges: View>: View {
+    let sourceID: String
+    let coverURL: String?
+    let title: String
+    var titleMode: CoverTitleMode = .onCover
+    @ViewBuilder var badges: Badges
+    @Environment(\.palette) var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            CoverImage(sourceID: sourceID, url: coverURL)
+                .overlay(alignment: .bottomLeading) {
+                    if titleMode == .onCover {
+                        Text(title)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom),
+                                in: UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
+                            )
+                    }
+                }
+                .overlay(alignment: .topTrailing) { badges.padding(6) }
+            if titleMode == .below {
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(palette.label)
+                    .lineLimit(2)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+    }
+}
+
+extension CoverTile where Badges == EmptyView {
+    init(sourceID: String, coverURL: String?, title: String, titleMode: CoverTitleMode = .onCover) {
+        self.init(sourceID: sourceID, coverURL: coverURL, title: title, titleMode: titleMode) { EmptyView() }
+    }
+}

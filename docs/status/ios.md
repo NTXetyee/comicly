@@ -1,6 +1,6 @@
 # iOS / iPadOS status
 
-Branch: `ios/m1-a` (M0 merged) · Workflow: `.github/workflows/ios.yml` · Project: `ios/project.yml` (XcodeGen)
+Branch: `ios/m1-b` (M0 merged; Phase A on `ios/m1-a`) · Workflow: `.github/workflows/ios.yml` · Project: `ios/project.yml` (XcodeGen)
 
 ## M0 — done
 - **Project skeleton**: SwiftUI app (`ios/Comicly`), Swift 6 language mode with complete strict
@@ -55,10 +55,39 @@ Branch: `ios/m1-a` (M0 merged) · Workflow: `.github/workflows/ios.yml` · Proje
   so nothing is hidden yet.
 - **Onboarding shell**: full-screen flow driven by a list of `OnboardingStep`s (O1 Welcome,
   O4 Sources) with progress dots, Back and Skip/Later. `InMemoryOnboardingStore` is a marked
-  stub until core 0.2.0 (`onboarding_state` / `complete_onboarding_step`); O4 shows a preview of
-  the Comicly Official list. UI tests pass `-ui-onboarding` to see it.
+  stub until core 0.2.0 (`onboarding_state` / `complete_onboarding_step`). UI tests pass
+  `-ui-onboarding` to see it.
 
-## Next (M1 Phase B)
+## M1 Phase B — done (core 0.2.7, run 49531518195)
+- `CoreClient` is now a `Sendable` class that runs every core call on a concurrent background
+  queue, so a slow source never blocks covers or library reads. `globalSearch` streams
+  `global_search_streaming` results through an `AsyncStream`.
+- **Onboarding** reads/writes `onboarding_state` / `complete_onboarding_step`. O4 (owner decision
+  #21: no bundled or named sources) offers "Add a list by URL" and "Install a source file" (.aix
+  from Files → `install_source_package`), then lists the added lists' sources with Install.
+- **Settings › Source Lists (T9)**: empty state explaining how to add a list; add by URL,
+  remove, pull to refresh, per-list errors. Browse also offers "Install a source file".
+- **Browse (B1)**: installed (preferred first), updates, available; install / update / uninstall,
+  make preferred, search field, pull to refresh lists.
+- **Source page (B2/B3)**: listing chips, search, generated filter sheet (text, sort, check,
+  select, multi-select with exclude, note, range), endless grid.
+- **Search (S1)**: all installed sources, results stream in per source, errors per source.
+- **Title page (M1/M9)**: details, tags, chapters, add to library (default folder or folder
+  picker: one status folder + any custom folders), edit folders, remove, share/open in browser.
+  Opening a title records History (the core skips it in incognito).
+- **Library (L1/L2)**: real titles with covers loaded with `image_request` headers, grid or
+  list, badges, cover title, columns, context menu (folders, remove), Resume button.
+- **History (H1)**: grouped by day, remove, clear, incognito note.
+- **Library layout** (grid/list) is stored in the core (`library_list_view`).
+- **Tests**: view-model tests on the in-memory demo source (browse, install/update, preferred,
+  paging, search, filters, streaming global search, title load/add/remove, incognito, folder
+  rules, history grouping) and a UI test of the done-when flow: Browse → Demo → title → Add to
+  library → Library → History.
+- **Developer toggle**: tap the version in About 7×, then Settings › Advanced › Demo sources
+  (opens the core with `demo_sources: true` on next launch).
+- Source errors (e.g. `.aix` sources the runtime can't run yet) show a friendly message.
+
+## Next
 - Sources: Browse list, source home/search, source lists (T9), global search.
 - Library grid with real covers, Display & filter (L3), title actions.
 - Use the cover-title, badge and tap settings in the real cover grid once titles exist.

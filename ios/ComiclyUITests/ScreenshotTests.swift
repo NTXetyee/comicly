@@ -40,6 +40,51 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureM1Screens() throws {
+        for theme in ["dark", "light"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ui-testing", "-ui-theme", theme]
+            app.launch()
+            guard app.staticTexts["Your library is empty"].waitForExistence(timeout: 15) else { continue }
+
+            tap(tab: "Browse", in: app)
+            sleep(1)
+            shoot(app, "B1-\(theme)")
+            let demo = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch
+            guard demo.waitForExistence(timeout: 5) else { continue }
+            demo.tap()
+            _ = app.buttons.matching(identifier: "manga.tile").firstMatch.waitForExistence(timeout: 10)
+            sleep(3)
+            shoot(app, "B2-\(theme)")
+            app.buttons.matching(identifier: "manga.tile").firstMatch.tap()
+            _ = app.buttons["title.add"].waitForExistence(timeout: 10)
+            sleep(2)
+            shoot(app, "M1-\(theme)")
+            app.buttons["title.add"].tap()
+            sleep(1)
+            shoot(app, "M9-\(theme)")
+            if app.buttons["folderPicker.done"].exists { app.buttons["folderPicker.done"].tap() }
+            sleep(1)
+
+            tap(tab: "Library", in: app)
+            sleep(3)
+            shoot(app, "L1-\(theme)")
+            tap(tab: "History", in: app)
+            sleep(2)
+            shoot(app, "H1-\(theme)")
+            tap(tab: "Search", in: app)
+            let field = app.searchFields.firstMatch
+            if field.waitForExistence(timeout: 5) {
+                field.tap()
+                field.typeText("Crimson\n")
+                sleep(3)
+                shoot(app, "S1-\(theme)")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCaptureOnboarding() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ui-onboarding", "-ui-theme", "dark"]

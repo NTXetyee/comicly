@@ -13,30 +13,64 @@ struct LibraryScreen: View {
     @Environment(\.palette) var palette
     @State var model: LibraryModel?
     @State var upcoming: Upcoming?
+    /// Grid (L1) or list (L2), stored in the core.
+    var layout: LibraryLayout { app.preferences.libraryListView ? .list : .grid }
+    /// Most recently opened title, for the Resume button.
+    @State var lastOpened: HistoryEntry?
+    @State var editingFolders: LibraryEntry?
+    @State var editingFolderIDs: [Int64] = []
+    @State var removing: LibraryEntry?
 
     /// Folder pills show on the Library destination at every width (iPad opens with the sidebar
     /// collapsed into a tab bar), but not while the whole library is empty (owner decision #10).
     var showsFolderRow: Bool { sidebarFolder == nil && app.libraryCount > 0 }
 
     var body: some View {
-        NavigationStack {
+        TabStack(tab: tab) {
             content
                 .navigationTitle("Library")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            upcoming = .display
+                        Menu {
+                            Picker("Layout", selection: app.binding({ $0.libraryListView ? LibraryLayout.list : .grid }, { $0.libraryListView = $1 == .list })) {
+                                Label("Grid", systemImage: "square.grid.2x2").tag(LibraryLayout.grid)
+                                Label("List", systemImage: "list.bullet").tag(LibraryLayout.list)
+                            }
+                            Button("Display & filter", systemImage: "slider.horizontal.3") { upcoming = .display }
                         } label: {
                             Label("Display", systemImage: "slider.horizontal.3")
                         }
                     }
                 }
+                .overlay(alignment: .bottomTrailing) { resumeButton }
                 .sheet(item: $upcoming) { ComingSoonSheet(upcoming: $0) }
+                .sheet(item: $editingFolders) { entry in
+                    FolderPickerSheet(mode: .edit, initial: editingFolderIDs) { ids in
+                        Task {
+                            guard let client = app.client else { return }
+                            try? await client.setTitleFolders(titleID: entry.id, folderIDs: ids)
+                        }
+                    }
+                }
+                .confirmationDialog(
+                    removing.map { String(localized: "Remove “\($0.name)” from your library?") } ?? "",
+                    isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                    titleVisibility: .visible
+                ) {
+                    Button("Remove", role: .destructive) {
+                        if let entry = removing {
+                            Task { try? await app.client?.removeFromLibrary(titleID: entry.id) }
+                        }
+                    }
+                }
         }
         .task(id: app.libraryRevision) {
             if model == nil { model = LibraryModel(client: app.client, folderID: sidebarFolder) }
             await model?.load()
+        }
+        .task(id: app.historyRevision) {
+            lastOpened = try? await app.client?.history(limit: 1).first
         }
         .onChange(of: app.folders) { _, folders in
             Task { await model?.validateSelection(against: folders) }
@@ -77,7 +111,10 @@ struct LibraryScreen: View {
                         case .empty:
                             emptyLibrary
                         case .titles(let items):
-                            LibraryGrid(items: items, preferences: app.preferences)
+                            LibraryTitles(items: items, preferences: app.preferences, layout: layout) { entry in
+                                Button("Edit folders", systemImage: "folder") { editFolders(entry) }
+                                Button("Remove from library", systemImage: "trash", role: .destructive) { removing = entry }
+                            }
                         case .failed(let message):
                             EmptyStateView(systemImage: "exclamationmark.triangle", title: "Couldn’t load your library", message: LocalizedStringKey(message))
                         }
@@ -87,7 +124,35 @@ struct LibraryScreen: View {
                 .padding(.bottom, 24)
             }
             .themedBackground()
-            .onReselect(tab) { proxy.scrollToTop() }
+            .onReselect(tab) { if !navigator.popToRoot(tab) { proxy.scrollToTop() } }
+        }
+    }
+
+    /// Floating Resume button: reopens the most recently opened title.
+    @ViewBuilder
+    var resumeButton: some View {
+        if app.preferences.resumeButton, app.libraryCount > 0, let entry = lastOpened {
+            Button {
+                navigator.push(.title(entry.ref))
+            } label: {
+                Label("Resume", systemImage: "play.fill")
+                    .font(.headline)
+                    .foregroundStyle(palette.onAccent)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 50)
+                    .background(palette.accent, in: Capsule())
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+            }
+            .buttonStyle(.plain)
+            .padding(16)
+            .accessibilityHint(Text("Opens \(entry.title)"))
+        }
+    }
+
+    func editFolders(_ entry: LibraryEntry) {
+        Task {
+            editingFolderIDs = (try? await app.client?.titleFolders(titleID: entry.id)) ?? []
+            editingFolders = entry
         }
     }
 
@@ -168,48 +233,76 @@ struct FolderPill: View {
     }
 }
 
-/// Cover grid. Titles only arrive with sources in M1; covers are placeholders until then.
-struct LibraryGrid: View {
+enum LibraryLayout: String, Sendable {
+    case grid, list
+}
+
+/// Library titles as a cover grid (L1) or a list (L2). Honours cover title, columns and badges;
+/// tapping opens the title page (resume reading arrives with the reader in M2).
+struct LibraryTitles<Actions: View>: View {
     let items: [LibraryEntry]
     let preferences: Preferences
+    let layout: LibraryLayout
+    @ViewBuilder var actions: (LibraryEntry) -> Actions
     @Environment(\.horizontalSizeClass) var sizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(\.palette) var palette
 
     var body: some View {
+        switch layout {
+        case .grid: grid
+        case .list: list
+        }
+    }
+
+    var grid: some View {
         // Portrait phones use the portrait count; landscape and iPad use the landscape count.
         let count = sizeClass == .compact && verticalSizeClass == .regular
             ? preferences.gridColumnsPortrait
             : preferences.gridColumnsLandscape
         let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: max(count, 1))
-        LazyVGrid(columns: columns, spacing: 12) {
+        return LazyVGrid(columns: columns, spacing: 14) {
             ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 4) {
-                    ZStack(alignment: .bottomLeading) {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(palette.surfaceRaised)
-                            .aspectRatio(2 / 3, contentMode: .fit)
-                        if preferences.coverTitle == .onCover {
-                            Text(item.name)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(palette.label)
-                                .lineLimit(2)
-                                .padding(8)
-                        }
-                    }
-                    .overlay(alignment: .topTrailing) { badges(for: item) }
-                    if preferences.coverTitle == .below {
-                        Text(item.name)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(palette.label)
-                            .lineLimit(2)
+                NavigationLink(value: AppRoute.title(item.ref)) {
+                    CoverTile(sourceID: item.sourceID, coverURL: item.coverURL, title: item.name, titleMode: preferences.coverTitle) {
+                        badges(for: item)
                     }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(item.unreadCount > 0 ? "\(item.name), \(item.unreadCount) unread" : item.name)
+                .buttonStyle(.plain)
+                .contextMenu { actions(item) }
+                .accessibilityLabel(accessibilityLabel(item))
+                .accessibilityIdentifier("library.tile")
             }
         }
         .padding(.horizontal, 16)
+    }
+
+    var list: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(items) { item in
+                NavigationLink(value: AppRoute.title(item.ref)) {
+                    HStack(spacing: 12) {
+                        CoverImage(sourceID: item.sourceID, url: item.coverURL, cornerRadius: 6)
+                            .frame(width: 48)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.name).foregroundStyle(palette.label).lineLimit(2)
+                            Text(item.sourceID).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                        }
+                        Spacer()
+                        badges(for: item)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .contextMenu { actions(item) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibilityLabel(item))
+                .accessibilityAddTraits(.isButton)
+                Divider().overlay(palette.separator).padding(.leading, 76)
+            }
+        }
     }
 
     @ViewBuilder
@@ -222,7 +315,6 @@ struct LibraryGrid: View {
                 badge(item.downloadedCount, fill: palette.surface, text: palette.label)
             }
         }
-        .padding(6)
     }
 
     func badge(_ value: Int, fill: Color, text: Color) -> some View {
@@ -231,5 +323,9 @@ struct LibraryGrid: View {
             .foregroundStyle(text)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(fill, in: Capsule())
+    }
+
+    func accessibilityLabel(_ item: LibraryEntry) -> String {
+        item.unreadCount > 0 ? String(localized: "\(item.name), \(item.unreadCount) unread") : item.name
     }
 }

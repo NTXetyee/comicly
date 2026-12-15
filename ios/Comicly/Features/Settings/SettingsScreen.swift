@@ -69,14 +69,12 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     /// Pages not built yet open a "Coming in M<n>" page.
     var upcoming: Upcoming? {
         switch self {
-        case .appearance, .library, .about, .incognito: nil
+        case .appearance, .library, .about, .incognito, .sourceLists, .advanced: nil
         case .tracking: .tracker
         case .reader: .reader
         case .upscaling: .upscaling
         case .downloads: .downloads
-        case .sourceLists: .sources
         case .backups: .backups
-        case .advanced: .advanced
         case .donate: .donate
         }
     }
@@ -160,6 +158,8 @@ struct SettingsDestination: View {
         case .appearance: AppearanceSettingsView()
         case .library: LibrarySettingsView()
         case .about: AboutView()
+        case .sourceLists: SourceListsView()
+        case .advanced: AdvancedSettingsView()
         default:
             if let upcoming = page.upcoming { ComingSoonView(upcoming: upcoming) }
         }

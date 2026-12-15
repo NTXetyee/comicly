@@ -1,4 +1,3 @@
-import ComiclyCore
 import Foundation
 
 /// A library folder as the UI sees it.
@@ -47,16 +46,19 @@ struct FolderItem: Identifiable, Hashable, Sendable {
 struct LibraryEntry: Identifiable, Hashable, Sendable {
     let id: Int64
     let name: String
-    let coverURL: URL?
+    let coverURL: String?
     let sourceID: String
+    /// The title's key at its source (opens the title page).
+    let key: String
     let unreadCount: Int
     let downloadedCount: Int
 
     init(_ item: LibraryItem) {
         id = item.titleId
         name = item.name
-        coverURL = item.coverUrl.flatMap(URL.init(string:))
+        coverURL = item.coverUrl
         sourceID = item.sourceId
+        key = item.key
         unreadCount = Int(item.unreadCount)
         downloadedCount = Int(item.downloadedCount)
     }
@@ -127,6 +129,8 @@ struct Preferences: Equatable, Sendable {
     var refreshSkipUnstarted = false
     var notifyNewChapters = true
     var incognito = false
+    /// Library shows a list (L2) instead of the cover grid (L1).
+    var libraryListView = false
 
     static let `default` = Preferences()
     static let portraitColumnRange = 2...5
@@ -171,6 +175,7 @@ struct Preferences: Equatable, Sendable {
         refreshSkipUnstarted = s.refreshSkipUnstarted
         notifyNewChapters = s.notifyNewChapters
         incognito = s.incognito
+        libraryListView = s.libraryListView
     }
 
     /// Writes every modelled field onto settings read from the core.
@@ -205,24 +210,31 @@ struct Preferences: Equatable, Sendable {
         s.refreshSkipUnstarted = refreshSkipUnstarted
         s.notifyNewChapters = notifyNewChapters
         s.incognito = incognito
+        s.libraryListView = libraryListView
     }
 }
 
 enum CoreChange: Sendable, Equatable {
-    case folders, library, settings
+    case folders, library, settings, sources, history
 
     init(_ event: CoreEvent) {
         switch event {
         case .foldersChanged: self = .folders
         case .libraryChanged: self = .library
         case .settingsChanged: self = .settings
+        case .sourcesChanged: self = .sources
+        case .historyChanged: self = .history
         }
     }
 }
 
 /// A core error with a message fit for an alert.
 struct CoreFailure: LocalizedError, Equatable, Sendable {
-    enum Kind: Sendable { case database, folderNotFound, folderLocked, invalidName, duplicateName }
+    enum Kind: Sendable {
+        case database, folderNotFound, folderLocked, invalidName, duplicateName
+        case network, source, sourceNotFound, sourceNotInstalled, invalidSourceList, duplicateSourceList
+        case invalidPackage, titleNotFound
+    }
 
     let kind: Kind
     let detail: String
@@ -239,6 +251,14 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .FolderLocked(let message): self.init(kind: .folderLocked, detail: message)
         case .InvalidName(let message): self.init(kind: .invalidName, detail: message)
         case .DuplicateName(let message): self.init(kind: .duplicateName, detail: message)
+        case .Network(let message): self.init(kind: .network, detail: message)
+        case .Source(let message): self.init(kind: .source, detail: message)
+        case .SourceNotFound(let message): self.init(kind: .sourceNotFound, detail: message)
+        case .SourceNotInstalled(let message): self.init(kind: .sourceNotInstalled, detail: message)
+        case .InvalidSourceList(let message): self.init(kind: .invalidSourceList, detail: message)
+        case .DuplicateSourceList(let message): self.init(kind: .duplicateSourceList, detail: message)
+        case .InvalidPackage(let message): self.init(kind: .invalidPackage, detail: message)
+        case .TitleNotFound(let message): self.init(kind: .titleNotFound, detail: message)
         }
     }
 
@@ -249,6 +269,14 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .folderLocked: String(localized: "Tracker folders follow your tracker’s statuses and can’t be renamed or deleted.")
         case .invalidName: String(localized: "Folder names can’t be empty.")
         case .duplicateName: String(localized: "A folder with this name already exists.")
+        case .network: String(localized: "Couldn’t reach the server. Check your connection and try again.")
+        case .source: String(localized: "This source couldn’t load that. Some sources don’t work in Comicly yet. (\(detail))")
+        case .sourceNotFound: String(localized: "That source isn’t in any of your source lists.")
+        case .sourceNotInstalled: String(localized: "Install the source first.")
+        case .invalidSourceList: String(localized: "That address isn’t a source list Comicly can read. (\(detail))")
+        case .duplicateSourceList: String(localized: "You’ve already added this source list.")
+        case .invalidPackage: String(localized: "This source package can’t be installed. (\(detail))")
+        case .titleNotFound: String(localized: "That title isn’t available any more.")
         }
     }
 }
