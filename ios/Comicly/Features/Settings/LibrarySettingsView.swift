@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// T3. Every row with a core setting is live; refresh-on-open, notifications and "not started"
-/// arrive with library refresh in M1.
+/// T3. Library settings, all stored in the core.
 struct LibrarySettingsView: View {
     @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
@@ -49,15 +48,15 @@ struct LibrarySettingsView: View {
             }
 
             Section {
-                pendingToggle("Refresh when the app opens", isOn: true)
-                pendingToggle("New chapter notifications", isOn: true)
+                toggle("Refresh when the app opens", { $0.refreshOnAppOpen }, { $0.refreshOnAppOpen = $1 })
+                toggle("New chapter notifications", { $0.notifyNewChapters }, { $0.notifyNewChapters = $1 })
                 toggle("Only on Wi-Fi", { $0.refreshWifiOnly }, { $0.refreshWifiOnly = $1 })
                 toggle("Skip completed titles", { $0.refreshOngoingOnly }, { $0.refreshOngoingOnly = $1 })
-                pendingToggle("Skip titles not started", isOn: false)
+                toggle("Skip titles not started", { $0.refreshSkipUnstarted }, { $0.refreshSkipUnstarted = $1 })
             } header: {
                 Text("Library refresh")
             } footer: {
-                Text("Refreshing the library also pulls changes from your preferred tracker. Refresh on open, notifications and skipping unstarted titles arrive with library refresh in M1.")
+                Text("Refreshing the library also pulls changes from your preferred tracker.")
             }
         }
         .themedList()
@@ -82,27 +81,6 @@ struct LibrarySettingsView: View {
         }
         .accentToggle()
         .themedRow()
-    }
-
-    /// Present but not adjustable yet (no core setting until library refresh exists).
-    func pendingToggle(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, isOn: Bool) -> some View {
-        Toggle(isOn: .constant(isOn)) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let subtitle {
-                    Text(subtitle).font(.footnote).foregroundStyle(palette.secondaryLabel)
-                }
-            }
-        }
-        .accentToggle()
-        .disabled(true)
-        .themedRow()
-    }
-
-    func pendingValue(_ title: LocalizedStringKey, value: String) -> some View {
-        LabeledContent(title, value: value)
-            .foregroundStyle(palette.tertiaryLabel)
-            .themedRow()
     }
 }
 

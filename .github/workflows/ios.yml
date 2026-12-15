@@ -2,7 +2,7 @@ name: iOS
 
 on:
   push:
-    branches: ['ios/**']
+    branches: [main, 'ios/**']
     paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']
   pull_request:
     paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']

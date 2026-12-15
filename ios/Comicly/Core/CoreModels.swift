@@ -123,6 +123,9 @@ struct Preferences: Equatable, Sendable {
     var resumeButton = true
     var refreshOngoingOnly = true
     var refreshWifiOnly = false
+    var refreshOnAppOpen = false
+    var refreshSkipUnstarted = false
+    var notifyNewChapters = true
     var incognito = false
 
     static let `default` = Preferences()
@@ -164,6 +167,9 @@ struct Preferences: Equatable, Sendable {
         resumeButton = s.resumeButton
         refreshOngoingOnly = s.refreshOngoingOnly
         refreshWifiOnly = s.refreshWifiOnly
+        refreshOnAppOpen = s.refreshOnAppOpen
+        refreshSkipUnstarted = s.refreshSkipUnstarted
+        notifyNewChapters = s.notifyNewChapters
         incognito = s.incognito
     }
 
@@ -195,6 +201,9 @@ struct Preferences: Equatable, Sendable {
         s.resumeButton = resumeButton
         s.refreshOngoingOnly = refreshOngoingOnly
         s.refreshWifiOnly = refreshWifiOnly
+        s.refreshOnAppOpen = refreshOnAppOpen
+        s.refreshSkipUnstarted = refreshSkipUnstarted
+        s.notifyNewChapters = notifyNewChapters
         s.incognito = incognito
     }
 }

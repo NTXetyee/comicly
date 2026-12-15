@@ -17,33 +17,42 @@ Branch: `ios/m0` · Workflow: `.github/workflows/ios.yml` · Project: `ios/proje
   Folders section (from `core.folders()`, refreshed on `FoldersChanged`), Updates and Downloads.
   iOS 26 adds Liquid Glass (system) plus tab-bar minimise on scroll and glass secondary buttons.
   iOS 17 falls back to a classic tab bar (iPad adds Updates/Downloads tabs).
-- **Library (L1/L12)**: large title, Display button, status line, folder pill row (All first) on
-  iPhone, L12 empty state (Connect a tracker → "Coming in M3", Browse sources → Browse tab,
+- **Library (L1/L12)**: large title, Display button, status line, folder pill row (All first) at
+  every width (iPad opens with the sidebar collapsed), "All" uses `libraryCount()` and can be
+  hidden, L12 empty state (Connect a tracker → "Coming in M3", Browse sources → Browse tab,
   Import a backup → "Coming in M5"). A basic cover grid is wired for when titles exist.
 - **Browse / History / Search / Updates / Downloads**: empty states.
 - **Theme**: tokens in `Theme/Palette.swift` (dark, light, true black from design ch. 6; lime
   `#9FC131`, text on lime `#11170A`, accent text on light `#4E6B07`). Views only read
   `@Environment(\.palette)`. Theme follows `core.settings()` and re-themes live on
   `SettingsChanged`.
-- **Settings (T1)**: every row present, search field filters rows; list + detail on iPad.
-  Rows not built yet open a "Coming in M<n>" page. **Appearance (T2)** reads/writes
-  `settings()`/`setSettings()` (theme, true black, portrait columns 2–5). **Library (T3)** links to
-  **Edit folders (L6)**: tracker folders locked, custom folders create/rename/delete with
-  `CoreError` messages in alerts. **About (T12)**: app version + build, `coreVersion()`,
+- **Settings (T1)**: every row present, search field filters rows, incognito toggle stored in
+  the core; list + detail on iPad. Rows not built yet open a "Coming in M<n>" page.
+  **Appearance (T2)** and **Library (T3)** edit the full core `AppSettings` (0.1.2): theme, true
+  black, portrait/landscape columns, cover title, badges, default folder, show All, tap on cover,
+  resume button, refresh options, notifications. Every write starts from `settings()` so fields
+  the app doesn't model survive. **Edit folders (L6)**: tracker folders locked; custom folders
+  create/rename/delete with `CoreError` messages in alerts, Edit + drag reorder
+  (`reorderFolders`). **About (T12)**: app version + build, `coreVersion()`,
   GPL-3.0, placeholder icon, links, licenses.
 - **App icon**: placeholder lime squircle with dark "C" and spark (`AppIcon` 1024 single-size).
 - **Tests**: Swift Testing view-model tests on a real in-memory core (AppModel, FolderEditorModel,
-  LibraryModel, settings search, palette) + XCUITest smoke test (launch, switch tabs, empty-state
-  button).
+  LibraryModel, settings round trips, folder reorder, settings search, palette) + XCUITest smoke
+  test (launch, switch tabs, empty-state button) + a screenshot test (iPhone + iPad, dark / light /
+  true black) whose images CI prints into the job log and uploads as `screenshots`.
 - **CI artifacts**: `Comicly-ipa` (unsigned `Comicly.ipa`, Release, for AltStore/SideStore) and
   `Comicly-simulator` (zipped Debug `Comicly.app`).
 
 ## Next (M1)
 - Sources: Browse list, source home/search, source lists (T9), global search.
 - Library grid with real covers, Display & filter (L3), title actions.
-- Enable the T2/T3 rows once the core settings in `docs/CORE_REQUESTS.md` #1 land.
+- Use the cover-title, badge and tap settings in the real cover grid once titles exist.
 
 ## Blockers / notes
-- Core requests #1–#3 in `docs/CORE_REQUESTS.md` (settings fields, incognito, folder reorder).
-- Decisions taken without the owner: `docs/QUESTIONS.md` #6–#9.
+- No blockers. Core requests #1–#3 are done (core 0.1.1/0.1.2).
+- Defaults chosen without the owner: `docs/QUESTIONS.md` #9–#11 (orchestrator agreed).
+- `.defaultVisibility(.hidden, for: .tabBar)` doesn't keep tabs out of the iPhone tab bar on
+  iOS 26, so sidebar-only tabs are only added at regular width.
+- CI artifacts can't be downloaded from the cloud sessions (blob host blocked), hence the
+  base64 screenshots in the log.
 - Mockups use Inter/Lucide; the app uses SF Pro and SF Symbols as the design doc specifies.
