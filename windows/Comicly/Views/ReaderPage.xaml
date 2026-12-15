@@ -67,6 +67,7 @@
         <ScrollViewer
             x:Name="Scroller"
             AutomationProperties.AutomationId="ReaderPages"
+            ViewChanged="OnViewChanged"
             Grid.Row="1"
             HorizontalScrollBarVisibility="Auto"
             HorizontalScrollMode="Auto"
@@ -74,7 +75,7 @@
             MinZoomFactor="1"
             ZoomMode="Enabled">
             <StackPanel MaxWidth="900" HorizontalAlignment="Center">
-                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Pages}">
+                <ItemsRepeater x:Name="PageList" ItemsSource="{x:Bind ViewModel.Pages}">
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReaderPageRow">
                             <Grid AutomationProperties.Name="{x:Bind AutomationName}">

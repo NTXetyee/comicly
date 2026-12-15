@@ -138,6 +138,28 @@ public sealed class CoreHost : IDisposable
     public Task<MangaWithChapters> GetMangaWithChaptersAsync(string sourceId, string key) =>
         Run(() => _core.MangaWithChapters(sourceId, key));
 
+    // Reading progress (M2, core 0.2.9). Incognito is handled by the core: record_progress
+    // records nothing then, mark_read still works (an explicit action).
+
+    public Task<ChapterProgress[]> GetChapterProgressAsync(string sourceId, string key) =>
+        Run(() => _core.ChapterProgress(sourceId, key));
+
+    public Task RecordProgressAsync(string sourceId, string key, Chapter chapter, uint page, uint pageCount) =>
+        Run(() => { _core.RecordProgress(sourceId, key, chapter, page, pageCount); return true; });
+
+    public Task MarkReadAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys, bool read) =>
+        Run(() => { _core.MarkRead(sourceId, key, chapterKeys.ToArray(), read); return true; });
+
+    public Task<ResumePoint?> GetResumePointAsync(string sourceId, string key) =>
+        Run(() => _core.ResumePoint(sourceId, key));
+
+    public Task<Chapter[]> GetStoredChaptersAsync(string sourceId, string key) =>
+        Run(() => _core.StoredChapters(sourceId, key));
+
+    /// <summary>Previous / next in reading order (pure, no database): the core skips duplicates by number.</summary>
+    public static AdjacentChapters Adjacent(IReadOnlyList<Chapter> chapters, string currentKey) =>
+        ComiclyCoreMethods.AdjacentChapters(chapters.ToArray(), currentKey);
+
     /// <summary>Pages of a chapter with the headers to load each image (core <c>pages</c>).</summary>
     public Task<Page[]> GetPagesAsync(string sourceId, string key, Chapter chapter) =>
         Run(() => _core.Pages(sourceId, key, chapter));

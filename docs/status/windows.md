@@ -82,6 +82,16 @@ Core 0.2.11 merged (migrations 4–6; a 0.2.7 database upgrades cleanly, history
 2. B6 browser check (WebView2; friendly message when the runtime is missing; image hosts too);
 3. reading modes, chrome, keyboard, panes; 4. downloads.
 Every slice ends with VM tests, a tour step and a status note.
+
+**Slice 1 done (reading progress):** the reader reports the page on screen (middle of the viewport; the bottom
+of the strip = last page) to `record_progress`, at most once a second plus the last page at once and a flush on
+leaving or changing chapter; it opens on the saved page; previous / next come from `adjacent_chapters` (the app's
+own order guess is gone). Title page: read chapters dimmed, "Page 5 of 12" for chapters in progress, a
+Start / Continue button from `resume_point`, right-click Mark as read / unread / previous as read. Library: Tap on
+cover = Resume reading works, "Resume reading" in the cover menu, and the floating Resume button (Settings ›
+Library) continues the title read last (newest history entry with a chapter). Downloaded pages (`file://`) load from
+disk. Tests: 5 new VM tests (order, throttle, read on last page, resume page, mark read, incognito, Library resume);
+the tour scrolls a chapter to its end and checks Continue.
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background

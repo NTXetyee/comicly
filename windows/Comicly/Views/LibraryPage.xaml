@@ -135,6 +135,11 @@
                         <!-- U6: right-click / Shift+F10 on a title. -->
                         <controls:CoverCard.ContextFlyout>
                             <MenuFlyout>
+                                <MenuFlyoutItem Click="OnResumeItemClick" Tag="{x:Bind}" Text="Resume reading">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE768;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutItem Click="OnOpenItemClick" Tag="{x:Bind}" Text="Open">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8A7;" />
@@ -168,6 +173,11 @@
                     <Grid Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}" ColumnSpacing="14">
                         <Grid.ContextFlyout>
                             <MenuFlyout>
+                                <MenuFlyoutItem Click="OnResumeItemClick" Tag="{x:Bind}" Text="Resume reading">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE768;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutItem Click="OnOpenItemClick" Tag="{x:Bind}" Text="Open">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8A7;" />
@@ -205,5 +215,23 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+
+        <!-- Resume button (Settings › Library): continues the title read last. -->
+        <Button
+            Grid.Row="2"
+            Margin="0,0,36,28"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            AutomationProperties.AutomationId="LibraryResume"
+            Click="OnResumeButtonClick"
+            CornerRadius="20"
+            Padding="18,10"
+            Style="{StaticResource AccentButtonStyle}"
+            Visibility="{x:Bind ViewModel.ShowResumeButton, Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon FontSize="14" Glyph="&#xE768;" />
+                <TextBlock MaxWidth="260" Text="{x:Bind ViewModel.ResumeButtonText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Button>
     </Grid>
 </Page>

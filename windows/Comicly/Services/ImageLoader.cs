@@ -85,7 +85,10 @@ public static class ImageLoader
         }
         try
         {
-            var bytes = headers is null ? await FetchAsync(sourceId, url) : await FetchWithHeadersAsync(url, headers);
+            // Downloaded chapters (M2): pages() gives file:// URLs with no headers.
+            var bytes = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile
+                ? await File.ReadAllBytesAsync(uri.LocalPath)
+                : headers is null ? await FetchAsync(sourceId, url) : await FetchWithHeadersAsync(url, headers);
             // The element may have been recycled for another item meanwhile.
             if (bytes is null || GetUrl(image) != url)
             {

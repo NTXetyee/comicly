@@ -55,6 +55,34 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _core.LibraryChanged += OnChanged;
         _core.FoldersChanged += OnChanged;
         _core.SettingsChanged += OnSettingsChanged;
+        _core.HistoryChanged += OnHistoryChanged;
+    }
+
+    // Resume button (settings: "Floating button continues your last read title") ----------------
+
+    /// <summary>The title read most recently (history entry with a chapter), for the floating button.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowResumeButton), nameof(ResumeButtonText))]
+    public partial HistoryEntry? LastRead { get; private set; }
+
+    public bool ShowResumeButton => _settings.ResumeButton && LastRead is not null && !IsEmpty;
+
+    public string ResumeButtonText => LastRead is { } h ? $"Continue {h.Title}" : "";
+
+    private async void OnHistoryChanged(object? sender, EventArgs e) => await LoadLastReadAsync();
+
+    private async Task LoadLastReadAsync()
+    {
+        try
+        {
+            // The newest entries are enough: one of them is normally a read chapter.
+            LastRead = (await _core.GetHistoryAsync(20, 0)).FirstOrDefault(h => h.ChapterKey is not null);
+        }
+        catch (CoreFailure)
+        {
+            LastRead = null;
+        }
+        OnPropertyChanged(nameof(ShowResumeButton));
     }
 
     /// <summary>Covers per row (core grid_columns_landscape, which Windows uses for its grid).</summary>
@@ -80,6 +108,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     /// <summary>What clicking a cover does (CoverTapAction). Resume reading opens details until M2.</summary>
     public CoverTapAction TapAction => _settings.TapOnCover;
+
+    /// <summary>The reader where this title was left off (core resume point).</summary>
+    public Task<ReaderRef?> ResumeAsync(string sourceId, string key, string title) =>
+        ReaderRef.ResumeAsync(_core, sourceId, key, title);
 
     private AppSettings _settings = ShellViewModel.Defaults;
     private bool _applyingLayout;
@@ -189,6 +221,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             }
             IsEmpty = Items.Count == 0;
             ErrorMessage = null;
+            await LoadLastReadAsync();
         }
         catch (CoreFailure e)
         {
@@ -233,6 +266,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         try
         {
             await LoadSettingsAsync();
+            OnPropertyChanged(nameof(ShowResumeButton));
         }
         catch (Exception)
         {

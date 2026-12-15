@@ -1,4 +1,5 @@
 using Comicly.ViewModels;
+using Comicly.ViewModels.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -66,12 +67,58 @@ public sealed partial class LibraryPage : Page
     private void OnDisplayMoreClick(object sender, RoutedEventArgs e) =>
         App.MainWindow.NavigateSub(typeof(ComingSoonPage), new ComingSoonInfo("Sort and filter", "M2", "Library"));
 
-    // Click on a cover: open details (Resume reading comes with the reader in M2).
-    private void OnItemClick(object sender, ItemClickEventArgs e)
+    // Click on a cover: open details, or resume reading (Settings › Library › Tap on cover).
+    private async void OnItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is LibraryCard card)
+        if (e.ClickedItem is not LibraryCard card)
+        {
+            return;
+        }
+        if (ViewModel.TapAction == Comicly.Core.CoverTapAction.ResumeReading)
+        {
+            await ResumeAsync(card.Entry.SourceId, card.Entry.Key, card.Name);
+        }
+        else
         {
             App.MainWindow.NavigateSub(typeof(TitlePage), card.ToRef());
+        }
+    }
+
+    private async void OnResumeItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: LibraryCard card })
+        {
+            await ResumeAsync(card.Entry.SourceId, card.Entry.Key, card.Name);
+        }
+    }
+
+    private async void OnResumeButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.LastRead is { } h)
+        {
+            await ResumeAsync(h.SourceId, h.Key, h.Title);
+        }
+    }
+
+    // Opens the reader at the resume point; falls back to the title page when that fails (offline,
+    // source not installed, no chapters).
+    private async Task ResumeAsync(string sourceId, string key, string title)
+    {
+        ReaderRef? reader = null;
+        try
+        {
+            reader = await ViewModel.ResumeAsync(sourceId, key, title);
+        }
+        catch (CoreFailure)
+        {
+        }
+        if (reader is not null)
+        {
+            App.MainWindow.NavigateSub(typeof(ReaderPage), reader);
+        }
+        else
+        {
+            App.MainWindow.NavigateSub(typeof(TitlePage), new TitleRef(sourceId, key, title));
         }
     }
 

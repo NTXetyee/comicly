@@ -186,15 +186,44 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         }
     }
 
-    // Alpha reader: opens the chapter; previous / next follow the list's order.
+    // Opens the chapter on its saved page; previous / next come from the core.
     private void OnChapterClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not ChapterRow row || ViewModel.SourceMissing)
+        if (e.ClickedItem is ChapterRow row && !ViewModel.SourceMissing)
         {
-            return;
+            App.MainWindow.NavigateSub(typeof(ReaderPage), ViewModel.ReaderFor(row));
         }
-        var chapters = ViewModel.Chapters.Select(c => c.Chapter).ToList();
-        var index = ViewModel.Chapters.IndexOf(row);
-        App.MainWindow.NavigateSub(typeof(ReaderPage), new ReaderRef(ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Title, chapters, index));
+    }
+
+    private void OnResumeClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.ReaderForResume() is { } reader && !ViewModel.SourceMissing)
+        {
+            App.MainWindow.NavigateSub(typeof(ReaderPage), reader);
+        }
+    }
+
+    private async void OnMarkReadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChapterRow row })
+        {
+            await ViewModel.SetReadAsync([row], true);
+        }
+    }
+
+    private async void OnMarkUnreadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChapterRow row })
+        {
+            await ViewModel.SetReadAsync([row], false);
+        }
+    }
+
+    private async void OnMarkPreviousReadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChapterRow row })
+        {
+            await ViewModel.MarkPreviousReadAsync(row);
+        }
     }
 }

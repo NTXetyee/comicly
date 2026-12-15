@@ -1,5 +1,6 @@
 using Comicly.Core;
 using Comicly.ViewModels;
+using Comicly.ViewModels.Services;
 using Xunit;
 
 namespace Comicly.Tests;
@@ -205,30 +206,148 @@ public sealed class SourcesTests
         }
     });
 
-    [Fact]
-    public void Reader_loads_a_chapter_and_moves_between_chapters() => UiThread.Run(async core =>
+    // Reader (M2) -----------------------------------------------------------------------------
+
+    private static async Task<TitleViewModel> OpenDemoTitleAsync(CoreHost core)
     {
         var browse = new SourceBrowseViewModel(core, Demo);
         await browse.LoadAsync();
         var title = new TitleViewModel(core, new TitleRef(Demo, browse.Items[0].Key, browse.Items[0].Title));
         await title.LoadAsync();
-        var chapters = title.Chapters.Select(c => c.Chapter).ToList();
-        Assert.True(chapters.Count > 1);
+        Assert.True(title.Chapters.Count > 2);
+        return title;
+    }
 
-        // Open the last chapter in the list (the oldest when the list is newest first).
-        var reader = new ReaderViewModel(core, new ReaderRef(Demo, title.Ref.Key, title.Title, chapters, chapters.Count - 1));
+    [Fact]
+    public void Reader_loads_a_chapter_and_moves_between_chapters_in_reading_order() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+
+        // The source lists newest first: the last row is the first chapter to read.
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
         await reader.LoadAsync();
         Assert.Null(reader.ErrorMessage);
         Assert.NotEmpty(reader.Pages);
         Assert.All(reader.Pages, p => Assert.True(p.ImageUrl is not null || p.Text is not null));
         Assert.True(reader.HasNext);
         Assert.False(reader.HasPrevious);
+        Assert.Equal($"Page 1 of {reader.Pages.Count}", reader.PageCountText);
 
-        var first = reader.Index;
         await reader.NextAsync();
-        Assert.NotEqual(first, reader.Index);
+        Assert.Equal(title.Chapters[^2].Chapter.Key, reader.Chapter.Key);
         Assert.NotEmpty(reader.Pages);
         Assert.True(reader.HasPrevious);
+        await reader.PreviousAsync();
+        Assert.Equal(title.Chapters[^1].Chapter.Key, reader.Chapter.Key);
+    });
+
+    [Fact]
+    public void Reader_records_progress_throttled_and_marks_the_chapter_read_on_the_last_page() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        var row = title.Chapters[^1];
+        var now = DateTimeOffset.UnixEpoch;
+        var reader = new ReaderViewModel(core, title.ReaderFor(row)) { Clock = () => now };
+        await reader.LoadAsync();
+        Assert.True(reader.Pages.Count > 3);
+
+        async Task<ChapterProgress?> Progress() =>
+            (await core.GetChapterProgressAsync(Demo, title.Ref.Key)).FirstOrDefault(p => p.ChapterKey == row.Chapter.Key);
+
+        // Opening the chapter wrote page 0; a quick scroll is held back until the interval passes.
+        await reader.ReportPageAsync(1);
+        await reader.ReportPageAsync(2);
+        Assert.Equal(0u, (await Progress())!.Page);
+        await reader.FlushProgressAsync();
+        Assert.Equal(2u, (await Progress())!.Page);
+        Assert.Equal("Page 3 of " + reader.Pages.Count, reader.PageCountText);
+
+        now += ReaderViewModel.ProgressInterval;
+        await reader.ReportPageAsync(3);
+        Assert.Equal(3u, (await Progress())!.Page);
+
+        // The last page is always written at once and marks the chapter read.
+        await reader.ReportPageAsync(reader.Pages.Count - 1);
+        Assert.True((await Progress())!.Read);
+
+        // The title page shows it, and Continue moves on to the next chapter.
+        await title.RefreshProgressAsync();
+        Assert.True(title.Chapters[^1].IsRead);
+        Assert.Equal(0.5, title.Chapters[^1].ContentOpacity);
+        Assert.Contains("read", title.Chapters[^1].AutomationName);
+        Assert.NotNull(title.Resume);
+        Assert.Equal(title.Chapters[^2].Chapter.Key, title.Resume!.Chapter.Key);
+        Assert.StartsWith("Continue", title.ResumeText);
+    });
+
+    [Fact]
+    public void Title_resumes_on_the_saved_page_and_marks_chapters_read_or_unread() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        Assert.Equal("Start reading", title.ResumeText);
+        Assert.Equal(title.Chapters[^1].Chapter.Key, title.ReaderForResume()!.Start.Key);
+
+        var row = title.Chapters[^1];
+        var reader = new ReaderViewModel(core, title.ReaderFor(row)) { Clock = () => DateTimeOffset.UnixEpoch };
+        await reader.LoadAsync();
+        await reader.ReportPageAsync(2);
+        await reader.FlushProgressAsync();
+
+        await title.RefreshProgressAsync();
+        row = title.Chapters[^1];
+        Assert.False(row.IsRead);
+        Assert.Equal($"Page 3 of {reader.Pages.Count}", row.ProgressText);
+        Assert.Equal(2u, row.StartPage);
+        var resume = title.ReaderForResume()!;
+        Assert.Equal(row.Chapter.Key, resume.Start.Key);
+        Assert.Equal(2u, resume.StartPage);
+
+        // Reopening lands on the saved page.
+        var again = new ReaderViewModel(core, title.ReaderFor(row));
+        await again.LoadAsync();
+        Assert.Equal(2, again.PendingScrollPage);
+        Assert.Equal(2, again.CurrentPage);
+
+        // Mark previous as read from the third chapter (reading order) marks three chapters.
+        await title.MarkPreviousReadAsync(title.Chapters[^3]);
+        Assert.True(title.Chapters[^1].IsRead && title.Chapters[^2].IsRead && title.Chapters[^3].IsRead);
+        Assert.False(title.Chapters[^4].IsRead);
+
+        await title.SetReadAsync([title.Chapters[^1]], false);
+        Assert.False(title.Chapters[^1].IsRead);
+        Assert.Equal("", title.Chapters[^1].ProgressText);
+    });
+
+    [Fact]
+    public void Incognito_reader_records_no_progress() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.SetSettingsAsync((await core.GetSettingsAsync()) with { Incognito = true });
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await reader.LoadAsync();
+        await reader.ReportPageAsync(reader.Pages.Count - 1);
+        Assert.Empty(await core.GetChapterProgressAsync(Demo, title.Ref.Key));
+    });
+
+    [Fact]
+    public void Library_resume_button_continues_the_title_read_last() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.AddToLibraryAsync(Demo, title.Ref.Key, []);
+        var library = new LibraryViewModel(core);
+        await library.LoadAsync(null);
+        Assert.False(library.ShowResumeButton);
+
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await reader.LoadAsync();
+        await library.LoadAsync(null);
+        Assert.True(library.ShowResumeButton);
+        Assert.Equal($"Continue {title.Title}", library.ResumeButtonText);
+
+        var resume = await library.ResumeAsync(Demo, title.Ref.Key, title.Title);
+        Assert.NotNull(resume);
+        Assert.Equal(title.Chapters[^1].Chapter.Key, resume!.Start.Key);
+        Assert.Equal(title.Chapters.Count, resume.Chapters.Count);
     });
 
     [Fact]

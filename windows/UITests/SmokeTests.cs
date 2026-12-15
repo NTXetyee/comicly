@@ -221,8 +221,20 @@ public sealed class SmokeTests
             Find(window, "ReaderPages");
             Thread.Sleep(2500);
             Shot(window, "R1-desktop");
+            // Scrolling to the end of the strip reports the last page (marks the chapter read).
+            var strip = Find(window, "ReaderPages");
+            if (strip.Patterns.Scroll.TryGetPattern(out var scroll))
+            {
+                scroll.SetScrollPercent(-1, 100);
+                Thread.Sleep(1500);
+            }
+            Shot(window, "R1-end-desktop");
             Keyboard.Press(VirtualKeyShort.ESCAPE);
             Find(window, "TitleName");
+            // M2: the title page offers to continue where reading stopped.
+            Find(window, "ResumeReading");
+            Thread.Sleep(800);
+            Shot(window, "M2-continue-desktop");
 
             Activate(Find(window, "AddToLibrary"));
             Find(window, "FolderPicker");

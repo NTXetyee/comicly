@@ -12,8 +12,23 @@ public sealed record TitleRef(string SourceId, string Key, string? Title = null,
 
 // Title page (M1/M2, M9) -----------------------------------------------------------------
 
-public sealed record ChapterRow(Chapter Chapter)
+public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = null)
 {
+    public bool IsRead => Progress?.Read == true;
+
+    /// <summary>Read chapters are dimmed (the list's own text colours, at lower opacity).</summary>
+    public double ContentOpacity => IsRead ? 0.5 : 1.0;
+
+    /// <summary>"Page 5 of 12" for a chapter in progress; empty otherwise.</summary>
+    public string ProgressText => Progress is { Read: false, Page: > 0 } p
+        ? p.PageCount is { } count ? $"Page {p.Page + 1} of {count}" : $"Page {p.Page + 1}"
+        : "";
+
+    public bool HasProgressText => ProgressText.Length > 0;
+
+    /// <summary>Where the reader opens this chapter: the saved page, unless it was finished.</summary>
+    public uint StartPage => Progress is { Read: false } p ? p.Page : 0;
+
     public string Title
     {
         get
@@ -52,7 +67,26 @@ public sealed record ChapterRow(Chapter Chapter)
         }
     }
 
-    public string AutomationName => Subtitle.Length == 0 ? Title : $"{Title}, {Subtitle}";
+    public string AutomationName
+    {
+        get
+        {
+            var parts = new List<string> { Title };
+            if (Subtitle.Length > 0)
+            {
+                parts.Add(Subtitle);
+            }
+            if (IsRead)
+            {
+                parts.Add("read");
+            }
+            else if (HasProgressText)
+            {
+                parts.Add(ProgressText);
+            }
+            return string.Join(", ", parts);
+        }
+    }
 }
 
 /// <summary>A folder in the add-to-library picker.</summary>
@@ -161,6 +195,7 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
                 Chapters.Add(new ChapterRow(c));
             }
             OnPropertyChanged(nameof(ChapterCountText));
+            await RefreshProgressAsync();
             // History records opened titles (the core skips this in incognito mode).
             try
             {
@@ -175,6 +210,68 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
         {
             IsLoading = false;
         }
+    }
+
+    // Reading progress (M2) ----------------------------------------------------------------
+
+    /// <summary>Where Start / Continue opens; null while there are no chapters.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResume), nameof(ResumeText))]
+    public partial ResumePoint? Resume { get; private set; }
+
+    public bool HasResume => Resume is not null;
+
+    public string ResumeText => Resume switch
+    {
+        null => "",
+        { Started: false } => "Start reading",
+        { } r => $"Continue · {new ChapterRow(r.Chapter).Title}",
+    };
+
+    /// <summary>Read state per chapter and the resume point, from the core.</summary>
+    public async Task RefreshProgressAsync()
+    {
+        try
+        {
+            var progress = (await Core.GetChapterProgressAsync(Ref.SourceId, Ref.Key)).ToDictionary(p => p.ChapterKey);
+            for (var i = 0; i < Chapters.Count; i++)
+            {
+                var updated = Chapters[i] with { Progress = progress.GetValueOrDefault(Chapters[i].Chapter.Key) };
+                if (updated != Chapters[i])
+                {
+                    Chapters[i] = updated;
+                }
+            }
+            Resume = Chapters.Count == 0 ? null : await Core.GetResumePointAsync(Ref.SourceId, Ref.Key);
+        }
+        catch (CoreFailure)
+        {
+            // Without progress the chapters still open.
+        }
+    }
+
+    /// <summary>The reader for a chapter of this title (opens on its saved page).</summary>
+    public ReaderRef ReaderFor(ChapterRow row) =>
+        new(Ref.SourceId, Ref.Key, Title, Chapters.Select(c => c.Chapter).ToList(), row.Chapter, row.StartPage);
+
+    /// <summary>The reader at the resume point (Start / Continue).</summary>
+    public ReaderRef? ReaderForResume() => Resume is { } r
+        ? new(Ref.SourceId, Ref.Key, Title, Chapters.Select(c => c.Chapter).ToList(), r.Chapter, r.Page)
+        : null;
+
+    /// <summary>Mark as read / unread (works in incognito: it's an explicit action).</summary>
+    public async Task SetReadAsync(IReadOnlyList<ChapterRow> rows, bool read)
+    {
+        await Attempt(() => Core.MarkReadAsync(Ref.SourceId, Ref.Key, rows.Select(r => r.Chapter.Key).ToList(), read), busy: false);
+        await RefreshProgressAsync();
+    }
+
+    /// <summary>Marks this chapter and every chapter before it (in reading order) as read.</summary>
+    public Task MarkPreviousReadAsync(ChapterRow row)
+    {
+        // The source lists newest first, so the earlier chapters are the ones after it in the list.
+        var index = Chapters.IndexOf(row);
+        return index < 0 ? Task.CompletedTask : SetReadAsync(Chapters.Skip(index).ToList(), true);
     }
 
     // Without the source, the library still knows whether the title is in it.
