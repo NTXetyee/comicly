@@ -8,7 +8,7 @@ because the repo is private. Artifacts are kept for 90 days.
 |---|---|---|---|
 | iOS / iPadOS | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) | `Comicly-ipa` → `Comicly.ipa` | [49463317685](https://github.com/NTXetyee/comicly/actions/runs/49463317685) |
 | Android | [Android workflow](https://github.com/NTXetyee/comicly/actions/workflows/android.yml?query=branch%3Amain) | `comicly-android-apks` → `comicly-universal.apk` (or arm64-v8a for most phones) | [49459662562](https://github.com/NTXetyee/comicly/actions/runs/49459662562) |
-| Windows | [Windows workflow](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml?query=branch%3Amain) | `comicly-windows-x64` / `comicly-windows-arm64` | [49464853691](https://github.com/NTXetyee/comicly/actions/runs/49464853691) (branch run) |
+| Windows | [Windows workflow](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml?query=branch%3Amain) | `comicly-windows-x64` / `comicly-windows-arm64` | [49466140345](https://github.com/NTXetyee/comicly/actions/runs/49466140345) (branch run) |
 
 Open a run, scroll down to **Artifacts** and click the one you need. GitHub downloads it as a zip, so
 unzip it once first.
@@ -45,7 +45,7 @@ Apple ID. A free account means re-signing every 7 days.
 - Does each screen match the design doc (L1/L12, T1, T2, T3, T12, L6)? Note anything that looks off.
 - Dark, light and true black; large text; VoiceOver, TalkBack and Narrator.
 - Android: drag-to-reorder folders has only been verified in CI screenshots.
-- Windows: layout polish is still in progress (`windows/m0-polish`).
+- Windows: compact window (narrow) layout and live column changes.
 
 ## Decisions waiting for you
 See [`docs/QUESTIONS.md`](../QUESTIONS.md). The ones that matter soon:
