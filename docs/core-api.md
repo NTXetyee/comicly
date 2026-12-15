@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.3.1** (no API change): Comicly's AniList client id (60281, registered by the owner) is built in, so
+  sign-in works in every build. `COMICLY_ANILIST_CLIENT_ID` at build time still overrides it.
 - **0.3.0** (additive, starts M3; `CoreEvent` and `CoreError` gain cases, so exhaustive matches need them):
   AniList sign-in, the stored account and a read-only list pull, plus `cancel_all_downloads`. See "M3 trackers".
   Nothing writes to a tracker yet.
@@ -342,8 +344,8 @@ AniList only for now (decision 25). Tokens live in the platform's secure store (
 PasswordVault), never in the database: the platform passes them in at start, the core keeps them in memory.
 ```
 enum Tracker { AniList }
-tracker_sign_in_url(tracker) -> String        // AniList implicit grant (no secret). Errors when the build has no
-                                              // client id (COMICLY_ANILIST_CLIENT_ID at build time, until it's filled in)
+tracker_sign_in_url(tracker) -> String        // AniList implicit grant (no secret), Comicly's client id 60281
+                                              // (COMICLY_ANILIST_CLIENT_ID at build time overrides it)
 tracker_redirect_uri(tracker) -> String       // "comicly://auth/anilist": stop the sign-in web view there
 tracker_sign_in(tracker, callback_url) -> TrackerSignIn { account, token }   🌐 parses #access_token, checks it
                                               // (Viewer), stores the account's public part. Save `token` securely.

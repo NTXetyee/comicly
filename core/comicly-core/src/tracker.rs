@@ -105,9 +105,13 @@ pub struct TrackerEntry {
     pub updated_at: i64,
 }
 
-/// AniList's public client for Comicly. The implicit grant needs no secret, so the id isn't one.
-/// Set at build time (COMICLY_ANILIST_CLIENT_ID) until the owner's registered id is filled in.
-const ANILIST_CLIENT_ID: Option<&str> = option_env!("COMICLY_ANILIST_CLIENT_ID");
+/// AniList's public client for Comicly (registered by the owner, redirect `comicly://auth/anilist`).
+/// The implicit grant needs no secret, so the id isn't one; every user signs in through it.
+/// COMICLY_ANILIST_CLIENT_ID at build time overrides it (forks, test clients).
+const ANILIST_CLIENT_ID: &str = match option_env!("COMICLY_ANILIST_CLIENT_ID") {
+    Some(id) => id,
+    None => "60281",
+};
 /// Registered as the client's redirect URL. The apps catch it in their sign-in web view (Windows)
 /// or as their URL scheme (iOS, Android).
 pub const ANILIST_REDIRECT_URI: &str = "comicly://auth/anilist";
@@ -133,9 +137,12 @@ pub(crate) fn set_token(tracker: Tracker, token: Option<String>) {
 pub(crate) fn sign_in_url(tracker: Tracker) -> Result<String, CoreError> {
     match tracker {
         Tracker::AniList => {
-            let id = ANILIST_CLIENT_ID.filter(|s| !s.is_empty()).ok_or_else(|| {
-                CoreError::Tracker("AniList sign-in isn't set up in this build".into())
-            })?;
+            let id = ANILIST_CLIENT_ID;
+            if id.is_empty() {
+                return Err(CoreError::Tracker(
+                    "AniList sign-in isn't set up in this build".into(),
+                ));
+            }
             Ok(format!(
                 "https://anilist.co/api/v2/oauth/authorize?client_id={id}&response_type=token"
             ))

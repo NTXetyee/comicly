@@ -210,9 +210,8 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
   - The token goes to PasswordVault (`TokenStore`, resource "Comicly"), and the core keeps it in memory only.
   - Settings › Tracking (T7): Connect, account, "Check list" (read only), "Back up my list" (JSON file),
     Sign out.
-  - **Blocked on the AniList client id:** the owner registers the client (redirect `comicly://auth/anilist`).
-    The id is public for the implicit grant, so it goes into the core. Until then sign-in shows
-    "isn't set up in this build".
+  - AniList client id 60281 (registered by the owner 2026-12-16, redirect `comicly://auth/anilist`) is built
+    into the core (0.3.1). Owner decision: one built-in id, so users only press Connect and log in.
 - **Slice 2:** pull into the tracker folders, plus the sync queue and pushes (3.1/3.2). Removals follow
   decision 24. Start only after the owner has a backup file.
 - **Slice 3:** matching tracker titles to sources (3.4), Unlinked titles, Sync center, Link title (L9), tracker
