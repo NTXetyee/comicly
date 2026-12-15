@@ -5,77 +5,42 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:services="using:Comicly.Services"
     xmlns:vm="using:Comicly.ViewModels"
-    AutomationProperties.AutomationId="ReaderPage">
+    AutomationProperties.AutomationId="ReaderPage"
+    IsTabStop="True"
+    PreviewKeyDown="OnPreviewKeyDown">
 
-    <!-- Alpha reader: one chapter as a vertical strip of pages (webtoon style), zoomable. -->
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <!--
+        Reader (R1/R2, chapter 10). Paged modes (right to left, left to right) show one spread at a
+        time in a zoomable viewer; vertical and long strip scroll a virtualized strip. Bars float
+        over the pages, appear when the mouse moves and hide while reading. The navigation pane is
+        hidden while the reader is open; full screen hides the title bar too (W13).
+    -->
+    <Grid
+        x:Name="Root"
+        Background="{StaticResource ReaderBackgroundBlackBrush}"
+        PointerMoved="OnRootPointerMoved"
+        Tapped="OnRootTapped">
 
-        <Grid
-            x:Name="TopBar"
-            Padding="16,8"
-            ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock
-                    AutomationProperties.HeadingLevel="Level1"
-                    Style="{StaticResource BodyStrongTextBlockStyle}"
-                    Text="{x:Bind ViewModel.ChapterTitle, Mode=OneWay}"
-                    TextTrimming="CharacterEllipsis" />
-                <TextBlock
-                    Style="{StaticResource PageSubtitleTextStyle}"
-                    TextTrimming="CharacterEllipsis">
-                    <Run Text="{x:Bind ViewModel.Ref.MangaTitle}" />
-                    <Run Text="·" />
-                    <Run Text="{x:Bind ViewModel.PageCountText, Mode=OneWay}" />
-                </TextBlock>
-            </StackPanel>
-            <StackPanel
-                Grid.Column="1"
-                Orientation="Horizontal"
-                Spacing="4">
-                <Button
-                    AutomationProperties.Name="Previous chapter"
-                    Click="OnPreviousClick"
-                    IsEnabled="{x:Bind ViewModel.HasPrevious, Mode=OneWay}"
-                    ToolTipService.ToolTip="Previous chapter">
-                    <FontIcon FontSize="14" Glyph="&#xE76B;" />
-                </Button>
-                <Button
-                    AutomationProperties.Name="Next chapter"
-                    Click="OnNextClick"
-                    IsEnabled="{x:Bind ViewModel.HasNext, Mode=OneWay}"
-                    ToolTipService.ToolTip="Next chapter">
-                    <FontIcon FontSize="14" Glyph="&#xE76C;" />
-                </Button>
-                <Button
-                    x:Name="FullScreenButton"
-                    AutomationProperties.Name="Full screen"
-                    Click="OnFullScreenClick"
-                    ToolTipService.ToolTip="Full screen (F11)">
-                    <FontIcon FontSize="14" Glyph="&#xE740;" />
-                </Button>
-            </StackPanel>
-        </Grid>
-
+        <!-- Vertical / long strip -->
         <ScrollViewer
-            x:Name="Scroller"
+            x:Name="Strip"
             AutomationProperties.AutomationId="ReaderPages"
-            ViewChanged="OnViewChanged"
-            Grid.Row="1"
             HorizontalScrollBarVisibility="Auto"
             HorizontalScrollMode="Auto"
             MaxZoomFactor="4"
             MinZoomFactor="1"
+            ViewChanged="OnStripViewChanged"
+            Visibility="{x:Bind ViewModel.IsStrip, Mode=OneWay}"
             ZoomMode="Enabled">
-            <StackPanel MaxWidth="900" HorizontalAlignment="Center">
+            <StackPanel
+                x:Name="StripContent"
+                MaxWidth="900"
+                HorizontalAlignment="Center"
+                Background="Transparent">
                 <ItemsRepeater x:Name="PageList" ItemsSource="{x:Bind ViewModel.Pages}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout x:Name="StripLayout" Spacing="0" />
+                    </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReaderPageRow">
                             <Grid AutomationProperties.Name="{x:Bind AutomationName}">
@@ -83,13 +48,25 @@
                                 <Border
                                     x:Name="PagePlaceholder"
                                     MinHeight="400"
-                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     Visibility="{x:Bind ShowPlaceholder}">
-                                    <ProgressRing
-                                        Width="32"
-                                        Height="32"
-                                        IsActive="True" />
+                                    <ProgressRing Width="32" Height="32" IsActive="True" />
                                 </Border>
+                                <StackPanel
+                                    x:Name="PageFailed"
+                                    MinHeight="400"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8"
+                                    Visibility="Collapsed">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="This page couldn't be loaded." />
+                                    <Button
+                                        HorizontalAlignment="Center"
+                                        Click="OnRetryStripPageClick"
+                                        Content="Try again" />
+                                </StackPanel>
                                 <Image
                                     services:ImageLoader.DecodeWidth="0"
                                     services:ImageLoader.Headers="{x:Bind Headers}"
@@ -106,29 +83,238 @@
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
 
-                <InfoBar
-                    Margin="16"
-                    IsClosable="False"
-                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                    Severity="Warning" />
-
+                <!-- R5 for the strip: the end of the chapter and what comes next. -->
                 <StackPanel
-                    Margin="0,24,0,48"
+                    Margin="0,32,0,96"
                     HorizontalAlignment="Center"
                     Spacing="8"
                     Visibility="{x:Bind ViewModel.HasNext, Mode=OneWay}">
                     <TextBlock
                         HorizontalAlignment="Center"
-                        Style="{StaticResource PageSubtitleTextStyle}"
-                        Text="End of chapter" />
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Next" />
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind ViewModel.NextChapterTitle, Mode=OneWay}" />
                     <Button
                         HorizontalAlignment="Center"
-                        Click="OnNextClick"
-                        Content="Next chapter"
+                        AutomationProperties.AutomationId="StripNextChapter"
+                        Click="OnNextChapterClick"
+                        Content="Continue"
                         Style="{StaticResource AccentButtonStyle}" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- Right to left / left to right: one spread at a time -->
+        <ScrollViewer
+            x:Name="Paged"
+            AutomationProperties.AutomationId="ReaderSpread"
+            HorizontalScrollBarVisibility="Hidden"
+            HorizontalScrollMode="Auto"
+            MaxZoomFactor="4"
+            MinZoomFactor="1"
+            VerticalScrollBarVisibility="Hidden"
+            VerticalScrollMode="Auto"
+            Visibility="{x:Bind ViewModel.IsPaged, Mode=OneWay}"
+            ZoomMode="Enabled">
+            <Grid x:Name="SpreadHost" Background="Transparent">
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal">
+                    <Image x:Name="LeftImage" Stretch="Fill" />
+                    <Image x:Name="RightImage" Stretch="Fill" />
+                </StackPanel>
+                <TextBlock
+                    x:Name="TextPage"
+                    MaxWidth="640"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+                <ProgressRing
+                    x:Name="SpreadRing"
+                    Width="40"
+                    Height="40"
+                    IsActive="False" />
+                <StackPanel
+                    x:Name="SpreadFailed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="This page couldn't be loaded." />
+                    <Button
+                        HorizontalAlignment="Center"
+                        Click="OnRetrySpreadClick"
+                        Content="Try again" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- R5: end of chapter (paged). Tracker confirmations come with M3. -->
+        <StackPanel
+            x:Name="EndPage"
+            MaxWidth="480"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            AutomationProperties.AutomationId="ReaderEndPage"
+            Spacing="6"
+            Visibility="{x:Bind ViewModel.IsAtEnd, Mode=OneWay}">
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Finished" />
+            <TextBlock
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.ChapterTitle, Mode=OneWay}"
+                TextWrapping="Wrap" />
+            <Rectangle
+                Height="1"
+                Margin="0,18"
+                Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.HasNext, Mode=OneWay}">
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Next" />
+                <TextBlock
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    Text="{x:Bind ViewModel.NextChapterTitle, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <Button
+                    Margin="0,16,0,0"
+                    AutomationProperties.AutomationId="EndNextChapter"
+                    Click="OnNextChapterClick"
+                    Content="Continue"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+            <TextBlock
+                Style="{StaticResource BodyTextBlockStyle}"
+                Text="That's the latest chapter."
+                Visibility="{x:Bind NoNext(ViewModel.HasNext), Mode=OneWay}" />
+        </StackPanel>
+
+        <InfoBar
+            MaxWidth="560"
+            Margin="24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Warning" />
+
+        <!-- Top bar: back, title and chapter, reading mode (W17), full screen. -->
+        <Grid
+            x:Name="TopBar"
+            Padding="12,8"
+            VerticalAlignment="Top"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                AutomationProperties.Name="Back"
+                Click="OnBackClick"
+                Style="{StaticResource SubtleIconButtonStyle}"
+                ToolTipService.ToolTip="Back (Esc)">
+                <FontIcon FontSize="16" Glyph="&#xE72B;" />
+            </Button>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock
+                    AutomationProperties.HeadingLevel="Level1"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind ViewModel.Ref.MangaTitle}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.ChapterTitle, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <StackPanel
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="4">
+                <DropDownButton
+                    x:Name="ModeButton"
+                    AutomationProperties.AutomationId="ReadingMode"
+                    AutomationProperties.Name="Reading mode for this title"
+                    Content="{x:Bind ViewModel.ModeLabel, Mode=OneWay}"
+                    ToolTipService.ToolTip="Reading mode for this title" />
+                <Button
+                    AutomationProperties.AutomationId="ReaderFullScreen"
+                    AutomationProperties.Name="Full screen"
+                    Click="OnFullScreenClick"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Full screen (F11)">
+                    <FontIcon x:Name="FullScreenIcon" FontSize="16" Glyph="&#xE740;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Bottom bar: previous / next chapter and the page slider. -->
+        <Grid
+            x:Name="BottomBar"
+            Padding="12,8"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                AutomationProperties.Name="Previous chapter"
+                Click="OnPreviousChapterClick"
+                IsEnabled="{x:Bind ViewModel.HasPrevious, Mode=OneWay}"
+                Style="{StaticResource SubtleIconButtonStyle}"
+                ToolTipService.ToolTip="Previous chapter ([)">
+                <FontIcon FontSize="16" Glyph="&#xE892;" />
+            </Button>
+            <Slider
+                x:Name="PageSlider"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="ReaderPageSlider"
+                AutomationProperties.Name="Page"
+                IsThumbToolTipEnabled="False"
+                Minimum="0"
+                StepFrequency="1"
+                ValueChanged="OnSliderValueChanged" />
+            <TextBlock
+                Grid.Column="2"
+                MinWidth="64"
+                VerticalAlignment="Center"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PageCountText, Mode=OneWay}"
+                TextAlignment="Center" />
+            <Button
+                Grid.Column="3"
+                AutomationProperties.Name="Next chapter"
+                Click="OnNextChapterClick"
+                IsEnabled="{x:Bind ViewModel.HasNext, Mode=OneWay}"
+                Style="{StaticResource SubtleIconButtonStyle}"
+                ToolTipService.ToolTip="Next chapter (])">
+                <FontIcon FontSize="16" Glyph="&#xE893;" />
+            </Button>
+        </Grid>
+
+        <!-- R2: a small chip while the bars are hidden. -->
+        <Border
+            x:Name="Chip"
+            Margin="0,0,16,16"
+            Padding="10,4"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            CornerRadius="12"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ChipText, Mode=OneWay}" />
+        </Border>
     </Grid>
 </Page>

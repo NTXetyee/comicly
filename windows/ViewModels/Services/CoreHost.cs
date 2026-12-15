@@ -156,6 +156,16 @@ public sealed class CoreHost : IDisposable
     public Task<Chapter[]> GetStoredChaptersAsync(string sourceId, string key) =>
         Run(() => _core.StoredChapters(sourceId, key));
 
+    /// <summary>The mode to read a title in (title choice → Settings › Reader → automatic).</summary>
+    public Task<ReadingMode> GetEffectiveReadingModeAsync(string sourceId, string key) =>
+        Run(() => _core.EffectiveReadingMode(sourceId, key));
+
+    public Task<TitleReadingMode> GetTitleReadingModeAsync(string sourceId, string key) =>
+        Run(() => _core.TitleReadingMode(sourceId, key));
+
+    public Task SetTitleReadingModeAsync(string sourceId, string key, TitleReadingMode mode) =>
+        Run(() => { _core.SetTitleReadingMode(sourceId, key, mode); return true; });
+
     /// <summary>Previous / next in reading order (pure, no database): the core skips duplicates by number.</summary>
     public static AdjacentChapters Adjacent(IReadOnlyList<Chapter> chapters, string currentKey) =>
         ComiclyCoreMethods.AdjacentChapters(chapters.ToArray(), currentKey);

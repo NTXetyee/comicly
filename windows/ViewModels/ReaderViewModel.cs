@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Comicly.Core;
 using Comicly.ViewModels.Models;
 using Comicly.ViewModels.Services;
@@ -6,10 +7,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Comicly.ViewModels;
 
-// Reader (M2) ----------------------------------------------------------------------------------
-// Chapter order, read state and the resume point all come from the core: the reader only says
-// which page is on screen (record_progress) and asks for the previous / next chapter
-// (adjacent_chapters). Incognito is the core's job too.
+// Reader (M2, R1–R5) -----------------------------------------------------------------------------
+// Chapter order, read state, the resume point and the reading mode all come from the core: the
+// reader says which page is on screen (record_progress), asks for the previous / next chapter
+// (adjacent_chapters) and the mode (effective_reading_mode). Incognito is the core's job too.
+// This view model owns the page position: spreads in the paged modes, the end-of-chapter page and
+// crossing into the next or previous chapter.
 
 /// <summary>What the reader opens: a title's chapters (the source's list) and where to start.</summary>
 public sealed record ReaderRef(
@@ -44,32 +47,57 @@ public sealed record ReaderPageRow(string SourceId, Page Page)
     public string? Text => Page.Text;
     public bool IsText => Page.Url is null;
     public bool ShowPlaceholder => !IsText;
+    public int Index => (int)Page.Index;
     public string AutomationName => $"Page {Page.Index + 1}";
+}
+
+/// <summary>What the paged modes show at once: one page, or two side by side.</summary>
+public sealed record Spread(int First, int? Second)
+{
+    public int Last => Second ?? First;
+    public bool Contains(int page) => page == First || page == Second;
+}
+
+/// <summary>A reading mode choice for the title (R3 / W17), as the menu lists them.</summary>
+public sealed record ReadingModeOption(TitleReadingMode Mode, string Label)
+{
+    public static IReadOnlyList<ReadingModeOption> All { get; } =
+    [
+        new(TitleReadingMode.Default, "Default"),
+        new(TitleReadingMode.Automatic, "Automatic"),
+        new(TitleReadingMode.RightToLeft, "Right to left"),
+        new(TitleReadingMode.LeftToRight, "Left to right"),
+        new(TitleReadingMode.Vertical, "Vertical"),
+        new(TitleReadingMode.Webtoon, "Long strip"),
+    ];
 }
 
 public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : CoreViewModel(core)
 {
-    /// <summary>Progress is written at most this often while scrolling; the last page always is.</summary>
+    /// <summary>Progress is written at most this often while reading; the last page always is.</summary>
     public static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>Opening a chapter on this page means its last page.</summary>
+    public const int LastPage = int.MaxValue;
 
     public ReaderRef Ref { get; } = reader;
 
     public ObservableCollection<ReaderPageRow> Pages { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChapterTitle), nameof(HasPrevious), nameof(HasNext))]
+    [NotifyPropertyChangedFor(nameof(ChapterTitle), nameof(HasPrevious), nameof(HasNext), nameof(ChipText), nameof(NextChapterTitle))]
     public partial Chapter Chapter { get; private set; } = reader.Start;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageCountText))]
+    [NotifyPropertyChangedFor(nameof(PageCountText), nameof(ChipText))]
     public partial bool IsLoading { get; private set; }
 
-    /// <summary>0-based page on screen, as the view last reported it.</summary>
+    /// <summary>0-based page on screen (the last page of a spread).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageCountText))]
+    [NotifyPropertyChangedFor(nameof(PageCountText), nameof(ChipText))]
     public partial int CurrentPage { get; private set; }
 
-    /// <summary>Page to bring into view once the chapter's pages are in (resume); -1 when there's none.</summary>
+    /// <summary>Page to bring into view once the chapter's pages are in (strip modes); -1 when there's none.</summary>
     public int PendingScrollPage { get; private set; } = -1;
 
     public string ChapterTitle => new ChapterRow(Chapter).Title;
@@ -78,12 +106,262 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         ? "Loading…"
         : Pages.Count == 0 ? "" : $"Page {CurrentPage + 1} of {Pages.Count}";
 
+    /// <summary>The small chip while the bars are hidden (R2): "Ch. 98 · 34 %".</summary>
+    public string ChipText
+    {
+        get
+        {
+            var chapter = Chapter.Number is { } n ? $"Ch. {n.ToString("0.##", CultureInfo.CurrentCulture)}" : ChapterTitle;
+            if (Pages.Count == 0)
+            {
+                return chapter;
+            }
+            var percent = (int)Math.Round(100.0 * (CurrentPage + 1) / Pages.Count);
+            return $"{chapter} · {percent} %";
+        }
+    }
+
     private AdjacentChapters Adjacent => CoreHost.Adjacent(Ref.Chapters, Chapter.Key);
 
     public bool HasNext => Adjacent.Next is not null;
     public bool HasPrevious => Adjacent.Previous is not null;
 
-    public Task LoadAsync() => LoadChapterAsync(Ref.Start, (int)Ref.StartPage);
+    /// <summary>R5: what comes next ("" at the last chapter).</summary>
+    public string NextChapterTitle => Adjacent.Next is { } next ? new ChapterRow(next).Title : "";
+
+    // Mode and settings --------------------------------------------------------------------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPaged), nameof(IsStrip), nameof(IsRightToLeft), nameof(ModeLabel))]
+    public partial ReadingMode Mode { get; private set; } = ReadingMode.RightToLeft;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModeLabel))]
+    public partial TitleReadingMode TitleMode { get; private set; } = TitleReadingMode.Default;
+
+    [ObservableProperty]
+    public partial AppSettings Settings { get; private set; } = ShellViewModel.Defaults;
+
+    public bool IsPaged => Mode is ReadingMode.LeftToRight or ReadingMode.RightToLeft;
+    public bool IsStrip => !IsPaged;
+    public bool IsRightToLeft => Mode == ReadingMode.RightToLeft;
+
+    /// <summary>"Right to left", or "Automatic · Long strip" when the choice isn't a fixed mode.</summary>
+    public string ModeLabel
+    {
+        get
+        {
+            var mode = Mode switch
+            {
+                ReadingMode.LeftToRight => "Left to right",
+                ReadingMode.RightToLeft => "Right to left",
+                ReadingMode.Vertical => "Vertical",
+                _ => "Long strip",
+            };
+            return TitleMode switch
+            {
+                TitleReadingMode.Default => $"Default · {mode}",
+                TitleReadingMode.Automatic => $"Automatic · {mode}",
+                _ => mode,
+            };
+        }
+    }
+
+    /// <summary>W17: the title's reading mode. Keeps the page on screen.</summary>
+    public async Task SetTitleModeAsync(TitleReadingMode mode)
+    {
+        await Attempt(async () =>
+        {
+            await Core.SetTitleReadingModeAsync(Ref.SourceId, Ref.Key, mode);
+            TitleMode = mode;
+            Mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
+        }, busy: false);
+        PlaceAt(CurrentPage);
+    }
+
+    /// <summary>Settings changed elsewhere (Settings › Reader, the reader's pane).</summary>
+    public async Task ReloadSettingsAsync()
+    {
+        try
+        {
+            Settings = await Core.GetSettingsAsync();
+            Mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
+        }
+        catch (CoreFailure)
+        {
+            // Keep reading with what we have.
+        }
+        RebuildSpreads();
+    }
+
+    // Spreads (paged modes) --------------------------------------------------------------------
+
+    private bool _wideWindow;
+    private readonly HashSet<int> _widePages = [];
+
+    /// <summary>Spreads of the chapter; the end-of-chapter page (R5) comes after the last one.</summary>
+    public IReadOnlyList<Spread> Spreads { get; private set; } = [];
+
+    /// <summary>Index in <see cref="Spreads"/>; equal to its count on the end-of-chapter page.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAtEnd), nameof(CurrentSpread))]
+    public partial int SpreadIndex { get; private set; }
+
+    public bool IsAtEnd => IsPaged && Pages.Count > 0 && SpreadIndex >= Spreads.Count;
+
+    public Spread? CurrentSpread => SpreadIndex < Spreads.Count ? Spreads[SpreadIndex] : null;
+
+    /// <summary>Two pages side by side: Settings › Page layout, and for Auto a wide window.</summary>
+    public bool DoublePage => Settings.ReaderPageLayout switch
+    {
+        PageLayout.Single => false,
+        PageLayout.Double => true,
+        _ => _wideWindow,
+    };
+
+    /// <summary>The view says whether the window is wide (landscape) enough for two pages.</summary>
+    public void SetWideWindow(bool wide)
+    {
+        if (_wideWindow != wide)
+        {
+            _wideWindow = wide;
+            RebuildSpreads();
+        }
+    }
+
+    /// <summary>A page turned out wider than tall (a double spread in one image): it stands alone.</summary>
+    public void MarkWide(int page)
+    {
+        if (_widePages.Add(page))
+        {
+            RebuildSpreads();
+        }
+    }
+
+    /// <summary>
+    /// Pairs pages: the first page (cover) alone, then two by two; a wide page stands alone and
+    /// the page before it does too.
+    /// </summary>
+    public static IReadOnlyList<Spread> BuildSpreads(int count, bool doublePage, IReadOnlySet<int> wide)
+    {
+        var spreads = new List<Spread>();
+        for (var i = 0; i < count;)
+        {
+            var pair = doublePage && i > 0 && i + 1 < count && !wide.Contains(i) && !wide.Contains(i + 1);
+            spreads.Add(new Spread(i, pair ? i + 1 : null));
+            i += pair ? 2 : 1;
+        }
+        return spreads;
+    }
+
+    private void RebuildSpreads()
+    {
+        var atEnd = IsAtEnd;
+        Spreads = BuildSpreads(Pages.Count, DoublePage, _widePages);
+        OnPropertyChanged(nameof(Spreads));
+        if (atEnd)
+        {
+            SpreadIndex = Spreads.Count;
+            OnPropertyChanged(nameof(CurrentSpread));
+        }
+        else
+        {
+            PlaceAt(CurrentPage);
+        }
+    }
+
+    private void PlaceAt(int page)
+    {
+        if (IsPaged)
+        {
+            var index = Spreads.ToList().FindIndex(s => s.Contains(page));
+            SpreadIndex = Math.Max(0, index);
+            OnPropertyChanged(nameof(CurrentSpread));
+        }
+        else if (Pages.Count > 0)
+        {
+            PendingScrollPage = page;
+        }
+    }
+
+    /// <summary>Forward one spread; past the last one the end-of-chapter page, then the next chapter.</summary>
+    public async Task TurnForwardAsync()
+    {
+        if (!IsPaged || IsLoading)
+        {
+            return;
+        }
+        if (SpreadIndex < Spreads.Count)
+        {
+            SpreadIndex++;
+            if (CurrentSpread is { } spread)
+            {
+                await ReportPageAsync(spread.Last);
+            }
+        }
+        else if (HasNext)
+        {
+            await NextAsync();
+        }
+    }
+
+    /// <summary>Back one spread; before the first one the previous chapter's last page.</summary>
+    public async Task TurnBackAsync()
+    {
+        if (!IsPaged || IsLoading)
+        {
+            return;
+        }
+        if (SpreadIndex > 0)
+        {
+            SpreadIndex--;
+            if (CurrentSpread is { } spread)
+            {
+                CurrentPage = spread.Last;
+            }
+        }
+        else if (Adjacent.Previous is { } previous)
+        {
+            await FlushProgressAsync();
+            await LoadChapterAsync(previous, LastPage);
+        }
+    }
+
+    /// <summary>Jumps to a page (slider, page overview, Home / End).</summary>
+    public async Task GoToPageAsync(int page)
+    {
+        if (Pages.Count == 0)
+        {
+            return;
+        }
+        page = Math.Clamp(page, 0, Pages.Count - 1);
+        PlaceAt(page);
+        await ReportPageAsync(IsPaged && CurrentSpread is { } s ? s.Last : page);
+    }
+
+    /// <summary>Pages to load ahead of the one on screen (Settings › Pages to preload).</summary>
+    public IEnumerable<ReaderPageRow> PagesToPreload()
+    {
+        var from = (IsPaged && CurrentSpread is { } s ? s.Last : CurrentPage) + 1;
+        return Pages.Skip(from).Take(Settings.ReaderPreloadPages).Where(p => !p.IsText);
+    }
+
+    // Chapters -----------------------------------------------------------------------------------
+
+    public async Task LoadAsync()
+    {
+        try
+        {
+            Settings = await Core.GetSettingsAsync();
+            TitleMode = await Core.GetTitleReadingModeAsync(Ref.SourceId, Ref.Key);
+            Mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
+        }
+        catch (CoreFailure)
+        {
+            // An unknown title reads right to left with the default settings.
+        }
+        await LoadChapterAsync(Ref.Start, (int)Math.Min(Ref.StartPage, int.MaxValue - 1));
+    }
 
     public async Task NextAsync()
     {
@@ -103,6 +381,13 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         }
     }
 
+    /// <summary>Opens another chapter of the title (chapter list).</summary>
+    public async Task OpenChapterAsync(Chapter chapter, int page = 0)
+    {
+        await FlushProgressAsync();
+        await LoadChapterAsync(chapter, page);
+    }
+
     private int _generation;
 
     private async Task LoadChapterAsync(Chapter chapter, int startPage)
@@ -110,9 +395,14 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         var generation = ++_generation;
         Chapter = chapter;
         Pages.Clear();
+        _widePages.Clear();
+        Spreads = [];
+        SpreadIndex = 0;
         CurrentPage = 0;
         _recordedPage = -1;
         _pendingPage = -1;
+        PendingScrollPage = -1;
+        ErrorMessage = null;
         IsLoading = true;
         Page[]? pages = null;
         await Attempt(async () => pages = await Core.GetPagesAsync(Ref.SourceId, Ref.Key, chapter), busy: false);
@@ -129,17 +419,33 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         {
             ErrorMessage = "This chapter has no pages.";
         }
-        PendingScrollPage = startPage > 0 && startPage < Pages.Count ? startPage : -1;
-        CurrentPage = PendingScrollPage > 0 ? PendingScrollPage : 0;
-        if (Pages.Count > 0)
+        Spreads = BuildSpreads(Pages.Count, DoublePage, _widePages);
+        OnPropertyChanged(nameof(Spreads));
+        if (Pages.Count == 0)
         {
-            // Opening a chapter counts: history shows it even before the first scroll.
-            await ReportPageAsync(CurrentPage);
+            OnPropertyChanged(nameof(CurrentSpread));
+            return;
         }
+        var page = Math.Clamp(startPage, 0, Pages.Count - 1);
+        CurrentPage = page;
+        if (IsPaged)
+        {
+            PlaceAt(page);
+            page = CurrentSpread?.Last ?? page;
+        }
+        else
+        {
+            PendingScrollPage = page > 0 ? page : -1;
+        }
+        OnPropertyChanged(nameof(ChipText));
+        // Opening a chapter counts: history shows it even before the first turn.
+        await ReportPageAsync(page);
     }
 
-    /// <summary>The view brought the resume page into view.</summary>
+    /// <summary>The view brought the pending page into view.</summary>
     public void ScrolledToPending() => PendingScrollPage = -1;
+
+    // Progress -----------------------------------------------------------------------------------
 
     private int _recordedPage = -1;
     private int _pendingPage = -1;
@@ -149,9 +455,9 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
 
     /// <summary>
-    /// The view says which page is on screen. Written to the core right away when the last write
-    /// was a while ago or this is the last page (which marks the chapter read); otherwise kept
-    /// until the next report or <see cref="FlushProgressAsync"/>.
+    /// The page on screen. Written to the core right away when the last write was a while ago or
+    /// this is the last page (which marks the chapter read); otherwise kept until the next report
+    /// or <see cref="FlushProgressAsync"/>.
     /// </summary>
     public async Task ReportPageAsync(int page)
     {

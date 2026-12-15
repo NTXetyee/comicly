@@ -305,8 +305,8 @@ public sealed class SourcesTests
         // Reopening lands on the saved page.
         var again = new ReaderViewModel(core, title.ReaderFor(row));
         await again.LoadAsync();
-        Assert.Equal(2, again.PendingScrollPage);
         Assert.Equal(2, again.CurrentPage);
+        Assert.True(again.IsPaged ? again.CurrentSpread!.Contains(2) : again.PendingScrollPage == 2);
 
         // Mark previous as read from the third chapter (reading order) marks three chapters.
         await title.MarkPreviousReadAsync(title.Chapters[^3]);
@@ -316,6 +316,130 @@ public sealed class SourcesTests
         await title.SetReadAsync([title.Chapters[^1]], false);
         Assert.False(title.Chapters[^1].IsRead);
         Assert.Equal("", title.Chapters[^1].ProgressText);
+    });
+
+    [Fact]
+    public void Spreads_keep_the_first_page_and_wide_pages_alone()
+    {
+        Assert.Equal([new Spread(0, null), new Spread(1, null), new Spread(2, null)],
+            ReaderViewModel.BuildSpreads(3, false, new HashSet<int>()));
+        Assert.Equal([new Spread(0, null), new Spread(1, 2), new Spread(3, 4), new Spread(5, null)],
+            ReaderViewModel.BuildSpreads(6, true, new HashSet<int>()));
+        // Page 3 is a double spread in one image: it stands alone, and so does page 2 before it.
+        Assert.Equal([new Spread(0, null), new Spread(1, 2), new Spread(3, null), new Spread(4, 5)],
+            ReaderViewModel.BuildSpreads(6, true, new HashSet<int> { 3 }));
+        Assert.Equal([new Spread(0, null), new Spread(1, null), new Spread(2, null), new Spread(3, 4)],
+            ReaderViewModel.BuildSpreads(5, true, new HashSet<int> { 2 }));
+    }
+
+    [Fact]
+    public void Paged_reader_turns_spreads_shows_the_end_page_and_crosses_chapters() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.SetTitleReadingModeAsync(Demo, title.Ref.Key, TitleReadingMode.RightToLeft);
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1])) { Clock = () => DateTimeOffset.UnixEpoch };
+        await reader.LoadAsync();
+        Assert.True(reader.IsPaged && reader.IsRightToLeft);
+        Assert.Equal(TitleReadingMode.RightToLeft, reader.TitleMode);
+        var count = reader.Pages.Count;
+        Assert.Equal(count, reader.Spreads.Count);
+
+        // Two pages side by side in a wide window, the cover alone.
+        reader.SetWideWindow(true);
+        Assert.Equal(new Spread(0, null), reader.CurrentSpread);
+        await reader.TurnForwardAsync();
+        Assert.Equal(new Spread(1, 2), reader.CurrentSpread);
+        Assert.Equal(2, reader.CurrentPage);
+        reader.SetWideWindow(false);
+        Assert.Equal(new Spread(2, null), reader.CurrentSpread);
+
+        // Back before the first page opens the previous chapter: there is none here.
+        await reader.GoToPageAsync(0);
+        await reader.TurnBackAsync();
+        Assert.Equal(title.Chapters[^1].Chapter.Key, reader.Chapter.Key);
+
+        // Past the last page: the end page (the chapter is read), then the next chapter.
+        await reader.GoToPageAsync(count - 1);
+        Assert.False(reader.IsAtEnd);
+        await reader.TurnForwardAsync();
+        Assert.True(reader.IsAtEnd);
+        Assert.Null(reader.CurrentSpread);
+        Assert.Equal(new ChapterRow(title.Chapters[^2].Chapter).Title, reader.NextChapterTitle);
+        var progress = (await core.GetChapterProgressAsync(Demo, title.Ref.Key)).Single(p => p.ChapterKey == title.Chapters[^1].Chapter.Key);
+        Assert.True(progress.Read);
+        await reader.TurnForwardAsync();
+        Assert.Equal(title.Chapters[^2].Chapter.Key, reader.Chapter.Key);
+        Assert.Equal(0, reader.CurrentPage);
+        Assert.False(reader.IsAtEnd);
+
+        // Back from the first page of a chapter lands on the last page of the one before.
+        await reader.TurnBackAsync();
+        Assert.Equal(title.Chapters[^1].Chapter.Key, reader.Chapter.Key);
+        Assert.Equal(count - 1, reader.CurrentPage);
+    });
+
+    [Fact]
+    public void Reading_mode_is_chosen_per_title() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await reader.LoadAsync();
+        Assert.Equal(TitleReadingMode.Default, reader.TitleMode);
+        Assert.StartsWith("Default · ", reader.ModeLabel);
+
+        await reader.SetTitleModeAsync(TitleReadingMode.Webtoon);
+        Assert.True(reader.IsStrip);
+        Assert.Equal("Long strip", reader.ModeLabel);
+        await reader.SetTitleModeAsync(TitleReadingMode.LeftToRight);
+        Assert.True(reader.IsPaged && !reader.IsRightToLeft);
+        await reader.SetTitleModeAsync(TitleReadingMode.Vertical);
+        Assert.Equal(ReadingMode.Vertical, reader.Mode);
+
+        // The choice is the title's: a new reader opens in it.
+        var again = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^2]));
+        await again.LoadAsync();
+        Assert.Equal(ReadingMode.Vertical, again.Mode);
+        Assert.Equal(TitleReadingMode.Vertical, again.TitleMode);
+
+        // Settings › Reader › Default mode applies to titles left on Default.
+        await again.SetTitleModeAsync(TitleReadingMode.Default);
+        await core.SetSettingsAsync((await core.GetSettingsAsync()) with { ReaderDefaultMode = ReadingMode.LeftToRight });
+        await again.ReloadSettingsAsync();
+        Assert.Equal(ReadingMode.LeftToRight, again.Mode);
+        Assert.Equal(6, ReadingModeOption.All.Count);
+    });
+
+    [Fact]
+    public void Reopening_a_finished_chapter_keeps_it_read_and_continue_where_it_was() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        var first = title.Chapters[^1];
+        var reader = new ReaderViewModel(core, title.ReaderFor(first));
+        await reader.LoadAsync();
+        await reader.ReportPageAsync(reader.Pages.Count - 1);
+        await title.RefreshProgressAsync();
+        var resumeKey = title.Resume!.Chapter.Key;
+        Assert.Equal(title.Chapters[^2].Chapter.Key, resumeKey);
+
+        // Opening it again from the top writes page 0, but it stays read and Continue doesn't move.
+        var again = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await again.LoadAsync();
+        await again.ReportPageAsync(1);
+        await again.FlushProgressAsync();
+        await title.RefreshProgressAsync();
+        Assert.True(title.Chapters[^1].IsRead);
+        Assert.Equal(resumeKey, title.Resume!.Chapter.Key);
+    });
+
+    [Fact]
+    public void Preload_takes_the_pages_after_the_one_on_screen() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.SetSettingsAsync((await core.GetSettingsAsync()) with { ReaderPreloadPages = 2 });
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await reader.LoadAsync();
+        await reader.GoToPageAsync(1);
+        Assert.Equal([2, 3], reader.PagesToPreload().Select(p => p.Index));
     });
 
     [Fact]

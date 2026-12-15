@@ -56,20 +56,44 @@ public static class ImageLoader
     public static string? GetUrl(DependencyObject o) => (string?)o.GetValue(UrlProperty);
     public static void SetUrl(DependencyObject o, string? v) => o.SetValue(UrlProperty, v);
 
-    private static async void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not Image image)
+        if (d is Image image)
         {
-            return;
+            Load(image);
         }
+    }
+
+    /// <summary>Loads the page again, from the network (R7 "Reload page", the retry button).</summary>
+    public static void Reload(Image image)
+    {
+        if (GetUrl(image) is { } url)
+        {
+            EvictPage(url);
+        }
+        Load(image);
+    }
+
+    // Reader pages: a sibling named PagePlaceholder holds the space until the page arrives, and one
+    // named PageFailed (with a retry button) shows when it can't be loaded.
+    private static void SetSibling(Image image, string name, bool visible)
+    {
+        if (image.Parent is Panel panel
+            && panel.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name == name) is { } sibling)
+        {
+            sibling.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private static async void Load(Image image)
+    {
         var ticket = (int)image.GetValue(TicketProperty) + 1;
         image.SetValue(TicketProperty, ticket);
         image.Source = null;
-        if (image.Parent is Panel owner
-            && owner.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name == "PagePlaceholder") is { } waiting
-            && GetHeaders(image) is not null)
+        if (GetHeaders(image) is not null)
         {
-            waiting.Visibility = Visibility.Visible;
+            SetSibling(image, "PagePlaceholder", true);
+            SetSibling(image, "PageFailed", false);
         }
         await Task.Yield();
         if ((int)image.GetValue(TicketProperty) != ticket)
@@ -85,41 +109,148 @@ public static class ImageLoader
         }
         try
         {
-            // Downloaded chapters (M2): pages() gives file:// URLs with no headers.
-            var bytes = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile
-                ? await File.ReadAllBytesAsync(uri.LocalPath)
-                : headers is null ? await FetchAsync(sourceId, url) : await FetchWithHeadersAsync(url, headers);
+            var bytes = headers is null ? await FetchAsync(sourceId, url) : await GetPageBytesAsync(url, headers);
             // The element may have been recycled for another item meanwhile.
-            if (bytes is null || GetUrl(image) != url)
+            if ((int)image.GetValue(TicketProperty) != ticket || GetUrl(image) != url)
             {
                 return;
             }
-            var bitmap = new BitmapImage { DecodePixelWidth = GetDecodeWidth(image), DecodePixelType = DecodePixelType.Logical };
-            using var stream = new InMemoryRandomAccessStream();
-            await stream.WriteAsync(bytes.AsBuffer());
-            stream.Seek(0);
-            await bitmap.SetSourceAsync(stream);
-            if (GetUrl(image) == url)
+            if (bytes is null)
+            {
+                throw new InvalidOperationException("No image");
+            }
+            var bitmap = await DecodeAsync(bytes, GetDecodeWidth(image));
+            if ((int)image.GetValue(TicketProperty) == ticket && GetUrl(image) == url)
             {
                 image.Source = bitmap;
-                // Reader: a sibling named PagePlaceholder holds the space until the page arrives.
-                if (image.Parent is Panel panel
-                    && panel.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name == "PagePlaceholder") is { } placeholder)
-                {
-                    placeholder.Visibility = Visibility.Collapsed;
-                }
+                SetSibling(image, "PagePlaceholder", false);
             }
         }
         catch (Exception ex)
         {
-            // A missing cover leaves the placeholder; never crash a list over it.
+            // A missing cover leaves the placeholder; never crash a list over it. A reader page
+            // shows its failed state with a retry button.
             System.Diagnostics.Debug.WriteLine($"Image failed: {url}: {ex.Message}");
+            if (headers is not null && (int)image.GetValue(TicketProperty) == ticket)
+            {
+                SetSibling(image, "PagePlaceholder", false);
+                SetSibling(image, "PageFailed", true);
+            }
         }
+    }
+
+    /// <summary>Decodes at a width in logical pixels (0 = the image's own size).</summary>
+    public static async Task<BitmapImage> DecodeAsync(byte[] bytes, int decodeWidth)
+    {
+        var bitmap = new BitmapImage { DecodePixelWidth = decodeWidth, DecodePixelType = DecodePixelType.Logical };
+        using var stream = new InMemoryRandomAccessStream();
+        await stream.WriteAsync(bytes.AsBuffer());
+        stream.Seek(0);
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
+    }
+
+    // Reader pages -------------------------------------------------------------------------------
+    // Pages are kept in memory up to a budget, so turning back, the page overview and preloading
+    // don't download them again. Requests for the same page share one download.
+
+    private const long PageBudget = 256L * 1024 * 1024;
+    private static readonly object PageLock = new();
+    private static readonly Dictionary<string, byte[]> Pages = [];
+    private static readonly LinkedList<string> PageOrder = new();
+    private static readonly Dictionary<string, Task<byte[]?>> PagesInFlight = [];
+    private static readonly SemaphoreSlim PageGate = new(4);
+    private static long _pageBytes;
+
+    /// <summary>A reader page's bytes: from memory, a downloaded file (file://) or the network.</summary>
+    public static Task<byte[]?> GetPageBytesAsync(string url, IReadOnlyDictionary<string, string> headers)
+    {
+        lock (PageLock)
+        {
+            if (Pages.TryGetValue(url, out var cached))
+            {
+                PageOrder.Remove(url);
+                PageOrder.AddFirst(url);
+                return Task.FromResult<byte[]?>(cached);
+            }
+            if (PagesInFlight.TryGetValue(url, out var running))
+            {
+                return running;
+            }
+            var task = FetchPageAsync(url, headers);
+            PagesInFlight[url] = task;
+            return task;
+        }
+    }
+
+    /// <summary>Starts loading pages ahead (Settings › Pages to preload).</summary>
+    public static void Preload(IEnumerable<(string Url, IReadOnlyDictionary<string, string> Headers)> pages)
+    {
+        foreach (var (url, headers) in pages)
+        {
+            _ = GetPageBytesAsync(url, headers);
+        }
+    }
+
+    /// <summary>The bytes of a page that is in memory (save / copy), or null.</summary>
+    public static byte[]? CachedPage(string url)
+    {
+        lock (PageLock)
+        {
+            return Pages.GetValueOrDefault(url);
+        }
+    }
+
+    public static void EvictPage(string url)
+    {
+        lock (PageLock)
+        {
+            if (Pages.Remove(url, out var bytes))
+            {
+                PageOrder.Remove(url);
+                _pageBytes -= bytes.Length;
+            }
+        }
+    }
+
+    private static async Task<byte[]?> FetchPageAsync(string url, IReadOnlyDictionary<string, string> headers)
+    {
+        byte[]? bytes = null;
+        try
+        {
+            // Downloaded chapters (M2): pages() gives file:// URLs with no headers.
+            bytes = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile
+                ? await File.ReadAllBytesAsync(uri.LocalPath)
+                : await FetchWithHeadersAsync(url, headers);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Page failed: {url}: {ex.Message}");
+        }
+        lock (PageLock)
+        {
+            PagesInFlight.Remove(url);
+            if (bytes is not null && !Pages.ContainsKey(url))
+            {
+                Pages[url] = bytes;
+                PageOrder.AddFirst(url);
+                _pageBytes += bytes.Length;
+                while (_pageBytes > PageBudget && PageOrder.Last is { } oldest)
+                {
+                    PageOrder.RemoveLast();
+                    if (Pages.Remove(oldest.Value, out var old))
+                    {
+                        _pageBytes -= old.Length;
+                    }
+                }
+            }
+        }
+        return bytes;
     }
 
     private static async Task<byte[]?> FetchWithHeadersAsync(string url, IReadOnlyDictionary<string, string> headers)
     {
-        await Gate.WaitAsync();
+        await PageGate.WaitAsync();
         try
         {
             var request = new Comicly.Core.ImageRequest(url, headers.ToDictionary(h => h.Key, h => h.Value));
@@ -132,7 +263,7 @@ public static class ImageLoader
         }
         finally
         {
-            Gate.Release();
+            PageGate.Release();
         }
     }
 

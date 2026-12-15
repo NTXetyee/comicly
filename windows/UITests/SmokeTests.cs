@@ -218,17 +218,36 @@ public sealed class SmokeTests
                 Thread.Sleep(300);
             }
             chapter.Click();
-            Find(window, "ReaderPages");
-            Thread.Sleep(2500);
-            Shot(window, "R1-desktop");
-            // Scrolling to the end of the strip reports the last page (marks the chapter read).
+            // The first demo title is a webtoon: Automatic opens it as a long strip.
             var strip = Find(window, "ReaderPages");
+            Thread.Sleep(2500);
+            Shot(window, "R1-strip-desktop");
+            // Scrolling to the end of the strip reports the last page (marks the chapter read).
             if (strip.Patterns.Scroll.TryGetPattern(out var scroll))
             {
                 scroll.SetScrollPercent(-1, 100);
                 Thread.Sleep(1500);
             }
             Shot(window, "R1-end-desktop");
+            // W17: the title's reading mode, from the reader's top bar.
+            Mouse.MoveTo(window.BoundingRectangle.Left + window.BoundingRectangle.Width / 2, window.BoundingRectangle.Top + 60);
+            Activate(Find(window, "ReadingMode"));
+            Thread.Sleep(600);
+            Shot(window, "R3-mode-desktop");
+            var paged = Retry.WhileNull(() => window.Automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("Right to left")), Timeout).Result
+                ?? throw new InvalidOperationException("No Right to left item.");
+            Activate(paged);
+            Find(window, "ReaderSpread");
+            Thread.Sleep(2000);
+            Shot(window, "R1-desktop");
+            // End, then one more turn: the end-of-chapter page (R5).
+            Find(window, "ReaderPage").Focus();
+            Keyboard.Press(VirtualKeyShort.END);
+            Thread.Sleep(800);
+            Keyboard.Press(VirtualKeyShort.SPACE);
+            Find(window, "ReaderEndPage");
+            Thread.Sleep(600);
+            Shot(window, "R5-desktop");
             Keyboard.Press(VirtualKeyShort.ESCAPE);
             Find(window, "TitleName");
             // M2: the title page offers to continue where reading stopped.

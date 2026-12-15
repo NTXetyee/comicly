@@ -37,6 +37,14 @@
         <Setter Property="VerticalAlignment" Value="Bottom" />
     </Style>
 
+    <!-- Reader bars: borderless icon buttons. -->
+    <Style x:Key="SubtleIconButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+
     <!-- Group header above a run of SettingsCards. -->
     <Style x:Key="SettingsSectionHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
         <Setter Property="Margin" Value="1,28,0,6" />

@@ -92,6 +92,24 @@ cover = Resume reading works, "Resume reading" in the cover menu, and the floati
 Library) continues the title read last (newest history entry with a chapter). Downloaded pages (`file://`) load from
 disk. Tests: 5 new VM tests (order, throttle, read on last page, resume page, mark read, incognito, Library resume);
 the tour scrolls a chapter to its end and checks Continue.
+
+**Slice 3a done (reader rebuild, owner feedback W13–W17; moved ahead of B6 on the owner's request):** core 0.2.12
+adds the reader settings and a per-title mode choice (Default / Automatic / LTR / RTL / Vertical / Long strip).
+The reader now has: paged right-to-left and left-to-right (one spread at a time; two pages side by side in a wide
+window or with Page layout = Double, the cover and wide pages alone; scaling fit screen / width / height /
+original), vertical (gaps) and long strip; an end-of-chapter page (R5) with what comes next, and turning back from
+page 1 opens the previous chapter on its last page; bars that float over the pages and hide while reading (mouse
+near the top or bottom brings them back) with a "Ch. 5 · 34 %" chip; a page slider; the per-title mode menu in the
+top bar (W17). Input: Ctrl+wheel zooms at once around the pointer (W14); right-drag pans, a still right click
+opens Save image / Copy image / Reload page (W15, R7); clicks on the left / right half turn pages, mirrored by
+the direction, per Settings › Tap zones (W16, see QUESTIONS #22); the wheel turns pages in paged modes at fit
+size; ← → (by direction), Space / Shift+Space, Page Up / Down, Home / End, [ ], F11, Esc. W13: the navigation
+pane is hidden in the reader and full screen hides the title bar too. Pages are cached in memory (256 MB) and
+preloaded (Settings › Pages to preload); a page that fails shows Try again. Keep screen on while reading.
+Background black / gray / white. Tests: spreads, paged turns + end page + chapter edges, per-title mode, reopening
+a finished chapter, preload (56 unit tests). Tour: strip, mode menu, paged, end page (not run locally this time:
+the owner was using the PC; CI runs it).
+Next: R3 reader settings pane, R4 chapter list, R6 page overview, T4 Settings › Reader; then B6 and downloads.
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background

@@ -1,94 +1,405 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Comicly.Core;
+using Comicly.Services;
 using Comicly.ViewModels;
-using Microsoft.UI.Windowing;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
+using Windows.System;
 
 namespace Comicly.Views;
 
-/// <summary>Alpha reader: pages of one chapter top to bottom, previous / next chapter, full screen.</summary>
-public sealed partial class ReaderPage : Page
+/// <summary>
+/// Reader (R1/R2/R5, chapter 10). The view model owns the position (spreads, end page, chapter
+/// boundaries); this page draws it and turns input into page turns: keys, the wheel, clicks on
+/// the left / right half (W16), Ctrl+wheel zoom (W14), right-drag pan (W15) and a right-click menu
+/// (R7) when the right button didn't drag.
+/// </summary>
+public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 {
     public ReaderViewModel ViewModel { get; private set; } = null!;
+
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _hideTimer;
+    private bool _barsVisible = true;
+    private bool _syncingSlider;
 
     public ReaderPage()
     {
         InitializeComponent();
-        KeyboardAccelerators.Add(Accelerator(Windows.System.VirtualKey.F11, (_, _) => ToggleFullScreen()));
-        KeyboardAccelerators.Add(Accelerator(Windows.System.VirtualKey.Escape, (_, _) =>
-        {
-            if (IsFullScreen)
-            {
-                ToggleFullScreen();
-            }
-            else
-            {
-                App.MainWindow.GoBack();
-            }
-        }));
+        _hideTimer = DispatcherQueue.CreateTimer();
+        _hideTimer.Interval = TimeSpan.FromSeconds(2.5);
+        _hideTimer.IsRepeating = false;
+        _hideTimer.Tick += (_, _) => HideBarsUnlessHovered();
+
+        // The content gets the wheel before its ScrollViewer: zoom and page turns happen here.
+        SpreadHost.PointerWheelChanged += OnContentWheel;
+        StripContent.PointerWheelChanged += OnContentWheel;
+        // Right button: pan when dragged, the page menu when not. ScrollViewers mark presses handled.
+        Root.AddHandler(PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
+        Root.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnRootPointerReleased), handledEventsToo: true);
+        Root.AddHandler(PointerMovedEvent, new PointerEventHandler(OnRootPointerDragged), handledEventsToo: true);
+        Root.ContextRequested += OnContextRequested;
+        Paged.SizeChanged += (_, _) => OnPagedSizeChanged();
+        Paged.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Paged); } };
+        Strip.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Strip); } };
+        ModeButton.Flyout = BuildModeMenu();
     }
 
-    private static KeyboardAccelerator Accelerator(Windows.System.VirtualKey key, Action<KeyboardAccelerator, KeyboardAcceleratorInvokedEventArgs> action)
-    {
-        var a = new KeyboardAccelerator { Key = key };
-        a.Invoked += (s, e) =>
-        {
-            e.Handled = true;
-            action(s, e);
-        };
-        return a;
-    }
+    public Visibility NoNext(bool hasNext) => hasNext ? Visibility.Collapsed : Visibility.Visible;
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         ViewModel = new ReaderViewModel(App.Core, (ReaderRef)e.Parameter);
+        ViewModel.PropertyChanged += OnViewModelChanged;
+        ViewModel.Pages.CollectionChanged += (_, _) => SyncSlider();
         Bindings.Update();
+        App.MainWindow.SetReaderMode(true);
         await ViewModel.LoadAsync();
-        await ScrollToPendingAsync();
+        ApplySettings();
+        KeepScreenOn(ViewModel.Settings.ReaderKeepScreenOn);
+        AfterChapterLoaded();
+        ShowBars();
+        Focus(FocusState.Programmatic);
     }
 
-    // Resume: bring the saved page to the top once the repeater has laid out the chapter.
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        _ = ViewModel.FlushProgressAsync();
+        _hideTimer.Stop();
+        KeepScreenOn(false);
+        App.MainWindow.SetReaderMode(false);
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ReaderViewModel.Settings):
+                ApplySettings();
+                break;
+            case nameof(ReaderViewModel.Mode):
+                SyncSlider();
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, AfterModeChanged);
+                break;
+            case nameof(ReaderViewModel.CurrentSpread):
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _ = ShowSpreadAsync());
+                SyncSlider();
+                break;
+            case nameof(ReaderViewModel.CurrentPage):
+                SyncSlider();
+                break;
+            case nameof(ReaderViewModel.IsLoading) when !ViewModel.IsLoading:
+                // Runs after the view model has placed the new chapter's position.
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, AfterChapterLoaded);
+                break;
+        }
+    }
+
+    private void AfterChapterLoaded()
+    {
+        _decoded.Clear();
+        ResetZoom();
+        SyncSlider();
+        if (ViewModel.IsPaged)
+        {
+            _ = ShowSpreadAsync();
+        }
+        else
+        {
+            _ = ScrollToPendingAsync();
+        }
+        Preload();
+    }
+
+    private void AfterModeChanged()
+    {
+        ResetZoom();
+        if (ViewModel.IsPaged)
+        {
+            OnPagedSizeChanged();
+            _ = ShowSpreadAsync();
+        }
+        else
+        {
+            _ = ScrollToPendingAsync();
+        }
+    }
+
+    private void ApplySettings()
+    {
+        var s = ViewModel.Settings;
+        Root.Background = (Brush)Application.Current.Resources[s.ReaderBackground switch
+        {
+            ReaderBackground.White => "ReaderBackgroundWhiteBrush",
+            ReaderBackground.Gray => "ReaderBackgroundGrayBrush",
+            _ => "ReaderBackgroundBlackBrush",
+        }];
+        // Bars and text follow the background, not the app theme.
+        Root.RequestedTheme = s.ReaderBackground == ReaderBackground.White ? ElementTheme.Light : ElementTheme.Dark;
+        StripLayout.Spacing = s.ReaderStripGaps || ViewModel.Mode == ReadingMode.Vertical ? 12 : 0;
+        if (!s.ReaderHideBars)
+        {
+            ShowBars();
+        }
+        OnPagedSizeChanged();
+    }
+
+    // Paged modes: one spread at a time ----------------------------------------------------------
+
+    private int _spreadGeneration;
+    private readonly Dictionary<string, BitmapImage> _decoded = [];
+    private readonly Queue<string> _decodedOrder = new();
+
+    private async Task<BitmapImage?> BitmapAsync(ReaderPageRow row)
+    {
+        if (row.ImageUrl is not { } url)
+        {
+            return null;
+        }
+        if (_decoded.TryGetValue(url, out var cached))
+        {
+            return cached;
+        }
+        var bytes = await ImageLoader.GetPageBytesAsync(url, row.Headers);
+        if (bytes is null)
+        {
+            return null;
+        }
+        var bitmap = await ImageLoader.DecodeAsync(bytes, 0);
+        if (_decoded.TryAdd(url, bitmap))
+        {
+            _decodedOrder.Enqueue(url);
+            while (_decodedOrder.Count > 10 && _decodedOrder.TryDequeue(out var old))
+            {
+                _decoded.Remove(old);
+            }
+        }
+        return bitmap;
+    }
+
+    private async Task ShowSpreadAsync()
+    {
+        var generation = ++_spreadGeneration;
+        SpreadFailed.Visibility = Visibility.Collapsed;
+        TextPage.Visibility = Visibility.Collapsed;
+        if (!ViewModel.IsPaged || ViewModel.CurrentSpread is not { } spread || ViewModel.Pages.Count == 0)
+        {
+            LeftImage.Source = RightImage.Source = null;
+            SpreadRing.IsActive = false;
+            return;
+        }
+        ResetZoom();
+        var first = ViewModel.Pages[spread.First];
+        var second = spread.Second is { } s ? ViewModel.Pages[s] : null;
+        if (first.IsText)
+        {
+            LeftImage.Source = RightImage.Source = null;
+            TextPage.Text = first.Text;
+            TextPage.Visibility = Visibility.Visible;
+            return;
+        }
+        // Right to left puts the first page of a pair on the right.
+        var (leftRow, rightRow) = second is null
+            ? (first, (ReaderPageRow?)null)
+            : ViewModel.IsRightToLeft ? (second, first) : (first, second);
+
+        SpreadRing.IsActive = !(_decoded.ContainsKey(leftRow.ImageUrl ?? "") && (rightRow is null || _decoded.ContainsKey(rightRow.ImageUrl ?? "")));
+        var leftTask = BitmapAsync(leftRow);
+        var rightTask = rightRow is null ? Task.FromResult<BitmapImage?>(null) : BitmapAsync(rightRow);
+        BitmapImage? left, right;
+        try
+        {
+            left = await leftTask;
+            right = await rightTask;
+        }
+        catch (Exception)
+        {
+            left = right = null;
+        }
+        if (generation != _spreadGeneration)
+        {
+            return;
+        }
+        SpreadRing.IsActive = false;
+        if (left is null || (rightRow is not null && right is null))
+        {
+            LeftImage.Source = RightImage.Source = null;
+            SpreadFailed.Visibility = Visibility.Visible;
+            return;
+        }
+        // A page wider than tall is a double spread on its own: it stands alone.
+        var wide = new List<int>();
+        if (left.PixelWidth > left.PixelHeight)
+        {
+            wide.Add(leftRow.Index);
+        }
+        if (right is not null && right.PixelWidth > right.PixelHeight)
+        {
+            wide.Add(rightRow!.Index);
+        }
+        if (wide.Count > 0)
+        {
+            foreach (var page in wide)
+            {
+                ViewModel.MarkWide(page);
+            }
+            if (second is not null)
+            {
+                return; // The spreads were rebuilt; CurrentSpread changes and this runs again.
+            }
+        }
+        LeftImage.Source = left;
+        RightImage.Source = right;
+        RightImage.Visibility = right is null ? Visibility.Collapsed : Visibility.Visible;
+        LayoutSpread();
+        Preload();
+    }
+
+    /// <summary>Sizes the spread to the viewport (Settings › Scaling) and lets it scroll when bigger.</summary>
+    private void LayoutSpread()
+    {
+        var width = Paged.ViewportWidth > 0 ? Paged.ViewportWidth : Paged.ActualWidth;
+        var height = Paged.ViewportHeight > 0 ? Paged.ViewportHeight : Paged.ActualHeight;
+        var images = new[] { LeftImage, RightImage }
+            .Where(i => i.Visibility == Visibility.Visible && i.Source is BitmapImage { PixelHeight: > 0 })
+            .ToList();
+        if (images.Count == 0 || width <= 0 || height <= 0)
+        {
+            SpreadHost.Width = double.NaN;
+            SpreadHost.Height = double.NaN;
+            return;
+        }
+        // Pages of a spread share one height; their widths follow their own aspect ratios.
+        var ratios = images.Select(i => (double)((BitmapImage)i.Source).PixelWidth / ((BitmapImage)i.Source).PixelHeight).ToList();
+        var sum = ratios.Sum();
+        var scale = XamlRoot?.RasterizationScale ?? 1.0;
+        var pageHeight = ViewModel.Settings.ReaderScaling switch
+        {
+            PageScaling.FitWidth => width / sum,
+            PageScaling.FitHeight => height,
+            PageScaling.Original => images.Max(i => ((BitmapImage)i.Source).PixelHeight) / scale,
+            _ => Math.Min(height, width / sum),
+        };
+        for (var i = 0; i < images.Count; i++)
+        {
+            images[i].Height = pageHeight;
+            images[i].Width = pageHeight * ratios[i];
+        }
+        SpreadHost.Width = Math.Max(width, pageHeight * sum);
+        SpreadHost.Height = Math.Max(height, pageHeight);
+    }
+
+    private void OnPagedSizeChanged()
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+        var width = Paged.ActualWidth;
+        var height = Paged.ActualHeight;
+        if (width > 0 && height > 0)
+        {
+            ViewModel.SetWideWindow(width > height);
+        }
+        LayoutSpread();
+    }
+
+    private void Preload()
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+        var ahead = ViewModel.PagesToPreload().ToList();
+        ImageLoader.Preload(ahead.Select(p => (p.ImageUrl!, p.Headers)));
+        if (ViewModel.IsPaged)
+        {
+            // Decode the next couple of pages too, so the turn is instant.
+            foreach (var row in ahead.Take(2))
+            {
+                _ = BitmapAsync(row);
+            }
+        }
+    }
+
+    private void OnRetrySpreadClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CurrentSpread is { } spread)
+        {
+            foreach (var page in new[] { spread.First, spread.Second }.OfType<int>())
+            {
+                if (ViewModel.Pages[page].ImageUrl is { } url)
+                {
+                    ImageLoader.EvictPage(url);
+                    _decoded.Remove(url);
+                }
+            }
+        }
+        _ = ShowSpreadAsync();
+    }
+
+    // Strip modes -------------------------------------------------------------------------------
+
     private async Task ScrollToPendingAsync()
     {
         var page = ViewModel.PendingScrollPage;
         if (page < 0)
         {
+            Strip.ChangeView(0, 0, 1, disableAnimation: true);
             return;
         }
         await Task.Yield();
+        ScrollStripTo(page);
+        ViewModel.ScrolledToPending();
+    }
+
+    private void ScrollStripTo(int page)
+    {
         PageList.UpdateLayout();
         var element = PageList.GetOrCreateElement(page);
         element.UpdateLayout();
         element.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0 });
-        ViewModel.ScrolledToPending();
     }
 
     // The page on screen is the last one whose top is above the middle of the viewport; at the very
     // bottom it is the last page (which marks the chapter read).
-    private async void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    private async void OnStripViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
-        if (ViewModel is null || ViewModel.Pages.Count == 0 || ViewModel.PendingScrollPage >= 0)
+        if (ViewModel is null || !ViewModel.IsStrip || ViewModel.Pages.Count == 0 || ViewModel.PendingScrollPage >= 0)
         {
             return;
         }
         int page;
-        if (Scroller.ScrollableHeight > 0 && Scroller.VerticalOffset >= Scroller.ScrollableHeight - 2)
+        if (Strip.ScrollableHeight > 0 && Strip.VerticalOffset >= Strip.ScrollableHeight - 2)
         {
             page = ViewModel.Pages.Count - 1;
         }
         else
         {
             page = -1;
-            var middle = Scroller.ViewportHeight / 2;
+            var middle = Strip.ViewportHeight / 2;
             for (var i = 0; i < ViewModel.Pages.Count; i++)
             {
                 if (PageList.TryGetElement(i) is not { } element)
                 {
                     continue;
                 }
-                var top = element.TransformToVisual(Scroller).TransformPoint(default).Y;
+                var top = element.TransformToVisual(Strip).TransformPoint(default).Y;
                 if (top <= middle)
                 {
                     page = i;
@@ -99,40 +410,564 @@ public sealed partial class ReaderPage : Page
                 }
             }
         }
-        if (page >= 0)
+        if (page >= 0 && page != ViewModel.CurrentPage)
         {
             await ViewModel.ReportPageAsync(page);
+            Preload();
         }
-    }
-
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
-    {
-        base.OnNavigatedFrom(e);
-        _ = ViewModel.FlushProgressAsync();
-        if (IsFullScreen)
+        if (!e.IsIntermediate && ViewModel.Settings.ReaderHideBars && _barsVisible && !_pointerNearEdge)
         {
-            ToggleFullScreen();
+            HideBars();
         }
     }
 
-    private async void OnNextClick(object sender, RoutedEventArgs e)
+    private void OnRetryStripPageClick(object sender, RoutedEventArgs e)
     {
-        Scroller.ChangeView(0, 0, 1, disableAnimation: true);
-        await ViewModel.NextAsync();
-        await ScrollToPendingAsync();
+        if (sender is FrameworkElement { Parent: FrameworkElement { Parent: Panel cell } }
+            && cell.Children.OfType<Image>().FirstOrDefault() is { } image)
+        {
+            ImageLoader.Reload(image);
+        }
     }
 
-    private async void OnPreviousClick(object sender, RoutedEventArgs e)
+    /// <summary>One screen forward or back in the strip (clicks, Space, Page Up / Down).</summary>
+    private void ScrollStripBy(int direction) =>
+        Strip.ChangeView(null, Strip.VerticalOffset + direction * Strip.ViewportHeight * 0.85, null, disableAnimation: false);
+
+    // Turning pages -----------------------------------------------------------------------------
+
+    private async Task ForwardAsync()
     {
-        Scroller.ChangeView(0, 0, 1, disableAnimation: true);
-        await ViewModel.PreviousAsync();
-        await ScrollToPendingAsync();
+        if (ViewModel.IsPaged)
+        {
+            await ViewModel.TurnForwardAsync();
+        }
+        else
+        {
+            ScrollStripBy(1);
+        }
+        HideBarsWhileReading();
     }
+
+    private async Task BackAsync()
+    {
+        if (ViewModel.IsPaged)
+        {
+            await ViewModel.TurnBackAsync();
+        }
+        else
+        {
+            ScrollStripBy(-1);
+        }
+        HideBarsWhileReading();
+    }
+
+    /// <summary>The page to the left / right on screen: in right to left, the left one is forward.</summary>
+    private Task LeftAsync() => ViewModel.IsRightToLeft ? ForwardAsync() : BackAsync();
+
+    private Task RightAsync() => ViewModel.IsRightToLeft ? BackAsync() : ForwardAsync();
+
+    private async Task GoToAsync(int page)
+    {
+        if (ViewModel.IsPaged)
+        {
+            await ViewModel.GoToPageAsync(page);
+        }
+        else if (ViewModel.Pages.Count > 0)
+        {
+            ScrollStripTo(Math.Clamp(page, 0, ViewModel.Pages.Count - 1));
+        }
+    }
+
+    private void SyncSlider()
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+        _syncingSlider = true;
+        PageSlider.Maximum = Math.Max(0, ViewModel.Pages.Count - 1);
+        PageSlider.Value = ViewModel.CurrentPage;
+        PageSlider.IsEnabled = ViewModel.Pages.Count > 1;
+        // The slider runs the way the pages do.
+        PageSlider.FlowDirection = ViewModel.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _syncingSlider = false;
+    }
+
+    private async void OnSliderValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (!_syncingSlider && ViewModel is not null)
+        {
+            await GoToAsync((int)Math.Round(e.NewValue));
+        }
+    }
+
+    private async void OnNextChapterClick(object sender, RoutedEventArgs e) => await ViewModel.NextAsync();
+
+    private async void OnPreviousChapterClick(object sender, RoutedEventArgs e) => await ViewModel.PreviousAsync();
+
+    private void OnBackClick(object sender, RoutedEventArgs e) => App.MainWindow.GoBack();
 
     private void OnFullScreenClick(object sender, RoutedEventArgs e) => ToggleFullScreen();
 
-    private static bool IsFullScreen => App.MainWindow.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+    private void ToggleFullScreen()
+    {
+        App.MainWindow.SetFullScreen(!App.MainWindow.IsFullScreen);
+        FullScreenIcon.Glyph = App.MainWindow.IsFullScreen ? "" : "";
+    }
 
-    private static void ToggleFullScreen() =>
-        App.MainWindow.AppWindow.SetPresenter(IsFullScreen ? AppWindowPresenterKind.Default : AppWindowPresenterKind.FullScreen);
+    // Keyboard (chapter 10) ---------------------------------------------------------------------
+
+    private async void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.OriginalSource is TextBox or Slider && e.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down)
+        {
+            return;
+        }
+        var shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        var paged = ViewModel.IsPaged;
+        e.Handled = true;
+        switch (e.Key)
+        {
+            case VirtualKey.Escape:
+                if (App.MainWindow.IsFullScreen)
+                {
+                    ToggleFullScreen();
+                }
+                else
+                {
+                    App.MainWindow.GoBack();
+                }
+                break;
+            case VirtualKey.F11:
+                ToggleFullScreen();
+                break;
+            case VirtualKey.Left:
+                await LeftAsync();
+                break;
+            case VirtualKey.Right:
+                await RightAsync();
+                break;
+            case VirtualKey.Down when paged:
+            case VirtualKey.PageDown:
+                await ForwardAsync();
+                break;
+            case VirtualKey.Up when paged:
+            case VirtualKey.PageUp:
+                await BackAsync();
+                break;
+            case VirtualKey.Space:
+                await (shift ? BackAsync() : ForwardAsync());
+                break;
+            case VirtualKey.Home:
+                await GoToAsync(0);
+                break;
+            case VirtualKey.End:
+                await GoToAsync(ViewModel.Pages.Count - 1);
+                break;
+            case (VirtualKey)219: // [
+                await ViewModel.PreviousAsync();
+                break;
+            case (VirtualKey)221: // ]
+                await ViewModel.NextAsync();
+                break;
+            default:
+                e.Handled = false;
+                break;
+        }
+    }
+
+    // Mouse --------------------------------------------------------------------------------------
+
+    // W14: Ctrl+wheel zooms at once, around the pointer. ZoomFactor lags behind quick notches, so
+    // the target of the last step is kept until the view settles.
+    private readonly Dictionary<ScrollViewer, (double Zoom, double X, double Y)> _zoom = [];
+    private double _wheelDelta;
+    private DateTimeOffset _lastWheelTurn;
+
+    private async void OnContentWheel(object sender, PointerRoutedEventArgs e)
+    {
+        var viewer = ReferenceEquals(sender, SpreadHost) ? Paged : Strip;
+        var point = e.GetCurrentPoint(viewer);
+        var delta = point.Properties.MouseWheelDelta;
+        if (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control))
+        {
+            e.Handled = true;
+            ZoomAt(viewer, point.Position, delta);
+            return;
+        }
+        // Paged at fit size: the wheel turns pages (one per notch; touchpads add up small steps).
+        if (viewer == Paged && CurrentZoom(Paged).Zoom <= 1.01)
+        {
+            e.Handled = true;
+            _wheelDelta += delta;
+            if (Math.Abs(_wheelDelta) < 100 || DateTimeOffset.UtcNow - _lastWheelTurn < TimeSpan.FromMilliseconds(120))
+            {
+                return;
+            }
+            var forward = _wheelDelta < 0;
+            _wheelDelta = 0;
+            _lastWheelTurn = DateTimeOffset.UtcNow;
+            await (forward ? ForwardAsync() : BackAsync());
+        }
+    }
+
+    private (double Zoom, double X, double Y) CurrentZoom(ScrollViewer viewer) =>
+        _zoom.TryGetValue(viewer, out var z) ? z : (viewer.ZoomFactor, viewer.HorizontalOffset, viewer.VerticalOffset);
+
+    private void ZoomAt(ScrollViewer viewer, Point at, int delta)
+    {
+        var (zoom, x, y) = CurrentZoom(viewer);
+        var target = Math.Clamp(zoom * Math.Pow(1.25, delta / 120.0), viewer.MinZoomFactor, viewer.MaxZoomFactor);
+        // Keep the content point under the pointer where it is.
+        var contentX = (x + at.X) / zoom;
+        var contentY = (y + at.Y) / zoom;
+        var newX = Math.Max(0, contentX * target - at.X);
+        var newY = Math.Max(0, contentY * target - at.Y);
+        _zoom[viewer] = (target, newX, newY);
+        viewer.ChangeView(newX, newY, (float)target, disableAnimation: true);
+    }
+
+    private void ResetZoom()
+    {
+        _zoom.Clear();
+        Paged.ChangeView(0, 0, 1, disableAnimation: true);
+    }
+
+    // W15: right-drag pans; a right click that didn't move opens the page menu (R7).
+    private bool _rightDown;
+    private bool _panned;
+    private Point _panStart;
+    private (double X, double Y) _panOrigin;
+    private const double DragThreshold = 4;
+
+    private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(Root);
+        if (!point.Properties.IsRightButtonPressed)
+        {
+            return;
+        }
+        var viewer = ViewModel.IsPaged ? Paged : Strip;
+        _rightDown = true;
+        _panned = false;
+        _panStart = point.Position;
+        _panOrigin = (viewer.HorizontalOffset, viewer.VerticalOffset);
+        Root.CapturePointer(e.Pointer);
+    }
+
+    private void OnRootPointerDragged(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_rightDown)
+        {
+            return;
+        }
+        var position = e.GetCurrentPoint(Root).Position;
+        var dx = position.X - _panStart.X;
+        var dy = position.Y - _panStart.Y;
+        if (!_panned && Math.Abs(dx) < DragThreshold && Math.Abs(dy) < DragThreshold)
+        {
+            return;
+        }
+        _panned = true;
+        var viewer = ViewModel.IsPaged ? Paged : Strip;
+        _zoom.Remove(viewer);
+        viewer.ChangeView(_panOrigin.X - dx, _panOrigin.Y - dy, null, disableAnimation: true);
+    }
+
+    private void OnRootPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_rightDown || e.GetCurrentPoint(Root).Properties.PointerUpdateKind != PointerUpdateKind.RightButtonReleased)
+        {
+            return;
+        }
+        _rightDown = false;
+        Root.ReleasePointerCapture(e.Pointer);
+        if (!_panned)
+        {
+            ShowPageMenu(e.GetCurrentPoint(Root).Position);
+        }
+    }
+
+    // Shift+F10 / the menu key.
+    private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        args.Handled = true;
+        if (!args.TryGetPosition(Root, out var point))
+        {
+            point = new Point(Root.ActualWidth / 2, Root.ActualHeight / 2);
+            ShowPageMenu(point);
+        }
+    }
+
+    // W16: a click on the left / right half turns the page (Settings › Tap zones).
+    private async void OnRootTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed)
+            || e.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse && _panned)
+        {
+            return;
+        }
+        var x = e.GetPosition(Root).X;
+        var width = Root.ActualWidth;
+        var s = ViewModel.Settings;
+        var zone = s.ReaderTapZones switch
+        {
+            TapZones.Halves => x < width / 2 ? -1 : 1,
+            TapZones.Edges => x < width / 3 ? -1 : x > width * 2 / 3 ? 1 : 0,
+            _ => 0,
+        };
+        if (s.ReaderInvertTapZones)
+        {
+            zone = -zone;
+        }
+        switch (zone)
+        {
+            case -1:
+                await LeftAsync();
+                break;
+            case 1:
+                await RightAsync();
+                break;
+            default:
+                if (_barsVisible)
+                {
+                    HideBars();
+                }
+                else
+                {
+                    ShowBars();
+                }
+                break;
+        }
+    }
+
+    private static bool IsInside(DependencyObject? element, params FrameworkElement[] containers)
+    {
+        for (var e = element; e is not null; e = VisualTreeHelper.GetParent(e))
+        {
+            if (containers.Any(c => ReferenceEquals(c, e)) || e is ButtonBase or Slider)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Bars ---------------------------------------------------------------------------------------
+
+    private bool _pointerNearEdge;
+
+    // Moving the mouse near the top or bottom brings the bars back; they hide again while reading.
+    private void OnRootPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var y = e.GetCurrentPoint(Root).Position.Y;
+        _pointerNearEdge = y < 96 || y > Root.ActualHeight - 96;
+        if (_pointerNearEdge)
+        {
+            ShowBars();
+        }
+    }
+
+    private void ShowBars()
+    {
+        _barsVisible = true;
+        TopBar.Visibility = BottomBar.Visibility = Visibility.Visible;
+        Chip.Visibility = Visibility.Collapsed;
+        _hideTimer.Stop();
+        if (ViewModel?.Settings.ReaderHideBars == true)
+        {
+            _hideTimer.Start();
+        }
+    }
+
+    private void HideBars()
+    {
+        if (ViewModel?.Settings.ReaderHideBars == false || ModeButton.Flyout?.IsOpen == true)
+        {
+            return;
+        }
+        _barsVisible = false;
+        _hideTimer.Stop();
+        TopBar.Visibility = BottomBar.Visibility = Visibility.Collapsed;
+        Chip.Visibility = ViewModel?.Pages.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void HideBarsUnlessHovered()
+    {
+        if (_pointerNearEdge)
+        {
+            _hideTimer.Start();
+        }
+        else
+        {
+            HideBars();
+        }
+    }
+
+    private void HideBarsWhileReading()
+    {
+        if (_barsVisible && !_pointerNearEdge)
+        {
+            HideBars();
+        }
+    }
+
+    // W17: reading mode for this title ----------------------------------------------------------
+
+    private MenuFlyout BuildModeMenu()
+    {
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        menu.Opening += (_, _) =>
+        {
+            foreach (var item in menu.Items.OfType<RadioMenuFlyoutItem>())
+            {
+                item.IsChecked = ((ReadingModeOption)item.Tag).Mode == ViewModel.TitleMode;
+            }
+        };
+        foreach (var option in ReadingModeOption.All)
+        {
+            var item = new RadioMenuFlyoutItem { Text = option.Label, GroupName = "ReadingMode", Tag = option };
+            item.Click += async (_, _) => await ViewModel.SetTitleModeAsync(option.Mode);
+            menu.Items.Add(item);
+            if (option.Mode == TitleReadingMode.Automatic)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
+        }
+        return menu;
+    }
+
+    // R7: page actions --------------------------------------------------------------------------
+
+    private void ShowPageMenu(Point at)
+    {
+        if (PageAt(at) is not { ImageUrl: { } url } row)
+        {
+            return;
+        }
+        var menu = new MenuFlyout();
+        var save = new MenuFlyoutItem { Text = "Save image…", Icon = new FontIcon { Glyph = "" } };
+        save.Click += async (_, _) => await SavePageAsync(row);
+        var copy = new MenuFlyoutItem { Text = "Copy image", Icon = new FontIcon { Glyph = "" } };
+        copy.Click += async (_, _) => await CopyPageAsync(row);
+        var reload = new MenuFlyoutItem { Text = "Reload page", Icon = new FontIcon { Glyph = "" } };
+        reload.Click += (_, _) => ReloadPage(row, url);
+        menu.Items.Add(save);
+        menu.Items.Add(copy);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(reload);
+        menu.ShowAt(Root, at);
+    }
+
+    private ReaderPageRow? PageAt(Point at)
+    {
+        if (ViewModel.Pages.Count == 0)
+        {
+            return null;
+        }
+        if (ViewModel.IsPaged)
+        {
+            if (ViewModel.CurrentSpread is not { } spread)
+            {
+                return null;
+            }
+            if (spread.Second is not { } second)
+            {
+                return ViewModel.Pages[spread.First];
+            }
+            // Which half of the pair is under the pointer.
+            var right = at.X > Root.ActualWidth / 2;
+            var firstIsRight = ViewModel.IsRightToLeft;
+            return ViewModel.Pages[right == firstIsRight ? spread.First : second];
+        }
+        for (var i = 0; i < ViewModel.Pages.Count; i++)
+        {
+            if (PageList.TryGetElement(i) is not { } element)
+            {
+                continue;
+            }
+            var top = element.TransformToVisual(Root).TransformPoint(default).Y;
+            if (at.Y >= top && at.Y < top + element.ActualSize.Y * Strip.ZoomFactor)
+            {
+                return ViewModel.Pages[i];
+            }
+        }
+        return null;
+    }
+
+    private async Task<byte[]?> PageBytesAsync(ReaderPageRow row) =>
+        row.ImageUrl is { } url ? ImageLoader.CachedPage(url) ?? await ImageLoader.GetPageBytesAsync(url, row.Headers) : null;
+
+    private async Task SavePageAsync(ReaderPageRow row)
+    {
+        if (await PageBytesAsync(row) is not { } bytes)
+        {
+            return;
+        }
+        var extension = ImageExtension(bytes);
+        var picker = new FileSavePicker
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+            SuggestedFileName = SafeFileName($"{ViewModel.Ref.MangaTitle} - {ViewModel.ChapterTitle} - {row.Index + 1:000}"),
+        };
+        picker.FileTypeChoices.Add("Image", [extension]);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
+        if (await picker.PickSaveFileAsync() is { } file)
+        {
+            await FileIO.WriteBytesAsync(file, bytes);
+        }
+    }
+
+    private async Task CopyPageAsync(ReaderPageRow row)
+    {
+        if (await PageBytesAsync(row) is not { } bytes)
+        {
+            return;
+        }
+        var stream = new InMemoryRandomAccessStream();
+        await stream.WriteAsync(bytes.AsBuffer());
+        stream.Seek(0);
+        var package = new DataPackage();
+        package.SetBitmap(RandomAccessStreamReference.CreateFromStream(stream));
+        Clipboard.SetContent(package);
+    }
+
+    private void ReloadPage(ReaderPageRow row, string url)
+    {
+        ImageLoader.EvictPage(url);
+        _decoded.Remove(url);
+        if (ViewModel.IsPaged)
+        {
+            _ = ShowSpreadAsync();
+        }
+        else if (PageList.TryGetElement(row.Index) is Panel cell && cell.Children.OfType<Image>().FirstOrDefault() is { } image)
+        {
+            ImageLoader.Reload(image);
+        }
+    }
+
+    private static string ImageExtension(byte[] b) => b switch
+    {
+        [0x89, 0x50, ..] => ".png",
+        [0x47, 0x49, ..] => ".gif",
+        [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, ..] => ".webp",
+        [0x42, 0x4D, ..] => ".bmp",
+        [_, _, _, _, 0x66, 0x74, 0x79, 0x70, ..] => ".avif",
+        _ => ".jpg",
+    };
+
+    private static string SafeFileName(string name) =>
+        string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+
+    // Keep screen on (Settings › Reader) ---------------------------------------------------------
+
+    [DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    private const uint EsContinuous = 0x80000000;
+    private const uint EsDisplayRequired = 0x00000002;
+
+    private static void KeepScreenOn(bool on) =>
+        SetThreadExecutionState(on ? EsContinuous | EsDisplayRequired : EsContinuous);
 }

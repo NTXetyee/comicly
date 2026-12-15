@@ -167,6 +167,31 @@ public sealed partial class MainWindow : Window
         return result;
     }
 
+    // Reader (M2, W13) ---------------------------------------------------------------------------
+
+    /// <summary>The reader hides the navigation pane while it is open, so pages get the whole width.</summary>
+    public void SetReaderMode(bool on)
+    {
+        Nav.IsPaneVisible = !on;
+        if (!on)
+        {
+            SetFullScreen(false);
+        }
+    }
+
+    public bool IsFullScreen => AppWindow.Presenter.Kind == Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen;
+
+    /// <summary>W13: full screen shows the reader alone: no title bar, no navigation.</summary>
+    public void SetFullScreen(bool on)
+    {
+        if (on == IsFullScreen)
+        {
+            return;
+        }
+        AppWindow.SetPresenter(on ? Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen : Microsoft.UI.Windowing.AppWindowPresenterKind.Default);
+        AppTitleBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     public bool GoBack()
     {
         if (!ContentFrame.CanGoBack)
