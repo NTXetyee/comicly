@@ -78,6 +78,32 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 - Debug builds: Settings › Advanced › Developer › Demo sources (restart to apply).
 - Core 0.2.2 runs real Aidoku sources (WASM); errors show as friendly messages.
 
+## Handover (2026-12-15, cloud sessions paused)
+**Merged to main:** M0, M1 Phase A + B (sources, browse, search, title page, library, history,
+onboarding, decision 21: no sources shipped or named), M2 plan + core-error fallback (`android/m2-prep`).
+main's Android workflow is green after the M1 merge.
+
+**In progress — `android/size` (WIP, not merged):** R8 + resource shrinking for release, compressed
+native libs, `minified` test build type, R8 mapping artifact, instrumented tests on an emulator.
+- Done and verified in CI: release APKs 20.7 → 6.0 MB (arm64), table below; JVM tests green as
+  `testMinifiedUnitTest`; release still signed CN=Comicly; mapping uploaded.
+- Not yet verified: the emulator run of `CoreBindingsTest` + `AppLaunchTest` on the shrunk build.
+  The first attempts crashed the test runner (androidx.tracing removed from the app by R8); the fix
+  (`app/proguard-minified-rules.pro`, minified-only keeps for libraries the test APK shares) is pushed,
+  but its CI runs hit Maven Central HTTP 429 (rate limit) on `compose-group-mapping`; a re-run of
+  run 49562077036 was in progress at handover. CI now fails if the instrumented results are missing
+  or failed, so a green run proves the shrunk JNA/UniFFI paths work.
+- Do not merge before that run (or a new one) is green.
+
+**Open items (not started):**
+- W2 true black: show the "True black" switch only when the app is actually dark (Theme Dark, or
+  System while the OS is dark) — hide it otherwise and react live (Appearance page,
+  `ui/settings/SettingsPages.kt`; use `Theme.isDark()` from `ui/theme/Theme.kt`).
+- Multi-file "Install a source file": `OpenMultipleDocuments`, install each via
+  `install_source_package`, one summary ("Installed 12 sources, 1 failed: <name>: <error>")
+  (`ui/browse/SourceListsPage.kt` `rememberSourceFilePicker`, `BrowseViewModel.installPackage`).
+- Core .so (10.2 MB arm64) is now most of the APK; shrinking it is a core/ matter.
+
 ## App size (branch `android/size`)
 Release builds use R8 + resource shrinking (`app/proguard-rules.pro`: UniFFI bindings, JNA, our
 callback implementations) and store native libraries compressed (`jniLibs.useLegacyPackaging`).
