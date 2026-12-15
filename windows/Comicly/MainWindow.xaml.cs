@@ -59,6 +59,7 @@ public sealed partial class MainWindow : Window
         _theme.Apply(_shell.Settings);
         RootGrid.ActualThemeChanged += (_, _) => _theme.Apply(_shell.Settings);
 
+        SmoothScroll.Initialize(RootGrid, AutoScrollMark);
         _shell.PropertyChanged += OnShellPropertyChanged;
         _shell.FoldersRefreshed += (_, _) => RebuildFolderItems();
         _shell.PropertyChanged += (_, e) =>
@@ -483,6 +484,19 @@ public sealed partial class MainWindow : Window
     {
         UpdateBackButton();
         SyncSelection();
+        // Smooth wheel scrolling on the new page's scroll viewers (others attach on first use).
+        if (e.Content is FrameworkElement page)
+        {
+            page.Loaded += AttachScrollers;
+        }
+    }
+
+    private void AttachScrollers(object sender, RoutedEventArgs e)
+    {
+        var page = (FrameworkElement)sender;
+        page.Loaded -= AttachScrollers;
+        SmoothScroll.AttachAll(page);
+        SmoothScroll.AttachAll(Nav);
     }
 
     // Keeps the pane's selection in step with the page shown (also after Back).

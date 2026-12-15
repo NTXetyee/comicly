@@ -789,7 +789,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             _wheelClock.Restart();
             Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnWheelFrame;
         }
-        var lines = WheelLines();
+        var lines = SmoothScroll.WheelLines();
         var step = lines <= 0 ? Strip.ViewportHeight * 0.85 : lines * 48.0;
         _wheelTarget = Math.Clamp(_wheelTarget - delta / 120.0 * step, 0, Strip.ScrollableHeight);
     }
@@ -834,12 +834,6 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
-    [DllImport("user32.dll")]
-    private static extern bool SystemParametersInfo(uint action, uint param, out uint value, uint winIni);
-
-    /// <summary>Windows' "lines to scroll" setting (3 by default; 0 or less means a screen).</summary>
-    private static int WheelLines() =>
-        SystemParametersInfo(0x0068, 0, out var lines, 0) ? (lines == uint.MaxValue ? -1 : (int)lines) : 3;
 
     private (double Zoom, double X, double Y) CurrentZoom(ScrollViewer viewer) =>
         _zoom.TryGetValue(viewer, out var z) ? z : (viewer.ZoomFactor, viewer.HorizontalOffset, viewer.VerticalOffset);
@@ -956,26 +950,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         Root.ReleasePointerCaptures();
     }
 
-    /// <summary>Speed in pixels per second for a pointer this far from the anchor: a curve, so it
-    /// is fine near the anchor and fast further out (about 0.6k px/s at 50, 2k at 100, 13k at 300).</summary>
-    internal static double AutoSpeed(double distance)
-    {
-        const double deadZone = 10;
-        var d = Math.Abs(distance) - deadZone;
-        if (d <= 0)
-        {
-            return 0;
-        }
-        return Math.Sign(distance) * Math.Min(5 * d + 0.12 * d * d, 40000);
-    }
-
     private void OnAutoScrollFrame(object? sender, object e)
     {
         var dt = Math.Min(_autoClock.Elapsed.TotalSeconds, 0.05);
         _autoClock.Restart();
         var viewer = ViewModel.IsPaged ? Paged : Strip;
-        var vx = AutoSpeed(_autoPointer.X - _autoAnchor.X);
-        var vy = AutoSpeed(_autoPointer.Y - _autoAnchor.Y);
+        var vx = SmoothScroll.AutoSpeed(_autoPointer.X - _autoAnchor.X);
+        var vy = SmoothScroll.AutoSpeed(_autoPointer.Y - _autoAnchor.Y);
         if (vx == 0 && vy == 0)
         {
             // Pick up any change made meanwhile (a page above resized, the end reached).

@@ -212,5 +212,22 @@
             x:Name="OnboardingHost"
             Grid.Row="1"
             Visibility="Collapsed" />
+
+        <!-- Middle-click autoscroll anchor (SmoothScroll), over everything. -->
+        <Border
+            x:Name="AutoScrollMark"
+            Grid.RowSpan="2"
+            Width="32"
+            Height="32"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource ComiclyAccentFillBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <FontIcon FontSize="14" Glyph="&#xE8CB;" />
+        </Border>
     </Grid>
 </Window>
