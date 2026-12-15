@@ -129,6 +129,8 @@ struct Preferences: Equatable, Sendable {
     var refreshSkipUnstarted = false
     var notifyNewChapters = true
     var incognito = false
+    /// Library shows a list (L2) instead of the cover grid (L1).
+    var libraryListView = false
 
     static let `default` = Preferences()
     static let portraitColumnRange = 2...5
@@ -173,6 +175,7 @@ struct Preferences: Equatable, Sendable {
         refreshSkipUnstarted = s.refreshSkipUnstarted
         notifyNewChapters = s.notifyNewChapters
         incognito = s.incognito
+        libraryListView = s.libraryListView
     }
 
     /// Writes every modelled field onto settings read from the core.
@@ -207,6 +210,7 @@ struct Preferences: Equatable, Sendable {
         s.refreshSkipUnstarted = refreshSkipUnstarted
         s.notifyNewChapters = notifyNewChapters
         s.incognito = incognito
+        s.libraryListView = libraryListView
     }
 }
 

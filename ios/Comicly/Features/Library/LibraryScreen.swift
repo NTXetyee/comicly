@@ -13,8 +13,8 @@ struct LibraryScreen: View {
     @Environment(\.palette) var palette
     @State var model: LibraryModel?
     @State var upcoming: Upcoming?
-    /// Grid (L1) or list (L2); a per-device view choice until the core stores display options.
-    @AppStorage("library.layout") var layout: LibraryLayout = .grid
+    /// Grid (L1) or list (L2), stored in the core.
+    var layout: LibraryLayout { app.preferences.libraryListView ? .list : .grid }
     /// Most recently opened title, for the Resume button.
     @State var lastOpened: HistoryEntry?
     @State var editingFolders: LibraryEntry?
@@ -33,7 +33,7 @@ struct LibraryScreen: View {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
-                            Picker("Layout", selection: $layout) {
+                            Picker("Layout", selection: app.binding({ $0.libraryListView ? LibraryLayout.list : .grid }, { $0.libraryListView = $1 == .list })) {
                                 Label("Grid", systemImage: "square.grid.2x2").tag(LibraryLayout.grid)
                                 Label("List", systemImage: "list.bullet").tag(LibraryLayout.list)
                             }
@@ -233,7 +233,7 @@ struct FolderPill: View {
     }
 }
 
-enum LibraryLayout: String {
+enum LibraryLayout: String, Sendable {
     case grid, list
 }
 
