@@ -125,7 +125,23 @@ scaling, click zones + swap, hide bars, pages to preload (0–10), strip gaps, k
 the reader and its R3 pane already use. Left out per decision 13: volume keys and double tap (phone only); crop
 borders, split wide images, "mark read at" and skip duplicate chapters wait for the core (CORE_REQUESTS #15 for
 crop borders). Read = last page, said under the list.
-Next: B6 browser check; then downloads (L10/L11, T6).
+
+**Slice 5 — B6 browser check (core 0.2.8):** `CoreHost` runs every source call (listings, filters, browse, details,
+pages, reading mode, add to library) through `RetryAfterChallenge`: a `Challenge` opens the in-app browser
+(`Services/BrowserCheck`, a `WebView2` in a dialog over the window, with a banner, the host, Reload, Done and
+Cancel). When a page loads without a challenge (or on Done) its cookies (`CookieManager`, HttpOnly included) and
+`navigator.userAgent` go to `set_web_session`, the dialog closes and the call runs once more; the core decides
+whether that worked. `ChallengeGate` keeps it to one browser at a time, and calls challenged on the same host
+share it. Closing it fails the call with "<host> asks for a quick browser check. Try again to open it."
+Global search shows "Asks for a quick browser check. Open this source to do it." Reader page images detect
+checks themselves (`cf-mitigated: challenge`, or 403/429/503 from Cloudflare / DDoS-Guard), open the browser
+and retry with the new session (STUB header merge, CORE_REQUESTS #17); covers never open it. A closed image
+check isn't asked again for 5 minutes. WebView2 profile: `<data dir>\WebView2` (`WEBVIEW2_USER_DATA_FOLDER`).
+Missing runtime: a message and a link to the WebView2 Runtime. Settings › Advanced lists the sites and clears
+their cookies (core + the WebView2 profile, on its next open). Unit-tested with a fake browser (gate sharing,
+retry once, closed browser); **not yet tried on a real site** (the demo source has no check).
+Later: B4 source settings with "Log in through browser" (needs a mode that doesn't close by itself).
+Next: downloads (L10/L11, T6).
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background

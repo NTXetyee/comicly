@@ -117,13 +117,13 @@ public sealed class CoreHost : IDisposable
 
     public Task ReorderSourcesAsync(IReadOnlyList<string> ids) => Run(() => { _core.ReorderSources(ids.ToArray()); return true; });
 
-    public Task<Listing[]> GetListingsAsync(string sourceId) => Run(() => _core.SourceListings(sourceId));
+    public Task<Listing[]> GetListingsAsync(string sourceId) => RunSource(() => _core.SourceListings(sourceId));
 
-    public Task<Filter[]> GetFiltersAsync(string sourceId) => Run(() => _core.SourceFilters(sourceId));
+    public Task<Filter[]> GetFiltersAsync(string sourceId) => RunSource(() => _core.SourceFilters(sourceId));
 
     /// <summary><paramref name="page"/> is 1-based. A listing id ignores query and filters.</summary>
     public Task<MangaPage> BrowseAsync(string sourceId, string? listingId, string? query, IReadOnlyList<FilterValue> filters, uint page) =>
-        Run(() => _core.Browse(sourceId, listingId, string.IsNullOrWhiteSpace(query) ? null : query, filters.ToArray(), page));
+        RunSource(() => _core.Browse(sourceId, listingId, string.IsNullOrWhiteSpace(query) ? null : query, filters.ToArray(), page));
 
     /// <summary>
     /// Searches every installed source. <paramref name="onResults"/> is called on the UI thread as
@@ -136,7 +136,7 @@ public sealed class CoreHost : IDisposable
     // Titles --------------------------------------------------------------------------------
 
     public Task<MangaWithChapters> GetMangaWithChaptersAsync(string sourceId, string key) =>
-        Run(() => _core.MangaWithChapters(sourceId, key));
+        RunSource(() => _core.MangaWithChapters(sourceId, key));
 
     // Reading progress (M2, core 0.2.9). Incognito is handled by the core: record_progress
     // records nothing then, mark_read still works (an explicit action).
@@ -158,7 +158,7 @@ public sealed class CoreHost : IDisposable
 
     /// <summary>The mode to read a title in (title choice → Settings › Reader → automatic).</summary>
     public Task<ReadingMode> GetEffectiveReadingModeAsync(string sourceId, string key) =>
-        Run(() => _core.EffectiveReadingMode(sourceId, key));
+        RunSource(() => _core.EffectiveReadingMode(sourceId, key));
 
     public Task<TitleReadingMode> GetTitleReadingModeAsync(string sourceId, string key) =>
         Run(() => _core.TitleReadingMode(sourceId, key));
@@ -172,10 +172,10 @@ public sealed class CoreHost : IDisposable
 
     /// <summary>Pages of a chapter with the headers to load each image (core <c>pages</c>).</summary>
     public Task<Page[]> GetPagesAsync(string sourceId, string key, Chapter chapter) =>
-        Run(() => _core.Pages(sourceId, key, chapter));
+        RunSource(() => _core.Pages(sourceId, key, chapter));
 
     public Task<long> AddToLibraryAsync(string sourceId, string key, IReadOnlyList<long> folderIds) =>
-        Run(() => _core.AddToLibrary(sourceId, key, folderIds.ToArray()));
+        RunSource(() => _core.AddToLibrary(sourceId, key, folderIds.ToArray()));
 
     public Task RemoveFromLibraryAsync(long titleId) => Run(() => { _core.RemoveFromLibrary(titleId); return true; });
 
@@ -212,6 +212,55 @@ public sealed class CoreHost : IDisposable
     private static FolderInfo ToFolder(Folder f) =>
         new(f.Id, f.Name, f.Kind == FolderKind.TrackerStatus, f.StatusKey, f.TitleCount);
 
+    // B6 browser check ---------------------------------------------------------------------
+
+    private ChallengeGate? _gate;
+
+    /// <summary>
+    /// The in-app browser. When set, a source call that meets a browser check (Cloudflare and the
+    /// like) opens it, stores the session it returns and runs the call once more.
+    /// </summary>
+    public IBrowserCheck? BrowserCheck
+    {
+        set => _gate = value is null ? null : new ChallengeGate(value.RunAsync, StoreWebSession);
+    }
+
+    /// <summary>Opens the browser check for <paramref name="url"/> (image hosts); the session, or null when closed.</summary>
+    public Task<WebSessionData?> PassBrowserCheckAsync(string url) =>
+        _gate is null ? Task.FromResult<WebSessionData?>(null) : _gate.PassAsync(url);
+
+    private void StoreWebSession(string url, WebSessionData session) =>
+        _core.SetWebSession(url, session.Cookies.ToArray(), session.UserAgent);
+
+    public Task<WebSession[]> GetWebSessionsAsync() => Run(() => _core.WebSessions());
+
+    /// <summary>Forgets every site's browser-check cookies and user agent (null) or one site's.</summary>
+    public Task ClearWebSessionsAsync(string? url = null) => Run(() => { _core.ClearWebSessions(url); return true; });
+
+    /// <summary>A source call: a browser check opens the in-app browser, then the call runs once more.</summary>
+    private Task<T> RunSource<T>(Func<T> work) => RetryAfterChallenge(work, _gate);
+
+    internal static async Task<T> RetryAfterChallenge<T>(Func<T> work, ChallengeGate? gate)
+    {
+        try
+        {
+            return await Task.Run(work).ConfigureAwait(false);
+        }
+        catch (CoreException.Challenge c) when (gate is not null)
+        {
+            if (await gate.PassAsync(c.Message).ConfigureAwait(false) is null)
+            {
+                throw Translate(c);
+            }
+        }
+        catch (CoreException e)
+        {
+            throw Translate(e);
+        }
+        // The core judges the new session: a second check fails the call with the message.
+        return await Run(work).ConfigureAwait(false);
+    }
+
     private static async Task<T> Run<T>(Func<T> work)
     {
         try
@@ -246,6 +295,8 @@ public sealed class CoreHost : IDisposable
         CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, "This source list is already added.", e),
         CoreException.InvalidPackage => new(CoreFailureKind.Source, $"This source package can't be installed. ({Detail(e)})", e),
         CoreException.TitleNotFound => new(CoreFailureKind.Unknown, "This title isn't available any more.", e),
+        CoreException.Challenge => new(CoreFailureKind.ChallengeRequired,
+            $"{ChallengeGate.HostOf(e.Message)} asks for a quick browser check. Try again to open it.", e) { Url = e.Message },
         _ => new(CoreFailureKind.Unknown, e.Message, e),
     };
 

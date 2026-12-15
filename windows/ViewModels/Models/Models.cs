@@ -19,6 +19,8 @@ public enum CoreFailureKind
     SourceRuntimeMissing,
     InvalidSourceList,
     DuplicateSourceList,
+    /// <summary>The site asks for a browser check (B6); <see cref="CoreFailure.Url"/> is the page to open.</summary>
+    ChallengeRequired,
     Unknown,
 }
 
@@ -29,4 +31,7 @@ public sealed class CoreFailure : Exception
         : base(message, inner) => Kind = kind;
 
     public CoreFailureKind Kind { get; }
+
+    /// <summary>For <see cref="CoreFailureKind.ChallengeRequired"/>: the URL to open in the in-app browser.</summary>
+    public string? Url { get; init; }
 }

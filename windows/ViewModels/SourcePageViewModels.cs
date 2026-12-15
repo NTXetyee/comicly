@@ -525,7 +525,10 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
 
     /// <summary>Per-source errors come back as plain text; make the known ones friendly.</summary>
     public static string FriendlySourceError(string error) =>
-        error.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase)
+        // A browser check comes back as the challenged URL (core 0.2.8).
+        Uri.TryCreate(error, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+            ? "Asks for a quick browser check. Open this source to do it."
+            : error.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase)
             ? "This source needs the source runtime, which arrives in a later update."
             : error.StartsWith("network error", StringComparison.OrdinalIgnoreCase)
                 ? "Couldn't reach this source."

@@ -1,3 +1,4 @@
+using Comicly.ViewModels.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -13,11 +14,44 @@ public sealed partial class AdvancedPage : Page
 
     public string[] Crumbs { get; } = ["Settings", "Advanced"];
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         DeveloperSection.Visibility = App.Prefs.DeveloperMode ? Visibility.Visible : Visibility.Collapsed;
         DemoToggle.IsOn = App.Prefs.DemoSources;
+        await LoadSessionsAsync();
+    }
+
+    private async Task LoadSessionsAsync()
+    {
+        try
+        {
+            var sessions = await App.Core.GetWebSessionsAsync();
+            SessionsCard.Description = sessions.Length == 0
+                ? "No site has asked for a browser check yet."
+                : string.Join(", ", sessions.Select(s => s.Host).Order(StringComparer.OrdinalIgnoreCase));
+            ClearSessionsButton.IsEnabled = sessions.Length > 0;
+        }
+        catch (CoreFailure f)
+        {
+            SessionsCard.Description = f.Message;
+        }
+    }
+
+    private async void OnClearSessionsClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await App.Core.ClearWebSessionsAsync();
+            // The in-app browser keeps its own copy; it drops them the next time it opens.
+            Services.BrowserCheck.ClearCookiesOnNextOpen();
+        }
+        catch (CoreFailure f)
+        {
+            SessionsCard.Description = f.Message;
+            return;
+        }
+        await LoadSessionsAsync();
     }
 
     private void OnDemoToggled(object sender, RoutedEventArgs e)

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Comicly.ViewModels.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -292,10 +293,16 @@ public static class ImageLoader
         try
         {
             var request = new Comicly.Core.ImageRequest(url, headers.ToDictionary(h => h.Key, h => h.Value));
-            var bytes = await SendAsync(request, replaceUserAgent: false);
-            if (bytes is null && headers.Keys.Any(k => k.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)))
+            var (bytes, challenged) = await SendAsync(request, replaceUserAgent: false);
+            if (challenged && await PassImageCheckAsync(url) is { } session)
             {
-                bytes = await SendAsync(request, replaceUserAgent: true);
+                // STUB (CORE_REQUESTS #17): these headers came from pages() before the check, so the new
+                // session's cookies and user agent are put in here; the core should hand out fresh ones.
+                (bytes, _) = await SendAsync(WithSession(request, session), replaceUserAgent: false);
+            }
+            else if (bytes is null && !challenged && headers.Keys.Any(k => k.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)))
+            {
+                (bytes, _) = await SendAsync(request, replaceUserAgent: true);
             }
             return bytes;
         }
@@ -322,12 +329,14 @@ public static class ImageLoader
             var request = sourceId is null || App.Core is null
                 ? new Comicly.Core.ImageRequest(url, [])
                 : await Task.Run(() => App.Core.GetImageRequest(sourceId, url));
-            var bytes = await SendAsync(request, replaceUserAgent: false);
+            var (bytes, _) = await SendAsync(request, replaceUserAgent: false);
+            // Covers never open the browser check (it would pop up while scrolling a grid); once a page
+            // check passed, image_request carries the session and they load.
             // Some image hosts turn away browser User-Agents that a source sets (redirect to an HTML
             // page). Ask once more as Comicly, keeping the source's other headers.
             if (bytes is null && request.Headers.Keys.Any(k => k.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)))
             {
-                bytes = await SendAsync(request, replaceUserAgent: true);
+                (bytes, _) = await SendAsync(request, replaceUserAgent: true);
             }
             if (bytes is null)
             {
@@ -347,8 +356,59 @@ public static class ImageLoader
         }
     }
 
-    /// <summary>The image bytes, or null when the answer is an error or not an image.</summary>
-    private static async Task<byte[]?> SendAsync(Comicly.Core.ImageRequest request, bool replaceUserAgent)
+    // B6 for image hosts: a host whose check the user closed isn't asked again for a while.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> DeclinedHosts = new();
+
+    private static async Task<WebSessionData?> PassImageCheckAsync(string url)
+    {
+        var host = ChallengeGate.HostOf(url);
+        if (App.Core is null || (DeclinedHosts.TryGetValue(host, out var until) && DateTime.UtcNow < until))
+        {
+            return null;
+        }
+        var session = await App.Core.PassBrowserCheckAsync(url);
+        if (session is null)
+        {
+            DeclinedHosts[host] = DateTime.UtcNow.AddMinutes(5);
+        }
+        return session;
+    }
+
+    /// <summary>The request with the session's cookies (name=value parts) and user agent.</summary>
+    internal static Comicly.Core.ImageRequest WithSession(Comicly.Core.ImageRequest request, WebSessionData session)
+    {
+        var headers = request.Headers
+            .Where(h => !h.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase)
+                && !(session.UserAgent is not null && h.Key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)))
+            .ToDictionary(h => h.Key, h => h.Value);
+        var cookies = session.Cookies.Select(c => c.Split(';', 2)[0].Trim()).Where(c => c.Contains('=')).ToList();
+        if (cookies.Count > 0)
+        {
+            headers["Cookie"] = string.Join("; ", cookies);
+        }
+        if (session.UserAgent is not null)
+        {
+            headers["User-Agent"] = session.UserAgent;
+        }
+        return new Comicly.Core.ImageRequest(request.Url, headers);
+    }
+
+    /// <summary>Whether an answer is a browser check (Cloudflare, DDoS-Guard), as core 0.2.8 tells them apart.</summary>
+    internal static bool IsChallenge(HttpResponseMessage response)
+    {
+        if (response.Headers.TryGetValues("cf-mitigated", out var mitigated)
+            && mitigated.Any(v => v.Contains("challenge", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+        var status = (int)response.StatusCode;
+        return status is 403 or 429 or 503
+            && response.Headers.Server.ToString() is var server
+            && (server.Contains("cloudflare", StringComparison.OrdinalIgnoreCase) || server.Contains("ddos-guard", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The image bytes (null when the answer is an error or not an image) and whether it was a browser check.</summary>
+    private static async Task<(byte[]? Bytes, bool Challenged)> SendAsync(Comicly.Core.ImageRequest request, bool replaceUserAgent)
     {
         using var message = new HttpRequestMessage(HttpMethod.Get, request.Url);
         foreach (var (name, value) in request.Headers)
@@ -366,15 +426,15 @@ public static class ImageLoader
         if (!response.IsSuccessStatusCode)
         {
             System.Diagnostics.Debug.WriteLine($"Image {(int)response.StatusCode}: {request.Url}");
-            return null;
+            return (null, IsChallenge(response));
         }
         var bytes = await response.Content.ReadAsByteArrayAsync();
         if (!LooksLikeImage(bytes))
         {
             System.Diagnostics.Debug.WriteLine($"Image not an image ({response.Content.Headers.ContentType}): {request.Url}");
-            return null;
+            return (null, false);
         }
-        return bytes;
+        return (bytes, false);
     }
 
     /// <summary>JPEG, PNG, GIF, WebP, BMP or AVIF/HEIF by their first bytes (hosts sometimes send HTML with 200).</summary>

@@ -49,7 +49,9 @@ public partial class App : Application
         {
             var dispatcher = new DispatcherQueueUiDispatcher(DispatcherQueue.GetForCurrentThread());
             Prefs = UiPrefs.Load();
+            Services.BrowserCheck.UseProfileFolder();
             Core = CoreHost.Open(DataDirectory, dispatcher, DemoSources);
+            Core.BrowserCheck = new Services.BrowserCheck(DispatcherQueue.GetForCurrentThread());
             OnboardingStore = new CoreOnboardingStore(Core);
             Shell = new ShellViewModel(Core);
 
