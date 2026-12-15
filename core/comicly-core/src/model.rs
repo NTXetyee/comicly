@@ -97,6 +97,9 @@ pub struct AppSettings {
     /// Notify about new chapters found by library refresh.
     #[uniffi(default = true)]
     pub notify_new_chapters: bool,
+    /// Show the library as a list instead of a cover grid.
+    #[uniffi(default = false)]
+    pub library_list_view: bool,
     /// Incognito: no history, no tracker sync. Honoured by the core from M2/M3.
     #[uniffi(default = false)]
     pub incognito: bool,
@@ -123,6 +126,7 @@ impl Default for AppSettings {
             refresh_on_app_open: false,
             refresh_skip_unstarted: false,
             notify_new_chapters: true,
+            library_list_view: false,
             incognito: false,
         }
     }

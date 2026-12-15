@@ -296,6 +296,7 @@ impl Db {
             refresh_skip_unstarted: self
                 .get_bool("refresh_skip_unstarted", d.refresh_skip_unstarted)?,
             notify_new_chapters: self.get_bool("notify_new_chapters", d.notify_new_chapters)?,
+            library_list_view: self.get_bool("library_list_view", d.library_list_view)?,
             incognito: self.get_bool("incognito", d.incognito)?,
         })
     }
@@ -360,6 +361,7 @@ impl Db {
             ("refresh_on_app_open", b(s.refresh_on_app_open)),
             ("refresh_skip_unstarted", b(s.refresh_skip_unstarted)),
             ("notify_new_chapters", b(s.notify_new_chapters)),
+            ("library_list_view", b(s.library_list_view)),
             ("incognito", b(s.incognito)),
         ];
         for (k, v) in pairs {

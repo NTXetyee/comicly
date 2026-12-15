@@ -1,6 +1,6 @@
 # Core status
 
-Core **0.2.4** on `core/m2-pages`. 0.2.0 (API), 0.2.2 (runtime) and 0.2.3 (size) are merged.
+Core **0.2.5** on `core/m2-pages`. 0.2.0 (API), 0.2.2 (runtime) and 0.2.3 (size) are merged.
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
