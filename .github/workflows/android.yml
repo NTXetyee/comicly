@@ -51,12 +51,18 @@ jobs:
         working-directory: android
         run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
 
-      - name: Live MangaDex check (network, informational)
+      - name: Live source check (network, informational; skipped without the secrets)
         continue-on-error: true
         working-directory: android
+        env:
+          COMICLY_LIVE_LIST: ${{ secrets.COMICLY_LIVE_LIST }}
+          COMICLY_LIVE_SOURCE: ${{ secrets.COMICLY_LIVE_SOURCE }}
+          COMICLY_LIVE_QUERY: ${{ secrets.COMICLY_LIVE_QUERY }}
+          COMICLY_LIVE_CHAPTERS: ${{ secrets.COMICLY_LIVE_CHAPTERS }}
         run: |
-          ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveMangaDexRunner' || true
-          sed -e 's/&#10;/\n/g' app/build/test-results/testDebugUnitTest/TEST-app.comicly.LiveMangaDexRunner.xml | grep -vE "^\s+at (java|kotlin|org\.junit|jdk|org\.gradle|worker)" | head -60
+          ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
+          f=app/build/test-results/testDebugUnitTest/TEST-app.comicly.LiveSourceTest.xml
+          [ -f "$f" ] && sed -e 's/&#10;/\n/g' "$f" | grep -E "LIVE:|<skipped|<failure|testsuite " | head -20
 
       - name: Build signed release APKs
         # Only once android/release.p12 is committed and the secret is set (QUESTIONS #4).

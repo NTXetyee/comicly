@@ -73,7 +73,7 @@ android {
             // Host build of the core from core/scripts/build-android.sh (target/release).
             it.systemProperty("jna.library.path", coreHostLibDir)
             // Live network test only on request (-Pcomicly.live=true).
-            if (!liveTests) it.exclude("**/LiveMangaDexRunner*")
+            if (!liveTests) it.exclude("**/LiveSourceTest*")
         }
     }
     lint {

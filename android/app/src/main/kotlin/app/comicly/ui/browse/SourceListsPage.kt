@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
 import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.common.EmptyState
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.PageScaffold
 import app.comicly.ui.common.RowIcon
@@ -37,7 +38,7 @@ import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.theme.ComiclyTheme
 
-/** T9 Settings › Source Lists: the lists, add by URL, remove. Comicly Official is pre-added. */
+/** T9 Settings › Source Lists: the lists, add by URL, remove. Starts empty: Comicly ships no sources. */
 @Composable
 fun SourceListsPage(onBack: (() -> Unit)?) {
     val core = LocalCoreGateway.current
@@ -54,7 +55,13 @@ fun SourceListsPage(onBack: (() -> Unit)?) {
             }
         },
     ) {
-        SettingsGroup(
+        if (!state.loading && state.lists.isEmpty()) {
+            EmptyState(
+                icon = R.drawable.ic_list_alt,
+                title = stringResource(R.string.lists_empty_title),
+                text = stringResource(R.string.lists_empty_text),
+            )
+        } else SettingsGroup(
             header = stringResource(R.string.lists_yours),
             footer = stringResource(R.string.lists_footer),
         ) {
@@ -65,17 +72,13 @@ fun SourceListsPage(onBack: (() -> Unit)?) {
                     subtitle = sub,
                     leading = { RowIcon(R.drawable.ic_list_alt) },
                     value = stringResource(R.string.lists_count, list.sourceCount.toInt()),
-                    trailing = if (list.official) {
-                        null
-                    } else {
-                        {
-                            IconButton(onClick = { vm.removeList(list.url) }, enabled = list.url !in state.busy) {
-                                Icon(
-                                    painterResource(R.drawable.ic_delete),
-                                    contentDescription = stringResource(R.string.lists_remove_cd, list.name),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
+                    trailing = {
+                        IconButton(onClick = { vm.removeList(list.url) }, enabled = list.url !in state.busy) {
+                            Icon(
+                                painterResource(R.drawable.ic_delete),
+                                contentDescription = stringResource(R.string.lists_remove_cd, list.name),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
                         }
                     },
                 )
@@ -89,7 +92,37 @@ fun SourceListsPage(onBack: (() -> Unit)?) {
                 onAdd = { url, clear -> vm.addList(url, clear) },
             )
         }
+        SettingsGroup(footer = stringResource(R.string.file_footer)) {
+            val pick = rememberSourceFilePicker(vm)
+            SettingsRow(
+                title = stringResource(R.string.file_install),
+                subtitle = stringResource(R.string.file_install_sub),
+                leading = { RowIcon(R.drawable.ic_download) },
+                tint = true,
+                enabled = "package" !in state.busy,
+                onClick = pick,
+            )
+        }
     }
+}
+
+/** System file picker for a source file (.aix); the bytes go to install_source_package. */
+@Composable
+fun rememberSourceFilePicker(vm: BrowseViewModel): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            vm.installPackage {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                }
+            }
+        }
+    }
+    // .aix has no registered MIME type; files usually come as zip or octet-stream.
+    return { launcher.launch(arrayOf("application/octet-stream", "application/zip", "application/x-zip-compressed", "*/*")) }
 }
 
 @Composable

@@ -55,6 +55,11 @@ import app.comicly.ui.browse.AddListField
 import app.comicly.ui.browse.AvailableSourceRow
 import app.comicly.ui.browse.BrowseViewModel
 import app.comicly.ui.browse.SourceIcon
+import app.comicly.ui.browse.rememberSourceFilePicker
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.SettingsGroup
@@ -195,51 +200,82 @@ private fun Feature(@DrawableRes icon: Int, title: Int, sub: Int) {
     }
 }
 
-/** O4: the source lists (Comicly Official first) with their sources to install, or a list by URL. */
+/**
+ * O4: Comicly ships with no sources and links to none (owner decision 21). Two ways in: add a
+ * source list by URL, or install a source file. Lists the user adds show their sources to install.
+ */
 @Composable
 private fun SourcesStep() {
     val core = LocalCoreGateway.current
     val vm: BrowseViewModel = viewModel { BrowseViewModel(core) }
     val state by vm.state.collectAsStateWithLifecycle()
     MessageEffect(state.message, vm::messageShown)
+    var showUrl by rememberSaveable { mutableStateOf(false) }
+    val pickFile = rememberSourceFilePicker(vm)
     StepHeader(stringResource(R.string.ob_sources_title), stringResource(R.string.ob_sources_text))
-    val all = state.installed + state.available
-    state.lists.forEach { list ->
-        SettingsGroup(
-            header = list.name,
-            footer = list.error?.let { stringResource(R.string.lists_error, it) },
-            modifier = Modifier.padding(horizontal = 0.dp),
-        ) {
-            val sources = all.filter { it.listUrl == list.url }.distinctBy { it.id }
-            if (sources.isEmpty()) {
-                SettingsRow(title = stringResource(R.string.ob_list_empty), enabled = false)
-            }
-            sources.forEach { source ->
-                if (source.installed) {
-                    SettingsRow(
-                        title = source.name,
-                        subtitle = stringResource(R.string.ob_installed),
-                        leading = { SourceIcon(source) },
-                        trailing = { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ComiclyTheme.colors.accentText) },
-                    )
-                } else {
-                    AvailableSourceRow(source, busy = source.id in state.busy, onInstall = { vm.install(source.id) })
-                }
-            }
+
+    OptionCard(R.drawable.ic_list_alt, R.string.ob_by_url, R.string.ob_by_url_sub, selected = showUrl, tag = "ob_list_url") { showUrl = !showUrl }
+    if (showUrl) {
+        Box(Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(24.dp))) {
+            AddListField(
+                busy = state.busy.isNotEmpty(),
+                error = state.addListError?.let { stringResource(it) },
+                onChange = vm::clearAddListError,
+                onAdd = { url, clear -> vm.addList(url, clear) },
+            )
         }
     }
-    Text(
-        stringResource(R.string.ob_by_url),
-        style = MaterialTheme.typography.titleSmall,
-        color = ComiclyTheme.colors.accentText,
-        modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-    )
-    Box(Modifier.clip(RoundedCornerShape(24.dp))) {
-        AddListField(
-            busy = state.busy.isNotEmpty(),
-            error = state.addListError?.let { stringResource(it) },
-            onChange = vm::clearAddListError,
-            onAdd = { url, clear -> vm.addList(url, clear) },
+    OptionCard(R.drawable.ic_download, R.string.file_install, R.string.file_install_sub, selected = false, tag = "ob_file", onClick = pickFile)
+
+    val all = state.installed + state.available
+    state.lists.forEach { list ->
+        SettingsGroup(header = list.name, footer = list.error?.let { stringResource(R.string.lists_error, it) }) {
+            val sources = all.filter { it.listUrl == list.url }.distinctBy { it.id }
+            if (sources.isEmpty()) SettingsRow(title = stringResource(R.string.ob_list_empty), enabled = false)
+            sources.forEach { source -> SourceInstallRow(source, state.busy, vm) }
+        }
+    }
+    val sideloaded = state.installed.filter { it.listUrl == null }
+    if (sideloaded.isNotEmpty()) {
+        SettingsGroup(header = stringResource(R.string.browse_installed)) {
+            sideloaded.forEach { source -> SourceInstallRow(source, state.busy, vm) }
+        }
+    }
+}
+
+@Composable
+private fun SourceInstallRow(source: app.comicly.core.SourceInfo, busy: Set<String>, vm: BrowseViewModel) {
+    if (source.installed) {
+        SettingsRow(
+            title = source.name,
+            subtitle = stringResource(R.string.ob_installed),
+            leading = { SourceIcon(source) },
+            trailing = { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ComiclyTheme.colors.accentText) },
         )
+    } else {
+        AvailableSourceRow(source, busy = source.id in busy, onInstall = { vm.install(source.id) })
+    }
+}
+
+@Composable
+private fun OptionCard(@DrawableRes icon: Int, title: Int, sub: Int, selected: Boolean, tag: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) ComiclyTheme.colors.accentText else colors.outlineVariant, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RowIcon(icon)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(sub), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
     }
 }

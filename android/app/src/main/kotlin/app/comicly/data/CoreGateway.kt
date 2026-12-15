@@ -86,6 +86,8 @@ class CoreGateway(
     suspend fun installSource(id: String): SourceInfo = call { installSource(id) }
     suspend fun updateSource(id: String): SourceInfo = call { updateSource(id) }
     suspend fun uninstallSource(id: String) = call { uninstallSource(id) }
+    /** Sideloads a source file (.aix) picked by the user. */
+    suspend fun installSourcePackage(data: ByteArray): SourceInfo = call { installSourcePackage(data) }
     suspend fun setPreferredSource(id: String?) = call { setPreferredSource(id) }
     suspend fun sourceListings(sourceId: String): List<Listing> = call { sourceListings(sourceId) }
     suspend fun sourceFilters(sourceId: String): List<Filter> = call { sourceFilters(sourceId) }

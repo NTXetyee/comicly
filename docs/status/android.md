@@ -60,10 +60,10 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 - `CoreGateway` is now a thin class over the generated `Core` (all M1 calls on `Dispatchers.IO`).
   Unit tests run the **real core** (host `libcomicly_core.so` via desktop JNA, `Core.inMemory()` with
   the demo source) instead of a fake.
-- Onboarding uses `onboarding_state()` / `complete_onboarding_step()`; O4 shows each source list with
-  its sources (install) and an add-by-URL field.
-- Settings › Source Lists (T9): lists with counts and refresh errors, add by URL, remove (official
-  list can't be removed), refresh.
+- Onboarding uses `onboarding_state()` / `complete_onboarding_step()`; O4 offers "Add a list by URL" and
+  "Install a source file" (system file picker → install_source_package), then the added lists' sources.
+- Settings › Source Lists (T9): starts empty (owner decision 21: Comicly ships and names no
+  sources) with an empty state; add by URL, remove, refresh, per-list errors, install a source file.
 - Browse (B1): installed sources (preferred first) with update / make preferred / uninstall, and
   available sources by language with install. Source page (B2–B4): listings, search, filters
   (Sort, Check, Select, MultiSelect, Text, Note, Range) in a bottom sheet, infinite paging.
@@ -87,10 +87,9 @@ Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (
 `comicly-android-apks`). Install `comicly-arm64-v8a.apk` on a modern phone, or the universal APK.
 
 ## Blockers / notes
-- The Comicly Official list URL (raw.githubusercontent.com/NTXetyee/comicly-sources/main/index.min.json)
-  answers HTTP 404 from CI and from the agent sandbox (repo private or file missing), so the live
-  MangaDex check (`LiveMangaDexRunner`, non-blocking CI step) can't run yet and users would see the
-  list's refresh error.
+- Live source test (`LiveSourceTest`) reads COMICLY_LIVE_LIST / COMICLY_LIVE_SOURCE (+ optional
+  COMICLY_LIVE_QUERY / COMICLY_LIVE_CHAPTERS) from env or system properties and is skipped without
+  them; CI passes repo secrets of the same names in a non-blocking step.
 - Google Maven (dl.google.com) is blocked in the agent sandbox, so nothing builds locally; CI is
   the only build. Versions were pinned from Google Maven metadata fetched in CI.
 - Core 0.1.1 merged: T2/T3 settings (landscape columns, cover title, default folder, show "All",

@@ -186,7 +186,7 @@
     <string name="ob_feat_upscale">Sharper pages on device</string>
     <string name="ob_feat_upscale_sub">Optional AI upscaling on your NPU or GPU.</string>
     <string name="ob_feat_sources">Bring your own sources</string>
-    <string name="ob_feat_sources_sub">Any Aidoku-compatible source list, starting with Comicly Official.</string>
+    <string name="ob_feat_sources_sub">Add any Aidoku-compatible source list or source file. Comicly includes none.</string>
     <string name="ob_sources_title">Add where to read from</string>
     <string name="ob_sources_text">Comicly doesn’t include any sources. Add a source list, then install the sources you want.</string>
     <string name="ob_by_url">Add a list by URL</string>
@@ -276,6 +276,12 @@
     <string name="history_yesterday">Yesterday</string>
 
     <string name="ob_installed">Installed</string>
+    <string name="ob_by_url_sub">Any Aidoku-compatible source list</string>
+    <string name="file_install">Install a source file</string>
+    <string name="file_install_sub">An .aix file from your device</string>
+    <string name="file_footer">Comicly includes no sources and doesn’t link to any. Add the lists or source files you trust.</string>
+    <string name="lists_empty_title">No source lists yet</string>
+    <string name="lists_empty_text">Comicly doesn’t include any sources. Paste the address of an Aidoku-compatible source list below, or install a source file.</string>
     <string name="ob_list_empty">No sources in this list yet</string>
 
     <string name="dev_header">Developer</string>

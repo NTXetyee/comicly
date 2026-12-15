@@ -40,7 +40,7 @@ class BrowseViewModel(private val core: CoreGateway) : ViewModel() {
         }
         viewModelScope.launch {
             reload()
-            // First launch: Comicly Official is pre-added but not fetched yet.
+            // Lists added but never fetched (e.g. after a restore) get fetched once.
             if (core.autoRefreshLists && _state.value.lists.any { it.lastRefreshed == null && it.error == null }) refresh()
         }
     }
@@ -75,6 +75,9 @@ class BrowseViewModel(private val core: CoreGateway) : ViewModel() {
         }
     }
 
+    /** Installs a source file the user picked (owner decision 21: Comicly links to no sources). */
+    fun installPackage(read: suspend () -> ByteArray) = work("package") { core.installSourcePackage(read()) }
+
     fun clearAddListError() = _state.update { it.copy(addListError = null) }
     fun messageShown() = _state.update { it.copy(message = null) }
 
@@ -95,7 +98,7 @@ class BrowseViewModel(private val core: CoreGateway) : ViewModel() {
             _state.update {
                 it.copy(
                     loading = false,
-                    lists = lists.sortedByDescending { l -> l.official },
+                    lists = lists,
                     installed = installed,
                     available = available.filterNot { s -> s.installed },
                 )
