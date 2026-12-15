@@ -1,0 +1,163 @@
+name: iOS
+
+on:
+  push:
+    branches: [main, 'ios/**']
+    paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, test, package
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      DERIVED: ${{ github.workspace }}/ios/build/DerivedData
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios || true
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Build core (XCFramework + Swift bindings)
+        run: core/scripts/build-apple.sh
+        env:
+          PROFILE: release
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v xcbeautify >/dev/null || brew install xcbeautify
+          xcodegen generate
+
+      - name: Pick simulator
+        id: sim
+        run: echo "udid=$(xcrun simctl list devices available -j | python3 ios/scripts/pick-simulator.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Unit + UI tests (simulator)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -project Comicly.xcodeproj -scheme Comicly \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$DERIVED" \
+            -resultBundlePath build/Tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            | tee build/test.log | xcbeautify --renderer github-actions
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/build/screenshots
+
+      - name: Screenshots on iPad
+        working-directory: ios
+        continue-on-error: true
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/build/screenshots
+        run: |
+          set -o pipefail
+          IPAD=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py iPad)
+          xcodebuild test-without-building \
+            -project Comicly.xcodeproj -scheme Comicly \
+            -destination "id=$IPAD" \
+            -derivedDataPath "$DERIVED" \
+            -only-testing:ComiclyUITests/ScreenshotTests \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/ipad.log | xcbeautify --renderer github-actions
+
+      - name: Print screenshots (base64, for reviewing without artifact access)
+        if: always()
+        working-directory: ios/build
+        run: |
+          [ -d screenshots ] || exit 0
+          mkdir -p small
+          for f in screenshots/*.png; do
+            n=$(basename "$f" .png)
+            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out "small/$n.jpg" >/dev/null
+            echo "=====SHOT $n====="
+            base64 -i "small/$n.jpg" | tr -d '\n'
+            echo
+            echo "=====END $n====="
+          done
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ios/build/screenshots
+          if-no-files-found: ignore
+
+      - name: Package simulator build
+        working-directory: ios
+        run: |
+          cd "$DERIVED/Build/Products/Debug-iphonesimulator"
+          ditto -c -k --keepParent Comicly.app "$GITHUB_WORKSPACE/ios/build/Comicly-simulator.zip"
+
+      - name: Build for device (unsigned, Release)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Comicly.xcodeproj -scheme Comicly \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            | tee build/device.log | xcbeautify --renderer github-actions
+
+      - name: Package Comicly.ipa
+        working-directory: ios
+        run: |
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$DERIVED/Build/Products/Release-iphoneos/Comicly.app" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../Comicly.ipa Payload)
+          ls -lh build/Comicly.ipa
+
+      - name: Upload Comicly.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Comicly-ipa
+          path: ios/build/Comicly.ipa
+          if-no-files-found: error
+
+      - name: Upload simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Comicly-simulator
+          path: ios/build/Comicly-simulator.zip
+          if-no-files-found: error
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            ios/build/Tests.xcresult
+            ios/build/*.log
+          if-no-files-found: ignore

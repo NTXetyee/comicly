@@ -1,0 +1,254 @@
+import ComiclyCore
+import Foundation
+
+/// A library folder as the UI sees it.
+struct FolderItem: Identifiable, Hashable, Sendable {
+    let id: Int64
+    var name: String
+    /// Tracker-status folders follow the preferred tracker and can't be renamed or deleted.
+    let isTrackerFolder: Bool
+    /// reading, planning, completed, on_hold, dropped, rereading (tracker folders only)
+    let statusKey: String?
+    var titleCount: Int
+
+    init(id: Int64, name: String, isTrackerFolder: Bool, statusKey: String?, titleCount: Int) {
+        self.id = id
+        self.name = name
+        self.isTrackerFolder = isTrackerFolder
+        self.statusKey = statusKey
+        self.titleCount = titleCount
+    }
+
+    init(_ folder: Folder) {
+        self.init(
+            id: folder.id,
+            name: folder.name,
+            isTrackerFolder: folder.kind == .trackerStatus,
+            statusKey: folder.statusKey,
+            titleCount: Int(folder.titleCount)
+        )
+    }
+
+    /// SF Symbol for the folder in the iPad sidebar and in Settings › Library › Folders.
+    var systemImage: String {
+        switch statusKey {
+        case "reading": "book"
+        case "planning": "bookmark"
+        case "completed": "checkmark.circle"
+        case "on_hold": "pause.circle"
+        case "dropped": "xmark.circle"
+        case "rereading": "arrow.counterclockwise.circle"
+        default: "folder"
+        }
+    }
+}
+
+/// A title in the library grid.
+struct LibraryEntry: Identifiable, Hashable, Sendable {
+    let id: Int64
+    let name: String
+    let coverURL: URL?
+    let sourceID: String
+    let unreadCount: Int
+    let downloadedCount: Int
+
+    init(_ item: LibraryItem) {
+        id = item.titleId
+        name = item.name
+        coverURL = item.coverUrl.flatMap(URL.init(string:))
+        sourceID = item.sourceId
+        unreadCount = Int(item.unreadCount)
+        downloadedCount = Int(item.downloadedCount)
+    }
+}
+
+enum ThemeMode: String, CaseIterable, Identifiable, Sendable {
+    case system, light, dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: String(localized: "System")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
+        }
+    }
+}
+
+enum CoverTitleMode: String, CaseIterable, Identifiable, Sendable {
+    case onCover, below, hidden
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .onCover: String(localized: "On cover")
+        case .below: String(localized: "Below cover")
+        case .hidden: String(localized: "Hidden")
+        }
+    }
+}
+
+enum CoverTap: String, CaseIterable, Identifiable, Sendable {
+    case openDetails, resumeReading
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .openDetails: String(localized: "Open details")
+        case .resumeReading: String(localized: "Resume reading")
+        }
+    }
+}
+
+/// The core's `AppSettings` as the UI edits it. Validation and clamping stay in the core.
+struct Preferences: Equatable, Sendable {
+    var theme: ThemeMode = .system
+    var trueBlack = false
+    /// Library grid columns on phones in portrait, 2–5.
+    var gridColumnsPortrait = 3
+    /// Library grid columns in landscape and on iPad, 2–10.
+    var gridColumnsLandscape = 5
+    var coverTitle: CoverTitleMode = .onCover
+    var badgeUnread = true
+    var badgeDownloaded = true
+    var badgeTrackerStatus = false
+    var badgeUpscaled = false
+    /// nil = ask every time.
+    var defaultFolderID: Int64?
+    var showAllFolder = true
+    var tapOnCover: CoverTap = .openDetails
+    var resumeButton = true
+    var refreshOngoingOnly = true
+    var refreshWifiOnly = false
+    var refreshOnAppOpen = false
+    var refreshSkipUnstarted = false
+    var notifyNewChapters = true
+    var incognito = false
+
+    static let `default` = Preferences()
+    static let portraitColumnRange = 2...5
+    static let landscapeColumnRange = 2...10
+
+    init() {}
+
+    init(theme: ThemeMode, trueBlack: Bool, gridColumnsPortrait: Int) {
+        self.theme = theme
+        self.trueBlack = trueBlack
+        self.gridColumnsPortrait = gridColumnsPortrait
+    }
+
+    init(_ s: AppSettings) {
+        theme = switch s.theme {
+        case .system: .system
+        case .light: .light
+        case .dark: .dark
+        }
+        trueBlack = s.trueBlack
+        gridColumnsPortrait = Int(s.gridColumnsPortrait)
+        gridColumnsLandscape = Int(s.gridColumnsLandscape)
+        coverTitle = switch s.coverTitle {
+        case .onCover: .onCover
+        case .below: .below
+        case .hidden: .hidden
+        }
+        badgeUnread = s.badgeUnread
+        badgeDownloaded = s.badgeDownloaded
+        badgeTrackerStatus = s.badgeTrackerStatus
+        badgeUpscaled = s.badgeUpscaled
+        defaultFolderID = s.defaultFolderId
+        showAllFolder = s.showAllFolder
+        tapOnCover = switch s.tapOnCover {
+        case .openDetails: .openDetails
+        case .resumeReading: .resumeReading
+        }
+        resumeButton = s.resumeButton
+        refreshOngoingOnly = s.refreshOngoingOnly
+        refreshWifiOnly = s.refreshWifiOnly
+        refreshOnAppOpen = s.refreshOnAppOpen
+        refreshSkipUnstarted = s.refreshSkipUnstarted
+        notifyNewChapters = s.notifyNewChapters
+        incognito = s.incognito
+    }
+
+    /// Writes every modelled field onto settings read from the core.
+    func apply(to s: inout AppSettings) {
+        s.theme = switch theme {
+        case .system: .system
+        case .light: .light
+        case .dark: .dark
+        }
+        s.trueBlack = trueBlack
+        s.gridColumnsPortrait = UInt8(clamping: gridColumnsPortrait)
+        s.gridColumnsLandscape = UInt8(clamping: gridColumnsLandscape)
+        s.coverTitle = switch coverTitle {
+        case .onCover: .onCover
+        case .below: .below
+        case .hidden: .hidden
+        }
+        s.badgeUnread = badgeUnread
+        s.badgeDownloaded = badgeDownloaded
+        s.badgeTrackerStatus = badgeTrackerStatus
+        s.badgeUpscaled = badgeUpscaled
+        s.defaultFolderId = defaultFolderID
+        s.showAllFolder = showAllFolder
+        s.tapOnCover = switch tapOnCover {
+        case .openDetails: .openDetails
+        case .resumeReading: .resumeReading
+        }
+        s.resumeButton = resumeButton
+        s.refreshOngoingOnly = refreshOngoingOnly
+        s.refreshWifiOnly = refreshWifiOnly
+        s.refreshOnAppOpen = refreshOnAppOpen
+        s.refreshSkipUnstarted = refreshSkipUnstarted
+        s.notifyNewChapters = notifyNewChapters
+        s.incognito = incognito
+    }
+}
+
+enum CoreChange: Sendable, Equatable {
+    case folders, library, settings
+
+    init(_ event: CoreEvent) {
+        switch event {
+        case .foldersChanged: self = .folders
+        case .libraryChanged: self = .library
+        case .settingsChanged: self = .settings
+        }
+    }
+}
+
+/// A core error with a message fit for an alert.
+struct CoreFailure: LocalizedError, Equatable, Sendable {
+    enum Kind: Sendable { case database, folderNotFound, folderLocked, invalidName, duplicateName }
+
+    let kind: Kind
+    let detail: String
+
+    init(kind: Kind, detail: String = "") {
+        self.kind = kind
+        self.detail = detail
+    }
+
+    init(_ error: CoreError) {
+        switch error {
+        case .Database(let message): self.init(kind: .database, detail: message)
+        case .FolderNotFound(let message): self.init(kind: .folderNotFound, detail: message)
+        case .FolderLocked(let message): self.init(kind: .folderLocked, detail: message)
+        case .InvalidName(let message): self.init(kind: .invalidName, detail: message)
+        case .DuplicateName(let message): self.init(kind: .duplicateName, detail: message)
+        }
+    }
+
+    var errorDescription: String? {
+        switch kind {
+        case .database: String(localized: "Comicly couldn’t save that change. (\(detail))")
+        case .folderNotFound: String(localized: "That folder no longer exists.")
+        case .folderLocked: String(localized: "Tracker folders follow your tracker’s statuses and can’t be renamed or deleted.")
+        case .invalidName: String(localized: "Folder names can’t be empty.")
+        case .duplicateName: String(localized: "A folder with this name already exists.")
+        }
+    }
+}

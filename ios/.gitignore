@@ -1,0 +1,11 @@
+# Build outputs (generated in CI by core/scripts/build-apple.sh and XcodeGen)
+Core/ComiclyCoreFFI.xcframework/
+Core/Sources/ComiclyCore/*.swift
+Core/.build/
+Core/.swiftpm/
+*.xcodeproj/
+*.xcworkspace/
+build/
+DerivedData/
+*.ipa
+xcuserdata/
