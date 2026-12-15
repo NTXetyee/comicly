@@ -31,7 +31,11 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
   marked, all text in sp (font scale), rows grow with text.
 - **Tests**: JVM unit tests for `LibraryViewModel`, `FoldersViewModel`, `AppearanceViewModel`
   against a fake core with the same rules; Robolectric UI smoke test (launch + tab switching +
-  open Appearance). On-device smoke test `AppLaunchTest` (real core) is compiled in CI, not run.
+  open Appearance), plus Robolectric screenshot tests rendering L12, T1, T2, T3, T12 on phone
+  (412×915) and tablet (1280×800) in dark / light / true black (20 JVM tests, all green). The
+  PNGs are in the `android-reports` artifact (`screenshots/`) and printed base64 in the
+  "Test summary and screenshots" step log. On-device smoke test `AppLaunchTest` (real core) is
+  compiled in CI, not run.
 - **CI artifact**: `comicly-android-apks` → `comicly-arm64-v8a.apk`, `comicly-armeabi-v7a.apk`,
   `comicly-x86_64.apk`, `comicly-universal.apk` (debug-signed; QUESTIONS #4).
 
@@ -40,8 +44,13 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 - Library: real cover grid (image loading), badges, Display menu, pull to refresh.
 - Run `AppLaunchTest` on an emulator in CI (or a nightly job).
 
+Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (artifact
+`comicly-android-apks`). Install `comicly-arm64-v8a.apk` on a modern phone, or the universal APK.
+
 ## Blockers / notes
 - Google Maven (dl.google.com) is blocked in the agent sandbox, so nothing builds locally; CI is
   the only build. Versions were pinned from Google Maven metadata fetched in CI.
 - Core requests #1–#3 in `docs/CORE_REQUESTS.md` (landscape columns, T3 library options, All count);
   those rows are shown disabled with mockup defaults until then.
+- Tablet rail has no divider line to the content as in the mockup (NavigationSuiteScaffold draws
+  none); cosmetic, revisit in M1.
