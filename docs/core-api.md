@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.5** (fix, branch `core/compat`): packages whose listings have only an `id` install (they were rejected);
+  source lists may be a bare array of current-format items.
 - **0.2.4** (additive, branch `core/m2-pages`): `pages(source_id, manga_key, chapter) -> [Page]` for M2.
 - **0.2.3** (no API change, branch `core/size`): about 3.5 MB smaller (Linux x86_64 stripped .so 12.3 → 8.7 MB).
   HTTP/1.1 with gzip/deflate only (no HTTP/2, brotli or charset decoding); `parse_date` uses a built-in zone

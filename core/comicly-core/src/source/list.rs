@@ -27,6 +27,8 @@ pub struct ParsedList {
 #[serde(untagged)]
 enum Raw {
     Current(RawList),
+    /// A bare array of current-format items (no list name).
+    CurrentArray(Vec<RawItem>),
     Legacy(Vec<LegacyItem>),
 }
 
@@ -84,9 +86,13 @@ fn resolve(base: &str, rel: &str) -> String {
 pub fn parse(list_url: &str, body: &[u8]) -> Result<ParsedList, CoreError> {
     let raw: Raw = serde_json::from_slice(body)
         .map_err(|e| CoreError::InvalidSourceList(format!("not an Aidoku source list: {e}")))?;
-    let entries = match &raw {
-        Raw::Current(l) => l
-            .sources
+    let current: Option<&[RawItem]> = match &raw {
+        Raw::Current(l) => Some(&l.sources),
+        Raw::CurrentArray(items) => Some(items),
+        Raw::Legacy(_) => None,
+    };
+    let entries = match (current, &raw) {
+        (Some(items), _) => items
             .iter()
             .map(|s| ListEntry {
                 manifest: SourceManifest {
@@ -101,7 +107,7 @@ pub fn parse(list_url: &str, body: &[u8]) -> Result<ParsedList, CoreError> {
                 download_url: resolve(list_url, &s.download_url),
             })
             .collect(),
-        Raw::Legacy(items) => items
+        (None, Raw::Legacy(items)) => items
             .iter()
             .map(|s| ListEntry {
                 manifest: SourceManifest {
@@ -119,11 +125,12 @@ pub fn parse(list_url: &str, body: &[u8]) -> Result<ParsedList, CoreError> {
                 download_url: resolve(list_url, &format!("sources/{}", s.file)),
             })
             .collect(),
+        (None, _) => Vec::new(),
     };
     Ok(ParsedList {
         name: match raw {
             Raw::Current(l) => l.name,
-            Raw::Legacy(_) => None,
+            _ => None,
         },
         entries,
     })
@@ -162,6 +169,17 @@ mod tests {
         assert_eq!(
             l.entries[0].download_url,
             "https://example.com/sources/en.x-v2.aix"
+        );
+    }
+
+    #[test]
+    fn parses_bare_array_of_current_items() {
+        let body = br#"[{"id":"en.y","name":"Y","version":1,"iconURL":"i.png","downloadURL":"sources/y.aix","languages":["en"],"contentRating":0}]"#;
+        let l = parse("https://example.com/index.min.json", body).unwrap();
+        assert_eq!(l.entries[0].manifest.id, "en.y");
+        assert_eq!(
+            l.entries[0].download_url,
+            "https://example.com/sources/y.aix"
         );
     }
 
