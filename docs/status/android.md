@@ -39,6 +39,23 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 - **CI artifact**: `comicly-android-apks` → `comicly-arm64-v8a.apk`, `comicly-armeabi-v7a.apk`,
   `comicly-x86_64.apk`, `comicly-universal.apk` (debug-signed; QUESTIONS #4).
 
+## M1 Phase A — done (branch `android/m1-a`)
+- **F1**: re-tapping the selected tab (bar or rail) pops it to its root (Settings back stack,
+  tablet detail pane) and, at the root, scrolls to the top (all tabs).
+- **F2**: no large/collapsing titles: `TopLevelScaffold` uses a small `TopAppBar` with the actions;
+  the tablet Settings list pane has a small bar too.
+- **Decisions**: Donate hidden everywhere (#2); tracker folders always shown (#12); no Android
+  setting is platform-inapplicable, so nothing to hide for #13; incognito stays a real toggle (#14).
+- **Release signing prepared** (#4): `app/build.gradle.kts` signs release builds with
+  `android/release.p12` (PKCS12, alias `comicly`) only when that file and `ANDROID_KEYSTORE_PASSWORD`
+  exist; CI then also builds `assembleRelease` and uploads `comicly-android-release-apks`. Until then
+  only the debug-signed artifact is produced.
+- **Onboarding shell**: first launch shows the pending steps from `CoreGateway.pendingOnboardingSteps()`
+  — O1 Welcome (Get started, Import a backup → "Coming in M5", Skip) and O4 Add where to read from
+  (clearly marked preview stub, Later), with step dots, back and system back. STUB: steps are kept
+  in memory (`InMemoryOnboarding`) until core 0.2.0's `onboarding_state()` lands, so onboarding shows
+  again after the process restarts.
+
 ## Next (M1)
 - Browse: source lists + installed sources, source home/search once the core exposes sources.
 - Library: real cover grid (image loading), badges, Display menu, pull to refresh.

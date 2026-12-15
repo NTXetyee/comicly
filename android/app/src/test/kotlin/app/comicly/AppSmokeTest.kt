@@ -41,7 +41,11 @@ class AppSmokeTest {
         compose.onNodeWithText("Nothing to search yet").assertIsDisplayed()
 
         compose.onNodeWithTag("nav_Settings").performClick()
-        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithTag("settings_appearance").performClick()
         compose.onNodeWithText("True black").assertIsDisplayed()
+
+        // F1: re-tapping the current tab pops back to its root.
+        compose.onNodeWithTag("nav_Settings").performClick()
+        compose.onNodeWithText("Search settings").assertIsDisplayed()
     }
 }

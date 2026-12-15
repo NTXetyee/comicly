@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +34,9 @@ import androidx.navigation.compose.rememberNavController
 import app.comicly.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.comicly.ui.LocalAppearance
+import app.comicly.ui.Destination
 import app.comicly.ui.LocalWidthClass
+import app.comicly.ui.OnTabReselected
 import app.comicly.ui.WidthClass
 import app.comicly.ui.common.EmptyState
 import app.comicly.ui.common.PageScaffold
@@ -81,6 +85,10 @@ fun SettingsScreen() {
 @Composable
 private fun SinglePaneSettings() {
     val nav = rememberNavController()
+    val rootScroll = rememberScrollState()
+    OnTabReselected(Destination.Settings) {
+        if (nav.previousBackStackEntry != null) nav.popBackStack(ROUTE_ROOT, inclusive = false) else rootScroll.animateScrollTo(0)
+    }
     NavHost(nav, startDestination = ROUTE_ROOT) {
         composable(ROUTE_ROOT) {
             var query by rememberSaveable { mutableStateOf("") }
@@ -92,7 +100,7 @@ private fun SinglePaneSettings() {
                     Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rootScroll)
                         .padding(bottom = 24.dp),
                 ) {
                     SettingsRootList(query = query, selected = null, onOpen = { nav.navigate(it.route) })
@@ -108,27 +116,29 @@ private fun TwoPaneSettings() {
     val nav = rememberNavController()
     var selected by rememberSaveable { mutableStateOf(SettingsPage.Appearance) }
     var query by rememberSaveable { mutableStateOf("") }
+    val listScroll = rememberScrollState()
+    OnTabReselected(Destination.Settings) {
+        if (nav.previousBackStackEntry != null) nav.popBackStack(selected.route, inclusive = false) else listScroll.animateScrollTo(0)
+    }
     Row(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .width(400.dp)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-        ) {
-            Text(
-                stringResource(R.string.nav_settings),
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier
-                    .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 12.dp)
-                    .semantics { heading() },
+        Column(Modifier.width(400.dp).fillMaxHeight()) {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_settings), modifier = Modifier.semantics { heading() }) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
-            PillSearchField(query, { query = it }, stringResource(R.string.settings_search))
-            SettingsRootList(query = query, selected = selected) { page ->
-                selected = page
-                nav.navigate(page.route) {
-                    popUpTo(nav.graph.id) { inclusive = true }
-                    launchSingleTop = true
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(listScroll)
+                    .padding(bottom = 24.dp),
+            ) {
+                PillSearchField(query, { query = it }, stringResource(R.string.settings_search))
+                SettingsRootList(query = query, selected = selected) { page ->
+                    selected = page
+                    nav.navigate(page.route) {
+                        popUpTo(nav.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
             }
         }
@@ -210,12 +220,7 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
     SettingsGroup(header = stringResource(R.string.settings_sync_data)) { SyncPages.forEach { PageRow(it) } }
     SettingsGroup(header = stringResource(R.string.settings_other)) {
         OtherPages.forEach { PageRow(it) }
-        SettingsRow(
-            title = stringResource(R.string.settings_donate),
-            subtitle = stringResource(R.string.settings_donate_sub),
-            icon = R.drawable.ic_favorite,
-            onClick = { onOpen(SettingsPage.About) },
-        )
+        // Donate is hidden until a payment platform is chosen (owner decision #2).
     }
 }
 

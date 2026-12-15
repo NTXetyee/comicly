@@ -78,8 +78,6 @@
     <string name="settings_backups">Backups &amp; Import</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_about">About</string>
-    <string name="settings_donate">Donate</string>
-    <string name="settings_donate_sub">Comicly is free and open source</string>
     <string name="settings_licenses">Open source licenses</string>
 
     <!-- Coming soon page -->
@@ -167,8 +165,6 @@
     <string name="about_placeholder_icon">Placeholder icon</string>
     <string name="about_logo_cd">Comicly app icon</string>
     <string name="about_source">Source code on GitHub</string>
-    <string name="about_donate_sub">GitHub Sponsors · Ko-fi</string>
-    <string name="about_donate_coming">Donation links are coming soon.</string>
     <string name="about_updates">Check for updates</string>
     <string name="about_updates_sub">From GitHub Releases</string>
     <string name="about_built_on">Built on</string>
@@ -176,4 +172,29 @@
     <string name="about_esrgan_sub">BSD-3-Clause</string>
     <string name="about_anime4k_sub">MIT</string>
     <string name="about_no_browser">No app can open this link</string>
+
+    <!-- Onboarding (O1, O4) -->
+    <string name="ob_skip">Skip</string>
+    <string name="ob_later">Later</string>
+    <string name="ob_get_started">Get started</string>
+    <string name="ob_continue">Continue</string>
+    <string name="ob_progress">Step %1$d of %2$d</string>
+    <string name="ob_import_note">Mihon, Tachiyomi, Aidoku, Paperback or Comicly backups</string>
+    <string name="ob_welcome_title">Welcome to Comicly</string>
+    <string name="ob_welcome_text">A fast reader for manga, manhwa, manhua and webtoons that keeps your tracker up to date — and doesn’t mind you using other apps too.</string>
+    <string name="ob_feat_tracker">Your tracker is the hub</string>
+    <string name="ob_feat_tracker_sub">Pick one tracker. Lists come in, progress goes out.</string>
+    <string name="ob_feat_upscale">Sharper pages on device</string>
+    <string name="ob_feat_upscale_sub">Optional AI upscaling on your NPU or GPU.</string>
+    <string name="ob_feat_sources">Bring your own sources</string>
+    <string name="ob_feat_sources_sub">Aidoku-compatible source lists, starting with Comix.</string>
+    <string name="ob_sources_title">Add where to read from</string>
+    <string name="ob_sources_text">Comicly doesn’t include any sources. Add a source list, then install the sources you want.</string>
+    <string name="ob_sources_stub">Preview: source lists aren’t connected in this build yet. Continue, and add them later from Browse.</string>
+    <string name="ob_official">Comicly Official</string>
+    <string name="ob_official_sub">Maintained by the Comicly project</string>
+    <string name="ob_comix">Comix</string>
+    <string name="ob_comix_sub">comix.st · English</string>
+    <string name="ob_by_url">Add a list by URL</string>
+    <string name="ob_by_url_sub">Any Aidoku-compatible source list</string>
 </resources>
