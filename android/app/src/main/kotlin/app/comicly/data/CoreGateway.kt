@@ -37,6 +37,8 @@ import kotlinx.coroutines.withContext
 class CoreGateway(
     private val core: Core,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Fetch source lists that were never refreshed (first launch). Off in unit tests (no network). */
+    val autoRefreshLists: Boolean = true,
 ) {
     private val _events = MutableSharedFlow<CoreEvent>(extraBufferCapacity = 64)
 

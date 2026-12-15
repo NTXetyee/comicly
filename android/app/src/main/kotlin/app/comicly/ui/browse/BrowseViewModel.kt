@@ -38,7 +38,11 @@ class BrowseViewModel(private val core: CoreGateway) : ViewModel() {
         viewModelScope.launch {
             core.events.collect { if (it == CoreEvent.SOURCES_CHANGED) reload() }
         }
-        viewModelScope.launch { reload() }
+        viewModelScope.launch {
+            reload()
+            // First launch: Comicly Official is pre-added but not fetched yet.
+            if (core.autoRefreshLists && _state.value.lists.any { it.lastRefreshed == null && it.error == null }) refresh()
+        }
     }
 
     fun refresh() {
