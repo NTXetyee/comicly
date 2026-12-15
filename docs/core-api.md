@@ -271,6 +271,41 @@ effective_reading_mode(source_id, manga_key) -> ReadingMode // override, else th
 were fetched once). Notes: `mark_read` is an explicit user action and works in incognito; `record_progress`
 does not. `adjacent_chapters` is a top-level function (no Core needed).
 
+### M2 downloads (design, not implemented yet) — additive
+The core owns the queue, the worker and the files; the platform only picks the folder and shows progress.
+```
+download_dir() -> String                      // default <data_dir>/downloads
+set_download_dir(path: String)                // absolute; created if missing. Existing downloads stay where
+                                              // they are and keep working; new ones go to the new folder.
+enqueue_downloads(source_id, manga_key, chapters: [Chapter])   // skips chapters already queued or downloaded
+downloads() -> [DownloadItem]                 // queue in order, then failed; done items drop out
+record DownloadItem { id: i64, source_id, manga_key, title, chapter: Chapter, state: DownloadState,
+                      pages_done: u32, page_count: u32?, error: String? }
+enum DownloadState { Queued, Downloading, Paused, Failed }
+pause_downloads() / resume_downloads()        // the whole queue; paused state persists across restarts
+cancel_download(id) / retry_download(id)      // cancel deletes partial files
+move_download(id, to_index: u32)              // reorder the queue (L10 drag)
+downloaded_chapters(source_id, manga_key) -> [String]   // chapter keys fully downloaded
+delete_downloads(source_id, manga_key, chapter_keys: [String])   // removes files
+download_size(source_id: String?, manga_key: String?) -> u64     // bytes on disk (T6 storage row)
+
+// Events (CoreEvent gains variants with data; exhaustive matches need the new cases)
+DownloadsChanged                              // queue changed (added, removed, state, reordered)
+DownloadProgress { id: i64, pages_done: u32, page_count: u32 }   // at most a few per second per item
+ChapterDownloaded { source_id, manga_key, chapter_key }          // for the platform notification
+```
+- **Worker.** One background thread in the core, started by `Core::new`, one chapter at a time; a chapter's
+  images load 3 at a time with the headers from `pages()` (source headers + B6 session). Network errors retry
+  3 times with backoff, then the item is `Failed` with the message. A `Challenge` pauses the queue and fails
+  the item with the challenge URL as `error`, so the app can open the in-app browser.
+- **Storage.** `<download_dir>/<source_id>/<manga_key hash>/<chapter_key hash>/0001.jpg …` plus a small
+  manifest (page order, text pages, original URLs). A chapter counts as downloaded only after all its
+  pages are written (written to a temp folder, then renamed).
+- **Offline.** `pages()` returns a downloaded chapter from disk without touching the source: `url` is a
+  `file://` URL and `headers` is empty. `LibraryItem.downloaded_count` counts downloaded chapters.
+- **Not in the core.** Wi-Fi-only and battery rules: the platform calls `pause_downloads()` /
+  `resume_downloads()` when its network or power state changes (it can see them; the core can't).
+
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in
 sources: `comicly.demo` (English, installed at v1 so an update to v2 shows) and `comicly.demo-ja`
