@@ -263,9 +263,9 @@ public sealed class ViewModelTests
     });
 
     [Fact]
-    public void SettingsRoot_toggles_incognito() => UiThread.Run(async _core =>
+    public void Incognito_switch_writes_to_the_core() => UiThread.Run(async _core =>
     {
-        var vm = new SettingsRootViewModel(_core);
+        var vm = new IncognitoViewModel(_core);
         await vm.LoadAsync();
         Assert.False(vm.Incognito);
         vm.Incognito = true;
@@ -318,7 +318,7 @@ public sealed class ViewModelTests
     {
         var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
         Assert.Equal(
-            ["Preferred tracker", "Incognito mode", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
+            ["Preferred tracker", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
              "Tracking", "Source Lists", "Backups & Import", "Advanced", "About"],
             titles);
         Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());

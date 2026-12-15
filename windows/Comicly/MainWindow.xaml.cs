@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
         {
             InitializeComponent();
             IncognitoIcon.Data = Icons.IncognitoGeometry();
+            IncognitoNavIcon.Data = Icons.IncognitoGeometry();
         }
         catch (Microsoft.UI.Xaml.Markup.XamlParseException)
         {
@@ -77,7 +78,7 @@ public sealed partial class MainWindow : Window
         await _shell.LoadAsync();
         RebuildFolderItems();
         _theme.Apply(_shell.Settings);
-        UpdateIncognito();
+        await LoadIncognitoAsync();
 
         if (_shell.StartupError is { } error)
         {
@@ -89,8 +90,40 @@ public sealed partial class MainWindow : Window
         await StartOnboardingAsync();
     }
 
-    private void UpdateIncognito() =>
-        IncognitoIcon.Visibility = _shell.Settings.Incognito ? Visibility.Visible : Visibility.Collapsed;
+    private IncognitoViewModel? _incognito;
+
+    private void UpdateIncognito()
+    {
+        var on = _incognito?.Incognito ?? _shell.Settings.Incognito;
+        IncognitoIcon.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        IncognitoBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        IncognitoSwitch.IsOn = on;
+        var state = on ? "on" : "off";
+        AutomationProperties.SetName(IncognitoNavItem, $"Incognito mode, {state}");
+        ToolTipService.SetToolTip(IncognitoNavItem, on ? "Incognito mode: on. History and tracker sync are paused" : "Incognito mode: off");
+    }
+
+    private async Task LoadIncognitoAsync()
+    {
+        _incognito = new IncognitoViewModel(App.Core);
+        await _incognito.LoadAsync();
+        _incognito.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IncognitoViewModel.Incognito))
+            {
+                UpdateIncognito();
+            }
+        };
+        UpdateIncognito();
+    }
+
+    private void ToggleIncognito()
+    {
+        if (_incognito is { IsLoaded: true } vm)
+        {
+            vm.Incognito = !vm.Incognito;
+        }
+    }
 
     private bool OnboardingVisible => OnboardingHost.Visibility == Visibility.Visible;
 
@@ -346,6 +379,11 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        if (ReferenceEquals(args.InvokedItemContainer, IncognitoNavItem))
+        {
+            ToggleIncognito();
+            return;
+        }
         // W8: ItemInvoked comes before the pane selects the clicked item; with nothing selected
         // the bar appears on the new item instead of sliding there from the old one.
         if (!ReferenceEquals(Nav.SelectedItem, args.InvokedItemContainer))
@@ -502,6 +540,17 @@ public sealed partial class MainWindow : Window
 
     private void OnBackAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
         args.Handled = GoBack();
+
+    // W31: Esc = Back, unless typing (a text box keeps Esc for itself) or onboarding is showing.
+    private void OnEscapeAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        // The reader handles Esc itself (closing its pane, compare view or full screen first).
+        if (OnboardingVisible || ContentFrame.Content is ReaderPage || FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox)
+        {
+            return;
+        }
+        args.Handled = GoBack();
+    }
 
     private void OnSearchAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

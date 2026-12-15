@@ -21,6 +21,8 @@
             <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="OnDestinationAccelerator" />
             <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="OnDestinationAccelerator" />
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAccelerator" />
+            <!-- W31: Esc goes back like the back button (the reader closes its panes first). -->
+            <KeyboardAccelerator Key="Escape" Invoked="OnEscapeAccelerator" />
         </Grid.KeyboardAccelerators>
 
         <TitleBar
@@ -31,6 +33,22 @@
             IsPaneToggleButtonVisible="False"
             BackRequested="OnTitleBarBackRequested"
             PaneToggleRequested="OnTitleBarPaneToggleRequested">
+            <!-- W30: a disabled back button shows only a greyed arrow, no box. -->
+            <TitleBar.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <StaticResource x:Key="TitleBarBackButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <StaticResource x:Key="TitleBarBackButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <StaticResource x:Key="TitleBarBackButtonBackgroundDisabled" ResourceKey="SystemControlTransparentBrush" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </TitleBar.Resources>
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppLogo.png" />
             </TitleBar.IconSource>
@@ -130,6 +148,39 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
+                <!-- W29: Incognito sits above Settings. Collapsed, the icon is the button (a dot
+                     marks it on); expanded, the name and a switch show. -->
+                <NavigationViewItem
+                    x:Name="IncognitoNavItem"
+                    AutomationProperties.AutomationId="Nav_incognito"
+                    AutomationProperties.Name="Incognito mode, off"
+                    SelectsOnInvoked="False"
+                    ToolTipService.ToolTip="Incognito mode: off">
+                    <NavigationViewItem.Icon>
+                        <PathIcon x:Name="IncognitoNavIcon" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="IncognitoBadge" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" Text="Incognito" />
+                        <ToggleSwitch
+                            x:Name="IncognitoSwitch"
+                            Grid.Column="1"
+                            MinWidth="0"
+                            Margin="0,0,-8,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw"
+                            IsHitTestVisible="False"
+                            IsTabStop="False"
+                            OffContent=""
+                            OnContent="" />
+                    </Grid>
+                </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="SettingsNavItem"
                     AutomationProperties.AutomationId="Nav_settings"

@@ -12,8 +12,6 @@ public enum SettingsTarget
     About,
     SourceLists,
     Advanced,
-    /// <summary>An on/off row on the root page itself (Incognito).</summary>
-    Toggle,
     /// <summary>Not built yet: opens the "Coming in M&lt;n&gt;" page.</summary>
     ComingSoon,
 }
@@ -34,10 +32,6 @@ public static class SettingsCatalog
         new(null,
         [
             new("tracker", "Preferred tracker", "Not connected · AniList, MyAnimeList, MangaUpdates, Kitsu, MangaBaka, MangaDex", "", SettingsTarget.ComingSoon, "M3"),
-        ]),
-        new(null,
-        [
-            new("incognito", "Incognito mode", "Pauses history and tracker sync", "", SettingsTarget.Toggle),
         ]),
         new("General",
         [
@@ -65,8 +59,8 @@ public static class SettingsCatalog
     public static SettingsRow? Find(string key) => AllRows.FirstOrDefault(r => r.Key == key);
 }
 
-/// <summary>Settings root (T1): the Incognito switch, stored in the core (history and sync honour it from M2/M3).</summary>
-public sealed partial class SettingsRootViewModel(CoreHost core) : SettingsEditor(core)
+/// <summary>The Incognito switch (W29: in the navigation pane), stored in the core; history and sync honour it.</summary>
+public sealed partial class IncognitoViewModel(CoreHost core) : SettingsEditor(core)
 {
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     public partial bool Incognito { get; set; }

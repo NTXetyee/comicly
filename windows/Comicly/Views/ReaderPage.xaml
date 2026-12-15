@@ -39,7 +39,7 @@
                 Background="Transparent">
                 <ItemsRepeater x:Name="PageList" ItemsSource="{x:Bind ViewModel.Pages}">
                     <ItemsRepeater.Layout>
-                        <StackLayout x:Name="StripLayout" Spacing="0" />
+                        <services:StripLayout x:Name="StripLayout" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReaderPageRow">

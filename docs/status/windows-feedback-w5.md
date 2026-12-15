@@ -77,3 +77,16 @@ Fixed on branch `windows/feedback-3` (built and unit-tested; owner tests in the 
   row scrolls with the wheel and has arrows; the band above the reader was the closed startup InfoBar's margin.
   W27: the owner answered "removing here updates, removing there flags here" (decision 24, CORE_REQUESTS #16);
   the remove dialog now says the title leaves the tracker list once a tracker is connected.
+- W29 (2026-12-15): move Incognito from Settings to the navigation pane, just above Settings. Collapsed: the icon is the button (toggles incognito). Expanded: icon + "Incognito" with a switch.
+- W30: the title-bar back button looks more clickable when disabled (it gets a grey box). Disabled: no box, only the arrow greyed out.
+- W31: Esc should go back like the back button (outside the reader, where Esc already closes panes / full screen first).
+- W32: middle-click autoscroll (W25) still does nothing in the build with the W25 fix.
+- W33: wheel scrolling in the strip still glitches (W26 fix did not help); the decoded-page cache was a wrong guess.
+- Fixed W29–W31, W33 (2026-12-15):
+  W29: Incognito is a navigation item above Settings (a dot on the icon when on; name and switch when the pane is open); the Settings row is gone.
+  W30: the disabled back button has a transparent background, so only the greyed arrow shows.
+  W31: Esc goes back outside the reader (not while typing); the reader keeps its own Esc order.
+  W33: the owner's video, frame by frame, showed WinUI's wheel animation restarting on every notch and leaping 2–3 frames ahead.
+  The strip now runs its own wheel animation: each notch moves the target and the view eases towards it.
+  A touchpad keeps the system's scrolling. The strip also has its own layout (StripLayout), which sizes pages from their real proportions, so the strip's height no longer changes as pages scroll in and out.
+  W32: autoscroll works in my tests in long strip and vertical modes; in paged modes it only pans a zoomed page. Waiting for the owner's retest, with the mode noted.

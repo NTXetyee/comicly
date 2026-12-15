@@ -134,12 +134,12 @@ public sealed class SmokeTests
             Shot(window, "T1-dark-desktop");
 
             // Incognito: the title-bar icon must draw (it is a vector shape, not a font glyph).
-            var incognito = Find(window, "IncognitoToggle");
-            incognito.Patterns.Toggle.Pattern.Toggle();
+            // W29: the switch lives in the navigation pane, above Settings.
+            Activate(Find(window, "Nav_incognito"));
             Find(window, "IncognitoIcon");
             Thread.Sleep(500);
             Shot(window, "T1-incognito-desktop");
-            incognito.Patterns.Toggle.Pattern.Toggle();
+            Activate(Find(window, "Nav_incognito"));
 
             Activate(Find(window, "Settings_about"));
             var core = Find(window, "CoreVersion");
