@@ -104,6 +104,15 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         AND NOT EXISTS (SELECT 1 FROM installed_source s WHERE s.list_url = source_list.url);
     UPDATE source_list SET official = 0;
     "#,
+    // 4: web sessions from the in-app browser (B6): cookies and UA per host
+    r#"
+    CREATE TABLE web_session (
+        host TEXT PRIMARY KEY,
+        cookies TEXT NOT NULL,
+        user_agent TEXT,
+        updated_at INTEGER NOT NULL
+    );
+    "#,
 ];
 
 pub struct Db {

@@ -457,14 +457,16 @@ impl Core {
     /// URL and headers to load a cover or page image. Titles whose source is no longer
     /// installed get the plain URL.
     pub fn image_request(&self, source_id: String, url: String) -> Result<ImageRequest, CoreError> {
-        match self.source(&source_id) {
-            Ok(src) => src.image_request(&url),
-            Err(CoreError::SourceNotInstalled(_)) => Ok(ImageRequest {
+        let mut req = match self.source(&source_id) {
+            Ok(src) => src.image_request(&url)?,
+            Err(CoreError::SourceNotInstalled(_)) => ImageRequest {
                 url,
                 headers: HashMap::new(),
-            }),
-            Err(e) => Err(e),
-        }
+            },
+            Err(e) => return Err(e),
+        };
+        with_session_headers(&req.url.clone(), &mut req.headers);
+        Ok(req)
     }
 
     /// Pages of a chapter (M2). Pass the `Chapter` as returned by `chapters()`. Each image page
@@ -487,7 +489,65 @@ impl Core {
             manga.cover_url = cover;
             manga.url = url;
         }
-        src.pages(&manga, &chapter)
+        let mut pages = src.pages(&manga, &chapter)?;
+        for p in &mut pages {
+            if let Some(u) = p.url.clone() {
+                with_session_headers(&u, &mut p.headers);
+            }
+        }
+        Ok(pages)
+    }
+
+    // ---- in-app browser sessions (B6) -------------------------------------------------------
+
+    /// Hands the core the in-app browser's cookies and User-Agent after the user solved a
+    /// challenge or logged in at `url`. Cookies are `Set-Cookie`-style strings for that URL
+    /// ("cf_clearance=…; Path=/"; plain "name=value" works). They apply to the URL's host
+    /// (without "www.") and its subdomains, replace that host's earlier session, persist across
+    /// restarts, and are sent with source requests and returned in image request headers. Pass
+    /// the WebView's own UA: Cloudflare only accepts its cookie with the UA that earned it.
+    pub fn set_web_session(
+        &self,
+        url: String,
+        cookies: Vec<String>,
+        user_agent: Option<String>,
+    ) -> Result<(), CoreError> {
+        let parsed =
+            url::Url::parse(&url).map_err(|e| CoreError::Network(format!("invalid URL: {e}")))?;
+        let host =
+            http::session_host(&url).ok_or_else(|| CoreError::Network("URL has no host".into()))?;
+        let user_agent = user_agent.filter(|u| !u.trim().is_empty());
+        self.db
+            .lock()
+            .unwrap()
+            .set_web_session(&host, &cookies, user_agent.as_deref())?;
+        http::clear_sessions(Some(&host));
+        http::set_session(
+            &host,
+            &parsed,
+            http::WebSession {
+                cookies,
+                user_agent,
+            },
+        );
+        Ok(())
+    }
+
+    /// Stored in-app browser sessions (Settings › Advanced: clear cookies).
+    pub fn web_sessions(&self) -> Result<Vec<WebSession>, CoreError> {
+        self.db.lock().unwrap().web_sessions()
+    }
+
+    /// Forgets the session for a URL's host, or all sessions when `url` is null. Also drops the
+    /// cookies sites set during normal requests.
+    pub fn clear_web_sessions(&self, url: Option<String>) -> Result<(), CoreError> {
+        let host = url.as_deref().and_then(http::session_host);
+        self.db
+            .lock()
+            .unwrap()
+            .clear_web_sessions(host.as_deref())?;
+        http::clear_sessions(host.as_deref());
+        Ok(())
     }
 
     // ---- history ---------------------------------------------------------------------------
@@ -538,6 +598,18 @@ impl Core {
         };
         if demo {
             core.seed_demo()?;
+        }
+        for s in core.db.lock().unwrap().web_sessions()? {
+            if let Ok(u) = url::Url::parse(&format!("https://{}/", s.host)) {
+                http::set_session(
+                    &s.host,
+                    &u,
+                    http::WebSession {
+                        cookies: s.cookies,
+                        user_agent: s.user_agent,
+                    },
+                );
+            }
         }
         Ok(Arc::new(core))
     }
@@ -706,6 +778,19 @@ impl Core {
         let listeners = self.listeners.lock().unwrap().clone();
         for l in listeners {
             l.on_event(event.clone());
+        }
+    }
+}
+
+/// Adds the in-app browser session's Cookie and User-Agent for an image URL. The session UA
+/// replaces any other; cookies are added unless the source set its own Cookie header.
+fn with_session_headers(url: &str, headers: &mut HashMap<String, String>) {
+    for (k, v) in http::image_headers(url) {
+        if k == "User-Agent" {
+            headers.retain(|h, _| !h.eq_ignore_ascii_case("user-agent"));
+            headers.insert(k, v);
+        } else if !headers.keys().any(|h| h.eq_ignore_ascii_case(&k)) {
+            headers.insert(k, v);
         }
     }
 }
@@ -1432,5 +1517,107 @@ mod tests {
             let lists = core.source_lists().unwrap();
             assert_eq!(lists.len(), keep as usize, "keep = {keep}");
         }
+    }
+
+    const NET_TEST_WASM: &[u8] = include_bytes!("../tests/fixtures/net-test-source.wasm");
+
+    /// Serves `/list` behind a fake Cloudflare challenge: 503 unless the request carries
+    /// `cf_clearance=ok` and the WebView UA.
+    fn serve_challenge() -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buf = [0u8; 8192];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+                let cleared =
+                    req.contains("cf_clearance=ok") && req.contains("user-agent: webviewua/1");
+                let resp = if cleared {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nk1|Hello"
+                        .to_string()
+                } else {
+                    let body = "<html><title>Just a moment...</title><script src=\"/cdn-cgi/challenge-platform/x\"></script></html>";
+                    format!("HTTP/1.1 503 Service Unavailable\r\nServer: cloudflare\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+                };
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    #[test]
+    fn web_session_clears_challenge() {
+        use std::io::Write;
+        let base = serve_challenge();
+        let mut pkg = std::io::Cursor::new(Vec::new());
+        {
+            let mut w = zip::ZipWriter::new(&mut pkg);
+            let o = zip::write::SimpleFileOptions::default();
+            w.start_file("Payload/source.json", o).unwrap();
+            w.write_all(
+                br#"{"info":{"id":"en.nettest","name":"Net Test","version":1,"languages":["en"]}}"#,
+            )
+            .unwrap();
+            w.start_file("Payload/settings.json", o).unwrap();
+            w.write_all(
+                format!(r#"[{{"type":"text","key":"base","default":"{base}"}}]"#).as_bytes(),
+            )
+            .unwrap();
+            w.start_file("Payload/main.wasm", o).unwrap();
+            w.write_all(NET_TEST_WASM).unwrap();
+            w.finish().unwrap();
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        };
+        let core = Core::new(cfg.clone()).unwrap();
+        core.install_source_package(pkg.into_inner()).unwrap();
+        let id = "en.nettest".to_string();
+        let browse = |core: &Core| core.browse(id.clone(), None, None, vec![], 1);
+
+        let url = format!("{base}/list");
+        match browse(&core) {
+            Err(CoreError::Challenge(u)) => assert_eq!(u, url),
+            other => panic!("expected a challenge, got {other:?}"),
+        }
+        // A plain 403 from a non-Cloudflare server is not a challenge; covered in http tests.
+
+        core.set_web_session(
+            url.clone(),
+            vec!["cf_clearance=ok; Path=/".into()],
+            Some("WebViewUA/1".into()),
+        )
+        .unwrap();
+        let page = browse(&core).unwrap();
+        assert_eq!(page.items[0].title, "Hello");
+        let img = core
+            .image_request(id.clone(), format!("{base}/cover.jpg"))
+            .unwrap();
+        assert_eq!(
+            img.headers.get("User-Agent").map(String::as_str),
+            Some("WebViewUA/1")
+        );
+        assert!(img
+            .headers
+            .get("Cookie")
+            .is_some_and(|c| c.contains("cf_clearance=ok")));
+        let sessions = core.web_sessions().unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].host, "127.0.0.1");
+
+        // Sessions persist.
+        drop(core);
+        let core = Core::new(cfg).unwrap();
+        assert_eq!(core.web_sessions().unwrap().len(), 1);
+        assert_eq!(browse(&core).unwrap().items.len(), 1);
+
+        core.clear_web_sessions(None).unwrap();
+        assert!(core.web_sessions().unwrap().is_empty());
+        assert!(matches!(browse(&core), Err(CoreError::Challenge(_))));
     }
 }

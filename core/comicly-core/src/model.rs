@@ -432,3 +432,15 @@ pub struct Page {
     /// Caption shown under the page, if the source provides one.
     pub description: Option<String>,
 }
+
+/// Cookies and User-Agent the in-app browser handed over for a host (B6).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct WebSession {
+    /// Host without "www."; also covers its subdomains.
+    pub host: String,
+    /// Cookies as `Set-Cookie`-style strings ("name=value; Path=/; …").
+    pub cookies: Vec<String>,
+    pub user_agent: Option<String>,
+    /// Unix seconds.
+    pub updated_at: i64,
+}

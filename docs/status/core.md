@@ -1,6 +1,6 @@
 # Core status
 
-Core **0.2.7** on `core/compat` (includes `core/m2-pages`). 0.2.0, 0.2.2, 0.2.3, 0.2.4 are merged.
+Core **0.2.8** on `core/webview` (B6 in-app browser support). Up to 0.2.7 is merged.
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
@@ -26,6 +26,10 @@ Core **0.2.7** on `core/compat` (includes `core/m2-pages`). 0.2.0, 0.2.2, 0.2.3,
 - **Live test** passed against a real list and source (search 1.4 s, details + chapters 0.6 s, pages 0.4 s,
   headers, library, history). It now reads the list and source from env vars and names none.
 - **M2 groundwork:** `pages()` through the `Source` trait (WASM, demo), with per-page headers.
+
+- **B6 (0.2.8):** challenge detection (`CoreError::Challenge(url)`) and web sessions (cookies + UA from the
+  apps' WebView, persisted, applied to source and image requests). Tested end to end with a small test source
+  (`tests/fixtures/net-test-source`, built with aidoku-rs) against a local fake Cloudflare server.
 
 ## Not done / known gaps
 - Sources that need JavaScript, a WebView (e.g. Cloudflare challenges) or canvas fail on the affected

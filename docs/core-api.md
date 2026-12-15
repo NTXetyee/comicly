@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.8** (additive, branch `core/webview`): B6 in-app browser support. `CoreError::Challenge(url)`,
+  `set_web_session`, `web_sessions`, `clear_web_sessions`, record `WebSession`. Exhaustive `when`/`switch`
+  over `CoreError` needs the new case.
 - **0.2.7** (**breaking**, branch `core/compat`): no pre-added source list (owner decision 21). `SourceList.official`
   is removed. Migration 3 deletes the list earlier versions pre-added, unless a source was installed from it
   (then it stays as an ordinary list). Search/listing results keep the source's full entry, so details get
@@ -201,6 +204,32 @@ record Page { index: u32 (0-based), url: String?, text: String?, headers: {Strin
   // Chapters made of canvas images or zip archives fail with Source(...) for now.
 ```
 The demo source returns 6–10 placeholder image pages plus a final text page per chapter.
+
+### B6: in-app browser (Cloudflare challenges, logins) — 0.2.8
+```
+error CoreError::Challenge(url)        // message is the URL to open in the in-app browser
+set_web_session(url, cookies: [String], user_agent: String?)
+web_sessions() -> [WebSession { host, cookies: [String], user_agent: String?, updated_at: i64 }]
+clear_web_sessions(url: String?)       // null = all
+```
+- **Detection.** While a source call runs, every response is checked. A Cloudflare challenge
+  (`cf-mitigated: challenge`, or a 403/429/503 from a `cloudflare`/`ddos-guard` server whose page looks like
+  "Just a moment…" / `challenge-platform`) makes that call fail with `Challenge(url)`, where url is the
+  request that was challenged. Any source call can return it: browse, search, details, chapters, pages,
+  listings, filters. In global search it shows up as that source's `SourceResults.error` (the URL).
+- **Platform flow.** Catch `Challenge`, show the in-app browser (B6) at the URL with the platform WebView's
+  default UA, and let the user pass the check or log in. When the page no longer shows a challenge (or the
+  user taps Done), read that WebView's cookies for the URL (iOS `WKHTTPCookieStore`, Android
+  `CookieManager.getCookie`, WebView2 `CookieManager.GetCookiesAsync`) and its `navigator.userAgent`, then
+  call `set_web_session(url, cookies, ua)` and retry the call.
+  Cookies may be full `Set-Cookie` strings or plain `name=value` pairs.
+- **Effect.** The cookies go into the core's cookie store. The session's UA replaces any other UA for that
+  host and its subdomains (Cloudflare only honours its cookie with the same UA). `image_request()` and
+  `pages()` add the session's `Cookie` and `User-Agent` headers for covered hosts, so images load too.
+  Sessions persist across restarts. `set_web_session` replaces the host's earlier session.
+- **Settings › Advanced.** `web_sessions()` lists them, and `clear_web_sessions(null)` clears them (and all
+  cookies sites set).
+- The core has no UI dependency: it never opens a browser itself.
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

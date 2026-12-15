@@ -2,6 +2,8 @@ Comicly core includes code from aidoku-rs (https://github.com/Aidoku/aidoku-rs):
 - comicly-core/src/runtime/{html,store,defaults,net_types}.rs and comicly-core/src/runtime/imports/*
   are ported from crates/test-runner (wasmer replaced by wasmi, canvas/js/image decoding removed).
 - comicly-core/tests/fixtures/example-source.wasm is built from examples/example-source.
+- comicly-core/tests/fixtures/net-test-source.wasm is built from tests/fixtures/net-test-source with the
+  aidoku-rs library.
 
 The MIT License (MIT)
 

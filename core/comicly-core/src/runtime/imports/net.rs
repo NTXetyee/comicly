@@ -96,6 +96,13 @@ fn common_send(env: &mut Caller<'_, WasmEnv>, rid: Rid) -> FFIResult {
     let Some(url) = request.url.as_ref() else {
         return Result::InvalidUrl.into();
     };
+    // A WebView session for this host (B6) brings its own UA; Cloudflare ties clearance to it.
+    if let Some(ua) = crate::http::session_user_agent(url) {
+        if let Ok(v) = HeaderValue::from_str(&ua) {
+            request.headers.insert(USER_AGENT, v);
+        }
+    }
+    let requested = url.to_string();
     let mut builder = crate::http::client()
         .request(
             match request.method {
@@ -130,12 +137,18 @@ fn common_send(env: &mut Caller<'_, WasmEnv>, rid: Rid) -> FFIResult {
     let Ok(bytes) = response.bytes() else {
         return Result::RequestError.into();
     };
+    let challenged = crate::http::is_challenge(status.as_u16(), &headers, &bytes);
     request.response = Some(NetResponse {
         url,
         status,
         headers,
         data: bytes.into(),
     });
+    if challenged {
+        env.data_mut()
+            .write_stdout(&format!("browser challenge at {requested}\n"));
+        env.data_mut().challenge = Some(requested);
+    }
     Result::Success.into()
 }
 pub fn send(mut env: Caller<'_, WasmEnv>, rid: Rid) -> FFIResult {
