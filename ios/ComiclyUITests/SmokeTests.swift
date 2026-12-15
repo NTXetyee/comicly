@@ -39,14 +39,25 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No sources yet"].waitForExistence(timeout: 5))
     }
 
-    /// Tab bar buttons live in `tabBars` on iOS 17–18; fall back to any button with the label.
+    /// Tab items are buttons in `tabBars` on iOS 17–18; iOS 26's floating tab bar exposes them
+    /// differently, so fall back to any element with that label that isn't a title.
     @MainActor
     private func tapTab(_ label: String, in app: XCUIApplication) {
         let tab = app.tabBars.buttons[label]
-        if tab.waitForExistence(timeout: 3) {
+        if tab.waitForExistence(timeout: 2) {
             tab.tap()
-        } else {
-            app.buttons[label].firstMatch.tap()
+            return
         }
+        let predicate = NSPredicate(
+            format: "label == %@ AND elementType != %d AND elementType != %d",
+            label,
+            XCUIElement.ElementType.staticText.rawValue,
+            XCUIElement.ElementType.navigationBar.rawValue
+        )
+        let any = app.descendants(matching: .any).matching(predicate).firstMatch
+        if !any.waitForExistence(timeout: 3) {
+            print(app.debugDescription)
+        }
+        any.tap()
     }
 }
