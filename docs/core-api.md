@@ -1,0 +1,64 @@
+# Core API (Rust + UniFFI)
+
+The core lives in `core/` (crate `comicly-core`, uniffi **0.32.2**, pinned so uniffi-bindgen-cs
+`v0.12.1+v0.32.2` can generate C#). Platform sessions never edit `core/`; ask in
+`docs/CORE_REQUESTS.md`.
+
+## Generated names
+| Platform | Module / package | Native artifact |
+|---|---|---|
+| Swift | module `ComiclyCore`, FFI clang module `ComiclyCoreFFI` | `ios/Core/ComiclyCoreFFI.xcframework` (static) |
+| Kotlin | package `app.comicly.core` (needs JNA `@aar`) | `android/core/src/main/jniLibs/<abi>/libcomicly_core.so` |
+| C# | namespace `Comicly.Core` | `windows/Core/runtimes/win-<arch>/native/comicly_core.dll` |
+
+Generated code and native libraries are **build outputs**: produce them in CI with the scripts
+below, add their paths to your platform's `.gitignore`, never commit them.
+
+## Build scripts
+| Platform | Script | Runner needs |
+|---|---|---|
+| iOS | `core/scripts/build-apple.sh` | macOS, Xcode, rustup |
+| Android | `core/scripts/build-android.sh` | `ANDROID_NDK_HOME`, `cargo install cargo-ndk`, rustup |
+| Windows | `core/scripts/build-windows.ps1` | Windows, MSVC (VS Build Tools with ARM64), rustup |
+
+`PROFILE=debug` builds faster for PR checks; release is the default. Cache `core/target` and
+`~/.cargo` in CI (`Swatinem/rust-cache@v2` with `workspaces: core`).
+
+## Surface (M0)
+```
+core_version() -> String
+
+record CoreConfig { data_dir: String }            // app's private data directory
+object Core {
+  constructor new(config) throws CoreError        // opens <data_dir>/comicly.db, migrates
+  constructor in_memory() throws CoreError        // previews and tests
+  subscribe(listener: EventListener)              // callbacks may come from any thread
+  folders() -> [Folder]                           // tracker folders first (fixed order), then custom A–Z
+  create_folder(name) -> Folder
+  rename_folder(id, name)                         // custom folders only
+  delete_folder(id)                               // custom folders only; titles stay in library
+  library(folder_id: i64?) -> [LibraryItem]       // null = All
+  settings() -> AppSettings
+  set_settings(AppSettings)
+}
+callback interface EventListener { on_event(event: CoreEvent) }
+
+enum FolderKind { TrackerStatus, Custom }
+record Folder { id: i64, name, kind, status_key: String?, title_count: u32 }
+  // status_key ∈ reading, planning, completed, on_hold, dropped, rereading (tracker folders)
+record LibraryItem { title_id: i64, name, cover_url: String?, source_id, unread_count: u32, downloaded_count: u32 }
+enum Theme { System, Light, Dark }
+record AppSettings { theme: Theme, true_black: bool, grid_columns_portrait: u8 }  // columns 2–5
+enum CoreEvent { FoldersChanged, LibraryChanged, SettingsChanged }
+error CoreError { Database, FolderNotFound, FolderLocked, InvalidName, DuplicateName }
+```
+
+Calls are synchronous and fast (local SQLite). Call them off the main thread anyway
+(Swift `Task.detached`/actor, Kotlin `Dispatchers.IO`, C# `Task.Run`) — later milestones add
+network calls behind the same pattern. Event callbacks arrive on the calling thread of the
+mutating call; hop to the UI thread yourself.
+
+## Roadmap
+M1 sources (Aidoku WASM runtime, comix.st), M2 reader + downloads, M3 trackers + sync,
+M4 upscaling scheduling, M5 backups import. The surface grows per milestone; breaking changes
+are announced in this file.

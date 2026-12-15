@@ -1,0 +1,12 @@
+[bindings.kotlin]
+package_name = "app.comicly.core"
+cdylib_name = "comicly_core"
+
+[bindings.swift]
+module_name = "ComiclyCore"
+ffi_module_name = "ComiclyCoreFFI"
+ffi_module_filename = "ComiclyCoreFFI"
+
+[bindings.csharp]
+namespace = "Comicly.Core"
+cdylib_name = "comicly_core"
