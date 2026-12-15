@@ -51,6 +51,21 @@ jobs:
         working-directory: android
         run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
 
+      - name: Build signed release APKs
+        # Only once android/release.p12 is committed and the secret is set (QUESTIONS #4).
+        if: hashFiles('android/release.p12') != ''
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::ANDROID_KEYSTORE_PASSWORD secret is not set"; exit 1; }
+          ./gradlew --stacktrace assembleRelease
+          mkdir -p ../dist-release
+          for f in app/build/outputs/apk/release/app-*-release.apk; do
+            abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            cp "$f" "../dist-release/comicly-$abi.apk"
+          done
+
       - name: Test summary and screenshots
         if: always()
         run: |
@@ -76,6 +91,14 @@ jobs:
         with:
           name: comicly-android-apks
           path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Upload release APKs
+        if: hashFiles('android/release.p12') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-android-release-apks
+          path: dist-release/*.apk
           if-no-files-found: error
 
       - name: Upload reports

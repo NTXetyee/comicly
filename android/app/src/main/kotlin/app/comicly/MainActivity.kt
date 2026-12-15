@@ -25,6 +25,8 @@ import app.comicly.ui.ComiclyApp
 import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.onboarding.OnboardingScreen
+import app.comicly.ui.onboarding.OnboardingViewModel
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.theme.isDark
@@ -67,7 +69,13 @@ fun ComiclyRoot() {
 
     ComiclyTheme(theme = theme, trueBlack = settings?.trueBlack ?: false) {
         CompositionLocalProvider(LocalAppearance provides appearance) {
-            ComiclyApp()
+            val onboarding: OnboardingViewModel = viewModel { OnboardingViewModel(core) }
+            val steps by onboarding.state.collectAsStateWithLifecycle()
+            when {
+                steps.loading -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
+                !steps.finished -> OnboardingScreen(steps, onboarding::next, onboarding::skip, onboarding::back)
+                else -> ComiclyApp()
+            }
         }
     }
 }

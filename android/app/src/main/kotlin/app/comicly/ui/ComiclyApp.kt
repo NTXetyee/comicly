@@ -24,6 +24,8 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,12 +54,31 @@ import app.comicly.ui.placeholder.SearchScreen
 import app.comicly.ui.placeholder.UpdatesScreen
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.settings.SettingsScreen
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 val LocalCoreGateway = staticCompositionLocalOf<CoreGateway> { error("CoreGateway not provided") }
 
 /** App-wide appearance state (theme + grid columns), shared with Settings › Appearance. */
 val LocalAppearance = staticCompositionLocalOf<AppearanceViewModel?> { null }
+
+/** Re-taps of the tab that is already selected (F1). Screens react with [OnTabReselected]. */
+val LocalTabReselect = staticCompositionLocalOf<SharedFlow<Destination>> { MutableSharedFlow() }
+
+/**
+ * Runs [action] when [destination]'s tab is tapped while already selected: pop the tab to its
+ * root if it shows a sub-page, otherwise scroll to the top.
+ */
+@Composable
+fun OnTabReselected(destination: Destination, action: suspend () -> Unit) {
+    val flow = LocalTabReselect.current
+    val latest by rememberUpdatedState(action)
+    LaunchedEffect(flow, destination) {
+        flow.filter { it == destination }.collect { latest() }
+    }
+}
 
 /** Shows a snackbar from anywhere in the app. */
 val LocalShowMessage = staticCompositionLocalOf<(String) -> Unit> { {} }
@@ -120,6 +141,7 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
         }
     }
     val stateHolder = rememberSaveableStateHolder()
+    val reselect = remember { MutableSharedFlow<Destination>(extraBufferCapacity = 1) }
     val resumeLabel = stringResource(R.string.nav_resume)
     val showResume = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value?.resumeButton ?: true
     val nothingToResume = stringResource(R.string.nothing_to_resume)
@@ -132,7 +154,9 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                 val isSelected = destination == current
                 NavigationSuiteItem(
                     selected = isSelected,
-                    onClick = { selected = destination },
+                    onClick = {
+                        if (destination == current) reselect.tryEmit(destination) else selected = destination
+                    },
                     icon = {
                         Icon(
                             painterResource(if (isSelected) destination.selectedIcon else destination.icon),
@@ -176,6 +200,7 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
                 LocalShowMessage provides showMessage,
+                LocalTabReselect provides reselect,
                 LocalWidthClass provides widthClass,
             ) {
                 stateHolder.SaveableStateProvider(current.name) {

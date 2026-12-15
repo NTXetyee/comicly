@@ -1,6 +1,8 @@
 package app.comicly
 
 import app.comicly.core.Theme
+import app.comicly.data.OnboardingStep
+import app.comicly.ui.onboarding.OnboardingViewModel
 import app.comicly.ui.library.LibraryViewModel
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.settings.FolderDialog
@@ -128,6 +130,28 @@ class FoldersViewModelTest {
         assertEquals(R.string.error_folder_locked, vm.state.value.message)
         vm.messageShown()
         assertNull(vm.state.value.message)
+    }
+}
+
+class OnboardingViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    @Test
+    fun `walks the pending steps and marks them done`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = OnboardingViewModel(core)
+        assertEquals(listOf(OnboardingStep.WELCOME, OnboardingStep.SOURCES), vm.state.value.steps)
+        assertEquals(OnboardingStep.WELCOME, vm.state.value.current)
+        vm.next()
+        assertEquals(OnboardingStep.SOURCES, vm.state.value.current)
+        vm.back()
+        assertEquals(OnboardingStep.WELCOME, vm.state.value.current)
+        vm.next()
+        vm.skip()
+        assertTrue(vm.state.value.finished)
+        assertTrue(core.pendingOnboardingSteps().isEmpty())
+        // A later launch sees nothing to do.
+        assertTrue(OnboardingViewModel(core).state.value.finished)
     }
 }
 

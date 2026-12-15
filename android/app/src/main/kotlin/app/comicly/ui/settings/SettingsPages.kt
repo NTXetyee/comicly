@@ -567,7 +567,6 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     val show = LocalShowMessage.current
     val noBrowser = stringResource(R.string.about_no_browser)
-    val donateComing = stringResource(R.string.about_donate_coming)
     val open: (String) -> Unit = { url ->
         try {
             uriHandler.openUri(url)
@@ -624,12 +623,6 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
         }
         SettingsGroup {
             SettingsRow(title = stringResource(R.string.about_source), icon = R.drawable.ic_code, onClick = { open(REPO_URL) })
-            SettingsRow(
-                title = stringResource(R.string.settings_donate),
-                subtitle = stringResource(R.string.about_donate_sub),
-                icon = R.drawable.ic_favorite,
-                onClick = { show(donateComing) },
-            )
             SettingsRow(
                 title = stringResource(R.string.about_updates),
                 subtitle = stringResource(R.string.about_updates_sub),

@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +39,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
 import app.comicly.core.LibraryItem
+import app.comicly.ui.Destination
 import app.comicly.ui.LocalAppearance
+import app.comicly.ui.OnTabReselected
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.LocalShowMessage
 import app.comicly.ui.LocalWidthClass
@@ -61,6 +65,13 @@ fun LibraryScreen(onBrowse: () -> Unit) {
     val trackersComing = stringResource(R.string.trackers_coming)
     val importComing = stringResource(R.string.import_coming)
 
+    val listScroll = rememberScrollState()
+    val gridState = rememberLazyGridState()
+    OnTabReselected(Destination.Library) {
+        listScroll.animateScrollTo(0)
+        gridState.animateScrollToItem(0)
+    }
+
     TopLevelScaffold(
         title = stringResource(R.string.nav_library),
         actions = {
@@ -81,7 +92,7 @@ fun LibraryScreen(onBrowse: () -> Unit) {
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(listScroll),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (state.selectedFolderId == null || state.libraryEmpty) {
@@ -106,6 +117,7 @@ fun LibraryScreen(onBrowse: () -> Unit) {
                 columns = if (compact) GridCells.Fixed((settings?.gridColumnsPortrait?.toInt() ?: 3).coerceIn(2, 5)) else GridCells.Fixed((settings?.gridColumnsLandscape?.toInt() ?: 5).coerceIn(2, 10)),
                 padding = padding,
                 compact = compact,
+                state = gridState,
             )
         }
     }
@@ -159,9 +171,10 @@ private fun CountBadge(count: Int, selected: Boolean) {
 
 /** Minimal cover grid for when titles exist (M1 brings covers, badges and the title page). */
 @Composable
-private fun LibraryGrid(items: List<LibraryItem>, columns: GridCells, padding: PaddingValues, compact: Boolean) {
+private fun LibraryGrid(items: List<LibraryItem>, columns: GridCells, padding: PaddingValues, compact: Boolean, state: LazyGridState) {
     LazyVerticalGrid(
         columns = columns,
+        state = state,
         contentPadding = PaddingValues(
             start = if (compact) 12.dp else 24.dp,
             end = if (compact) 12.dp else 24.dp,
