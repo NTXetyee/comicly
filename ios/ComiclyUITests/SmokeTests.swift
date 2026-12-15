@@ -104,6 +104,30 @@ final class SmokeTests: XCTestCase {
             || app.cells.firstMatch.waitForExistence(timeout: 2))
     }
 
+    /// True black shows only while the app is dark, and appears live when the theme changes.
+    @MainActor
+    func testTrueBlackOnlyInDark() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-ui-theme", "light"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Your library is empty"].waitForExistence(timeout: 15))
+
+        tapTab("Settings", in: app)
+        let appearance = app.buttons["Appearance"].firstMatch
+        XCTAssertTrue(appearance.waitForExistence(timeout: 5))
+        appearance.tap()
+        XCTAssertTrue(app.buttons["Dark"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["settings.trueBlack"].exists)
+
+        app.buttons["Dark"].tap()
+        XCTAssertTrue(app.switches["settings.trueBlack"].waitForExistence(timeout: 5))
+
+        app.buttons["Light"].tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.switches["settings.trueBlack"])
+        waitForExpectations(timeout: 5)
+    }
+
     /// Tab items are buttons in `tabBars` on iOS 17–18; iOS 26's floating tab bar exposes them
     /// differently, so fall back to any element with that label that isn't a title.
     @MainActor
