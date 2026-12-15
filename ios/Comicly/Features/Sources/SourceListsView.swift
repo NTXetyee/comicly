@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// T9. Source lists: list, add by URL, remove, refresh. Comicly Official is pre-added by the core.
+/// T9. Source lists: list, add by URL, remove, refresh. Comicly ships with none (owner decision #21).
 struct SourceListsView: View {
     @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
@@ -9,9 +9,20 @@ struct SourceListsView: View {
     @State var isAdding = false
     @State var errorMessage: String?
     @State var removing: SourceList?
+    @State var isLoaded = false
 
     var body: some View {
         List {
+            if isLoaded && lists.isEmpty {
+                Section {
+                    EmptyStateView(
+                        systemImage: "list.bullet.rectangle",
+                        title: "No source lists yet",
+                        message: "Comicly doesn’t include or recommend any sources. Paste the address of an Aidoku-compatible source list below, then install sources from it in Browse."
+                    )
+                    .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 ForEach(lists) { list in
                     SourceListRow(list: list)
@@ -25,9 +36,9 @@ struct SourceListsView: View {
                         }
                 }
             } header: {
-                Text("Your source lists")
+                if !lists.isEmpty { Text("Your source lists") }
             } footer: {
-                Text("Comicly ships with no sources. You add lists and install sources from them. Any Aidoku-compatible list works.")
+                if !lists.isEmpty { Text("Any Aidoku-compatible list works. Sources you install stay installed if you remove their list.") }
             }
 
             Section {
@@ -77,6 +88,7 @@ struct SourceListsView: View {
     func load() async {
         guard let client = app.client else { return }
         do { lists = try await client.sourceLists() } catch { errorMessage = error.localizedDescription }
+        isLoaded = true
     }
 
     func refresh() async {
@@ -119,16 +131,7 @@ struct SourceListRow: View {
         HStack(spacing: 12) {
             IconTile(systemImage: "list.bullet.rectangle.fill", color: SettingsTint.lists)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(list.name).foregroundStyle(palette.label)
-                    if list.official {
-                        Text("Official")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(palette.onAccent)
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(palette.accent, in: Capsule())
-                    }
-                }
+                Text(list.name).foregroundStyle(palette.label)
                 Text(list.url)
                     .font(.footnote)
                     .foregroundStyle(palette.secondaryLabel)

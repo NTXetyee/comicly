@@ -55,16 +55,18 @@ Branch: `ios/m1-b` (M0 merged; Phase A on `ios/m1-a`) · Workflow: `.github/work
   so nothing is hidden yet.
 - **Onboarding shell**: full-screen flow driven by a list of `OnboardingStep`s (O1 Welcome,
   O4 Sources) with progress dots, Back and Skip/Later. `InMemoryOnboardingStore` is a marked
-  stub until core 0.2.0 (`onboarding_state` / `complete_onboarding_step`); O4 shows a preview of
-  the Comicly Official list. UI tests pass `-ui-onboarding` to see it.
+  stub until core 0.2.0 (`onboarding_state` / `complete_onboarding_step`). UI tests pass
+  `-ui-onboarding` to see it.
 
 ## M1 Phase B — in progress (core 0.2.0)
 - `CoreClient` is now a `Sendable` class that runs every core call on a concurrent background
   queue, so a slow source never blocks covers or library reads. `globalSearch` streams
   `global_search_streaming` results through an `AsyncStream`.
-- **Onboarding** reads/writes `onboarding_state` / `complete_onboarding_step`; O4 lists the
-  official list's sources with Install, and adds lists by URL.
-- **Settings › Source Lists (T9)**: list, add by URL, remove, pull to refresh, per-list errors.
+- **Onboarding** reads/writes `onboarding_state` / `complete_onboarding_step`. O4 (owner decision
+  #21: no bundled or named sources) offers "Add a list by URL" and "Install a source file" (.aix
+  from Files → `install_source_package`), then lists the added lists' sources with Install.
+- **Settings › Source Lists (T9)**: empty state explaining how to add a list; add by URL,
+  remove, pull to refresh, per-list errors. Browse also offers "Install a source file".
 - **Browse (B1)**: installed (preferred first), updates, available; install / update / uninstall,
   make preferred, search field, pull to refresh lists.
 - **Source page (B2/B3)**: listing chips, search, generated filter sheet (text, sort, check,

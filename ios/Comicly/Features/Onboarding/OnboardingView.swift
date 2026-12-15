@@ -139,7 +139,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 16) {
                 Feature(systemImage: "dot.radiowaves.left.and.right", title: "Your tracker is the hub", text: "Pick one tracker. Lists come in, progress goes out.")
                 Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling on your Neural Engine or GPU.")
-                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Aidoku-compatible source lists, starting with MangaDex.")
+                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Add the Aidoku-compatible source lists you choose. Comicly includes none.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {
@@ -189,7 +189,8 @@ struct Feature: View {
 
 // MARK: O4 Sources
 
-/// O4. The official list's sources with Install buttons, plus adding a list by URL.
+/// O4. Comicly ships with no sources (owner decision #21): add a list by URL or install a
+/// source file (.aix). Sources from lists the user added can be installed right here.
 struct SourcesStep: View {
     @Environment(OnboardingModel.self) var model
     @Environment(AppModel.self) var app
@@ -198,18 +199,48 @@ struct SourcesStep: View {
     @State var lists: [SourceList] = []
     @State var isAddingList = false
     @State var listURL = ""
+    @State var isImporting = false
+    @State var installedFromFile: String?
     @State var errorMessage: String?
 
     var body: some View {
         OnboardingPage(
             title: "Add where to read from",
-            message: "Comicly doesn’t include any sources. Add a source list, then install the sources you want."
+            message: "Comicly doesn’t include any sources. Add an Aidoku-compatible source list, or install a source file you have."
         ) {
             EmptyView()
         } details: {
             VStack(spacing: 10) {
+                Button {
+                    listURL = ""
+                    isAddingList = true
+                } label: {
+                    SourceOption(systemImage: "link", title: "Add a list by URL", detail: "Any Aidoku-compatible source list", selected: false)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("onboarding.addList")
+
+                Button {
+                    isImporting = true
+                } label: {
+                    SourceOption(systemImage: "doc.badge.plus", title: "Install a source file", detail: "An .aix file from Files", selected: false)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("onboarding.installFile")
+
+                if let installedFromFile {
+                    Label("Installed \(installedFromFile)", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.accentText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
                 ForEach(lists) { list in
-                    SourceOption(systemImage: "list.bullet.rectangle", title: LocalizedStringKey(list.name), detail: LocalizedStringKey(listDetail(list)), selected: true)
+                    Text(list.name)
+                        .font(.headline)
+                        .foregroundStyle(palette.label)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
                     ForEach(sources(in: list)) { source in
                         HStack(spacing: 12) {
                             SourceIcon(source: source, size: 30)
@@ -228,21 +259,12 @@ struct SourcesStep: View {
                                 SourceActionButton(title: "Install", busy: browse?.busy.contains(source.id) == true) {
                                     Task { await browse?.install(source) }
                                 }
-                                .accessibilityIdentifier("onboarding.install.\(source.id)")
                             }
                         }
                         .padding(12)
                         .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .padding(.leading, 20)
                     }
                 }
-                Button {
-                    listURL = ""
-                    isAddingList = true
-                } label: {
-                    SourceOption(systemImage: "link", title: "Add a list by URL", detail: "Any Aidoku-compatible source list", selected: false)
-                }
-                .buttonStyle(.plain)
             }
         } actions: {
             Button {
@@ -261,6 +283,9 @@ struct SourcesStep: View {
             Button("Add") { Task { await addList() } }
             Button("Cancel", role: .cancel) {}
         }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes) { result in
+            Task { await installFile(result) }
+        }
         .errorAlert($errorMessage)
     }
 
@@ -274,20 +299,25 @@ struct SourcesStep: View {
         lists = (try? await app.client?.sourceLists()) ?? []
     }
 
-    /// Sources from `list`, newest first by the core's order.
     func sources(in list: SourceList) -> [SourceInfo] {
         (browse?.available ?? []).filter { $0.listUrl == list.url }
-    }
-
-    func listDetail(_ list: SourceList) -> String {
-        if let error = list.error { return error }
-        return list.sourceCount == 1 ? String(localized: "1 source") : String(localized: "\(Int(list.sourceCount)) sources")
     }
 
     func addList() async {
         guard let client = app.client else { return }
         do {
             try await client.addSourceList(url: listURL.trimmingCharacters(in: .whitespacesAndNewlines))
+            await load()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func installFile(_ result: Result<URL, any Error>) async {
+        guard let client = app.client else { return }
+        do {
+            let source = try await SourcePackage.install(from: result.get(), client: client)
+            installedFromFile = source.name
             await load()
         } catch {
             errorMessage = error.localizedDescription

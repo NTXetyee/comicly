@@ -14,6 +14,8 @@ struct BrowseRoot: View {
     @State var model: BrowseModel?
     @State var query = ""
     @State var uninstalling: SourceInfo?
+    @State var isImporting = false
+    @State var fileError: String?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -23,10 +25,11 @@ struct BrowseRoot: View {
                         EmptyStateView(
                             systemImage: "globe",
                             title: "No sources yet",
-                            message: "Comicly ships without sources. Add an Aidoku-compatible source list, then install sources from it."
+                            message: "Comicly doesn’t include any sources. Add an Aidoku-compatible source list, or install a source file you have."
                         ) {
                             Button("Add a source list") { navigator.push(.sourceLists) }
                                 .buttonStyle(PrimaryButtonStyle())
+                            SecondaryButton("Install a source file") { isImporting = true }
                         }
                         .padding(.top, 60)
                     }
@@ -42,10 +45,11 @@ struct BrowseRoot: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    navigator.push(.sourceLists)
+                Menu {
+                    Button("Source lists", systemImage: "list.bullet.rectangle") { navigator.push(.sourceLists) }
+                    Button("Install a source file", systemImage: "doc.badge.plus") { isImporting = true }
                 } label: {
-                    Label("Source lists", systemImage: "list.bullet.rectangle")
+                    Label("Sources", systemImage: "plus.circle")
                 }
             }
         }
@@ -65,6 +69,18 @@ struct BrowseRoot: View {
             Text("Titles from this source stay in your library and history.")
         }
         .errorAlert(Binding(get: { model?.errorMessage }, set: { model?.errorMessage = $0 }))
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes) { result in
+            Task {
+                guard let client = app.client else { return }
+                do {
+                    _ = try await SourcePackage.install(from: result.get(), client: client)
+                    await model?.load()
+                } catch {
+                    fileError = error.localizedDescription
+                }
+            }
+        }
+        .errorAlert($fileError)
     }
 
     func list(_ model: BrowseModel) -> some View {
