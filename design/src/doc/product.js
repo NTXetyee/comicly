@@ -124,7 +124,7 @@ module.exports = (P) => {
     <div class="kicker">2.4 · Key flows</div>
     <h2>The paths that make Comicly different</h2>
     <div style="height:8px"></div>
-    ${lane('First launch', [['O1 Welcome', 'or import a backup'], ['O2 Preferred tracker', 'or skip'], ['O3 Sign in', 'OAuth / credentials'], ['O4 Sources', 'Comicly Official → Comix'], ['O5 First sync', 'lists → folders, matching', true], ['O6 Upscaling', 'off by default']])}
+    ${lane('First launch', [['O1 Welcome', 'or import a backup'], ['O2 Preferred tracker', 'or skip'], ['O3 Sign in', 'OAuth / credentials'], ['O4 Sources', 'user adds a list URL or file'], ['O5 First sync', 'lists → folders, matching', true], ['O6 Upscaling', 'off by default']])}
     ${lane('Read & sync', [['Open title', 'pull this title (M1)', true], ['Read chapter', 'reader R1/R2'], ['Last page', 'mark read'], ['Push progress', 'preferred tracker only', true], ['R5 confirms', 'manual trackers shown']])}
     ${lane('Added on tracker', [['Pull', 'app open / refresh'], ['New entry', 'status → folder'], ['Search preferred source', 'Comix first', true], ['Other sources', 'in user order'], ['Linked or Unlinked', 'L8 / L9 to resolve']])}
     ${lane('Download upscaled', [['M3 / M4 / L4', '“Download upscaled”'], ['Download', 'queue L11'], ['Bake', 'NPU → GPU', true], ['Save', 'upscaled CBZ'], ['Read offline', 'no live work needed']])}

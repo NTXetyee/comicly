@@ -24,7 +24,7 @@ Format: question · default in use · who asked · date.
 ## Owner decisions (2026-12-15)
 | # | Decision |
 |---|---|
-| 1 | Google Play edition later with MangaDex as the only source. No App Store edition for now (no Apple developer account). |
+| 1 | ~~Google Play edition later with MangaDex as the only source.~~ Superseded by #21: no source edition. Play listing (if any) ships empty like the others. No App Store edition for now (no Apple developer account). |
 | 2 | Open Collective (Open Source Collective host) once the repo is public. Donate stays hidden until then. |
 | 3 | iOS stays unsigned (AltStore/SideStore). |
 | 4 | Orchestrator generates an Android release keystore and stores it as repo secrets; CI signs release APKs. |
@@ -38,4 +38,5 @@ Format: question · default in use · who asked · date.
 | 18 | Comicly Official holds only official/legal sources (MangaDex first). Unofficial sites are only surveyed for compatibility via public Aidoku community lists, in a private repo (see #19), never in the public ones. Users can add any list by URL themselves. |
 | 17 | Backup import stays in M5; the welcome screen's "Import a backup" says "coming in M5" until then. |
 | 16 | First official source is MangaDex. Comix is parked: its API requires forged signed tokens and decrypting responses, which Comicly won't do. Revisit only if Comix offers an official API. |
+| 21 | **Comicly ships with no sources and links to none** (Open Collective requires that the project gives no direct access to copyrighted material). No pre-added list; onboarding O4 and Settings › Source Lists let the user paste a list URL or install a source file (.aix). No mention of any list or source site in the apps, the public repos or the docs' install guides. Supersedes the "Comicly Official pre-added" part of #18 and the MangaDex edition in #1. `comicly-sources` stops being linked from the project and goes private (owner sets it). |
 | 14 | Incognito becomes functional with history (M1) and sync (M3); Donate waits for #2. |
