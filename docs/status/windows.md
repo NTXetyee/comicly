@@ -112,6 +112,11 @@ and events, the download queue API with progress events, and `Challenge` + `set_
 - English resources only; no .pdb in the publish folder. CI prints these sizes in “Report sizes”.
 - **Not trimmed:** partial trimming got x64 to 93.6 MB unpacked / 38.4 MB zip, but the app crashes at start (CsWinRT can't find ABI helper types the trimmer removed), also with the CsWinRT AOT optimizer. The largest remaining file is `Microsoft.Windows.SDK.NET.dll` (26 MB), which only trimming would shrink. Revisit with a newer CsWinRT / Windows App SDK.
 
+## Owner feedback
+| # | Feedback | Status |
+|---|---|---|
+| W1 | The spark in the logo touches the “C”; on the other platforms it doesn't. | Fixed on `windows/feedback-1`: icon, window logo and MSIX tiles redrawn from the Android vector (`ic_launcher_foreground.xml`): same arc and spark, with a gap. (The iOS AppIcon also overlaps; passed to the orchestrator.) |
+
 ## Blockers / notes
 - None blocking. CI runners' screen is 1024×768 and in light theme, so “desktop” shots are ~1040 wide; the tour scrolls rows into view.
 - UIA Invoke/Select on some WinUI peers (SettingsCard, Segmented) fails intermittently on hosted runners; the tour falls back to clicks and is non-blocking. Startup issues found on the way: WinUI needs `EnableMsixTooling=true` even unpackaged (else `ms-appx:///MainWindow.xaml` isn't in the PRI), and an `IconElement` can't be shared between cards.
