@@ -25,10 +25,75 @@ jobs:
       - name: Bindings generate
         run: |
           cargo build --release -p comicly-core
+          ls -l target/release/libcomicly_core.so
           for l in swift kotlin; do
             cargo run -q -p uniffi-bindgen -- generate --no-format --library target/release/libcomicly_core.so --language $l --out-dir ../bindings/$l
           done
+          command -v uniffi-bindgen-cs || cargo install --locked uniffi-bindgen-cs --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.12.1+v0.32.2
+          uniffi-bindgen-cs --library target/release/libcomicly_core.so --out-dir ../bindings/csharp
       - uses: actions/upload-artifact@v4
         with:
           name: bindings
           path: bindings
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+          key: android
+      - run: command -v cargo-ndk || cargo install --locked cargo-ndk
+      - name: Build for Android (cargo-ndk)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 --platform 26 -o ../jniLibs build -p comicly-core --release
+          ls -l ../jniLibs/*/libcomicly_core.so
+
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+          key: ios
+      - name: Build for iOS
+        run: |
+          cargo build -p comicly-core --release --target aarch64-apple-ios
+          cargo build -p comicly-core --release --target aarch64-apple-ios-sim
+          ls -l target/aarch64-apple-ios/release/libcomicly_core.a
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc, aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+          key: windows
+      - name: Build x64, check ARM64
+        run: |
+          cargo build -p comicly-core --release --target x86_64-pc-windows-msvc
+          cargo check -p comicly-core --target aarch64-pc-windows-msvc
+          Get-Item target/x86_64-pc-windows-msvc/release/comicly_core.dll | Select-Object Name, Length
