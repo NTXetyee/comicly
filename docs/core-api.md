@@ -231,6 +231,42 @@ clear_web_sessions(url: String?)       // null = all
   cookies sites set).
 - The core has no UI dependency: it never opens a browser itself.
 
+### M2 reader (design, branch `core/m2-reader`, core 0.2.9) — additive
+```
+// Chapters are stored when fetched (chapters(), manga_with_chapters()) for any title the core knows
+// (opened or in the library), so progress, unread counts and resume work offline.
+stored_chapters(source_id, manga_key) -> [Chapter]          // as last fetched, source order (newest first)
+
+// Progress (incognito records nothing)
+record ChapterProgress { chapter_key, read: bool, page: u32 (0-based, last page shown), page_count: u32?,
+                         updated_at: i64 }
+chapter_progress(source_id, manga_key) -> [ChapterProgress]  // only chapters with any progress
+record_progress(source_id, manga_key, chapter: Chapter, page: u32, page_count: u32)
+  // call as the reader turns pages; reaching the last page marks the chapter read.
+  // Also updates History (chapter_key + a label like "Vol. 2 Ch. 12") and fires HistoryChanged.
+mark_read(source_id, manga_key, chapter_keys: [String], read: bool)
+  // read=false clears progress too. Fires LibraryChanged (unread counts).
+resume_point(source_id, manga_key) -> ResumePoint?          // the "Resume" / "Start" button
+record ResumePoint { chapter: Chapter, page: u32, started: bool }
+  // the chapter in progress most recently, else the first unread chapter after the last read one
+  // (reading order), else the first chapter; started=false means nothing was read yet.
+
+// Navigation (pure, no database)
+adjacent_chapters(chapters: [Chapter], current_key) -> AdjacentChapters { previous: Chapter?, next: Chapter? }
+  // reading order is the reverse of the source's list (oldest first). Chapters with the same number
+  // (other scanlators/languages) are skipped; among candidates for the next number, the one with
+  // the same scanlator as the current chapter wins.
+
+// Reading mode per title
+enum ReadingMode { LeftToRight, RightToLeft, Vertical, Webtoon }
+title_reading_mode(source_id, manga_key) -> ReadingMode?    // the user's override, null = automatic
+set_title_reading_mode(source_id, manga_key, mode: ReadingMode?)
+effective_reading_mode(source_id, manga_key) -> ReadingMode // override, else the source's Viewer from the
+                                                            // last details, else RightToLeft
+```
+`LibraryItem.unread_count` becomes the number of stored chapters not marked read (0 until chapters
+were fetched once).
+
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in
 sources: `comicly.demo` (English, installed at v1 so an update to v2 shows) and `comicly.demo-ja`
