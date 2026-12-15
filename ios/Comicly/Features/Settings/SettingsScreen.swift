@@ -157,7 +157,7 @@ struct SettingsRootList: View {
         }
         .themedList()
         .navigationTitle("Settings")
-        .searchable(text: $query, prompt: "Search settings")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
     }
 
     @ViewBuilder
