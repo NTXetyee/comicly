@@ -326,6 +326,22 @@ public sealed class ViewModelTests
     }
 
     [Fact]
+    public void Library_sorts_and_filters()
+    {
+        LibraryEntry E(long id, string name, uint unread, uint downloaded) => new(id, name, null, "s", "k" + id, unread, downloaded);
+        var items = new[] { E(1, "beta", 0, 2), E(2, "Alpha", 5, 0), E(3, "gamma", 2, 1) };
+        var rank = new Dictionary<long, int> { [3] = 0, [1] = 1 };
+        static string[] Names(IEnumerable<LibraryEntry> e) => e.Select(i => i.Name).ToArray();
+
+        Assert.Equal(["gamma", "beta", "Alpha"], Names(new LibraryViewOptions().Apply(items, rank)));
+        Assert.Equal(["Alpha", "beta", "gamma"], Names(new LibraryViewOptions(LibrarySort.Title).Apply(items, rank)));
+        Assert.Equal(["gamma", "beta", "Alpha"], Names(new LibraryViewOptions(LibrarySort.Title, Reversed: true).Apply(items, rank)));
+        Assert.Equal(["Alpha", "gamma", "beta"], Names(new LibraryViewOptions(LibrarySort.UnreadCount).Apply(items, rank)));
+        Assert.Equal(["gamma", "Alpha"], Names(new LibraryViewOptions(OnlyUnread: true).Apply(items, rank)));
+        Assert.Equal(["gamma"], Names(new LibraryViewOptions(OnlyUnread: true, OnlyDownloaded: true).Apply(items, rank)));
+    }
+
+    [Fact]
     public void ComingSoon_names_the_milestone()
     {
         var info = ComingSoonInfo.From(SettingsCatalog.Find("upscale")!);

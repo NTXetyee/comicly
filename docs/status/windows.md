@@ -160,6 +160,8 @@ with a note, so downloaded chapters still open; the reader already prefers store
 mockups: per-row pause (the core pauses the whole queue), drag to reorder (menu instead), M4 multi-select.
 Not yet checked by hand: reading with the network off, the notification on a real install, the queue rows on
 screen (the UI smoke test now shoots the title page and L11 after "Download unread").
+L3 sort and filter (owner test, 2026-12-16): Display › Sort by (last read, title, unread count, reverse) and
+Filter (unread, downloaded), an app-side STUB kept in windows-ui.json until the core has them (CORE_REQUESTS #19).
 **M2 features are in on Windows; waiting on the owner's test pass.**
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 

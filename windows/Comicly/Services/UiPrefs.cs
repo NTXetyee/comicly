@@ -15,6 +15,9 @@ public sealed class UiPrefs
     /// <summary>Opens the core with CoreConfig.DemoSources (demo list and source). Applies on restart.</summary>
     public bool DemoSources { get; set; }
 
+    /// <summary>Library sort and filter (L3). STUB until the core keeps them (CORE_REQUESTS #19).</summary>
+    public Comicly.ViewModels.LibraryViewOptions? LibraryView { get; set; }
+
     private static string FilePath => Path.Combine(App.DataDirectory, "windows-ui.json");
 
     public static UiPrefs Load()

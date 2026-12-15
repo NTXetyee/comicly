@@ -33,6 +33,7 @@ public sealed partial class LibraryPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        ShowSortOptions();
         await ViewModel.LoadAsync(e.Parameter as long?);
     }
 
@@ -64,8 +65,26 @@ public sealed partial class LibraryPage : Page
 
     private void OnListLayoutClick(object sender, RoutedEventArgs e) => ViewModel.IsListLayout = true;
 
-    private void OnDisplayMoreClick(object sender, RoutedEventArgs e) =>
-        App.MainWindow.NavigateSub(typeof(ComingSoonPage), new ComingSoonInfo("Sort and filter", "M2", "Library"));
+    // L3 sort and filter: the menu shows the current choice; every click rebuilds it from the menu.
+    private void ShowSortOptions()
+    {
+        var o = ViewModel.CurrentOptions;
+        SortLastReadItem.IsChecked = o.Sort == LibrarySort.LastRead;
+        SortTitleItem.IsChecked = o.Sort == LibrarySort.Title;
+        SortUnreadItem.IsChecked = o.Sort == LibrarySort.UnreadCount;
+        ReverseItem.IsChecked = o.Reversed;
+        FilterUnreadItem.IsChecked = o.OnlyUnread;
+        FilterDownloadedItem.IsChecked = o.OnlyDownloaded;
+    }
+
+    private void OnSortClick(object sender, RoutedEventArgs e)
+    {
+        var sort = SortTitleItem.IsChecked ? LibrarySort.Title : SortUnreadItem.IsChecked ? LibrarySort.UnreadCount : LibrarySort.LastRead;
+        var options = new LibraryViewOptions(sort, ReverseItem.IsChecked, FilterUnreadItem.IsChecked, FilterDownloadedItem.IsChecked);
+        ViewModel.SetOptions(options);
+        App.Prefs.LibraryView = options;
+        App.Prefs.Save();
+    }
 
     // Click on a cover: open details, or resume reading (Settings › Library › Tap on cover).
     private async void OnItemClick(object sender, ItemClickEventArgs e)

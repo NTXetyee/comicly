@@ -66,7 +66,24 @@
                                 </RadioMenuFlyoutItem.Icon>
                             </RadioMenuFlyoutItem>
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Click="OnDisplayMoreClick" Text="Sort and filter (soon)" />
+                            <!-- L3 sort and filter (app-side stub until the core has them, CORE_REQUESTS #19). -->
+                            <MenuFlyoutSubItem AutomationProperties.AutomationId="LibrarySortMenu" Text="Sort by">
+                                <MenuFlyoutSubItem.Icon>
+                                    <FontIcon Glyph="&#xE8CB;" />
+                                </MenuFlyoutSubItem.Icon>
+                                <RadioMenuFlyoutItem x:Name="SortLastReadItem" Click="OnSortClick" GroupName="Sort" Tag="LastRead" Text="Last read" />
+                                <RadioMenuFlyoutItem x:Name="SortTitleItem" Click="OnSortClick" GroupName="Sort" Tag="Title" Text="Title" />
+                                <RadioMenuFlyoutItem x:Name="SortUnreadItem" Click="OnSortClick" GroupName="Sort" Tag="UnreadCount" Text="Unread count" />
+                                <MenuFlyoutSeparator />
+                                <ToggleMenuFlyoutItem x:Name="ReverseItem" Click="OnSortClick" Text="Reverse order" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSubItem AutomationProperties.AutomationId="LibraryFilterMenu" Text="Filter">
+                                <MenuFlyoutSubItem.Icon>
+                                    <FontIcon Glyph="&#xE71C;" />
+                                </MenuFlyoutSubItem.Icon>
+                                <ToggleMenuFlyoutItem x:Name="FilterUnreadItem" Click="OnSortClick" Text="Unread" />
+                                <ToggleMenuFlyoutItem x:Name="FilterDownloadedItem" Click="OnSortClick" Text="Downloaded" />
+                            </MenuFlyoutSubItem>
                         </MenuFlyout>
                     </AppBarButton.Flyout>
                 </AppBarButton>
@@ -95,6 +112,14 @@
             Text="Browse your sources and add titles. Trackers, which bring your lists over, arrive in a later update."
             Title="Your library is empty"
             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
+
+        <controls:EmptyState
+            Grid.Row="2"
+            AutomationProperties.AutomationId="LibraryNoMatches"
+            Glyph="&#xE71C;"
+            Text="No titles here pass the filters. Change them under Display › Filter."
+            Title="Nothing matches"
+            Visibility="{x:Bind ViewModel.NothingMatches, Mode=OneWay}" />
 
         <GridView
             x:Name="Grid"

@@ -6,6 +6,42 @@ using Comicly.ViewModels.Services;
 
 namespace Comicly.ViewModels;
 
+/// <summary>Library sort orders the app can work out today (L3; the rest wait for the core).</summary>
+public enum LibrarySort
+{
+    LastRead,
+    Title,
+    UnreadCount,
+}
+
+/// <summary>
+/// L3 sort and filter. STUB (CORE_REQUESTS #19): the core's library() has no sort or filter and
+/// AppSettings has no field for them, so Windows sorts and filters the list itself and keeps the
+/// choice in windows-ui.json. Replace with the core's version when it lands.
+/// </summary>
+public sealed record LibraryViewOptions(
+    LibrarySort Sort = LibrarySort.LastRead,
+    bool Reversed = false,
+    bool OnlyUnread = false,
+    bool OnlyDownloaded = false)
+{
+    public bool IsFiltered => OnlyUnread || OnlyDownloaded;
+
+    public IEnumerable<LibraryEntry> Apply(IEnumerable<LibraryEntry> items, IReadOnlyDictionary<long, int> readRank)
+    {
+        var shown = items.Where(i => (!OnlyUnread || i.UnreadCount > 0) && (!OnlyDownloaded || i.DownloadedCount > 0));
+        var byName = StringComparer.CurrentCultureIgnoreCase;
+        IOrderedEnumerable<LibraryEntry> sorted = Sort switch
+        {
+            // Read most recently first; never read last, by name.
+            LibrarySort.LastRead => shown.OrderBy(i => readRank.GetValueOrDefault(i.TitleId, int.MaxValue)).ThenBy(i => i.Name, byName),
+            LibrarySort.UnreadCount => shown.OrderByDescending(i => i.UnreadCount).ThenBy(i => i.Name, byName),
+            _ => shown.OrderBy(i => i.Name, byName),
+        };
+        return Reversed ? sorted.Reverse() : sorted;
+    }
+}
+
 /// <summary>A cover in the library grid or a row in the list, with the badges the settings ask for.</summary>
 public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, string SourceName = "")
 {
@@ -139,7 +175,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public bool ShowGridLayout => ShowGrid && !IsListLayout;
     public bool ShowListLayout => ShowGrid && IsListLayout;
 
-    /// <summary>What clicking a cover does (CoverTapAction). Resume reading opens details until M2.</summary>
+    /// <summary>What clicking a cover does (CoverTapAction).</summary>
     public CoverTapAction TapAction => _settings.TapOnCover;
 
     /// <summary>The reader where this title was left off (core resume point).</summary>
@@ -201,6 +237,58 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Page header, like Windows Settings: "Library" for All, "Library › On Hold" for a folder.</summary>
     public IReadOnlyList<string> Crumbs => FolderId is null ? ["Library"] : ["Library", FolderName];
 
+    // Sort and filter (L3) -------------------------------------------------------------------
+
+    private IReadOnlyList<LibraryEntry> _all = [];
+    private IReadOnlyDictionary<long, int> _readRank = new Dictionary<long, int>();
+    private Dictionary<string, string> _names = [];
+
+    /// <summary>Kept for the app's run; the page loads and saves it with the UI prefs.</summary>
+    public static LibraryViewOptions Options { get; set; } = new();
+
+    public LibraryViewOptions CurrentOptions => Options;
+
+    /// <summary>The library has titles, but none pass the filters.</summary>
+    [ObservableProperty]
+    public partial bool NothingMatches { get; private set; }
+
+    public void SetOptions(LibraryViewOptions options)
+    {
+        Options = options;
+        OnPropertyChanged(nameof(CurrentOptions));
+        ApplyOptions();
+    }
+
+    private void ApplyOptions()
+    {
+        Items.Clear();
+        foreach (var i in Options.Apply(_all, _readRank))
+        {
+            Items.Add(new LibraryCard(i, _settings, _names.GetValueOrDefault(i.SourceId, i.SourceId)));
+        }
+        IsEmpty = _all.Count == 0;
+        NothingMatches = !IsEmpty && Items.Count == 0;
+    }
+
+    // Position of each title in history (0 = read most recently).
+    private async Task<IReadOnlyDictionary<long, int>> LoadReadRankAsync()
+    {
+        var rank = new Dictionary<long, int>();
+        try
+        {
+            var history = await _core.GetHistoryAsync(1000, 0);
+            for (var i = 0; i < history.Length; i++)
+            {
+                rank.TryAdd(history[i].TitleId, i);
+            }
+        }
+        catch (CoreFailure)
+        {
+            // Falls back to name order.
+        }
+        return rank;
+    }
+
     /// <summary>U6: remove from the context menu; the list reloads on the core's LibraryChanged.</summary>
     public async Task RemoveAsync(LibraryCard card)
     {
@@ -234,8 +322,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Subtitle));
             OnPropertyChanged(nameof(Crumbs));
 
-            var items = await _core.GetLibraryAsync(folderId);
-            Items.Clear();
+            _all = await _core.GetLibraryAsync(folderId);
+            _readRank = await LoadReadRankAsync();
             var names = new Dictionary<string, string>();
             try
             {
@@ -248,11 +336,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             {
                 // Names are cosmetic; fall back to ids.
             }
-            foreach (var i in items)
-            {
-                Items.Add(new LibraryCard(i, _settings, names.GetValueOrDefault(i.SourceId, i.SourceId)));
-            }
-            IsEmpty = Items.Count == 0;
+            _names = names;
+            ApplyOptions();
             ErrorMessage = null;
             await LoadLastReadAsync();
         }

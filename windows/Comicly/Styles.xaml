@@ -15,6 +15,9 @@
     <!-- Breadcrumb headers inside Settings, same size as page titles (Subtitle, 20/28 Semibold). -->
     <x:Double x:Key="BreadcrumbBarItemThemeFontSize">20</x:Double>
     <x:Double x:Key="BreadcrumbBarChevronFontSize">12</x:Double>
+    <!-- The chevron sits in the middle of the line box, which is above the middle of 20px text:
+         push it down to the text's centre and give it the same room on both sides. -->
+    <Thickness x:Key="BreadcrumbBarChevronPadding">8,6,8,0</Thickness>
     <FontWeight x:Key="BreadcrumbBarItemFontWeight">SemiBold</FontWeight>
 
     <Style x:Key="PageTitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
