@@ -27,6 +27,7 @@ public sealed class SmokeTests
         var dataDir = Path.Combine(Path.GetTempPath(), "comicly-smoke-" + Guid.NewGuid().ToString("N"));
         var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
         psi.Environment["COMICLY_DATA_DIR"] = dataDir;
+        psi.Environment["COMICLY_DEMO_SOURCES"] = "1";
         using var process = Process.Start(psi)!;
         using var automation = new UIA3Automation();
         try
@@ -78,6 +79,7 @@ public sealed class SmokeTests
 
         var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
         psi.Environment["COMICLY_DATA_DIR"] = dataDir;
+        psi.Environment["COMICLY_DEMO_SOURCES"] = "1";
         using var process = Process.Start(psi)!;
         using var automation = new UIA3Automation();
         try
@@ -90,7 +92,7 @@ public sealed class SmokeTests
             Find(window, "OnboardingPrimary");
             Shot(window, "O1-desktop");
             Activate(Find(window, "OnboardingPrimary"));
-            Find(window, "OnboardingSourcesStub");
+            Find(window, "OnboardingAddList");
             Shot(window, "O4-desktop");
             Activate(Find(window, "OnboardingSkip"));
 
@@ -104,7 +106,7 @@ public sealed class SmokeTests
             {
                 ("updates", "UpdatesEmptyState"),
                 ("downloads", "DownloadsEmptyState"),
-                ("browse", "BrowseEmptyState"),
+                ("browse", "OpenSourceLists"),
                 ("history", "HistoryEmptyState"),
                 ("search", "SearchEmptyState"),
                 ("settings", "Settings_appearance"),
@@ -176,6 +178,44 @@ public sealed class SmokeTests
             Activate(Find(window, "Nav_library"));
             Find(window, "LibraryEmptyState");
             Shot(window, "L12-black-desktop");
+
+            // M1: Browse → demo source → title → add to a folder → Library and History.
+            Activate(Find(window, "Nav_browse"));
+            Find(window, "comicly.demo");
+            Shot(window, "B1-desktop");
+            Activate(Find(window, "comicly.demo"));
+            var results = Find(window, "SourceResults");
+            var first = Retry.WhileNull(() => results.FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout).Result
+                ?? throw new InvalidOperationException("The demo source showed no titles.");
+            Thread.Sleep(1500); // covers
+            Shot(window, "B2-desktop");
+            Activate(first);
+            Find(window, "TitleName");
+            Thread.Sleep(1000);
+            Shot(window, "M2-desktop");
+            Activate(Find(window, "AddToLibrary"));
+            Find(window, "FolderPicker");
+            var box = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByControlType(ControlType.CheckBox)), Timeout).Result
+                ?? throw new InvalidOperationException("The folder picker has no folders.");
+            Toggle(box, true);
+            Shot(window, "M9-desktop");
+            Keyboard.Press(VirtualKeyShort.ENTER);
+            Find(window, "InLibrary");
+            Shot(window, "M1-desktop");
+            Activate(Find(window, "Nav_library"));
+            Retry.WhileNull(() => Find(window, "LibraryGrid").FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout, throwOnTimeout: true);
+            Thread.Sleep(1500);
+            Shot(window, "L1-desktop");
+            Activate(Find(window, "Nav_history"));
+            Retry.WhileNull(() => Find(window, "HistoryList").FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout, throwOnTimeout: true);
+            Shot(window, "H1-desktop");
+            Activate(Find(window, "Nav_search"));
+            var query = Find(window, "SearchQuery").AsTextBox();
+            query.Focus();
+            query.Enter("a");
+            Keyboard.Press(VirtualKeyShort.ENTER);
+            Thread.Sleep(2500);
+            Shot(window, "S1-desktop");
 
             // Compact window (600 × 900): pane collapses to the hamburger.
             Resize(window, 600, 900);

@@ -1,4 +1,5 @@
 using Comicly.Core;
+using Page = Microsoft.UI.Xaml.Controls.Page;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;

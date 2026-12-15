@@ -44,6 +44,7 @@
                         <TextBlock
                             HorizontalAlignment="Center"
                             AutomationProperties.AutomationId="AppVersion"
+                            Tapped="OnVersionTapped"
                             IsTextSelectionEnabled="True"
                             Style="{StaticResource SecondaryBodyTextStyle}"
                             Text="{x:Bind ViewModel.VersionLine}" />
@@ -57,6 +58,12 @@
                             HorizontalAlignment="Center"
                             Style="{StaticResource CaptionTextBlockStyle}"
                             Text="{x:Bind ViewModel.License}" />
+                        <InfoBar
+                            x:Name="DeveloperInfo"
+                            Margin="0,8,0,0"
+                            IsOpen="False"
+                            Message="Developer options are on: Settings › Advanced."
+                            Severity="Success" />
                         <Border
                             Margin="0,8,0,0"
                             Padding="10,3"
