@@ -1,7 +1,8 @@
 //! Live test against the Comicly Official list and its first real source (MangaDex). Ignored by default
 //! (needs the network and the published list):
 //! `cargo test --test live -- --ignored --nocapture`
-//! `COMICLY_LIVE_LIST` overrides the list URL, `COMICLY_LIVE_SOURCE` the source id.
+//! `COMICLY_LIVE_LIST` overrides the list URL, `COMICLY_LIVE_SOURCE` the source id,
+//! `COMICLY_LIVE_QUERY` the search (default: a title with English chapters on MangaDex).
 
 use comicly_core::{Core, CoreConfig};
 
@@ -38,7 +39,7 @@ fn official_search_details_library() {
     );
 
     let t = std::time::Instant::now();
-    let results = core.global_search("solo leveling".into()).unwrap();
+    let results = core.global_search(env_or("COMICLY_LIVE_QUERY", "I Met the Male Lead in Prison")).unwrap();
     println!("global search took {:?}", t.elapsed());
     let r = &results[0];
     assert!(r.error.is_none(), "search failed: {:?}", r.error);
