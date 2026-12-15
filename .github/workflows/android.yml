@@ -69,7 +69,7 @@ jobs:
           done
           # Screenshots as base64 so they can be reviewed from the log as well as the artifact.
           for p in android/app/build/screenshots/*.png; do
-            echo "SHOT $(basename "$p")"; base64 -w 0 "$p"; echo; echo "ENDSHOT"
+            echo "SHOT $(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
           done
 
       - name: Collect APKs
