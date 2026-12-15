@@ -1,6 +1,6 @@
 # Windows — status
 
-Branches `windows/m0` (merged to main), `windows/m0-polish` · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
+Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
 ## Stack
 - C# / .NET 10 (LTS), WinUI 3, **Windows App SDK 2.7.2**, CommunityToolkit.Mvvm 8.4.2,
@@ -49,10 +49,57 @@ Import-Certificate -FilePath Comicly.cer -CertStoreLocation Cert:\LocalMachine\T
 ```
 Then for each build: `signtool sign /fd SHA256 /a /n Comicly Comicly_*.msix` (signtool ships with the Windows SDK) and double-click the .msix.
 
-## Next (M1)
-- Sources: source lists, browse, search results (S1), real covers in the library grid with badges and cover title (on / below / hidden) driven by the stored settings.
-- Display & filter flyout (L1), library refresh.
-- MSIX + self-signed cert (QUESTIONS #5) once the owner decides.
+## M1 Phase B (branch `windows/m1-b`, core 0.2.2)
+- **Onboarding** progress comes from the core (`onboarding_state` / `complete_onboarding_step`). O4 (owner decision 21: no sources, no links) offers “Add a list by URL” and “Install a source file” (.aix via the file picker → `install_source_package`), plus Later.
+- **Settings › Source Lists (T9):** empty state explaining lists; add by URL (Enter or Add), refresh, remove (asks first); per-list errors show as a warning icon.
+- **Browse (B1):** “Install a source file” and “Source lists” in the command bar; installed sources (preferred first) with Update, Make preferred and Uninstall (asks first); “Available from your source lists” with Install. Lists that were never fetched are fetched once per launch.
+- **Source page (B2/B3):** listings as toggle buttons, search box, a Filters flyout with every Aidoku filter kind (text, sort with ascending, check / three-state include-exclude, select, multi-select, note, range), infinite scroll.
+- **Search (S1/S2):** “In your library” first, then each installed source (preferred first) filling in as it answers; `global_search_streaming` runs on a background thread. All / Library scope.
+- **Title page (M1/M2/M9):** cover, title, authors, status, description (More/Less), tags, chapters; Add to library goes straight to the default folder when set, otherwise a folder picker; In library ▾ → Edit folders, Remove (asks first); Open in browser. Opening a title records it in History. Clicking a chapter says reading arrives in M2.
+- **Library (L1/L2):** real covers (loaded with `image_request` headers, cached in memory), unread/downloaded badges and cover title from settings, grid or list (Display menu, saved in the core as `library_list_view`), click opens the title.
+- **History (H1):** by day, newest first; remove one, clear all (asks first); incognito notice (the core records nothing).
+- **Advanced:** hidden Developer section — click the version in About five times — with the “Demo sources” switch (restart). UI tests set `COMICLY_DEMO_SOURCES=1`.
+- **Errors:** core errors read as plain sentences (network, source, invalid or duplicate list …); a source that needs the WASM runtime says it arrives in a later update.
+- **Tests:** 38 view-model tests against `Core.in_memory()` and its demo source (lists, install/update/uninstall/preferred, listings and paging, filters, streaming global search, title → add to folder → library → history, default folder, incognito, onboarding in the core). The screenshot tour walks onboarding → Browse → demo source → title → add to folder → Library → History → Search.
+
+## M2 plan (reader + downloads) — not started
+Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
+
+**Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background
+from its own setting, not the app theme.
+- Modes from `MangaDetails.viewer` + Settings › Reader: paged RTL/LTR (custom pager on a `ScrollViewer` with snap points,
+  double page on wide windows), vertical, long strip (`ItemsRepeater` + `StackLayout`, virtualized).
+- Chrome as in the win kit: top `CommandBar` (back, title/chapter, chapter list, settings, full screen) and a bottom bar
+  with prev/next chapter and a page `Slider`; click the middle to toggle, auto-hide. Mini chip with “Ch. 99 · 34 %”.
+- Keyboard (ch. 10): ←/→ · Space · PgUp/PgDn pages, [ ] chapters, Home/End, F11 full screen, Esc leaves full screen /
+  closes panes, U upscale (M4). Mouse wheel turns pages in paged modes; Ctrl+wheel zooms.
+- Pages from `pages(source_id, key, chapter)`: images via the existing `ImageLoader` (page headers come resolved in
+  `Page.headers`), decoded to window width, a bigger memory cache plus preloading “Pages to preload” ahead; Markdown
+  text pages in a `RichTextBlock`. Canvas/zip chapters show the friendly `Source` error.
+
+**Panes** — R3 reader settings and R4 chapter list as right side panes (`SplitView`, inline on wide, overlay on compact);
+R6 page overview as a thumbnail grid flyout from the page counter; R5 end-of-chapter transition page (next chapter
+preview; tracker push note waits for M3); R7 right-click `MenuFlyout`: save page (FileSavePicker), copy image, reload
+(compare / re-upscale hidden until M4, per #13).
+
+**Progress & history** — mark read / page position / history with chapter through the core (M2 API), honouring
+incognito; title page shows read state and a Continue button; Library Resume button and the “Resume reading” cover
+action start working.
+
+**Downloads (L10/L11, T6)** — queue, progress and storage owned by the core; Windows shows the queue page, per-title
+download actions, Settings › Downloads (location via `FolderPicker`, defaults under `%LOCALAPPDATA%\Comicly`), and an
+app notification when a download finishes (`AppNotificationManager`, unpackaged registration).
+
+**B6 browser check (core 0.2.8)** — `CoreError::Challenge` opens an in-app `WebView2` pane on the source URL; when the
+page passes, cookies + user agent go to `set_web_session(...)` and the call is retried. `CoreHost.Translate` already has
+a default branch, so the new error compiles; it gets its own case and a `ChallengeRequired` kind.
+
+**Tests** — view-model tests on the demo source (6–10 image pages + a text page per chapter): paging, chapter
+boundaries, preload window, progress/incognito, downloads; the screenshot tour opens a chapter, turns pages, reaches
+the end-of-chapter page and toggles full screen.
+
+**Needs from the core** (to request when the M2 API is drafted): read-state / page-position / history-chapter calls
+and events, the download queue API with progress events, and `Challenge` + `set_web_session` (0.2.8).
 
 ## Blockers / notes
 - None blocking. CI runners' screen is 1024×768 and in light theme, so “desktop” shots are ~1040 wide; the tour scrolls rows into view.

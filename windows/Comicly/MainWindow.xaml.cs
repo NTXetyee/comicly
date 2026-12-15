@@ -131,6 +131,28 @@ public sealed partial class MainWindow : Window
 
     public void OpenLibraryFolder(long? folderId) => Navigate("library", folderId);
 
+    /// <summary>Lets the user pick a source file (.aix). Null when cancelled or unreadable.</summary>
+    public async Task<byte[]?> PickSourceFileAsync()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        picker.FileTypeFilter.Add(".aix");
+        var file = await picker.PickSingleFileAsync();
+        if (file is null)
+        {
+            return null;
+        }
+        try
+        {
+            return await File.ReadAllBytesAsync(file.Path);
+        }
+        catch (IOException e)
+        {
+            CrashLog.Note("Couldn't read source file: " + e.Message);
+            return null;
+        }
+    }
+
     public bool GoBack()
     {
         if (!ContentFrame.CanGoBack)
@@ -234,16 +256,27 @@ public sealed partial class MainWindow : Window
     private bool IsCurrent(string tag, long? folderId)
     {
         var (currentTag, currentFolder) = CurrentDestination();
-        return currentTag == tag && (tag != "library" || currentFolder == folderId || ContentFrame.Content is not LibraryPage);
+        return currentTag == tag && (tag != "library" || currentFolder == folderId);
     }
 
-    private (string Tag, long? Folder) CurrentDestination() => ContentFrame.Content switch
+    // The tab a page belongs to is the tab of the root of the back stack (sub pages such as a
+    // title or a source stay in the tab they were opened from).
+    private (string Tag, long? Folder) CurrentDestination()
     {
-        LibraryPage page => ("library", page.FolderId),
-        ComingSoonPage { Info.Section: "Library" } => ("library", null),
-        UpdatesPage or DownloadsPage or BrowsePage or HistoryPage or SearchPage => (TagOf(ContentFrame.Content)!, null),
-        _ => ("settings", null),
-    };
+        var (type, parameter) = ContentFrame.BackStack.Count > 0
+            ? (ContentFrame.BackStack[0].SourcePageType, ContentFrame.BackStack[0].Parameter)
+            : (ContentFrame.Content?.GetType(), ContentFrame.Content is LibraryPage page ? (object?)page.FolderId : null);
+        if (type == typeof(LibraryPage))
+        {
+            return ("library", parameter as long?);
+        }
+        if (ContentFrame.Content is ComingSoonPage { Info.Section: "Library" })
+        {
+            return ("library", null);
+        }
+        var tag = TopLevelPages.FirstOrDefault(p => p.Value == type).Key;
+        return (tag ?? "settings", null);
+    }
 
     private void PopToRootOrScrollToTop()
     {
@@ -288,14 +321,12 @@ public sealed partial class MainWindow : Window
     // Keeps the pane's selection in step with the page shown (also after Back).
     private void SyncSelection()
     {
-        NavigationViewItem? target = ContentFrame.Content switch
-        {
-            LibraryPage page => FindFolderItem(page.FolderId) ?? LibraryNavItem,
-            ComingSoonPage { Info.Section: "Library" } => FindFolderItem(null) ?? LibraryNavItem,
-            UpdatesPage or DownloadsPage or BrowsePage or HistoryPage or SearchPage =>
-                Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => Equals(i.Tag, TagOf(ContentFrame.Content))),
-            _ => SettingsNavItem,
-        };
+        var (tag, folder) = CurrentDestination();
+        NavigationViewItem? target = tag == "library"
+            ? FindFolderItem(folder) ?? LibraryNavItem
+            : tag == "settings"
+                ? SettingsNavItem
+                : Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => Equals(i.Tag, tag));
         if (target is null || ReferenceEquals(Nav.SelectedItem, target))
         {
             return;

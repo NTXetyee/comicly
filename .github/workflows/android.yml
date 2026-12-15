@@ -51,6 +51,19 @@ jobs:
         working-directory: android
         run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
 
+      - name: Live source check (network, informational; skipped without the secrets)
+        continue-on-error: true
+        working-directory: android
+        env:
+          COMICLY_LIVE_LIST: ${{ secrets.COMICLY_LIVE_LIST }}
+          COMICLY_LIVE_SOURCE: ${{ secrets.COMICLY_LIVE_SOURCE }}
+          COMICLY_LIVE_QUERY: ${{ secrets.COMICLY_LIVE_QUERY }}
+          COMICLY_LIVE_CHAPTERS: ${{ secrets.COMICLY_LIVE_CHAPTERS }}
+        run: |
+          ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
+          f=app/build/test-results/testDebugUnitTest/TEST-app.comicly.LiveSourceTest.xml
+          [ -f "$f" ] && sed -e 's/&#10;/\n/g' "$f" | grep -E "LIVE:|<skipped|<failure|testsuite " | head -20
+
       - name: Build signed release APKs
         # Only once android/release.p12 is committed and the secret is set (QUESTIONS #4).
         if: hashFiles('android/release.p12') != ''
@@ -64,6 +77,13 @@ jobs:
           for f in app/build/outputs/apk/release/app-*-release.apk; do
             abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
             cp "$f" "../dist-release/comicly-$abi.apk"
+          done
+          # Release APKs must carry the Comicly key (CN=Comicly), not the debug key.
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          for f in ../dist-release/*.apk; do
+            echo "== $(basename "$f")"
+            "$APKSIGNER" verify --print-certs "$f" | tee /tmp/certs.txt
+            grep -q "CN=Comicly" /tmp/certs.txt || { echo "::error::$f is not signed with the Comicly key"; exit 1; }
           done
 
       - name: Test summary and screenshots

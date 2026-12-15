@@ -22,6 +22,8 @@ data class LibraryUiState(
     val loading: Boolean = true,
     /** Nothing in the library at all (not just this folder). */
     val libraryEmpty: Boolean = true,
+    /** Most recently opened title, for the Resume button. */
+    val resume: app.comicly.core.HistoryEntry? = null,
 ) {
     val selectedIndex: Int get() = folders.indexOfFirst { it.id == selectedFolderId }.coerceAtLeast(0)
     val selectedFolder: FolderTab get() = folders[selectedIndex]
@@ -35,7 +37,8 @@ class LibraryViewModel(private val core: CoreGateway) : ViewModel() {
         viewModelScope.launch {
             core.events.collect { event ->
                 when (event) {
-                    CoreEvent.FOLDERS_CHANGED, CoreEvent.LIBRARY_CHANGED, CoreEvent.SETTINGS_CHANGED -> reload()
+                    CoreEvent.FOLDERS_CHANGED, CoreEvent.LIBRARY_CHANGED, CoreEvent.SETTINGS_CHANGED, CoreEvent.HISTORY_CHANGED -> reload()
+                    CoreEvent.SOURCES_CHANGED -> Unit
                 }
             }
         }
@@ -60,8 +63,9 @@ class LibraryViewModel(private val core: CoreGateway) : ViewModel() {
             val current = _state.value.selectedFolderId
             val selected = if (tabs.any { it.id == current }) current else tabs.first().id
             val items = core.library(selected)
-            _state.update { it.copy(folders = tabs, selectedFolderId = selected, items = items, loading = false, libraryEmpty = total == 0) }
-        } catch (e: CoreException) {
+            val resume = runCatching { core.history(1, 0).firstOrNull() }.getOrNull()
+            _state.update { it.copy(folders = tabs, selectedFolderId = selected, items = items, loading = false, libraryEmpty = total == 0, resume = resume) }
+        } catch (e: Exception) {
             _state.update { it.copy(loading = false) }
         }
     }

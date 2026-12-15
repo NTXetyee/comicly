@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.TitlePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
+    AutomationProperties.AutomationId="TitlePage">
+
+    <!-- M1/M2 Title details: cover, metadata, add to library (M9 folder picker), description, chapters. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            Style="{StaticResource PageTitleTextStyle}"
+            Text="{x:Bind ViewModel.SourceName, Mode=OneWay}" />
+
+        <ListView
+            x:Name="ChapterList"
+            Grid.Row="1"
+            Padding="36,0,36,36"
+            AutomationProperties.AutomationId="Chapters"
+            AutomationProperties.Name="Chapters"
+            IsItemClickEnabled="True"
+            ItemClick="OnChapterClick"
+            ItemsSource="{x:Bind ViewModel.Chapters}"
+            SelectionMode="None">
+            <ListView.Header>
+                <StackPanel MaxWidth="1100" HorizontalAlignment="Stretch" Spacing="16">
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+                    <Grid ColumnSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:CoverCard
+                            VerticalAlignment="Top"
+                            CoverUrl="{x:Bind ViewModel.CoverUrl, Mode=OneWay}"
+                            SourceId="{x:Bind ViewModel.Ref.SourceId}"
+                            Title="{x:Bind ViewModel.Title, Mode=OneWay}"
+                            TitleHidden="True" />
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock
+                                AutomationProperties.AutomationId="TitleName"
+                                AutomationProperties.HeadingLevel="Level2"
+                                IsTextSelectionEnabled="True"
+                                Style="{StaticResource TitleTextBlockStyle}"
+                                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.Authors, Mode=OneWay}" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
+                            <ProgressRing
+                                Width="24"
+                                Height="24"
+                                HorizontalAlignment="Left"
+                                IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                            <StackPanel
+                                Margin="0,10,0,0"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}">
+                                <Button
+                                    x:Name="AddButton"
+                                    AutomationProperties.AutomationId="AddToLibrary"
+                                    Click="OnAddClick"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Visibility="{x:Bind NotInLibrary, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="14" Glyph="&#xE710;" />
+                                        <TextBlock Text="Add to library" />
+                                    </StackPanel>
+                                </Button>
+                                <DropDownButton
+                                    AutomationProperties.AutomationId="InLibrary"
+                                    AutomationProperties.Name="In library, options"
+                                    Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="14" Glyph="&#xE73E;" Style="{StaticResource AccentGlyphStyle}" />
+                                        <TextBlock Text="In library" />
+                                    </StackPanel>
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                            <MenuFlyoutItem Click="OnEditFoldersClick" Text="Edit folders…">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE8B7;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Click="OnRemoveClick" Text="Remove from library">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE74D;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyout>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                                <Button
+                                    AutomationProperties.Name="Open in browser"
+                                    Click="OnOpenInBrowserClick"
+                                    ToolTipService.ToolTip="Open in browser">
+                                    <FontIcon FontSize="14" Glyph="&#xE774;" />
+                                </Button>
+                            </StackPanel>
+                            <TextBlock
+                                x:Name="DescriptionText"
+                                Margin="0,12,0,0"
+                                IsTextSelectionEnabled="True"
+                                MaxLines="6"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                Text="{x:Bind ViewModel.Description, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap" />
+                            <HyperlinkButton
+                                x:Name="MoreButton"
+                                Padding="0"
+                                Click="OnMoreClick"
+                                Content="More" />
+                            <TextBlock
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind TagsText, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                    <InfoBar
+                        x:Name="ReaderInfo"
+                        IsOpen="False"
+                        Message="Reading arrives in M2, together with downloads."
+                        Severity="Informational" />
+                    <TextBlock
+                        Margin="0,8,0,4"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="{x:Bind ViewModel.ChapterCountText, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}" />
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ChapterRow">
+                    <StackPanel Padding="0,8" AutomationProperties.Name="{x:Bind AutomationName}">
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Subtitle}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>

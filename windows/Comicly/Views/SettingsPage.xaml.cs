@@ -130,6 +130,12 @@ public sealed partial class SettingsPage : Page
             case SettingsTarget.About:
                 window.NavigateSub(typeof(AboutPage));
                 break;
+            case SettingsTarget.SourceLists:
+                window.NavigateSub(typeof(SourceListsPage), "Settings");
+                break;
+            case SettingsTarget.Advanced:
+                window.NavigateSub(typeof(AdvancedPage));
+                break;
             default:
                 window.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(row));
                 break;

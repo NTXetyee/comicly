@@ -4,13 +4,14 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Comicly.Controls"
+    xmlns:core="using:Comicly.Core"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="SearchPage">
 
-    <!-- S2 Search start. Results (S1) need sources (M1). -->
+    <!-- S2 start / S1 results: the library, then every installed source (preferred first); rows fill in as sources answer. -->
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -20,33 +21,74 @@
             AutomationProperties.HeadingLevel="Level1"
             Style="{StaticResource PageTitleTextStyle}"
             Text="Search" />
-        <AutoSuggestBox
-            x:Name="QueryBox"
-            Grid.Row="1"
-            Width="420"
-            MaxWidth="420"
-            Margin="36,0,36,12"
-            HorizontalAlignment="Left"
-            AutomationProperties.AutomationId="SearchQuery"
-            AutomationProperties.Name="Search titles, authors and tags"
-            PlaceholderText="Titles, authors, tags"
-            QueryIcon="Find"
-            QuerySubmitted="OnQuerySubmitted" />
-        <toolkit:Segmented
-            x:Name="ScopeSelector"
-            Grid.Row="2"
-            Margin="36,0,36,0"
-            AutomationProperties.Name="Search in"
-            SelectedIndex="0">
-            <toolkit:SegmentedItem Content="All" />
-            <toolkit:SegmentedItem Content="Library" />
-        </toolkit:Segmented>
+        <StackPanel Grid.Row="1" Margin="36,0,36,8" Orientation="Horizontal" Spacing="12">
+            <AutoSuggestBox
+                x:Name="QueryBox"
+                Width="420"
+                AutomationProperties.AutomationId="SearchQuery"
+                AutomationProperties.Name="Search titles, authors and tags"
+                PlaceholderText="Titles, authors, tags"
+                QueryIcon="Find"
+                QuerySubmitted="OnQuerySubmitted" />
+            <toolkit:Segmented
+                x:Name="ScopeSelector"
+                AutomationProperties.Name="Search in"
+                SelectedIndex="{x:Bind ViewModel.Scope, Mode=TwoWay}"
+                SelectionChanged="OnScopeChanged">
+                <toolkit:SegmentedItem Content="All" />
+                <toolkit:SegmentedItem Content="Library" />
+            </toolkit:Segmented>
+            <ProgressRing Width="20" Height="20" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+        </StackPanel>
+
         <controls:EmptyState
             x:Name="Empty"
-            Grid.Row="3"
+            Grid.Row="2"
             AutomationProperties.AutomationId="SearchEmptyState"
             Glyph="&#xE721;"
-            Text="Search looks through your library, every installed source and your tracker at once. Add a source list to get started."
-            Title="Nothing to search yet" />
+            Text="Search looks through your library and every installed source at once, your preferred source first."
+            Title="Search your library and sources"
+            Visibility="{x:Bind ViewModel.ShowStart, Mode=OneWay}" />
+
+        <ScrollViewer Grid.Row="2">
+            <ItemsRepeater Margin="36,0,36,36" ItemsSource="{x:Bind ViewModel.Sections}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="20" />
+                </ItemsRepeater.Layout>
+                <DataTemplate x:DataType="vm:SearchSectionViewModel">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                AutomationProperties.LiveSetting="Polite"
+                                Style="{StaticResource TertiaryCaptionTextStyle}"
+                                Text="{x:Bind StatusText, Mode=OneWay}" />
+                        </StackPanel>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+                            <ItemsRepeater ItemsSource="{x:Bind Items}">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Orientation="Horizontal" Spacing="12" />
+                                </ItemsRepeater.Layout>
+                                <DataTemplate x:DataType="core:MangaSummary">
+                                    <Button
+                                        Width="130"
+                                        Padding="0"
+                                        VerticalAlignment="Top"
+                                        HorizontalContentAlignment="Stretch"
+                                        AutomationProperties.Name="{x:Bind Title}"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnResultClick"
+                                        Tag="{x:Bind}">
+                                        <controls:CoverCard CoverUrl="{x:Bind CoverUrl}" SourceId="{x:Bind SourceId}" Title="{x:Bind Title}" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsRepeater>
+                        </ScrollViewer>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
     </Grid>
 </Page>

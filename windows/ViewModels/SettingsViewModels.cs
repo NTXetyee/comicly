@@ -9,6 +9,8 @@ public enum SettingsTarget
     Appearance,
     Library,
     About,
+    SourceLists,
+    Advanced,
     /// <summary>An on/off row on the root page itself (Incognito).</summary>
     Toggle,
     /// <summary>Not built yet: opens the "Coming in M&lt;n&gt;" page.</summary>
@@ -47,12 +49,12 @@ public static class SettingsCatalog
         new("Sync & data",
         [
             new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.ComingSoon, "M3"),
-            new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.ComingSoon, "M1"),
+            new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.SourceLists),
             new("backups", "Backups & Import", "Comicly backups, Mihon, Aidoku, Paperback", "", SettingsTarget.ComingSoon, "M5"),
         ]),
         new("Other",
         [
-            new("advanced", "Advanced", "Caches, logs, resets", "", SettingsTarget.ComingSoon, "M1"),
+            new("advanced", "Advanced", "Caches, logs, resets, developer options", "", SettingsTarget.Advanced),
             new("about", "About", "Version, licenses, credits", "", SettingsTarget.About),
         ]),
     ];
