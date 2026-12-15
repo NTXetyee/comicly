@@ -55,6 +55,45 @@ public sealed class CoreHost : IDisposable
     public event EventHandler? SourcesChanged;
     public event EventHandler? HistoryChanged;
 
+    /// <summary>The download queue changed (added, removed, state, order).</summary>
+    public event EventHandler? DownloadsChanged;
+
+    /// <summary>Progress of the chapter downloading now (a few times a second at most).</summary>
+    public event EventHandler<CoreEvent.DownloadProgress>? DownloadProgress;
+
+    /// <summary>A chapter finished downloading.</summary>
+    public event EventHandler<CoreEvent.ChapterDownloaded>? ChapterDownloaded;
+
+    // Downloads (M2, core 0.2.10): the core owns the queue, the worker and the files. ----------
+
+    public Task<DownloadItem[]> GetDownloadsAsync() => Run(() => _core.Downloads());
+
+    public Task EnqueueDownloadsAsync(string sourceId, string key, IReadOnlyList<Chapter> chapters) =>
+        Run(() => { _core.EnqueueDownloads(sourceId, key, chapters.ToArray()); return true; });
+
+    public Task PauseDownloadsAsync() => Run(() => { _core.PauseDownloads(); return true; });
+
+    public Task ResumeDownloadsAsync() => Run(() => { _core.ResumeDownloads(); return true; });
+
+    public Task CancelDownloadAsync(long id) => Run(() => { _core.CancelDownload(id); return true; });
+
+    public Task RetryDownloadAsync(long id) => Run(() => { _core.RetryDownload(id); return true; });
+
+    public Task MoveDownloadAsync(long id, int toIndex) => Run(() => { _core.MoveDownload(id, (uint)Math.Max(0, toIndex)); return true; });
+
+    /// <summary>Keys of the chapters of a title that are fully downloaded.</summary>
+    public Task<string[]> GetDownloadedChaptersAsync(string sourceId, string key) => Run(() => _core.DownloadedChapters(sourceId, key));
+
+    public Task DeleteDownloadsAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys) =>
+        Run(() => { _core.DeleteDownloads(sourceId, key, chapterKeys.ToArray()); return true; });
+
+    /// <summary>Bytes on disk: everything, one source, or one title.</summary>
+    public Task<ulong> GetDownloadSizeAsync(string? sourceId = null, string? key = null) => Run(() => _core.DownloadSize(sourceId, key));
+
+    public Task<string> GetDownloadDirAsync() => Run(() => _core.DownloadDir());
+
+    public Task SetDownloadDirAsync(string path) => Run(() => { _core.SetDownloadDir(path); return true; });
+
     public Task<IReadOnlyList<FolderInfo>> GetFoldersAsync() =>
         Run<IReadOnlyList<FolderInfo>>(() => _core.Folders().Select(ToFolder).ToList());
 
@@ -328,6 +367,18 @@ public sealed class CoreHost : IDisposable
         if (handler is not null)
         {
             _dispatcher.Post(() => handler(this, EventArgs.Empty));
+        }
+        switch (e)
+        {
+            case CoreEvent.DownloadsChanged:
+                _dispatcher.Post(() => DownloadsChanged?.Invoke(this, EventArgs.Empty));
+                break;
+            case CoreEvent.DownloadProgress progress:
+                _dispatcher.Post(() => DownloadProgress?.Invoke(this, progress));
+                break;
+            case CoreEvent.ChapterDownloaded done:
+                _dispatcher.Post(() => ChapterDownloaded?.Invoke(this, done));
+                break;
         }
     }
 

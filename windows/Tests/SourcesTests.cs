@@ -677,4 +677,92 @@ public sealed class SourcesTests
         Assert.StartsWith("This source needs the source runtime",
             SearchViewModel.FriendlySourceError("source error: the WASM runtime is not available in this build yet"));
     }
+
+    // Downloads (M2) --------------------------------------------------------------------------
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> done, int seconds = 30)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (!await done())
+        {
+            Assert.True(DateTime.UtcNow < until, "timed out");
+            await Task.Delay(100);
+        }
+    }
+
+    [Fact]
+    public void A_downloaded_chapter_reads_from_disk_and_can_be_deleted() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        var first = title.Chapters[^1];
+        await title.DownloadAsync([first]);
+        await WaitUntilAsync(async () => (await core.GetDownloadedChaptersAsync(Demo, title.Ref.Key)).Contains(first.Chapter.Key));
+
+        await title.RefreshDownloadsAsync();
+        Assert.True(title.Chapters[^1].IsDownloaded);
+        Assert.Equal("Downloaded", title.Chapters[^1].DownloadText);
+        Assert.Equal(1, title.DownloadedCount);
+        Assert.True(await core.GetDownloadSizeAsync() > 0);
+
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await reader.LoadAsync();
+        Assert.All(reader.Pages.Where(p => p.ImageUrl is not null), p => Assert.StartsWith("file://", p.ImageUrl));
+
+        await title.DeleteDownloadsAsync([title.Chapters[^1]]);
+        Assert.False(title.Chapters[^1].IsDownloaded);
+        Assert.Empty(await core.GetDownloadedChaptersAsync(Demo, title.Ref.Key));
+    });
+
+    [Fact]
+    public void Download_queue_pauses_cancels_and_resumes() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.PauseDownloadsAsync();
+        await title.DownloadAsync([title.Chapters[^1], title.Chapters[^2]]);
+
+        var queue = new DownloadsViewModel(core);
+        await queue.LoadAsync();
+        Assert.Equal(2, queue.Count);
+        Assert.True(queue.IsPaused);
+        Assert.Equal("Resume all", queue.PauseButtonText);
+        Assert.Equal("Waiting", queue.Rows[0].Section);
+        Assert.Equal("", queue.Rows[1].Section);
+        // Oldest chapter first (the source lists newest first).
+        Assert.Equal(title.Chapters[^1].Chapter.Key, queue.Rows[0].Item.Chapter.Key);
+
+        await title.RefreshDownloadsAsync();
+        Assert.Equal(DownloadState.Paused, title.Chapters[^1].QueueState);
+
+        await queue.CancelAsync(queue.Rows[1]);
+        await queue.LoadAsync();
+        Assert.Equal(1, queue.Count);
+
+        await queue.TogglePauseAsync();
+        await WaitUntilAsync(async () => (await core.GetDownloadedChaptersAsync(Demo, title.Ref.Key)).Length == 1);
+        await queue.LoadAsync();
+        Assert.True(queue.IsEmpty);
+        queue.Dispose();
+    });
+
+    [Fact]
+    public void Library_downloads_unread_chapters() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.AddToLibraryAsync(Demo, title.Ref.Key, []);
+        await core.PauseDownloadsAsync();
+        await title.SetReadAsync([title.Chapters[^1]], true);
+        var library = new LibraryViewModel(core);
+        await library.LoadAsync(null);
+        var count = await library.DownloadUnreadAsync(library.Items.Single());
+        Assert.Equal(title.Chapters.Count - 1, count);
+        Assert.Equal(title.Chapters.Count - 1, (await core.GetDownloadsAsync()).Length);
+        Assert.Equal(0, await library.DownloadUnreadAsync(library.Items.Single()));
+    });
+
+    [Theory]
+    [InlineData(0UL, "0 bytes")]
+    [InlineData(2048UL, "2 KB")]
+    [InlineData(1_524_000_000UL, "1.42 GB")]
+    public void Download_sizes_read_like_the_design(ulong bytes, string text) =>
+        Assert.Equal(text, DownloadsViewModel.FormatBytes(bytes).Replace(',', '.'));
 }

@@ -56,6 +56,39 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _core.FoldersChanged += OnChanged;
         _core.SettingsChanged += OnSettingsChanged;
         _core.HistoryChanged += OnHistoryChanged;
+        _core.ChapterDownloaded += OnChapterDownloaded;
+    }
+
+    // The downloaded badge counts finished chapters.
+    private void OnChapterDownloaded(object? sender, Comicly.Core.CoreEvent.ChapterDownloaded e) => OnChanged(sender, EventArgs.Empty);
+
+    /// <summary>L4: queues the title's unread chapters (oldest first). Returns how many, or null on an error.</summary>
+    public async Task<int?> DownloadUnreadAsync(LibraryCard card)
+    {
+        try
+        {
+            var result = await _core.GetMangaWithChaptersAsync(card.Entry.SourceId, card.Entry.Key);
+            var read = (await _core.GetChapterProgressAsync(card.Entry.SourceId, card.Entry.Key))
+                .Where(p => p.Read).Select(p => p.ChapterKey).ToHashSet();
+            var downloaded = (await _core.GetDownloadedChaptersAsync(card.Entry.SourceId, card.Entry.Key)).ToHashSet();
+            // Already queued counts as handled too, so a second click says "nothing to download".
+            downloaded.UnionWith((await _core.GetDownloadsAsync())
+                .Where(d => d.SourceId == card.Entry.SourceId && d.MangaKey == card.Entry.Key)
+                .Select(d => d.Chapter.Key));
+            var chapters = result.Chapters.Reverse()
+                .Where(c => !read.Contains(c.Key) && !downloaded.Contains(c.Key) && !c.Locked).ToList();
+            if (chapters.Count > 0)
+            {
+                await _core.EnqueueDownloadsAsync(card.Entry.SourceId, card.Entry.Key, chapters);
+            }
+            ErrorMessage = null;
+            return chapters.Count;
+        }
+        catch (CoreFailure e)
+        {
+            ErrorMessage = e.Message;
+            return null;
+        }
     }
 
     // Resume button (settings: "Floating button continues your last read title") ----------------
@@ -279,6 +312,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _core.SettingsChanged -= OnSettingsChanged;
         _core.LibraryChanged -= OnChanged;
         _core.FoldersChanged -= OnChanged;
+        _core.ChapterDownloaded -= OnChapterDownloaded;
     }
 
     private async void OnChanged(object? sender, EventArgs e)

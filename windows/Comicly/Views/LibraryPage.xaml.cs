@@ -130,6 +130,35 @@ public sealed partial class LibraryPage : Page
         }
     }
 
+    private async void OnDownloadUnreadItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: LibraryCard card })
+        {
+            return;
+        }
+        // Says what happened: the queue runs in the background (Downloads shows it).
+        var count = await ViewModel.DownloadUnreadAsync(card);
+        if (count is { } n)
+        {
+            var tip = new TeachingTip
+            {
+                Title = n == 0 ? "Nothing to download" : n == 1 ? "1 chapter added to Downloads" : $"{n} chapters added to Downloads",
+                Subtitle = n == 0 ? $"Every unread chapter of {card.Name} is already downloaded or queued." : card.Name,
+                IsLightDismissEnabled = true,
+                PreferredPlacement = TeachingTipPlacementMode.Bottom,
+            };
+            if (n > 0)
+            {
+                tip.ActionButtonContent = "Show downloads";
+                tip.ActionButtonClick += (t, _) => { t.IsOpen = false; App.MainWindow.Navigate("downloads"); };
+            }
+            tip.XamlRoot = XamlRoot;
+            ((Panel)Content).Children.Add(tip);
+            tip.Closed += (t, _) => ((Panel)Content).Children.Remove(t);
+            tip.IsOpen = true;
+        }
+    }
+
     private async void OnRemoveItemClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: LibraryCard card })

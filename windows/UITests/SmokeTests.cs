@@ -150,11 +150,17 @@ public sealed class SmokeTests
             Activate(Find(window, "Nav_settings"));
             Find(window, "Settings_appearance");
 
-            // T1 → "Coming in M2" for a row that isn't built yet.
+            // T1 → "Coming in M4" for a row that isn't built yet.
             Activate(Find(window, "Nav_settings"));
-            Activate(Find(window, "Settings_downloads"));
+            Activate(Find(window, "Settings_upscale"));
             Find(window, "ComingSoonState");
             Shot(window, "coming-soon-dark-desktop");
+
+            // T6: Settings › Downloads.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_downloads"));
+            Find(window, "DownloadLocation");
+            Shot(window, "T6-dark-desktop");
 
             // T4: Settings › Reader.
             Activate(Find(window, "Nav_settings"));

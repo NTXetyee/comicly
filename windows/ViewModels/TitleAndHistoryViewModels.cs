@@ -16,6 +16,26 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
 {
     public bool IsRead => Progress?.Read == true;
 
+    /// <summary>All pages are on disk (reads offline).</summary>
+    public bool IsDownloaded { get; init; }
+
+    /// <summary>In the download queue: queued, downloading, paused or failed.</summary>
+    public DownloadState? QueueState { get; init; }
+
+    public bool HasDownloadMark => IsDownloaded || QueueState is not null;
+
+    /// <summary>Segoe Fluent: downloaded (check), failed (warning), in the queue (download arrow).</summary>
+    public string DownloadGlyph => IsDownloaded ? "\uE73E" : QueueState == DownloadState.Failed ? "\uE7BA" : "\uE896";
+
+    public string DownloadText => IsDownloaded ? "Downloaded" : QueueState switch
+    {
+        DownloadState.Downloading => "Downloading",
+        DownloadState.Paused => "Download paused",
+        DownloadState.Failed => "Download failed",
+        DownloadState.Queued => "Waiting to download",
+        _ => "",
+    };
+
     /// <summary>Read chapters are dimmed (the list's own text colours, at lower opacity).</summary>
     public double ContentOpacity => IsRead ? 0.5 : 1.0;
 
@@ -80,6 +100,10 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
             {
                 parts.Add("read");
             }
+            if (DownloadText.Length > 0)
+            {
+                parts.Add(DownloadText.ToLowerInvariant());
+            }
             else if (HasProgressText)
             {
                 parts.Add(ProgressText);
@@ -101,10 +125,95 @@ public sealed partial class FolderChoiceViewModel(FolderInfo folder, bool select
     public partial bool IsSelected { get; set; } = selected;
 }
 
-/// <summary>Title page: details, chapters, add to / remove from library and folders.</summary>
-public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : CoreViewModel(core)
+/// <summary>Title page: details, chapters, add to / remove from library and folders, downloads.</summary>
+public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 {
-    public TitleRef Ref { get; } = title;
+    public TitleViewModel(CoreHost core, TitleRef title) : base(core)
+    {
+        Ref = title;
+        Core.DownloadsChanged += OnDownloadsChanged;
+        Core.ChapterDownloaded += OnChapterDownloaded;
+    }
+
+    public TitleRef Ref { get; }
+
+    public void Dispose()
+    {
+        Core.DownloadsChanged -= OnDownloadsChanged;
+        Core.ChapterDownloaded -= OnChapterDownloaded;
+    }
+
+    // Downloads (M3/M4) ----------------------------------------------------------------------
+
+    private async void OnDownloadsChanged(object? sender, EventArgs e) => await RefreshDownloadsAsync();
+
+    private async void OnChapterDownloaded(object? sender, CoreEvent.ChapterDownloaded e)
+    {
+        if (e.SourceId == Ref.SourceId && e.MangaKey == Ref.Key)
+        {
+            await RefreshDownloadsAsync();
+        }
+    }
+
+    /// <summary>Which chapters are on disk or in the queue.</summary>
+    public async Task RefreshDownloadsAsync()
+    {
+        try
+        {
+            var downloaded = (await Core.GetDownloadedChaptersAsync(Ref.SourceId, Ref.Key)).ToHashSet();
+            var queue = (await Core.GetDownloadsAsync())
+                .Where(d => d.SourceId == Ref.SourceId && d.MangaKey == Ref.Key)
+                .GroupBy(d => d.Chapter.Key)
+                .ToDictionary(g => g.Key, g => g.First().State);
+            for (var i = 0; i < Chapters.Count; i++)
+            {
+                var key = Chapters[i].Chapter.Key;
+                var updated = Chapters[i] with
+                {
+                    IsDownloaded = downloaded.Contains(key),
+                    QueueState = queue.TryGetValue(key, out var state) ? state : null,
+                };
+                if (updated != Chapters[i])
+                {
+                    Chapters[i] = updated;
+                }
+            }
+            OnPropertyChanged(nameof(DownloadedCount));
+            OnPropertyChanged(nameof(UnreadToDownload));
+        }
+        catch (CoreFailure)
+        {
+            // The chapters still open.
+        }
+    }
+
+    public int DownloadedCount => Chapters.Count(c => c.IsDownloaded);
+
+    /// <summary>Unread chapters not downloaded or queued yet.</summary>
+    public int UnreadToDownload => Chapters.Count(c => !c.IsRead && !c.HasDownloadMark && !c.Chapter.Locked);
+
+    public Task DownloadAsync(IReadOnlyList<ChapterRow> rows)
+    {
+        // Oldest first, so the queue follows reading order (the source lists newest first).
+        var chapters = rows.Where(r => !r.IsDownloaded && !r.Chapter.Locked)
+            .OrderByDescending(r => Chapters.IndexOf(r)).Select(r => r.Chapter).ToList();
+        return chapters.Count == 0 ? Task.CompletedTask
+            : Attempt(() => Core.EnqueueDownloadsAsync(Ref.SourceId, Ref.Key, chapters), busy: false);
+    }
+
+    public Task DownloadUnreadAsync() => DownloadAsync(Chapters.Where(c => !c.IsRead).ToList());
+
+    public Task DownloadAllAsync() => DownloadAsync(Chapters.ToList());
+
+    public async Task DeleteDownloadsAsync(IReadOnlyList<ChapterRow> rows)
+    {
+        var keys = rows.Where(r => r.IsDownloaded).Select(r => r.Chapter.Key).ToList();
+        if (keys.Count > 0)
+        {
+            await Attempt(() => Core.DeleteDownloadsAsync(Ref.SourceId, Ref.Key, keys), busy: false);
+            await RefreshDownloadsAsync();
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title), nameof(Authors), nameof(StatusText), nameof(Description), nameof(Tags), nameof(CoverUrl), nameof(Url), nameof(HasDetails), nameof(ShowActions))]
@@ -196,6 +305,7 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
             }
             OnPropertyChanged(nameof(ChapterCountText));
             await RefreshProgressAsync();
+            await RefreshDownloadsAsync();
             // History records opened titles (the core skips this in incognito mode).
             try
             {

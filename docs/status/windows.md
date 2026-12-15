@@ -141,7 +141,21 @@ Missing runtime: a message and a link to the WebView2 Runtime. Settings › Adva
 their cookies (core + the WebView2 profile, on its next open). Unit-tested with a fake browser (gate sharing,
 retry once, closed browser); **not yet tried on a real site** (the demo source has no check).
 Later: B4 source settings with "Log in through browser" (needs a mode that doesn't close by itself).
-Next: downloads (L10/L11, T6).
+
+**Slice 6 — downloads (core 0.2.10, finishes M2):** the core owns the queue, the worker and the files; the app
+shows them. L11 Downloads lists the queue in the core's order, with "Downloading", "Waiting" and "Failed" sections.
+Each row has pages done of total with a progress bar, and Cancel / Retry. A row whose error is a challenge URL gets
+"Open check" (B6 browser, then retry and resume). Right-click moves a row to the top, up or down (no drag yet).
+Pause all / Resume all sits in the header, and the space used is in the footer. Title page: "Download" (unread / all /
+delete downloaded), a mark per chapter (downloaded, queued, failed), and Download / Delete download on right-click.
+Library right-click: "Download unread" (oldest first), with a tip that links to Downloads. T6 Settings › Downloads:
+location (FolderPicker; old downloads stay put), Open, and space used. A Windows notification fires once the queue
+empties ("3 chapters of X ready to read offline"); clicking it opens Downloads. The reader reads downloaded
+chapters from disk (`file://`, already handled by `ImageLoader`). Unit-tested on the demo source (download, read
+from disk, delete; pause, cancel, resume; library "Download unread"). Not built: Wi-Fi only, parallel downloads,
+automatic downloads, delete after reading and CBZ (T6 rows). The core has no settings for them (CORE_REQUESTS #18),
+so the page leaves them out. L10 "download from Updates" waits for library refresh (CORE_REQUESTS #12).
+**M2 is feature-complete on Windows.**
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background

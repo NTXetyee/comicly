@@ -328,9 +328,9 @@ public sealed class ViewModelTests
     [Fact]
     public void ComingSoon_names_the_milestone()
     {
-        var info = ComingSoonInfo.From(SettingsCatalog.Find("downloads")!);
-        Assert.Equal("Coming in M2", info.Heading);
-        Assert.Equal("Downloads", info.Title);
+        var info = ComingSoonInfo.From(SettingsCatalog.Find("upscale")!);
+        Assert.Equal("Coming in M4", info.Heading);
+        Assert.Equal("Upscaling", info.Title);
     }
 
     [Fact]

@@ -9,6 +9,7 @@ public enum SettingsTarget
     Appearance,
     Library,
     Reader,
+    Downloads,
     About,
     SourceLists,
     Advanced,
@@ -39,7 +40,7 @@ public static class SettingsCatalog
             new("library", "Library", "Folders, badges, library refresh", "", SettingsTarget.Library),
             new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.Reader),
             new("upscale", "Upscaling", "On-device upscaling with the NPU or GPU", "", SettingsTarget.ComingSoon, "M4"),
-            new("downloads", "Downloads", "Network rules, storage location", "", SettingsTarget.ComingSoon, "M2"),
+            new("downloads", "Downloads", "Storage location and space used", "", SettingsTarget.Downloads),
         ]),
         new("Sync & data",
         [

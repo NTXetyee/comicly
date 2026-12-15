@@ -37,6 +37,9 @@ public partial class App : Application
     /// %LOCALAPPDATA%\Comicly (the app is unpackaged). COMICLY_DATA_DIR overrides it, which the
     /// UI tests use to start from an empty library.
     /// </summary>
+    /// <summary>Kept alive for the app's lifetime (it listens to the core).</summary>
+    public static Services.DownloadNotifier? Notifier { get; private set; }
+
     public static string DataDirectory =>
         Environment.GetEnvironmentVariable("COMICLY_DATA_DIR") is { Length: > 0 } dir
             ? dir
@@ -56,6 +59,11 @@ public partial class App : Application
             Shell = new ShellViewModel(Core);
 
             MainWindow = new MainWindow(Shell);
+            Notifier = new Services.DownloadNotifier(Core, () => MainWindow.DispatcherQueue.TryEnqueue(() =>
+            {
+                MainWindow.Activate();
+                MainWindow.Navigate("downloads");
+            }));
             MainWindow.Activate();
             await MainWindow.InitializeAsync();
         }

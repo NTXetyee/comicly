@@ -38,6 +38,57 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         await ViewModel.LoadAsync();
     }
 
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        ViewModel.Dispose();
+    }
+
+    // Downloads (M3/M4) -------------------------------------------------------------------------
+
+    private async void OnDownloadUnreadClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadUnreadAsync();
+
+    private async void OnDownloadAllClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadAllAsync();
+
+    private async void OnDeleteAllDownloadsClick(object sender, RoutedEventArgs e)
+    {
+        var count = ViewModel.DownloadedCount;
+        if (count == 0)
+        {
+            return;
+        }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = count == 1 ? "Delete 1 downloaded chapter?" : $"Delete {count} downloaded chapters?",
+            Content = "They are removed from this PC. You can download them again.",
+            PrimaryButtonText = "Delete",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.DeleteDownloadsAsync(ViewModel.Chapters.ToList());
+        }
+    }
+
+    private async void OnDownloadChapterClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChapterRow row })
+        {
+            await ViewModel.DownloadAsync([row]);
+        }
+    }
+
+    private async void OnDeleteChapterDownloadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChapterRow row })
+        {
+            await ViewModel.DeleteDownloadsAsync([row]);
+        }
+    }
+
     // W6/W7: the chevron shows only while the text is cut off, or while it is expanded (to fold it again).
     private void OnClampedTextTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args)
     {
