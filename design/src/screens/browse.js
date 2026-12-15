@@ -47,7 +47,7 @@ module.exports = {
     { header: 'Account & network', rows: [{ title: 'Log in through browser', nav: true, sub: 'Some sources unlock more chapters when signed in' }, { title: 'Clear cookies', tint: true }] },
     { rows: [{ title: 'Uninstall Comix', danger: true }] },
   ]) }) },
-  sourceLists: { id: 'B5', name: 'Add a source list', group: 'Browse', desc: 'Paste a list URL. Any Aidoku-compatible list works.My list hosts Comix.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Source Lists', back: true, grouped: true, actions: [{ icon: 'add', label: 'Add' }], body: k.list(require('./settings').G.lists(k, f)) }) },
+  sourceLists: { id: 'B5', name: 'Add a source list', group: 'Browse', desc: 'Paste a list URL. Any Aidoku-compatible list works. Comicly ships with none.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Source Lists', back: true, grouped: true, actions: [{ icon: 'add', label: 'Add' }], body: k.list(require('./settings').G.lists(k, f)) }) },
   webview: { id: 'B6', name: 'Browser check (Cloudflare)', group: 'Browse', desc: 'In-app browser for challenges and logins. Closes itself once the source works again.', render: (k, f) => k.app(f, { tab: 'browse', title: 'Comix', back: true, body: sourceHome(k, f), overlay: webview(k, f) }) },
   gcols, srcRow,
 };
