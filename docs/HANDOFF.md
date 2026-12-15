@@ -41,7 +41,7 @@ Windows on `main` also has:
 
 | Branch | Head | What | State |
 |---|---|---|---|
-| `android/size` | see branch | R8 code shrinking (APK ~21 → ~10 MB), plus W2 true black and multi-file install if the session finished them | CI was running at handoff; read `docs/status/android.md` on the branch |
+| `android/size` | `dd94f51` | R8 + resource shrinking: arm64 APK 20.7 → 6.0 MB, universal 39 → 13.5 MB. W2 and multi-file install are **not** done on Android yet | Release build and JNA/UniFFI keep rules verified. One instrumented test fails until `-keep class androidx.collection.** { *; }` is added to `app/proguard-minified-rules.pro`; do that and re-run before merging |
 | `ios/icon` | see branch | Icon spark gap (W1), W2 true black (UI-tested), multi-file `.aix` install | Icon run green; run 49554612178 failed only `testRetappingSettingsPopsToRoot` (unrelated, possibly flaky). Re-run before merging |
 | `core/webview` | `663abb3` | **0.2.8**, migration 4: B6 in-app browser, `CoreError::Challenge(url)`, `set_web_session` | green |
 | `core/m2-reader` | `938d0e9` | **0.2.9**, migration 5: reader progress, mark read, resume point, adjacent chapters, reading mode per title | green, contains webview |
