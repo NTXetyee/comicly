@@ -809,6 +809,25 @@ public sealed class SourcesTests
         Assert.DoesNotContain(folder, new Uri(page).LocalPath);
     });
 
+    // Trackers (M3 slice 1) --------------------------------------------------------------------
+
+    [Fact]
+    public void Tracking_starts_disconnected_and_rejects_a_redirect_without_a_token() => UiThread.Run(async core =>
+    {
+        var vm = new TrackingViewModel(core);
+        await vm.LoadAsync();
+        Assert.False(vm.IsConnected);
+        Assert.Equal("Not connected", vm.AccountText);
+        // Test builds have no AniList client id, so Connect stays off and says why.
+        Assert.True(vm.SignInUnavailable);
+        Assert.Null(await vm.CompleteSignInAsync("comicly://auth/anilist#error=access_denied"));
+        Assert.Contains("refused", vm.ErrorMessage);
+        Assert.Equal("comicly://auth/anilist", core.TrackerRedirectUri(TrackingViewModel.AniList));
+        // Without a sign-in, reading the list asks to sign in.
+        await vm.CountListAsync();
+        Assert.Equal("Sign in to AniList again", vm.ErrorMessage);
+    });
+
     [Theory]
     [InlineData(0UL, "0 bytes")]
     [InlineData(2048UL, "2 KB")]

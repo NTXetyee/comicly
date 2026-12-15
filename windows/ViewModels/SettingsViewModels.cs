@@ -10,6 +10,7 @@ public enum SettingsTarget
     Library,
     Reader,
     Downloads,
+    Tracking,
     About,
     SourceLists,
     Advanced,
@@ -32,7 +33,7 @@ public static class SettingsCatalog
     [
         new(null,
         [
-            new("tracker", "Preferred tracker", "Not connected · AniList, MyAnimeList, MangaUpdates, Kitsu, MangaBaka, MangaDex", "", SettingsTarget.ComingSoon, "M3"),
+            new("tracker", "Preferred tracker", "AniList; the other trackers come later", "", SettingsTarget.Tracking),
         ]),
         new("General",
         [
@@ -44,7 +45,7 @@ public static class SettingsCatalog
         ]),
         new("Sync & data",
         [
-            new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.ComingSoon, "M3"),
+            new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.Tracking),
             new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.SourceLists),
             new("backups", "Backups & Import", "Comicly backups, Mihon, Aidoku, Paperback", "", SettingsTarget.ComingSoon, "M5"),
         ]),

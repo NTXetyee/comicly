@@ -56,6 +56,11 @@ public partial class App : Application
             Services.BrowserCheck.UseProfileFolder();
             Core = CoreHost.Open(DataDirectory, dispatcher, DemoSources);
             Core.BrowserCheck = new Services.BrowserCheck(DispatcherQueue.GetForCurrentThread());
+            // M3: the tracker token lives in Credential Manager; the core only keeps it in memory.
+            if (Services.TokenStore.Load("anilist") is { } token)
+            {
+                Core.TrackerUseToken(Comicly.Core.Tracker.AniList, token);
+            }
             OnboardingStore = new CoreOnboardingStore(Core);
             Shell = new ShellViewModel(Core);
 

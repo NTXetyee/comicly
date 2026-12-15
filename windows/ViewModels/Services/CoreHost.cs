@@ -77,6 +77,29 @@ public sealed class CoreHost : IDisposable
 
     public Task CancelDownloadAsync(long id) => Run(() => { _core.CancelDownload(id); return true; });
 
+    public Task CancelAllDownloadsAsync() => Run(() => { _core.CancelAllDownloads(); return true; });
+
+    // Trackers (M3, core 0.3.0). Tokens come from and go to the platform's secure store. ----------
+
+    /// <summary>Signed in or out.</summary>
+    public event EventHandler? TrackersChanged;
+
+    public string TrackerSignInUrl(Tracker tracker) => _core.TrackerSignInUrl(tracker);
+
+    public string TrackerRedirectUri(Tracker tracker) => _core.TrackerRedirectUri(tracker);
+
+    public Task<TrackerSignIn> TrackerSignInAsync(Tracker tracker, string callbackUrl) => Run(() => _core.TrackerSignIn(tracker, callbackUrl));
+
+    public void TrackerUseToken(Tracker tracker, string token) => _core.TrackerUseToken(tracker, token);
+
+    public Task TrackerSignOutAsync(Tracker tracker) => Run(() => { _core.TrackerSignOut(tracker); return true; });
+
+    public Task<TrackerAccount?> GetTrackerAccountAsync(Tracker tracker) => Run(() => _core.TrackerAccount(tracker));
+
+    public Task<TrackerEntry[]> GetTrackerListAsync(Tracker tracker) => Run(() => _core.TrackerList(tracker));
+
+    public Task<string> TrackerExportAsync(Tracker tracker) => Run(() => _core.TrackerExport(tracker));
+
     public Task RetryDownloadAsync(long id) => Run(() => { _core.RetryDownload(id); return true; });
 
     public Task MoveDownloadAsync(long id, int toIndex) => Run(() => { _core.MoveDownload(id, (uint)Math.Max(0, toIndex)); return true; });
@@ -372,6 +395,9 @@ public sealed class CoreHost : IDisposable
         {
             case CoreEvent.DownloadsChanged:
                 _dispatcher.Post(() => DownloadsChanged?.Invoke(this, EventArgs.Empty));
+                break;
+            case CoreEvent.TrackersChanged:
+                _dispatcher.Post(() => TrackersChanged?.Invoke(this, EventArgs.Empty));
                 break;
             case CoreEvent.DownloadProgress progress:
                 _dispatcher.Post(() => DownloadProgress?.Invoke(this, progress));

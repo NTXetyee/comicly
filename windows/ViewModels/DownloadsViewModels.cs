@@ -146,17 +146,7 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
     public Task CancelAsync(DownloadRowViewModel row) => Attempt(() => Core.CancelDownloadAsync(row.Id), busy: false);
 
     /// <summary>W34: empties the queue (partial files go too; finished chapters stay).</summary>
-    public Task CancelAllAsync()
-    {
-        var ids = Rows.Select(r => r.Id).ToList();
-        return Attempt(async () =>
-        {
-            foreach (var id in ids)
-            {
-                await Core.CancelDownloadAsync(id);
-            }
-        }, busy: false);
-    }
+    public Task CancelAllAsync() => Attempt(() => Core.CancelAllDownloadsAsync(), busy: false);
 
     public Task RetryAsync(DownloadRowViewModel row) => Attempt(() => Core.RetryDownloadAsync(row.Id), busy: false);
 

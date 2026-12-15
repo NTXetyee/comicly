@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.TrackingSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    AutomationProperties.AutomationId="TrackingSettingsPage">
+
+    <!-- T7 Settings › Tracking (M3 slice 1): connect AniList, back up the list, sign out. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked"
+            ItemsSource="{x:Bind Crumbs}" />
+        <ScrollViewer Grid.Row="1">
+            <Grid Margin="{StaticResource PageContentMargin}">
+                <StackPanel MaxWidth="{StaticResource SettingsMaxWidth}" Spacing="{StaticResource SettingsCardSpacing}">
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="True"
+                        Message="This version only reads your AniList list. Comicly doesn't change it yet; syncing comes next."
+                        Severity="Informational" />
+
+                    <TextBlock
+                        Margin="1,0,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Preferred tracker" />
+                    <toolkit:SettingsExpander
+                        AutomationProperties.AutomationId="AniListCard"
+                        Description="{x:Bind ViewModel.AccountText, Mode=OneWay}"
+                        Header="AniList"
+                        IsExpanded="{x:Bind ViewModel.IsConnected, Mode=OneWay}">
+                        <toolkit:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsExpander.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectAniList"
+                                Click="OnConnectClick"
+                                Content="Connect"
+                                IsEnabled="{x:Bind ViewModel.SignInAvailable, Mode=OneWay}"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Visibility="{x:Bind ViewModel.IsDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutAniList"
+                                Click="OnSignOutClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
+                        </Grid>
+                        <toolkit:SettingsExpander.Items>
+                            <toolkit:SettingsCard Description="{x:Bind ViewModel.ExpiryText, Mode=OneWay}" Header="{x:Bind ViewModel.ListText, Mode=OneWay}">
+                                <Button Click="OnCheckListClick" Content="Check list" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard Description="Saves your whole AniList manga list as a file on this PC. Keep it before syncing starts." Header="Back up my list">
+                                <Button
+                                    AutomationProperties.AutomationId="BackUpAniList"
+                                    Click="OnBackUpClick"
+                                    Content="Save backup…" />
+                            </toolkit:SettingsCard>
+                        </toolkit:SettingsExpander.Items>
+                    </toolkit:SettingsExpander>
+                    <TextBlock
+                        Margin="1,4,0,0"
+                        Style="{StaticResource TertiaryCaptionTextStyle}"
+                        Text="{x:Bind UnavailableText, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Margin="1,4,0,0"
+                        Style="{StaticResource TertiaryCaptionTextStyle}"
+                        Text="Your sign-in is kept in Windows Credential Manager on this PC. MyAnimeList, MangaUpdates, Kitsu, MangaBaka and MangaDex come later."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

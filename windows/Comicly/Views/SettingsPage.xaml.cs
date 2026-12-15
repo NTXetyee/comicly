@@ -100,6 +100,9 @@ public sealed partial class SettingsPage : Page
             case SettingsTarget.Downloads:
                 window.NavigateSub(typeof(DownloadSettingsPage));
                 break;
+            case SettingsTarget.Tracking:
+                window.NavigateSub(typeof(TrackingSettingsPage));
+                break;
             case SettingsTarget.About:
                 window.NavigateSub(typeof(AboutPage));
                 break;

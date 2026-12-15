@@ -201,6 +201,23 @@ the end-of-chapter page and toggles full screen.
 **Needs from the core** (to request when the M2 API is drafted): read-state / page-position / history-chapter calls
 and events, the download queue API with progress events, and `Challenge` + `set_web_session` (0.2.8).
 
+## M3 plan (trackers, AniList first) — started 2026-12-16 on `windows/m3`
+Owner decision 25: AniList only to start, using real accounts, with the list backed up first. Sync is shared
+behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on top.
+- **Slice 1 (core 0.3.0, done; nothing writes to AniList):**
+  - AniList implicit-grant sign-in in an in-app WebView2. It stops at `comicly://auth/anilist` and hands the
+    fragment to the core, so nothing is registered with Windows.
+  - The token goes to PasswordVault (`TokenStore`, resource "Comicly"), and the core keeps it in memory only.
+  - Settings › Tracking (T7): Connect, account, "Check list" (read only), "Back up my list" (JSON file),
+    Sign out.
+  - **Blocked on the AniList client id:** the owner registers the client (redirect `comicly://auth/anilist`).
+    The id is public for the implicit grant, so it goes into the core. Until then sign-in shows
+    "isn't set up in this build".
+- **Slice 2:** pull into the tracker folders, plus the sync queue and pushes (3.1/3.2). Removals follow
+  decision 24. Start only after the owner has a backup file.
+- **Slice 3:** matching tracker titles to sources (3.4), Unlinked titles, Sync center, Link title (L9), tracker
+  chip on the title page.
+
 ## App size (branch `windows/size`)
 | | x64 before | x64 after | ARM64 before | ARM64 after |
 |---|---|---|---|---|
