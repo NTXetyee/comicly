@@ -49,8 +49,21 @@ Import-Certificate -FilePath Comicly.cer -CertStoreLocation Cert:\LocalMachine\T
 ```
 Then for each build: `signtool sign /fd SHA256 /a /n Comicly Comicly_*.msix` (signtool ships with the Windows SDK) and double-click the .msix.
 
-## Next (M1)
-- Sources: source lists, browse, search results (S1), real covers in the library grid with badges and cover title (on / below / hidden) driven by the stored settings.
+## M1 Phase B (branch `windows/m1-b`, core 0.2.2)
+- **Onboarding** progress comes from the core (`onboarding_state` / `complete_onboarding_step`). O4 lists the source lists (Comicly Official first) with their sources and Install buttons, plus “Add a list by URL”.
+- **Settings › Source Lists (T9):** add by URL (Enter or Add), refresh, remove (asks first); per-list errors show as a warning icon.
+- **Browse (B1):** installed sources (preferred first) with Update, Make preferred and Uninstall (asks first); “Available from your source lists” with Install. Lists that were never fetched are fetched once per launch.
+- **Source page (B2/B3):** listings as toggle buttons, search box, a Filters flyout with every Aidoku filter kind (text, sort with ascending, check / three-state include-exclude, select, multi-select, note, range), infinite scroll.
+- **Search (S1/S2):** “In your library” first, then each installed source (preferred first) filling in as it answers; `global_search_streaming` runs on a background thread. All / Library scope.
+- **Title page (M1/M2/M9):** cover, title, authors, status, description (More/Less), tags, chapters; Add to library goes straight to the default folder when set, otherwise a folder picker; In library ▾ → Edit folders, Remove (asks first); Open in browser. Opening a title records it in History. Clicking a chapter says reading arrives in M2.
+- **Library (L1/L2):** real covers (loaded with `image_request` headers, cached in memory), unread/downloaded badges and cover title from settings, grid or list (Display menu), click opens the title.
+- **History (H1):** by day, newest first; remove one, clear all (asks first); incognito notice (the core records nothing).
+- **Advanced:** hidden Developer section — click the version in About five times — with the “Demo sources” switch (restart). UI tests set `COMICLY_DEMO_SOURCES=1`.
+- **Errors:** core errors read as plain sentences (network, source, invalid or duplicate list …); a source that needs the WASM runtime says it arrives in a later update.
+- **Tests:** 38 view-model tests against `Core.in_memory()` and its demo source (lists, install/update/uninstall/preferred, listings and paging, filters, streaming global search, title → add to folder → library → history, default folder, incognito, onboarding in the core). The screenshot tour walks onboarding → Browse → demo source → title → add to folder → Library → History → Search.
+
+## Next (M2)
+- Reader, downloads; chapter read state on the title page; Resume button and “Resume reading” cover action.
 - Display & filter flyout (L1), library refresh.
 - MSIX + self-signed cert (QUESTIONS #5) once the owner decides.
 
