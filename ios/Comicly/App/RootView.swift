@@ -39,6 +39,7 @@ struct RootView: View {
 private struct AdaptiveTabs: View {
     @Environment(AppModel.self) var model
     @Environment(Navigator.self) var navigator
+    @Environment(\.horizontalSizeClass) var sizeClass
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -47,25 +48,29 @@ private struct AdaptiveTabs: View {
                 LibraryScreen(sidebarFolder: nil)
             }
 
-            TabSection("Folders") {
-                ForEach(model.folders) { folder in
-                    Tab(folder.name, systemImage: folder.systemImage, value: AppTab.folder(folder.id)) {
-                        LibraryScreen(sidebarFolder: folder.id)
+            // Folders, Updates and Downloads are sidebar destinations on regular widths only;
+            // `defaultVisibility(.hidden, for: .tabBar)` alone still puts them in the iPhone tab bar.
+            if sizeClass == .regular {
+                TabSection("Folders") {
+                    ForEach(model.folders) { folder in
+                        Tab(folder.name, systemImage: folder.systemImage, value: AppTab.folder(folder.id)) {
+                            LibraryScreen(sidebarFolder: folder.id)
+                        }
+                        .badge(folder.titleCount)
                     }
-                    .badge(folder.titleCount)
                 }
-            }
-            .defaultVisibility(.hidden, for: .tabBar)
+                .defaultVisibility(.hidden, for: .tabBar)
 
-            Tab("Updates", systemImage: "bell", value: AppTab.updates) {
-                UpdatesScreen()
-            }
-            .defaultVisibility(.hidden, for: .tabBar)
+                Tab("Updates", systemImage: "bell", value: AppTab.updates) {
+                    UpdatesScreen()
+                }
+                .defaultVisibility(.hidden, for: .tabBar)
 
-            Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) {
-                DownloadsScreen()
+                Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) {
+                    DownloadsScreen()
+                }
+                .defaultVisibility(.hidden, for: .tabBar)
             }
-            .defaultVisibility(.hidden, for: .tabBar)
 
             Tab("Browse", systemImage: "globe", value: AppTab.browse) {
                 BrowseScreen()
@@ -85,6 +90,15 @@ private struct AdaptiveTabs: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .modifier(MinimizeTabBarOnScroll())
+        .onChange(of: sizeClass) { _, newValue in
+            // Sidebar-only destinations don't exist in the compact tab bar.
+            if newValue != .regular {
+                switch navigator.tab {
+                case .folder, .updates, .downloads: navigator.tab = .library
+                default: break
+                }
+            }
+        }
         .onChange(of: model.folders) { _, folders in
             // A deleted folder can't stay selected.
             if case .folder(let id) = navigator.tab, !folders.contains(where: { $0.id == id }) {
