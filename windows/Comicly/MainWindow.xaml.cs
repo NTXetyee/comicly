@@ -37,7 +37,15 @@ public sealed partial class MainWindow : Window
     public MainWindow(ShellViewModel shell)
     {
         _shell = shell;
-        InitializeComponent();
+        try
+        {
+            InitializeComponent();
+        }
+        catch (Microsoft.UI.Xaml.Markup.XamlParseException)
+        {
+            XamlDiagnostics.Explain("MainWindow.xaml");
+            throw;
+        }
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
