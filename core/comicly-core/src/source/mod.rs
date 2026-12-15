@@ -94,15 +94,15 @@ pub fn primary_lang(langs: &[String]) -> String {
     }
 }
 
-/// Instantiates a packaged (WASM) source.
-pub fn load(pkg: &package::Package) -> Result<DynSource, CoreError> {
-    let _ = pkg;
-    Err(CoreError::Source(
-        "the WASM runtime is not available in this build yet".into(),
-    ))
+/// Instantiates a packaged (WASM) source. `db` persists its defaults.
+pub fn load(
+    pkg: &package::Package,
+    db: Option<Arc<std::sync::Mutex<crate::db::Db>>>,
+) -> Result<DynSource, CoreError> {
+    Ok(Arc::new(crate::runtime::WasmSource::new(pkg, db)?))
 }
 
-/// Checks that a package can run before it is installed.
+/// Checks that a package instantiates before it is installed.
 pub fn runtime_check(pkg: &package::Package) -> Result<(), CoreError> {
-    load(pkg).map(|_| ())
+    load(pkg, None).map(|_| ())
 }
