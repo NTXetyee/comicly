@@ -93,6 +93,19 @@ impl Core {
         Ok(())
     }
 
+    /// Sets the order of custom folders (L6 drag handles). Pass every custom folder id once;
+    /// tracker folders keep their fixed order before them.
+    pub fn reorder_folders(&self, ids: Vec<i64>) -> Result<(), CoreError> {
+        self.db.lock().unwrap().reorder_folders(&ids)?;
+        self.emit(CoreEvent::FoldersChanged);
+        Ok(())
+    }
+
+    /// Number of titles in the library (the "All" folder's count).
+    pub fn library_count(&self) -> Result<u32, CoreError> {
+        self.db.lock().unwrap().library_count()
+    }
+
     /// Library titles, optionally limited to one folder. Empty until sources land in M1.
     pub fn library(&self, folder_id: Option<i64>) -> Result<Vec<LibraryItem>, CoreError> {
         self.db.lock().unwrap().library(folder_id)
@@ -203,6 +216,7 @@ mod tests {
             theme: Theme::Light,
             true_black: true,
             grid_columns_portrait: 4,
+            ..AppSettings::default()
         };
         core.set_settings(s.clone()).unwrap();
         drop(core);
@@ -213,5 +227,67 @@ mod tests {
     fn library_starts_empty() {
         let core = Core::in_memory().unwrap();
         assert!(core.library(None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn reorder_custom_folders() {
+        let core = Core::in_memory().unwrap();
+        let a = core.create_folder("A".into()).unwrap();
+        let b = core.create_folder("B".into()).unwrap();
+        let c = core.create_folder("C".into()).unwrap();
+        core.reorder_folders(vec![c.id, a.id, b.id]).unwrap();
+        let names: Vec<_> = core
+            .folders()
+            .unwrap()
+            .into_iter()
+            .skip(6)
+            .map(|f| f.name)
+            .collect();
+        assert_eq!(names, ["C", "A", "B"]);
+        assert_eq!(
+            core.folders().unwrap()[0].status_key.as_deref(),
+            Some("reading")
+        );
+        assert!(core.reorder_folders(vec![a.id, b.id]).is_err());
+        let tracker = core.folders().unwrap()[0].id;
+        assert!(matches!(
+            core.reorder_folders(vec![tracker, a.id, b.id]),
+            Err(CoreError::FolderLocked)
+        ));
+        assert_eq!(core.library_count().unwrap(), 0);
+    }
+
+    #[test]
+    fn extended_settings_and_default_folder() {
+        let core = Core::in_memory().unwrap();
+        let f = core.create_folder("Weekly".into()).unwrap();
+        let s = AppSettings {
+            grid_columns_landscape: 42,
+            cover_title: CoverTitle::Hidden,
+            tap_on_cover: CoverTapAction::ResumeReading,
+            default_folder_id: Some(f.id),
+            incognito: true,
+            badge_upscaled: true,
+            ..AppSettings::default()
+        };
+        core.set_settings(s.clone()).unwrap();
+        let got = core.settings().unwrap();
+        assert_eq!(got.grid_columns_landscape, 10);
+        assert_eq!(
+            AppSettings {
+                grid_columns_landscape: 42,
+                ..got.clone()
+            },
+            s
+        );
+        core.delete_folder(f.id).unwrap();
+        assert_eq!(core.settings().unwrap().default_folder_id, None);
+        assert!(matches!(
+            core.set_settings(AppSettings {
+                default_folder_id: Some(9999),
+                ..AppSettings::default()
+            }),
+            Err(CoreError::FolderNotFound)
+        ));
     }
 }

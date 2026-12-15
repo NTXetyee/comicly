@@ -33,7 +33,9 @@ object Core {
   constructor new(config) throws CoreError        // opens <data_dir>/comicly.db, migrates
   constructor in_memory() throws CoreError        // previews and tests
   subscribe(listener: EventListener)              // callbacks may come from any thread
-  folders() -> [Folder]                           // tracker folders first (fixed order), then custom A–Z
+  folders() -> [Folder]                           // tracker folders first (fixed order), then custom in user order
+  reorder_folders(ids: [i64])                     // every custom folder id once; else FolderNotFound/FolderLocked
+  library_count() -> u32                          // count for the "All" folder
   create_folder(name) -> Folder
   rename_folder(id, name)                         // custom folders only
   delete_folder(id)                               // custom folders only; titles stay in library
@@ -48,7 +50,21 @@ record Folder { id: i64, name, kind, status_key: String?, title_count: u32 }
   // status_key ∈ reading, planning, completed, on_hold, dropped, rereading (tracker folders)
 record LibraryItem { title_id: i64, name, cover_url: String?, source_id, unread_count: u32, downloaded_count: u32 }
 enum Theme { System, Light, Dark }
-record AppSettings { theme: Theme, true_black: bool, grid_columns_portrait: u8 }  // columns 2–5
+record AppSettings {
+  theme: Theme, true_black: bool,
+  grid_columns_portrait: u8 = 3,        // clamped 2–5
+  grid_columns_landscape: u8 = 5,       // clamped 2–10 (tablets, landscape, Windows)
+  cover_title: CoverTitle,              // OnCover (default) | Below | Hidden
+  badge_unread = true, badge_downloaded = true, badge_tracker_status = false, badge_upscaled = false,
+  default_folder_id: i64? = null,       // null = ask; reads back null if that folder was deleted
+  show_all_folder = true,
+  tap_on_cover: CoverTapAction,         // OpenDetails (default) | ResumeReading
+  resume_button = true,
+  refresh_ongoing_only = true, refresh_wifi_only = false,
+  incognito = false,                    // stored now; history/sync honour it from M2/M3
+}
+// Fields after grid_columns_portrait have defaults in Kotlin/C#/Swift, except the two enums.
+// Always start from settings() and copy/modify; don't build AppSettings from scratch.
 enum CoreEvent { FoldersChanged, LibraryChanged, SettingsChanged }
 error CoreError { Database, FolderNotFound, FolderLocked, InvalidName, DuplicateName }
 ```
@@ -57,6 +73,10 @@ Calls are synchronous and fast (local SQLite). Call them off the main thread any
 (Swift `Task.detached`/actor, Kotlin `Dispatchers.IO`, C# `Task.Run`) — later milestones add
 network calls behind the same pattern. Event callbacks arrive on the calling thread of the
 mutating call; hop to the UI thread yourself.
+
+## Changelog
+- **0.1.1** (M0 core requests): extended `AppSettings`, `reorder_folders`, `library_count`,
+  C# types are `public` (drop `InternalsVisibleTo`), `build-android.sh` works on Linux.
 
 ## Roadmap
 M1 sources (Aidoku WASM runtime, comix.st), M2 reader + downloads, M3 trackers + sync,

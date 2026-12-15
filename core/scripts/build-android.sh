@@ -14,6 +14,6 @@ cd "$CORE"
 args=(); for a in $ABIS; do args+=(-t "$a"); done
 cargo ndk "${args[@]}" --platform 26 -o "$MOD/jniLibs" build -p comicly-core $FLAG
 cargo build -p comicly-core $FLAG   # host build, used only to read the interface metadata
-LIB=$(ls target/$PROFILE/libcomicly_core.{so,dylib} 2>/dev/null | head -1)
+case "$(uname)" in Darwin) LIB="target/$PROFILE/libcomicly_core.dylib" ;; *) LIB="target/$PROFILE/libcomicly_core.so" ;; esac
 cargo run -q -p uniffi-bindgen -- generate --library "$LIB" --language kotlin --out-dir "$MOD/kotlin"
 echo "Done: $MOD"

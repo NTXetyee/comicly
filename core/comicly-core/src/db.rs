@@ -1,6 +1,8 @@
 //! SQLite storage. Only the core opens the database; native code never does.
 
-use crate::{AppSettings, CoreError, Folder, FolderKind, LibraryItem, Theme};
+use crate::{
+    AppSettings, CoreError, CoverTapAction, CoverTitle, Folder, FolderKind, LibraryItem, Theme,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 
@@ -187,8 +189,23 @@ impl Db {
             .optional()?)
     }
 
+    fn get_bool(&self, key: &str, d: bool) -> Result<bool, CoreError> {
+        Ok(self.get(key)?.map(|v| v == "1").unwrap_or(d))
+    }
+
+    fn get_parsed<T: std::str::FromStr>(&self, key: &str, d: T) -> Result<T, CoreError> {
+        Ok(self.get(key)?.and_then(|v| v.parse().ok()).unwrap_or(d))
+    }
+
     pub fn settings(&self) -> Result<AppSettings, CoreError> {
         let d = AppSettings::default();
+        let default_folder_id = match self
+            .get("default_folder_id")?
+            .and_then(|v| v.parse::<i64>().ok())
+        {
+            Some(id) if self.folder_exists(id)? => Some(id),
+            _ => None,
+        };
         Ok(AppSettings {
             theme: match self.get("theme")?.as_deref() {
                 Some("light") => Theme::Light,
@@ -196,35 +213,148 @@ impl Db {
                 Some("system") => Theme::System,
                 _ => d.theme,
             },
-            true_black: self
-                .get("true_black")?
-                .map(|v| v == "1")
-                .unwrap_or(d.true_black),
+            true_black: self.get_bool("true_black", d.true_black)?,
             grid_columns_portrait: self
-                .get("grid_columns_portrait")?
-                .and_then(|v| v.parse().ok())
-                .unwrap_or(d.grid_columns_portrait),
+                .get_parsed("grid_columns_portrait", d.grid_columns_portrait)?,
+            grid_columns_landscape: self
+                .get_parsed("grid_columns_landscape", d.grid_columns_landscape)?,
+            cover_title: match self.get("cover_title")?.as_deref() {
+                Some("on_cover") => CoverTitle::OnCover,
+                Some("below") => CoverTitle::Below,
+                Some("hidden") => CoverTitle::Hidden,
+                _ => d.cover_title,
+            },
+            badge_unread: self.get_bool("badge_unread", d.badge_unread)?,
+            badge_downloaded: self.get_bool("badge_downloaded", d.badge_downloaded)?,
+            badge_tracker_status: self.get_bool("badge_tracker_status", d.badge_tracker_status)?,
+            badge_upscaled: self.get_bool("badge_upscaled", d.badge_upscaled)?,
+            default_folder_id,
+            show_all_folder: self.get_bool("show_all_folder", d.show_all_folder)?,
+            tap_on_cover: match self.get("tap_on_cover")?.as_deref() {
+                Some("open_details") => CoverTapAction::OpenDetails,
+                Some("resume_reading") => CoverTapAction::ResumeReading,
+                _ => d.tap_on_cover,
+            },
+            resume_button: self.get_bool("resume_button", d.resume_button)?,
+            refresh_ongoing_only: self.get_bool("refresh_ongoing_only", d.refresh_ongoing_only)?,
+            refresh_wifi_only: self.get_bool("refresh_wifi_only", d.refresh_wifi_only)?,
+            incognito: self.get_bool("incognito", d.incognito)?,
         })
     }
 
     pub fn set_settings(&self, s: &AppSettings) -> Result<(), CoreError> {
-        let theme = match s.theme {
-            Theme::System => "system",
-            Theme::Light => "light",
-            Theme::Dark => "dark",
-        };
-        let cols = s.grid_columns_portrait.clamp(2, 5).to_string();
-        let tb = if s.true_black { "1" } else { "0" };
-        for (k, v) in [
-            ("theme", theme),
-            ("true_black", tb),
-            ("grid_columns_portrait", cols.as_str()),
-        ] {
+        if let Some(id) = s.default_folder_id {
+            if !self.folder_exists(id)? {
+                return Err(CoreError::FolderNotFound);
+            }
+        }
+        let b = |v: bool| if v { "1" } else { "0" }.to_string();
+        let pairs: Vec<(&str, String)> = vec![
+            (
+                "theme",
+                match s.theme {
+                    Theme::System => "system",
+                    Theme::Light => "light",
+                    Theme::Dark => "dark",
+                }
+                .into(),
+            ),
+            ("true_black", b(s.true_black)),
+            (
+                "grid_columns_portrait",
+                s.grid_columns_portrait.clamp(2, 5).to_string(),
+            ),
+            (
+                "grid_columns_landscape",
+                s.grid_columns_landscape.clamp(2, 10).to_string(),
+            ),
+            (
+                "cover_title",
+                match s.cover_title {
+                    CoverTitle::OnCover => "on_cover",
+                    CoverTitle::Below => "below",
+                    CoverTitle::Hidden => "hidden",
+                }
+                .into(),
+            ),
+            ("badge_unread", b(s.badge_unread)),
+            ("badge_downloaded", b(s.badge_downloaded)),
+            ("badge_tracker_status", b(s.badge_tracker_status)),
+            ("badge_upscaled", b(s.badge_upscaled)),
+            (
+                "default_folder_id",
+                s.default_folder_id
+                    .map(|v| v.to_string())
+                    .unwrap_or_default(),
+            ),
+            ("show_all_folder", b(s.show_all_folder)),
+            (
+                "tap_on_cover",
+                match s.tap_on_cover {
+                    CoverTapAction::OpenDetails => "open_details",
+                    CoverTapAction::ResumeReading => "resume_reading",
+                }
+                .into(),
+            ),
+            ("resume_button", b(s.resume_button)),
+            ("refresh_ongoing_only", b(s.refresh_ongoing_only)),
+            ("refresh_wifi_only", b(s.refresh_wifi_only)),
+            ("incognito", b(s.incognito)),
+        ];
+        for (k, v) in pairs {
             self.conn.execute(
                 "INSERT INTO setting (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
                 params![k, v],
             )?;
         }
+        Ok(())
+    }
+
+    fn folder_exists(&self, id: i64) -> Result<bool, CoreError> {
+        Ok(self
+            .conn
+            .query_row("SELECT 1 FROM folder WHERE id = ?1", [id], |_| Ok(()))
+            .optional()?
+            .is_some())
+    }
+
+    pub fn library_count(&self) -> Result<u32, CoreError> {
+        Ok(self
+            .conn
+            .query_row("SELECT COUNT(*) FROM library_entry", [], |r| r.get(0))?)
+    }
+
+    /// Sets the order of custom folders. `ids` must list every custom folder exactly once.
+    pub fn reorder_folders(&mut self, ids: &[i64]) -> Result<(), CoreError> {
+        let mut current: Vec<i64> = {
+            let mut st = self
+                .conn
+                .prepare("SELECT id FROM folder WHERE kind = 'custom'")?;
+            let rows = st.query_map([], |r| r.get(0))?;
+            rows.collect::<Result<_, _>>()?
+        };
+        let mut given = ids.to_vec();
+        current.sort_unstable();
+        given.sort_unstable();
+        if current != given {
+            for id in ids {
+                self.custom_folder(*id)?;
+            }
+            return Err(CoreError::FolderNotFound);
+        }
+        let tx = self.conn.transaction()?;
+        let base: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(sort), 0) FROM folder WHERE kind != 'custom'",
+            [],
+            |r| r.get(0),
+        )?;
+        for (i, id) in ids.iter().enumerate() {
+            tx.execute(
+                "UPDATE folder SET sort = ?1 WHERE id = ?2",
+                params![base + 1 + i as i64, id],
+            )?;
+        }
+        tx.commit()?;
         Ok(())
     }
 }
