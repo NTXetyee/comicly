@@ -164,15 +164,22 @@ public sealed partial class MainWindow : Window
         OnboardingHost.Visibility = Visibility.Visible;
     }
 
-    /// <summary>Opens a top-level destination; clears the back stack like the platform's own apps.</summary>
-    public void Navigate(string tag, object? parameter = null)
+    /// <summary>
+    /// Opens a top-level destination. From the pane it clears the back stack like the platform's own
+    /// apps; from a button on a page (Library › Updates, "Show downloads") <paramref name="keepBack"/>
+    /// keeps it, so Back and Esc return to that page (W37).
+    /// </summary>
+    public void Navigate(string tag, object? parameter = null, bool keepBack = false)
     {
         if (!TopLevelPages.TryGetValue(tag, out var page))
         {
             return;
         }
-        ContentFrame.Navigate(page, parameter, new EntranceNavigationTransitionInfo());
-        ContentFrame.BackStack.Clear();
+        ContentFrame.Navigate(page, parameter, keepBack ? new DrillInNavigationTransitionInfo() : new EntranceNavigationTransitionInfo());
+        if (!keepBack)
+        {
+            ContentFrame.BackStack.Clear();
+        }
         UpdateBackButton();
         // W3: Navigated ran while the old page was still on the back stack and picked the old tab.
         SyncSelection();
@@ -569,6 +576,12 @@ public sealed partial class MainWindow : Window
         // The reader handles Esc itself (closing its pane, compare view or full screen first).
         if (OnboardingVisible || ContentFrame.Content is ReaderPage || FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox)
         {
+            return;
+        }
+        // A page can use Esc first (the title page clears its chapter selection).
+        if (ContentFrame.Content is IHandlesEscape page && page.HandleEscape())
+        {
+            args.Handled = true;
             return;
         }
         args.Handled = GoBack();

@@ -30,6 +30,25 @@ public sealed partial class DownloadsPage : Page
 
     private async void OnPauseAllClick(object sender, RoutedEventArgs e) => await ViewModel.TogglePauseAsync();
 
+    private async void OnCancelAllClick(object sender, RoutedEventArgs e)
+    {
+        var count = ViewModel.Count;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = count == 1 ? "Cancel 1 download?" : $"Cancel all {count} downloads?",
+            Content = "The queue is emptied. Chapters already downloaded stay.",
+            PrimaryButtonText = "Cancel all",
+            CloseButtonText = "Keep",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.CancelAllAsync();
+        }
+    }
+
     private void OnItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is DownloadRowViewModel row)

@@ -229,7 +229,11 @@ public sealed class SmokeTests
                 into.ScrollIntoView();
                 Thread.Sleep(300);
             }
+            // W35: a click selects (the selection bar shows); a double click opens the chapter.
             chapter.Click();
+            Find(window, "ChapterSelectionBar");
+            Shot(window, "M4-selection-desktop");
+            chapter.DoubleClick();
             // The first demo title is a webtoon: Automatic opens it as a long strip.
             var strip = Find(window, "ReaderPages");
             Thread.Sleep(2500);

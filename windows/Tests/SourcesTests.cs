@@ -725,8 +725,8 @@ public sealed class SourcesTests
         Assert.Equal(2, queue.Count);
         Assert.True(queue.IsPaused);
         Assert.Equal("Resume all", queue.PauseButtonText);
-        Assert.Equal("Waiting", queue.Rows[0].Section);
-        Assert.Equal("", queue.Rows[1].Section);
+        Assert.Equal("Waiting", Assert.Single(queue.Groups).Header);
+        Assert.Equal(2, queue.Groups[0].Count);
         // Oldest chapter first (the source lists newest first).
         Assert.Equal(title.Chapters[^1].Chapter.Key, queue.Rows[0].Item.Chapter.Key);
 
@@ -736,6 +736,14 @@ public sealed class SourcesTests
         await queue.CancelAsync(queue.Rows[1]);
         await queue.LoadAsync();
         Assert.Equal(1, queue.Count);
+        await title.DownloadAsync([title.Chapters[^3], title.Chapters[^4]]);
+        await queue.LoadAsync();
+        Assert.Equal(3, queue.Count);
+        await queue.CancelAllAsync();
+        await queue.LoadAsync();
+        Assert.True(queue.IsEmpty);
+        await title.DownloadAsync([title.Chapters[^1]]);
+        await queue.LoadAsync();
 
         await queue.TogglePauseAsync();
         await WaitUntilAsync(async () => (await core.GetDownloadedChaptersAsync(Demo, title.Ref.Key)).Length == 1);

@@ -17,13 +17,6 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
         nameof(IsFailed), nameof(IsChallenge), nameof(ShowRetry), nameof(CanMove), nameof(AutomationName))]
     public partial DownloadItem Item { get; set; } = item;
 
-    /// <summary>Section header shown above this row (the first of its group), or empty.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSection))]
-    public partial string Section { get; set; } = "";
-
-    public bool HasSection => Section.Length > 0;
-
     public long Id => Item.Id;
 
     public string Heading => $"{Item.Title} · {new ChapterRow(Item.Chapter).Title}";
@@ -59,6 +52,12 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
     public void SetProgress(uint done, uint count) => Item = Item with { PagesDone = done, PageCount = count };
 }
 
+/// <summary>A section of the queue (Downloading, Waiting, Failed) with its own header.</summary>
+public sealed class DownloadGroup(string header, IEnumerable<DownloadRowViewModel> rows) : ObservableCollection<DownloadRowViewModel>(rows)
+{
+    public string Header { get; } = header;
+}
+
 /// <summary>L11: the download queue, its pause state and what downloads use on disk.</summary>
 public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
 {
@@ -69,7 +68,11 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
         Core.ChapterDownloaded += OnChapterDownloaded;
     }
 
+    /// <summary>The queue in the core's order.</summary>
     public ObservableCollection<DownloadRowViewModel> Rows { get; } = [];
+
+    /// <summary>The same rows in sections, for the list.</summary>
+    public ObservableCollection<DownloadGroup> Groups { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasRows))]
@@ -102,15 +105,16 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
         // Keep row objects (and their containers) where the item is the same.
         var byId = Rows.ToDictionary(r => r.Id);
         Rows.Clear();
-        string? last = null;
         foreach (var item in items)
         {
             var row = byId.TryGetValue(item.Id, out var known) ? known : new DownloadRowViewModel(item);
             row.Item = item;
-            var section = SectionOf(item.State);
-            row.Section = section == last ? "" : section;
-            last = section;
             Rows.Add(row);
+        }
+        Groups.Clear();
+        foreach (var group in Rows.GroupBy(r => SectionOf(r.Item.State)))
+        {
+            Groups.Add(new DownloadGroup(group.Key, group));
         }
         Count = Rows.Count;
         // Paused when something waits and nothing runs; an empty queue counts as running.
@@ -140,6 +144,19 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
     public Task TogglePauseAsync() => Attempt(() => IsPaused ? Core.ResumeDownloadsAsync() : Core.PauseDownloadsAsync(), busy: false);
 
     public Task CancelAsync(DownloadRowViewModel row) => Attempt(() => Core.CancelDownloadAsync(row.Id), busy: false);
+
+    /// <summary>W34: empties the queue (partial files go too; finished chapters stay).</summary>
+    public Task CancelAllAsync()
+    {
+        var ids = Rows.Select(r => r.Id).ToList();
+        return Attempt(async () =>
+        {
+            foreach (var id in ids)
+            {
+                await Core.CancelDownloadAsync(id);
+            }
+        }, busy: false);
+    }
 
     public Task RetryAsync(DownloadRowViewModel row) => Attempt(() => Core.RetryDownloadAsync(row.Id), busy: false);
 

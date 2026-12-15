@@ -59,7 +59,7 @@ public sealed partial class LibraryPage : Page
         panel.MaximumRowsOrColumns = columns;
     }
 
-    private void OnUpdatesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("updates");
+    private void OnUpdatesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("updates", keepBack: true);
 
     private void OnGridLayoutClick(object sender, RoutedEventArgs e) => ViewModel.IsListLayout = false;
 
@@ -169,7 +169,7 @@ public sealed partial class LibraryPage : Page
             if (n > 0)
             {
                 tip.ActionButtonContent = "Show downloads";
-                tip.ActionButtonClick += (t, _) => { t.IsOpen = false; App.MainWindow.Navigate("downloads"); };
+                tip.ActionButtonClick += (t, _) => { t.IsOpen = false; App.MainWindow.Navigate("downloads", keepBack: true); };
             }
             tip.XamlRoot = XamlRoot;
             ((Panel)Content).Children.Add(tip);

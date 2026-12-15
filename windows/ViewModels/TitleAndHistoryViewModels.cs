@@ -39,6 +39,11 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
     /// <summary>Read chapters are dimmed (the list's own text colours, at lower opacity).</summary>
     public double ContentOpacity => IsRead ? 0.5 : 1.0;
 
+    /// <summary>Where Start / Continue opens: its play button stays visible (W35).</summary>
+    public bool IsResume { get; init; }
+
+    public double PlayOpacity => IsResume ? 1.0 : 0.0;
+
     /// <summary>"Page 5 of 12" for a chapter in progress; empty otherwise.</summary>
     public string ProgressText => Progress is { Read: false, Page: > 0 } p
         ? p.PageCount is { } count ? $"Page {p.Page + 1} of {count}" : $"Page {p.Page + 1}"
@@ -175,7 +180,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
                 };
                 if (updated != Chapters[i])
                 {
-                    Chapters[i] = updated;
+                    ReplaceRow(i, updated);
                 }
             }
             OnPropertyChanged(nameof(DownloadedCount));
@@ -188,6 +193,25 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     }
 
     public int DownloadedCount => Chapters.Count(c => c.IsDownloaded);
+
+    /// <summary>
+    /// True while a row is swapped for its updated copy, so the list's selection (W35) can tell a
+    /// replacement from the user deselecting the row.
+    /// </summary>
+    public bool ReplacingRow { get; private set; }
+
+    private void ReplaceRow(int index, ChapterRow row)
+    {
+        ReplacingRow = true;
+        try
+        {
+            Chapters[index] = row;
+        }
+        finally
+        {
+            ReplacingRow = false;
+        }
+    }
 
     /// <summary>Unread chapters not downloaded or queued yet.</summary>
     public int UnreadToDownload => Chapters.Count(c => !c.IsRead && !c.HasDownloadMark && !c.Chapter.Locked);
@@ -345,15 +369,20 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         try
         {
             var progress = (await Core.GetChapterProgressAsync(Ref.SourceId, Ref.Key)).ToDictionary(p => p.ChapterKey);
+            Resume = Chapters.Count == 0 ? null : await Core.GetResumePointAsync(Ref.SourceId, Ref.Key);
+            var resumeKey = Resume?.Chapter.Key;
             for (var i = 0; i < Chapters.Count; i++)
             {
-                var updated = Chapters[i] with { Progress = progress.GetValueOrDefault(Chapters[i].Chapter.Key) };
+                var updated = Chapters[i] with
+                {
+                    Progress = progress.GetValueOrDefault(Chapters[i].Chapter.Key),
+                    IsResume = Chapters[i].Chapter.Key == resumeKey,
+                };
                 if (updated != Chapters[i])
                 {
-                    Chapters[i] = updated;
+                    ReplaceRow(i, updated);
                 }
             }
-            Resume = Chapters.Count == 0 ? null : await Core.GetResumePointAsync(Ref.SourceId, Ref.Key);
         }
         catch (CoreFailure)
         {

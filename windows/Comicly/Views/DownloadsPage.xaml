@@ -7,6 +7,10 @@
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="DownloadsPage">
 
+    <Page.Resources>
+        <CollectionViewSource x:Name="Grouped" IsSourceGrouped="True" Source="{x:Bind ViewModel.Groups}" />
+    </Page.Resources>
+
     <!-- L11 Downloads: the core's queue (downloading, waiting, failed), Pause all, storage total. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -26,6 +30,14 @@
                 Background="Transparent"
                 DefaultLabelPosition="Right"
                 Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay}">
+                <AppBarButton
+                    AutomationProperties.AutomationId="CancelAllDownloads"
+                    Click="OnCancelAllClick"
+                    Label="Cancel all">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE711;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
                 <AppBarButton
                     AutomationProperties.AutomationId="PauseAllDownloads"
                     Click="OnPauseAllClick"
@@ -57,18 +69,21 @@
             AutomationProperties.Name="Download queue"
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
-            ItemsSource="{x:Bind ViewModel.Rows}"
+            ItemsSource="{x:Bind Grouped.View}"
             SelectionMode="None"
             Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay}">
+            <ListView.GroupStyle>
+                <GroupStyle>
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate x:DataType="vm:DownloadGroup">
+                            <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Header}" />
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </ListView.GroupStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:DownloadRowViewModel">
                     <StackPanel AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}">
-                        <TextBlock
-                            Margin="0,16,0,4"
-                            AutomationProperties.HeadingLevel="Level2"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Text="{x:Bind Section, Mode=OneWay}"
-                            Visibility="{x:Bind HasSection, Mode=OneWay}" />
                         <Grid Padding="0,8" Background="Transparent" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

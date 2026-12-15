@@ -3,11 +3,12 @@ using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace Comicly.Views;
 
-public sealed partial class TitlePage : Page, INotifyPropertyChanged
+public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEscape
 {
     public TitlePage()
     {
@@ -35,6 +36,8 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
             }
         };
         Bindings.Update();
+        // After Bindings.Update, so the list has handled a replacement before this re-selects it.
+        ViewModel.Chapters.CollectionChanged += OnChaptersChanged;
         await ViewModel.LoadAsync();
     }
 
@@ -73,19 +76,13 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         }
     }
 
-    private async void OnDownloadChapterClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: ChapterRow row })
-        {
-            await ViewModel.DownloadAsync([row]);
-        }
-    }
+    private async void OnDownloadChapterClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadAsync(Targets(sender));
 
     private async void OnDeleteChapterDownloadClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ChapterRow row })
+        if (Targets(sender) is { Count: > 0 } rows)
         {
-            await ViewModel.DeleteDownloadsAsync([row]);
+            await ViewModel.DeleteDownloadsAsync(rows);
         }
     }
 
@@ -237,14 +234,119 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         }
     }
 
-    // Opens the chapter on its saved page; previous / next come from the core.
-    private void OnChapterClick(object sender, ItemClickEventArgs e)
+    // W35: a click selects (Ctrl / Shift extend it); the play button or a double click opens the
+    // chapter on its saved page.
+    private void OpenChapter(ChapterRow row)
     {
-        if (e.ClickedItem is ChapterRow row && !ViewModel.SourceMissing)
+        if (!ViewModel.SourceMissing || row.IsDownloaded)
         {
             App.MainWindow.NavigateSub(typeof(ReaderPage), ViewModel.ReaderFor(row));
         }
     }
+
+    private void OnPlayChapterClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChapterRow row })
+        {
+            OpenChapter(row);
+        }
+    }
+
+    private void OnChapterDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ChapterRow row })
+        {
+            e.Handled = true;
+            OpenChapter(row);
+        }
+    }
+
+    private void OnChapterPointerEntered(object sender, PointerRoutedEventArgs e) => SetPlayVisible(sender, true);
+
+    private void OnChapterPointerExited(object sender, PointerRoutedEventArgs e) => SetPlayVisible(sender, false);
+
+    private static void SetPlayVisible(object sender, bool hover)
+    {
+        if (sender is Grid { Tag: ChapterRow row } grid && grid.Children.Count > 0 && grid.Children[0] is Button play)
+        {
+            play.Opacity = hover || row.IsResume ? 1 : 0;
+        }
+    }
+
+    // Selection (W35) --------------------------------------------------------------------------
+
+    private readonly HashSet<string> _selectedKeys = [];
+
+    private void OnChapterSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        foreach (var row in e.AddedItems.OfType<ChapterRow>())
+        {
+            _selectedKeys.Add(row.Chapter.Key);
+        }
+        // A row swapped for its updated copy (progress, download state) stays selected.
+        if (!ViewModel.ReplacingRow)
+        {
+            foreach (var row in e.RemovedItems.OfType<ChapterRow>())
+            {
+                _selectedKeys.Remove(row.Chapter.Key);
+            }
+        }
+        UpdateSelectionBar();
+    }
+
+    private void OnChaptersChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Replace
+            && e.NewItems?[0] is ChapterRow row && _selectedKeys.Contains(row.Chapter.Key))
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (ViewModel.Chapters.Contains(row) && !ChapterList.SelectedItems.Contains(row))
+                {
+                    ChapterList.SelectedItems.Add(row);
+                }
+            });
+        }
+        else if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+        {
+            _selectedKeys.Clear();
+            UpdateSelectionBar();
+        }
+    }
+
+    private void UpdateSelectionBar()
+    {
+        var count = ChapterList.SelectedItems.Count;
+        SelectionBar.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SelectionCount.Text = count == 1 ? "1 chapter selected" : $"{count} chapters selected";
+    }
+
+    private void OnClearSelectionClick(object sender, RoutedEventArgs e) => ChapterList.SelectedItems.Clear();
+
+    /// <summary>Esc clears a selection before it goes back (MainWindow asks first).</summary>
+    public bool HandleEscape()
+    {
+        if (ChapterList.SelectedItems.Count == 0)
+        {
+            return false;
+        }
+        ChapterList.SelectedItems.Clear();
+        return true;
+    }
+
+    // The rows an action applies to: the selection when the clicked row is part of it (or the
+    // action came from the selection bar), else just the clicked row.
+    private List<ChapterRow> Targets(object sender)
+    {
+        var selected = ChapterList.SelectedItems.OfType<ChapterRow>().ToList();
+        if (sender is FrameworkElement { Tag: ChapterRow row } && !selected.Contains(row))
+        {
+            return [row];
+        }
+        return selected;
+    }
+
+    private async void OnDownloadSelectedClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadAsync(Targets(sender));
 
     private void OnResumeClick(object sender, RoutedEventArgs e)
     {
@@ -256,17 +358,17 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
 
     private async void OnMarkReadClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ChapterRow row })
+        if (Targets(sender) is { Count: > 0 } rows)
         {
-            await ViewModel.SetReadAsync([row], true);
+            await ViewModel.SetReadAsync(rows, true);
         }
     }
 
     private async void OnMarkUnreadClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ChapterRow row })
+        if (Targets(sender) is { Count: > 0 } rows)
         {
-            await ViewModel.SetReadAsync([row], false);
+            await ViewModel.SetReadAsync(rows, false);
         }
     }
 

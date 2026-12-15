@@ -18,6 +18,49 @@
             AutomationProperties.HeadingLevel="Level1"
             Style="{StaticResource PageTitleTextStyle}"
             Text="{x:Bind ViewModel.SourceName, Mode=OneWay}" />
+        <!-- W35 / M4: actions for the selected chapters (click, Ctrl+click, Shift+click, Ctrl+A). -->
+        <CommandBar
+            x:Name="SelectionBar"
+            Margin="0,0,36,0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Center"
+            AutomationProperties.AutomationId="ChapterSelectionBar"
+            Background="Transparent"
+            DefaultLabelPosition="Right"
+            Visibility="Collapsed">
+            <CommandBar.Content>
+                <TextBlock
+                    x:Name="SelectionCount"
+                    Margin="0,0,12,0"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource BodyStrongTextBlockStyle}" />
+            </CommandBar.Content>
+            <AppBarButton Click="OnDownloadSelectedClick" Label="Download">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE896;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="OnMarkReadClick" Label="Mark read">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE73E;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="OnMarkUnreadClick" Label="Mark unread">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE7A7;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="OnDeleteChapterDownloadClick" Label="Delete download">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE74D;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Click="OnClearSelectionClick" Label="Clear selection">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE711;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
 
         <ListView
             x:Name="ChapterList"
@@ -25,10 +68,9 @@
             Padding="36,0,36,36"
             AutomationProperties.AutomationId="Chapters"
             AutomationProperties.Name="Chapters"
-            IsItemClickEnabled="True"
-            ItemClick="OnChapterClick"
             ItemsSource="{x:Bind ViewModel.Chapters}"
-            SelectionMode="None">
+            SelectionChanged="OnChapterSelectionChanged"
+            SelectionMode="Extended">
             <ListView.Header>
                 <StackPanel MaxWidth="1100" HorizontalAlignment="Stretch" Spacing="16">
                     <InfoBar
@@ -229,8 +271,13 @@
                         Padding="0,8"
                         AutomationProperties.Name="{x:Bind AutomationName}"
                         Background="Transparent"
-                        ColumnSpacing="12">
+                        ColumnSpacing="12"
+                        DoubleTapped="OnChapterDoubleTapped"
+                        PointerEntered="OnChapterPointerEntered"
+                        PointerExited="OnChapterPointerExited"
+                        Tag="{x:Bind}">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
@@ -253,12 +300,27 @@
                                 </MenuFlyoutItem>
                             </MenuFlyout>
                         </Grid.ContextFlyout>
-                        <StackPanel Opacity="{x:Bind ContentOpacity}">
+                        <!-- W35: play at the row's start (on hover, and always on the resume chapter). -->
+                        <Button
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Read this chapter"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnPlayChapterClick"
+                            Opacity="{x:Bind PlayOpacity}"
+                            Tag="{x:Bind}"
+                            ToolTipService.ToolTip="Read">
+                            <FontIcon FontSize="14" Glyph="&#xE768;" Style="{StaticResource AccentGlyphStyle}" />
+                        </Button>
+                        <StackPanel Grid.Column="1" Opacity="{x:Bind ContentOpacity}">
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Subtitle}" />
                         </StackPanel>
                         <StackPanel
-                            Grid.Column="1"
+                            Grid.Column="2"
                             VerticalAlignment="Center"
                             Orientation="Horizontal"
                             Spacing="12">
