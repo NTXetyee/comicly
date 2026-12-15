@@ -14,9 +14,16 @@ jobs:
             curl -sfO $G/$a-sources.jar || echo "missing $a"
           done
           for j in *.jar; do unzip -qo $j -d src; done
-          echo "=== NavigationSuiteScaffold"; grep -rn -A25 "^fun NavigationSuiteScaffold(\|^fun NavigationSuiteScaffoldLayout(\|^fun NavigationSuite(" src --include=*.kt | grep -v "^\S*-\s*\*" | head -150
-          echo "=== calculateFrom"; grep -rn "fun calculateFromAdaptiveInfo\|fun currentWindowAdaptiveInfo\|class NavigationSuiteType\|val .*: NavigationSuiteType\|class WindowSizeClass\|fun isWidthAtLeastBreakpoint\|WIDTH_DP_.*LOWER_BOUND\|val windowWidthSizeClass" src | head -30
-          echo "=== NavigationRail"; grep -rn -A14 "^fun NavigationRail(\|^fun WideNavigationRail(\|^fun ShortNavigationBar(" src --include=*.kt | grep -v "\*" | head -80
-          echo "=== Segmented"; grep -rn "^fun SingleChoiceSegmentedButtonRow\|fun SingleChoiceSegmentedButtonRowScope.SegmentedButton(\|fun itemShape" src | head
-          echo "=== ListItem"; grep -rn "^fun ListItem(\|^fun SegmentedListItem(\|fun ExpressiveListItem" src | head
-          echo "=== PrimaryScrollableTabRow"; grep -rn -A12 "^fun PrimaryScrollableTabRow(" src | grep -v "\*" | head -20
+          show() { grep -rn -A${3:-30} "$1" src --include=*.kt | grep -vE "^\S+-[0-9]+-\s*(\*|/\*)" | head -${2:-80}; }
+          echo "=== NSS"; show "^public fun NavigationSuiteScaffold(" 200 40
+          echo "=== NSSLayout"; show "^public fun NavigationSuiteScaffoldLayout(" 80
+          echo "=== NavigationSuite"; show "^public fun NavigationSuite(" 80
+          echo "=== NSIScope"; show "fun NavigationSuiteScope.item(" 60 25
+          echo "=== NSItem"; show "^public fun NavigationSuiteItem(" 60 25
+          echo "=== Rail"; show "^public fun NavigationRail(" 40 14
+          echo "=== WideRail"; show "^public fun WideNavigationRail(" 40 16
+          echo "=== ListItem"; show "^public fun ListItem(" 80 16
+          echo "=== SegList"; grep -rln "SegmentedListItem\|fun ListItem" src | head
+          echo "=== Tabs"; show "^public fun PrimaryScrollableTabRow(" 30 14
+          echo "=== Seg"; sed -n 200,240p src/commonMain/androidx/compose/material3/SegmentedButton.kt; sed -n 590,610p src/commonMain/androidx/compose/material3/SegmentedButton.kt
+          echo "=== AdaptiveInfo"; sed -n 30,70p src/commonMain/androidx/compose/material3/adaptive/WindowAdaptiveInfo.kt; grep -rn "class WindowAdaptiveInfo" -A6 src | head
