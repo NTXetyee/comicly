@@ -20,13 +20,15 @@
     <!-- Needed for PRI generation (compiled XAML lookup via ms-appx) even without MSIX. -->
     <EnableMsixTooling>true</EnableMsixTooling>
     <SelfContained>true</SelfContained>
-    <!-- Size (owner request): English resources only, partial trimming of framework assemblies, no symbols in the zip. -->
+    <!--
+      Size (owner request): English resources only, no symbols in the zip.
+      Not trimmed: with PublishTrimmed (partial, also with the CsWinRT AOT optimizer) the app crashes at
+      start creating a COM wrapper, because CsWinRT looks up ABI helper types the trimmer removed
+      (NullReferenceException in WinRT.TypeExtensions.GetAbiToProjectionVftblPtr). Revisit with a
+      newer CsWinRT / Windows App SDK.
+    -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>partial</TrimMode>
-    <!-- Trimmed WinUI needs CsWinRT's vtables generated at build time instead of found by reflection. -->
-    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
-    <IsAotCompatible>true</IsAotCompatible>
+    <PublishTrimmed>false</PublishTrimmed>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <PublishReadyToRun>false</PublishReadyToRun>
     <PublishSingleFile>false</PublishSingleFile>
