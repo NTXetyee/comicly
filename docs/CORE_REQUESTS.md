@@ -5,6 +5,11 @@ The orchestrator implements it, regenerates bindings and replies inline.
 
 | # | Platform | Request | Status |
 |---|---|---|---|
-| 1 | iOS | `AppSettings` fields for T2/T3 rows drawn in the design: `grid_columns_landscape`, `cover_title` (on cover / below / hidden), library badges (unread, downloaded, tracker status, upscaled), `default_folder_id` (null = ask), `show_all_folder`, `tap_on_cover`, `resume_button`, library-refresh options. iOS shows them disabled until then. | open |
-| 2 | iOS | Incognito mode flag (T1): `AppSettings.incognito: bool`, honoured by history and sync in the core. | open |
-| 3 | iOS | `reorder_folders(ids: [i64])` for custom folders (L6 drag handles). | open |
+| 1 | iOS | Extended `AppSettings` (landscape columns, cover title, badges, default folder, show All, tap on cover, resume button, refresh options). | done (main, 0.1.1) |
+| 2 | iOS | `AppSettings.incognito`. Stored now; history/sync honour it once they exist. | done (main, 0.1.1) |
+| 3 | iOS | `reorder_folders(ids)`. | done (main, 0.1.1) |
+| 4 | Android | Same `AppSettings` fields as iOS #1. | done (main, 0.1.1) |
+| 5 | Android | Library settings for T3 — same as iOS #1. | done (main, 0.1.1) |
+| 6 | Android | `library_count()` for the "All" folder. | done (main, 0.1.1) |
+| 7 | Android | `build-android.sh` on Linux picks the lib by `uname`. | done (main, 0.1.1) |
+| 8 | Windows | C# `access_modifier = "public"`. | done (main, 0.1.1) |
