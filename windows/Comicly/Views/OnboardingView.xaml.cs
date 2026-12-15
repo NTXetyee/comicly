@@ -100,21 +100,21 @@ public sealed partial class OnboardingView : UserControl
     private Border InstallFileRow()
     {
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = "Install a source file", Style = StyleOf("BodyStrongTextBlockStyle") });
-        panel.Children.Add(new TextBlock { Text = "An Aidoku source package (.aix) you downloaded.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
-        var pick = new Button { Content = "Choose a file…" };
+        panel.Children.Add(new TextBlock { Text = "Install source files", Style = StyleOf("BodyStrongTextBlockStyle") });
+        panel.Children.Add(new TextBlock { Text = "One or more Aidoku source packages (.aix) you downloaded.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        var pick = new Button { Content = "Choose files…" };
         AutomationProperties.SetAutomationId(pick, "OnboardingInstallFile");
         var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(result, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         pick.Click += async (_, _) =>
         {
-            if (await App.MainWindow.PickSourceFileAsync() is not { } data)
+            var files = await App.MainWindow.PickSourceFilesAsync();
+            if (await _sources!.InstallFilesAsync(files) is not { } summary)
             {
                 return;
             }
-            var name = await _sources!.InstallFileAsync(data);
-            result.Text = name is not null ? $"Installed {name}." : _sources.ErrorMessage ?? "";
-            result.Style = StyleOf(name is not null ? "AccentBodyTextStyle" : "DangerBodyTextStyle");
+            result.Text = summary;
+            result.Style = StyleOf(_sources.LastInstallHadFailures ? "DangerBodyTextStyle" : "AccentBodyTextStyle");
             result.Visibility = Visibility.Visible;
         };
         panel.Children.Add(pick);

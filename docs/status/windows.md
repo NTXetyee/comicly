@@ -117,6 +117,9 @@ and events, the download queue API with progress events, and `Challenge` + `set_
 | W2 | True black can be switched on in light mode; it should disappear there. | Fixed on `windows/feedback-1`: the row shows only when the app is dark (Dark, or System while Windows is dark). Cross-platform: passed to the orchestrator for iOS and Android. |
 | W3 | Side navigation: grey highlights on tabs I'm not on; the page I'm on doesn't get the lime bar. | Fixed on `windows/feedback-1`: switching tabs re-synced the selection while the old page was still on the back stack, so the previous tab was re-selected (and selection flipped under the click). Selection now syncs after the back stack is cleared; the smoke test checks the selected item. |
 
+## M1 follow-ups
+- **Several source files at once** (branch `windows/feedback-2`): “Install source files” in Browse and onboarding O4 uses `PickMultipleFilesAsync`, installs each `.aix` with `install_source_package` and shows one summary, e.g. “Installed 12 sources, 1 failed: broken.aix: …” (success or warning InfoBar in Browse, text in O4).
+
 ## Blockers / notes
 - None blocking. CI runners' screen is 1024×768 and in light theme, so “desktop” shots are ~1040 wide; the tour scrolls rows into view.
 - UIA Invoke/Select on some WinUI peers (SettingsCard, Segmented) fails intermittently on hosted runners; the tour falls back to clicks and is non-blocking. Startup issues found on the way: WinUI needs `EnableMsixTooling=true` even unpackaged (else `ms-appx:///MainWindow.xaml` isn't in the PRI), and an `IconElement` can't be shared between cards.

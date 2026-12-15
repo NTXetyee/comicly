@@ -232,6 +232,62 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
 
     public Task<string?> UpdateAsync(SourceRowViewModel row) => Work(row, () => Core.UpdateSourceAsync(row.Id));
 
+    /// <summary>A picked source file: its file name (for messages) and contents.</summary>
+    public sealed record SourceFile(string FileName, byte[] Data);
+
+    /// <summary>
+    /// Installs several source files one after another and returns one summary, e.g.
+    /// "Installed 12 sources, 1 failed: broken.aix: …". Null when <paramref name="files"/> is empty.
+    /// </summary>
+    public async Task<string?> InstallFilesAsync(IReadOnlyList<SourceFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return null;
+        }
+        IsBusy = true;
+        var installed = 0;
+        var failures = new List<string>();
+        try
+        {
+            foreach (var file in files)
+            {
+                try
+                {
+                    await Core.InstallSourcePackageAsync(file.Data);
+                    installed++;
+                }
+                catch (CoreFailure e)
+                {
+                    failures.Add($"{file.FileName}: {e.Message}");
+                }
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        var summary = $"Installed {installed} {(installed == 1 ? "source" : "sources")}";
+        if (failures.Count > 0)
+        {
+            summary += $", {failures.Count} failed: {string.Join("; ", failures)}";
+        }
+        LastInstallSummary = summary + ".";
+        LastInstallHadFailures = failures.Count > 0;
+        ErrorMessage = null;
+        return LastInstallSummary;
+    }
+
+    /// <summary>The summary of the last <see cref="InstallFilesAsync"/> (shown in an InfoBar).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInstallSummary))]
+    public partial string? LastInstallSummary { get; set; }
+
+    [ObservableProperty]
+    public partial bool LastInstallHadFailures { get; private set; }
+
+    public bool HasInstallSummary => LastInstallSummary is not null;
+
     /// <summary>Installs a picked source file (.aix). Returns the installed source's name, or throws nothing and sets ErrorMessage.</summary>
     public async Task<string?> InstallFileAsync(byte[] data)
     {

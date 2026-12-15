@@ -13,16 +13,27 @@ public sealed partial class BrowsePage : Page, INotifyPropertyChanged
         InitializeComponent();
         ViewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(BrowseViewModel.Revision))
+            if (e.PropertyName is nameof(BrowseViewModel.Revision) or nameof(BrowseViewModel.LastInstallSummary))
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasContent)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowEmptyState)));
+            }
+            if (e.PropertyName == nameof(BrowseViewModel.LastInstallHadFailures))
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SummarySeverity)));
             }
         };
     }
 
     public BrowseViewModel ViewModel { get; } = new(App.Core);
 
-    public bool HasContent => !ViewModel.ShowEmpty;
+    public bool HasContent => !ViewModel.ShowEmpty || ViewModel.HasInstallSummary;
+
+    public bool ShowEmptyState => !HasContent;
+
+    public InfoBarSeverity SummarySeverity => ViewModel.LastInstallHadFailures ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
+
+    private void OnSummaryClosed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.LastInstallSummary = null;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -42,10 +53,8 @@ public sealed partial class BrowsePage : Page, INotifyPropertyChanged
 
     private async void OnInstallFileClick(object sender, RoutedEventArgs e)
     {
-        if (await App.MainWindow.PickSourceFileAsync() is { } data)
-        {
-            await ViewModel.InstallFileAsync(data);
-        }
+        var files = await App.MainWindow.PickSourceFilesAsync();
+        await ViewModel.InstallFilesAsync(files);
     }
 
     private void OnOpenSourceClick(object sender, RoutedEventArgs e)

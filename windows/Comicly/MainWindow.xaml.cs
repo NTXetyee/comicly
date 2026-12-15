@@ -133,26 +133,28 @@ public sealed partial class MainWindow : Window
 
     public void OpenLibraryFolder(long? folderId) => Navigate("library", folderId);
 
-    /// <summary>Lets the user pick a source file (.aix). Null when cancelled or unreadable.</summary>
-    public async Task<byte[]?> PickSourceFileAsync()
+    /// <summary>Lets the user pick one or more source files (.aix). Empty when cancelled.</summary>
+    public async Task<IReadOnlyList<BrowseViewModel.SourceFile>> PickSourceFilesAsync()
     {
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add(".aix");
-        var file = await picker.PickSingleFileAsync();
-        if (file is null)
+        var files = await picker.PickMultipleFilesAsync();
+        var result = new List<BrowseViewModel.SourceFile>();
+        foreach (var file in files)
         {
-            return null;
+            try
+            {
+                result.Add(new BrowseViewModel.SourceFile(file.Name, await File.ReadAllBytesAsync(file.Path)));
+            }
+            catch (IOException e)
+            {
+                // An unreadable file still shows up in the summary as failed.
+                CrashLog.Note($"Couldn't read source file {file.Name}: {e.Message}");
+                result.Add(new BrowseViewModel.SourceFile(file.Name, []));
+            }
         }
-        try
-        {
-            return await File.ReadAllBytesAsync(file.Path);
-        }
-        catch (IOException e)
-        {
-            CrashLog.Note("Couldn't read source file: " + e.Message);
-            return null;
-        }
+        return result;
     }
 
     public bool GoBack()
