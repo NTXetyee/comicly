@@ -7,7 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 
 /// Numbered migrations. Never edit one that has shipped; append a new one.
-const MIGRATIONS: &[&str] = &[
+pub(crate) const MIGRATIONS: &[&str] = &[
     // 1: folders, titles, library, settings
     r#"
     CREATE TABLE folder (
@@ -46,10 +46,63 @@ const MIGRATIONS: &[&str] = &[
         ('Dropped', 'tracker_status', 'dropped', 4),
         ('Rereading', 'tracker_status', 'rereading', 5);
     "#,
+    // 2: source lists, installed sources, title details, history, onboarding (M1)
+    r#"
+    ALTER TABLE title ADD COLUMN url TEXT;
+    CREATE TABLE source_list (
+        url TEXT PRIMARY KEY,
+        name TEXT,
+        sort INTEGER NOT NULL,
+        official INTEGER NOT NULL DEFAULT 0,
+        last_refreshed INTEGER,
+        error TEXT
+    );
+    CREATE TABLE source_list_entry (
+        list_url TEXT NOT NULL REFERENCES source_list (url) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        icon_url TEXT,
+        download_url TEXT NOT NULL,
+        languages TEXT NOT NULL,
+        content_rating INTEGER NOT NULL,
+        base_url TEXT,
+        PRIMARY KEY (list_url, id)
+    );
+    CREATE TABLE installed_source (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        languages TEXT NOT NULL,
+        content_rating INTEGER NOT NULL,
+        icon_url TEXT,
+        base_url TEXT,
+        list_url TEXT,
+        sort INTEGER NOT NULL,
+        preferred INTEGER NOT NULL DEFAULT 0,
+        installed_at INTEGER NOT NULL,
+        package BLOB
+    );
+    CREATE TABLE source_default (
+        source_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        PRIMARY KEY (source_id, key)
+    );
+    CREATE TABLE history (
+        id INTEGER PRIMARY KEY,
+        title_id INTEGER NOT NULL UNIQUE REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT,
+        chapter_label TEXT,
+        read_at INTEGER NOT NULL
+    );
+    INSERT INTO source_list (url, name, sort, official) VALUES
+        ('https://raw.githubusercontent.com/NTXetyee/comicly-sources/main/index.min.json', 'Comicly Official', 0, 1);
+    "#,
 ];
 
 pub struct Db {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Db {
@@ -162,7 +215,7 @@ impl Db {
 
     pub fn library(&self, folder_id: Option<i64>) -> Result<Vec<LibraryItem>, CoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.id, t.name, t.cover_url, t.source_id, l.unread_count, l.downloaded_count
+            "SELECT t.id, t.name, t.cover_url, t.source_id, l.unread_count, l.downloaded_count, t.source_key
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",
@@ -175,12 +228,13 @@ impl Db {
                 source_id: r.get(3)?,
                 unread_count: r.get(4)?,
                 downloaded_count: r.get(5)?,
+                key: r.get(6)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    fn get(&self, key: &str) -> Result<Option<String>, CoreError> {
+    pub(crate) fn get(&self, key: &str) -> Result<Option<String>, CoreError> {
         Ok(self
             .conn
             .query_row("SELECT value FROM setting WHERE key = ?1", [key], |r| {

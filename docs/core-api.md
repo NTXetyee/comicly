@@ -81,47 +81,110 @@ mutating call; hop to the UI thread yourself.
 
 - **0.1.2**: `refresh_on_app_open`, `refresh_skip_unstarted`, `notify_new_chapters` (Android T3 rows).
 
+- **0.2.0** (M1, branch `core/m1`): onboarding, source lists, sources (Aidoku WASM runtime), browse, global
+  search, title details/chapters, add to library, history, demo source. See "M1 surface" below.
+
 ## Roadmap
 M1 sources (Aidoku WASM runtime, comix.st), M2 reader + downloads, M3 trackers + sync,
 M4 upscaling scheduling, M5 backups import. The surface grows per milestone; breaking changes
 are announced in this file.
 
-## M1 draft (core 0.2.0) — subject to change until it's on main
-All calls stay synchronous. Anything that touches the network blocks, so call it off the UI thread.
-Network errors come back as `CoreError::Network(String)` and source errors as `CoreError::Source(String)`.
+## M1 surface (core 0.2.0) — on branch `core/m1` until merged
+All calls stay synchronous. Anything marked 🌐 may block on the network: call it off the UI thread.
+Errors: `Network(msg)`, `Source(msg)`, `SourceNotFound(id)`, `SourceNotInstalled(id)`,
+`InvalidSourceList(msg)`, `DuplicateSourceList`, `InvalidPackage(msg)`, `TitleNotFound` (flat errors:
+platforms see the message string).
 ```
-// Onboarding
-onboarding_state() -> OnboardingState { pending_steps: [OnboardingStep] }   // Welcome, Sources (M3: Tracker, FirstSync; M4: Upscaling)
+record CoreConfig { data_dir, demo_sources: bool = false }   // demo_sources: demo list + demo source, for UI tests
+Core.in_memory()                                // always has the demo source installed (see "Demo source")
+
+// Onboarding (O1, O4). Drive the flow from pending_steps; skipped steps are completed too.
+onboarding_state() -> OnboardingState { pending_steps: [OnboardingStep] }   // Welcome, Sources (M3/M4 append)
 complete_onboarding_step(step)
 
-// Source lists (Settings › Source Lists). "Comicly Official" is pre-added.
-source_lists() -> [SourceList { url, name, source_count }]
-add_source_list(url) -> SourceList            // fetches and validates
-remove_source_list(url)
-refresh_source_lists()
+// Source lists (Settings › Source Lists). "Comicly Official" is pre-added (official = true).
+source_lists() -> [SourceList { url, name, source_count, last_refreshed: i64?, error: String?, official }]
+add_source_list(url) -> SourceList          🌐 fetches + validates first; DuplicateSourceList / InvalidSourceList / Network
+remove_source_list(url)                     // installed sources stay installed
+refresh_source_lists() -> [SourceList]      🌐 per-list failures land in SourceList.error, old entries kept
 
 // Sources
-available_sources() -> [SourceInfo]           // from every list: id, name, lang, version, icon_url, content_rating, installed, update_available
-installed_sources() -> [SourceInfo]           // preferred first, then user order
-install_source(id) / update_source(id) / uninstall_source(id)
-set_preferred_source(id) / reorder_sources(ids)
-source_listings(source_id) -> [Listing { id, name }]
-source_filters(source_id) -> [Filter]         // Text, Select, Sort, Check, Group (Aidoku filter model)
-browse(source_id, listing_id: String?, query: String?, filters: [FilterValue], page: u32) -> MangaPage { items: [MangaSummary], has_next }
-global_search(query) -> [SourceResults { source_id, items, error? }]   // preferred source first
-  // streaming variant: global_search_async(query, listener) pushes SourceResults as each source finishes
+available_sources() -> [SourceInfo]        // every list's sources (newest version per id), sorted by lang, name
+installed_sources() -> [SourceInfo]        // preferred first, then user order
+record SourceInfo { id, name, lang ("multi" if several), languages, version, icon_url?, content_rating: SourceContentRating,
+                    base_url?, installed, update_available, preferred, list_url? }
+enum SourceContentRating { Safe, ContainsNsfw, PrimarilyNsfw }
+install_source(id) -> SourceInfo           🌐 downloads the .aix from its list
+update_source(id) -> SourceInfo            🌐 SourceNotInstalled if not installed
+install_source_package(data: bytes) -> SourceInfo   // sideload an .aix ("Open with Comicly")
+uninstall_source(id)                        // library titles and history stay
+set_preferred_source(id: String?)           // null clears
+reorder_sources(ids: [String])              // every installed id once
+source_listings(source_id) -> [Listing { id, name, kind: ListingKind (Default | List) }]   🌐
+source_filters(source_id) -> [Filter { id, title?, hide_from_header, kind: FilterKind }]  🌐
+enum FilterKind { Text{placeholder?}, Sort{can_ascend, options, default_index?, default_ascending},
+                  Check{name?, can_exclude, default_value?}, Select{is_genre, uses_tag_style, options, ids?, default_value?},
+                  MultiSelect{is_genre, can_exclude, uses_tag_style, options, ids?, default_included, default_excluded},
+                  Note{text}, Range{min?, max?, decimal} }
+enum FilterValue { Text{id, value}, Sort{id, index, ascending}, Check{id, value: i32 (1 include, 0 exclude)},
+                   Select{id, value}, MultiSelect{id, included, excluded}, Range{id, from?, to?} }
+  // Select/MultiSelect values are the option's id, or its text when ids is null.
+browse(source_id, listing_id: String?, query: String?, filters: [FilterValue], page: u32 (1-based)) -> MangaPage   🌐
+  // listing_id set → that listing (query/filters ignored); else search with query + filters.
+record MangaPage { items: [MangaSummary], has_next }
+record MangaSummary { source_id, key, title, cover_url?, in_library: i64? }
+global_search(query) -> [SourceResults]     🌐 all installed sources in parallel, preferred first, then user order
+global_search_streaming(query, listener: SearchListener) -> [SourceResults]   🌐 also calls listener per source as it finishes (worker threads); returns when all are done
+record SourceResults { source_id, source_name, items, has_next, error: String? }
+callback interface SearchListener { on_source_results(results: SourceResults) }
 
 // Titles
-manga_details(source_id, key) -> MangaDetails { key, title, authors, artists, description, tags, status, content_rating, cover_url, url, in_library: i64? }
-chapters(source_id, key) -> [Chapter { key, title?, chapter?: f32, volume?: f32, date_uploaded?, scanlators, lang, url? }]
-add_to_library(source_id, key, folder_ids: [i64]) -> i64 (title_id)
+manga_details(source_id, key) -> MangaDetails   🌐 also stores the title (needed by record_opened)
+record MangaDetails { source_id, key, title, authors, artists, description?, tags, status: MangaStatus,
+                      content_rating: ContentRating, viewer: Viewer, cover_url?, url?, in_library: i64? }
+enum MangaStatus { Unknown, Ongoing, Completed, Cancelled, Hiatus }
+enum ContentRating { Unknown, Safe, Suggestive, Nsfw }
+enum Viewer { Unknown, LeftToRight, RightToLeft, Vertical, Webtoon }
+chapters(source_id, key) -> [Chapter]       🌐 newest first, as the source orders them
+manga_with_chapters(source_id, key) -> MangaWithChapters { details, chapters }   🌐 one source call; prefer this on the title page
+record Chapter { key, title?, chapter: f32?, volume: f32?, date_uploaded: i64? (unix s), scanlators, lang?, url?, thumbnail?, locked }
+add_to_library(source_id, key, folder_ids: [i64]) -> i64 (title_id)   🌐 only if the title was never opened
 remove_from_library(title_id)
 title_folders(title_id) -> [i64] / set_title_folders(title_id, [i64])
 image_request(source_id, url) -> ImageRequest { url, headers: {String: String} }   // load covers/pages with these headers
+  // a source that is no longer installed gives the plain URL and no headers
 
 // History (incognito records nothing)
-record_opened(title_id_or_source_key)        // M1: opening a title page; M2 adds chapter/page
-history(limit, offset) -> [HistoryEntry { title, source_id, key, cover_url, chapter?, last_read_at }]
+record_opened(source_id, key)               // after manga_details; TitleNotFound if the title was never loaded
+history(limit, offset) -> [HistoryEntry { id, title_id, title, source_id, key, cover_url?, chapter_key?, chapter_label?, last_read_at }]
 remove_history(entry_id) / clear_history()
 ```
-Events add `SourcesChanged` and `HistoryChanged`. `LibraryChanged` also fires on add and remove.
+`LibraryItem` gains `key` (the title's source key). Events add `SourcesChanged` (installed sources, lists,
+preferred, order) and `HistoryChanged`. `LibraryChanged` and `FoldersChanged` fire on add/remove and
+`set_title_folders` (folder counts change).
+
+### Differences from the M1 draft
+- `browse`'s `page` is 1-based. `MangaSummary` carries `source_id` and `in_library`.
+- Filters follow the current Aidoku model: Text, Sort, Check, Select, **MultiSelect**, Note, Range. There is
+  no Group (Aidoku dropped it); MultiSelect replaces genre groups.
+- `global_search_async` is `global_search_streaming`: it blocks like every other call, but pushes each
+  source's results to the listener as soon as they arrive.
+- Added: `manga_with_chapters`, `install_source_package`, `SourceList.{last_refreshed, error, official}`,
+  `SourceInfo.{languages, base_url, preferred, list_url}`, `Chapter.{thumbnail, locked}`, `MangaDetails.viewer`.
+- `record_opened(source_id, key)` (not a title id): History lists any opened title, in the library or not.
+  `HistoryEntry` has `chapter_key`/`chapter_label` (null until M2) instead of `chapter`.
+- `set_preferred_source` takes an optional id.
+- `refresh_source_lists` returns the lists and reports per-list errors instead of failing.
+
+### Demo source
+`Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in
+sources: `comicly.demo` (English, installed at v1 so an update to v2 shows) and `comicly.demo-ja`
+(available). 64 generated titles, 20 per page, listings Popular/Latest, filters Sort/Genre/Completed/Note,
+5–44 chapters each. Covers are `placehold.co` images in the theme colours. Real cores never show it.
+
+### Runtime
+Aidoku sources (`.aix`, current aidoku-rs API) run in **wasmi**, a pure-Rust interpreter (no JIT; iOS-safe).
+Networking is reqwest (blocking) + rustls with ring and the Mozilla roots, a cookie store, per-source rate
+limits and a Safari-like User-Agent. Extra root certificates are read from `SSL_CERT_FILE` if set.
+`js` (JavaScript, WebView) and `canvas` imports return errors for now; sources that need them fail with
+`Source(...)` on the affected call.
