@@ -93,7 +93,13 @@ native libs, `minified` test build type, R8 mapping artifact, instrumented tests
   but its CI runs hit Maven Central HTTP 429 (rate limit) on `compose-group-mapping`; a re-run of
   run 49562077036 was in progress at handover. CI now fails if the instrumented results are missing
   or failed, so a green run proves the shrunk JNA/UniFFI paths work.
-- Do not merge before that run (or a new one) is green.
+- Re-run result (run 49562077036, head b8a594e): **CoreBindingsTest 4/4 passed on the shrunk build**
+  (events, typed errors, streaming-search callback, byte arrays, records/enums: the JNA/UniFFI keep
+  rules work). **AppLaunchTest failed**: `NoSuchMethodError mutableIntObjectMapOf` because R8 removed
+  `androidx.collection` from the app, and the Compose test library uses the app's copy. Next step:
+  add `-keep class androidx.collection.** { *; }` to `app/proguard-minified-rules.pro` (minified-only,
+  release unaffected) and re-run.
+- Do not merge before the instrumented step is green.
 
 **Open items (not started):**
 - W2 true black: show the "True black" switch only when the app is actually dark (Theme Dark, or
