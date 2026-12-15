@@ -83,6 +83,20 @@ jobs:
           }
           Get-ChildItem msix -Recurse -Filter *.msix | ForEach-Object { $_.FullName }
 
+      - name: Report sizes
+        shell: pwsh
+        run: |
+          foreach ($arch in 'x64','arm64') {
+            $dir = "publish/win-$arch"
+            $unpacked = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
+            $zip = (Get-Item "comicly-windows-$arch.zip").Length
+            $msix = (Get-ChildItem "msix/win-$arch" -Recurse -Filter *.msix | Measure-Object Length -Sum).Sum
+            "SIZE $arch unpacked={0:N1} MB zip={1:N1} MB msix={2:N1} MB" -f ($unpacked/1MB), ($zip/1MB), ($msix/1MB)
+          }
+          "Largest files (x64):"
+          Get-ChildItem publish/win-x64 -Recurse -File | Sort-Object Length -Descending | Select-Object -First 25 |
+            ForEach-Object { "{0,8:N1} MB  {1}" -f ($_.Length/1MB), $_.FullName.Substring((Resolve-Path publish/win-x64).Path.Length) }
+
       - name: Upload x64 MSIX
         uses: actions/upload-artifact@v4
         with:
