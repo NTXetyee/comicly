@@ -20,7 +20,10 @@ class LiveMangaDexTest {
 /** Shared with [LiveMangaDexRunner] so CI can run it on demand. */
 fun runLive() = runBlocking {
     val core = testCore()
-    core.addSourceList(LIST)
+    // The Comicly sources list is the pre-added official one: refresh it (add it if a build lacks it).
+    if (core.sourceLists().none { it.url == LIST }) core.addSourceList(LIST)
+    val lists = core.refreshSourceLists()
+    println("LIVE: lists ${lists.map { "${it.name}: ${it.sourceCount} sources, error=${it.error}" }}")
     val mangadex = core.availableSources().first { it.name.contains("MangaDex", ignoreCase = true) }
     println("LIVE: list ok, source ${mangadex.id} v${mangadex.version}")
     core.installSource(mangadex.id)
