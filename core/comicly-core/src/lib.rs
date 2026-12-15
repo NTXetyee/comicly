@@ -1242,4 +1242,108 @@ mod tests {
         assert_eq!(lib[0].title_id, t);
         assert_eq!(lib[0].name, "");
     }
+
+    /// Serves a source list and packages on 127.0.0.1; `version` picks what the list offers.
+    fn serve_list(version: Arc<AtomicUsize>) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let path = req.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let v = version.load(Ordering::SeqCst);
+                let (status, body): (&str, Vec<u8>) = if path == "/repo/index.min.json" {
+                    let json = format!(
+                        r#"{{"name":"Local","sources":[{{"id":"en.example-source","name":"Example Source","version":{v},"iconURL":"icons/x.png","downloadURL":"sources/example-v{v}.aix","languages":["en"],"contentRating":0}}]}}"#
+                    );
+                    ("200 OK", json.into_bytes())
+                } else if let Some(ver) = path
+                    .strip_prefix("/repo/sources/example-v")
+                    .and_then(|p| p.strip_suffix(".aix"))
+                {
+                    let json =
+                        EXAMPLE_JSON.replace(r#""version":1"#, &format!(r#""version":{ver}"#));
+                    (
+                        "200 OK",
+                        source::package::build_test_package(&json, EXAMPLE_WASM),
+                    )
+                } else {
+                    ("404 Not Found", b"nope".to_vec())
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(&body);
+            }
+        });
+        format!("http://{addr}/repo/index.min.json")
+    }
+
+    #[test]
+    fn list_install_update_over_http() {
+        let version = Arc::new(AtomicUsize::new(1));
+        let url = serve_list(version.clone());
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        let list = core.add_source_list(url.clone()).unwrap();
+        assert_eq!(list.name, "Local");
+        assert_eq!(list.source_count, 1);
+        assert!(list.last_refreshed.is_some());
+        let avail = core.available_sources().unwrap();
+        assert_eq!(
+            avail[0].icon_url.as_deref(),
+            Some(url.replace("index.min.json", "icons/x.png").as_str())
+        );
+        assert!(!avail[0].installed);
+
+        let info = core.install_source("en.example-source".into()).unwrap();
+        assert_eq!(info.version, 1);
+        assert_eq!(info.list_url.as_deref(), Some(url.as_str()));
+        assert_eq!(core.chapters(info.id.clone(), "1".into()).unwrap().len(), 8);
+
+        version.store(2, Ordering::SeqCst);
+        let lists = core.refresh_source_lists().unwrap();
+        let local = lists.iter().find(|l| l.url == url).unwrap();
+        assert_eq!(local.error, None);
+        // The official list isn't reachable from tests; it reports an error and stays.
+        assert!(core.installed_sources().unwrap()[0].update_available);
+        let up = core.update_source(info.id.clone()).unwrap();
+        assert_eq!(up.version, 2);
+        assert!(!up.update_available);
+        assert_eq!(core.chapters(info.id.clone(), "1".into()).unwrap().len(), 8);
+
+        // Installed sources survive a restart.
+        drop(core);
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        assert_eq!(core.installed_sources().unwrap()[0].version, 2);
+        assert_eq!(
+            core.browse(info.id.clone(), None, None, vec![], 1)
+                .unwrap()
+                .items
+                .len(),
+            20
+        );
+        core.remove_source_list(url.clone()).unwrap();
+        assert!(core.installed_sources().unwrap()[0].installed);
+        core.uninstall_source(info.id).unwrap();
+        assert!(core.installed_sources().unwrap().is_empty());
+        assert!(matches!(
+            core.add_source_list(url.replace("index.min.json", "missing.json")),
+            Err(CoreError::Network(_))
+        ));
+    }
 }
