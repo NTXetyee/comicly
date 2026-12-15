@@ -77,7 +77,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: android
-          script: ./gradlew --stacktrace connectedMinifiedAndroidTest
+          script: |
+            adb logcat -c || true
+            ./gradlew --stacktrace connectedMinifiedAndroidTest || true
+            adb logcat -d -b crash | head -150 || true
+            adb logcat -d | grep -E -A25 "FATAL EXCEPTION|UnsatisfiedLink|JNA|ClassNotFound|NoSuchMethod|NoSuchField" | head -150 || true
 
       - name: Instrumented test summary (fails on any failed or missing test)
         if: always()
