@@ -353,8 +353,8 @@ public sealed class ViewModelTests
     public void About_shows_app_and_core_versions()
     {
         var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
-        Assert.Equal("0.1.0", vm.AppVersion);
-        Assert.Equal("Version alpha v0.1 · 0.1.0 (1) · sideloaded", vm.VersionLine);
+        Assert.Equal("0.2.0", vm.AppVersion);
+        Assert.Equal("Version alpha v0.2 · 0.2.0 (2) · sideloaded", vm.VersionLine);
         Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
         Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
         Assert.Contains("GPL-3.0", vm.License);
