@@ -33,6 +33,10 @@ interface CoreGateway {
     suspend fun renameFolder(id: Long, name: String)
     suspend fun deleteFolder(id: Long)
     suspend fun library(folderId: Long?): List<LibraryItem>
+    /** Count for the "All" folder. */
+    suspend fun libraryCount(): Int
+    /** New order of custom folders (every custom id once). */
+    suspend fun reorderFolders(ids: List<Long>)
     suspend fun settings(): AppSettings
     suspend fun setSettings(settings: AppSettings)
 }
@@ -61,6 +65,8 @@ class RustCoreGateway(
     override suspend fun renameFolder(id: Long, name: String) = withContext(io) { core.renameFolder(id, name) }
     override suspend fun deleteFolder(id: Long) = withContext(io) { core.deleteFolder(id) }
     override suspend fun library(folderId: Long?) = withContext(io) { core.library(folderId) }
+    override suspend fun libraryCount() = withContext(io) { core.libraryCount().toInt() }
+    override suspend fun reorderFolders(ids: List<Long>) = withContext(io) { core.reorderFolders(ids) }
     override suspend fun settings() = withContext(io) { core.settings() }
     override suspend fun setSettings(settings: AppSettings) = withContext(io) { core.setSettings(settings) }
 }

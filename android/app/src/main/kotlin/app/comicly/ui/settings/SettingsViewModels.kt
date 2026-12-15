@@ -41,9 +41,13 @@ class AppearanceViewModel(private val core: CoreGateway) : ViewModel() {
     /** Portrait columns on phones; the core accepts 2–5. */
     fun setGridColumns(columns: Int) = update { it.copy(gridColumnsPortrait = columns.coerceIn(2, 5).toUByte()) }
 
+    /** Landscape / tablet columns; the core accepts 2–10. */
+    fun setGridColumnsLandscape(columns: Int) = update { it.copy(gridColumnsLandscape = columns.coerceIn(2, 10).toUByte()) }
+
     fun errorShown() = _error.update { null }
 
-    private fun update(change: (AppSettings) -> AppSettings) {
+    /** Any other settings change: start from the current settings and copy (core-api.md). */
+    fun update(change: (AppSettings) -> AppSettings) {
         val current = _settings.value ?: return
         val next = change(current)
         if (next == current) return

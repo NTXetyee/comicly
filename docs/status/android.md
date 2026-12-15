@@ -40,6 +40,7 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
   `comicly-x86_64.apk`, `comicly-universal.apk` (debug-signed; QUESTIONS #4).
 
 ## Next (M1)
+- Drag to reorder custom folders in Edit folders (`reorder_folders` is in the core and the gateway).
 - Browse: source lists + installed sources, source home/search once the core exposes sources.
 - Library: real cover grid (image loading), badges, Display menu, pull to refresh.
 - Run `AppLaunchTest` on an emulator in CI (or a nightly job).
@@ -50,7 +51,10 @@ Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (
 ## Blockers / notes
 - Google Maven (dl.google.com) is blocked in the agent sandbox, so nothing builds locally; CI is
   the only build. Versions were pinned from Google Maven metadata fetched in CI.
-- Core requests #1–#3 in `docs/CORE_REQUESTS.md` (landscape columns, T3 library options, All count);
-  those rows are shown disabled with mockup defaults until then.
+- Core 0.1.1 merged: T2/T3 settings (landscape columns, cover title, default folder, show "All",
+  badges, tap on cover, resume button, Wi-Fi only / skip completed refresh, incognito) are live and
+  stored in the core; the "All" tab shows `library_count()`. CI calls `build-android.sh` again.
+  "Refresh when the app opens", "New chapter notifications" and "Skip titles not started" stay
+  disabled (no core field; they belong with library refresh in M1).
 - Tablet rail has no divider line to the content as in the mockup (NavigationSuiteScaffold draws
   none); cosmetic, revisit in M1.

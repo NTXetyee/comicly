@@ -35,6 +35,16 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `hiding the All folder selects the first tracker folder`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = LibraryViewModel(core)
+        core.setSettings(core.settings().copy(showAllFolder = false))
+        assertEquals(6, vm.state.value.folders.size)
+        assertEquals(vm.state.value.folders.first().id, vm.state.value.selectedFolderId)
+        assertTrue(vm.state.value.libraryEmpty)
+    }
+
+    @Test
     fun `deleting the selected folder falls back to All`() = runTest {
         val core = FakeCoreGateway()
         val vm = LibraryViewModel(core)
@@ -136,5 +146,16 @@ class AppearanceViewModelTest {
         assertEquals(calls, core.setSettingsCalls)
         vm.setGridColumns(1)
         assertEquals(2, core.settings.gridColumnsPortrait.toInt())
+        vm.setGridColumnsLandscape(12)
+        assertEquals(10, core.settings.gridColumnsLandscape.toInt())
+    }
+
+    @Test
+    fun `generic update writes library options`() = runTest {
+        val core = FakeCoreGateway()
+        val vm = AppearanceViewModel(core)
+        vm.update { it.copy(badgeUpscaled = true, incognito = true) }
+        assertTrue(core.settings.badgeUpscaled)
+        assertTrue(core.settings.incognito)
     }
 }

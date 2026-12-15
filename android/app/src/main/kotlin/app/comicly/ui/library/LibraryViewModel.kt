@@ -20,6 +20,8 @@ data class LibraryUiState(
     val selectedFolderId: Long? = null,
     val items: List<LibraryItem> = emptyList(),
     val loading: Boolean = true,
+    /** Nothing in the library at all (not just this folder). */
+    val libraryEmpty: Boolean = true,
 ) {
     val selectedIndex: Int get() = folders.indexOfFirst { it.id == selectedFolderId }.coerceAtLeast(0)
     val selectedFolder: FolderTab get() = folders[selectedIndex]
@@ -33,8 +35,7 @@ class LibraryViewModel(private val core: CoreGateway) : ViewModel() {
         viewModelScope.launch {
             core.events.collect { event ->
                 when (event) {
-                    CoreEvent.FOLDERS_CHANGED, CoreEvent.LIBRARY_CHANGED -> reload()
-                    CoreEvent.SETTINGS_CHANGED -> Unit
+                    CoreEvent.FOLDERS_CHANGED, CoreEvent.LIBRARY_CHANGED, CoreEvent.SETTINGS_CHANGED -> reload()
                 }
             }
         }
@@ -49,14 +50,17 @@ class LibraryViewModel(private val core: CoreGateway) : ViewModel() {
     private suspend fun reload() {
         try {
             val folders = core.folders()
+            val showAll = core.settings().showAllFolder
+            val total = core.libraryCount()
             val tabs = buildList {
-                add(FolderTab(null, "", 0))
+                if (showAll || folders.isEmpty()) add(FolderTab(null, "", total))
                 folders.forEach { add(FolderTab(it.id, it.name, it.titleCount.toInt())) }
             }
-            // A deleted folder falls back to All.
-            val selected = _state.value.selectedFolderId.takeIf { id -> tabs.any { it.id == id } }
+            // A deleted (or hidden) folder falls back to the first tab.
+            val current = _state.value.selectedFolderId
+            val selected = if (tabs.any { it.id == current }) current else tabs.first().id
             val items = core.library(selected)
-            _state.update { it.copy(folders = tabs, selectedFolderId = selected, items = items, loading = false) }
+            _state.update { it.copy(folders = tabs, selectedFolderId = selected, items = items, loading = false, libraryEmpty = total == 0) }
         } catch (e: CoreException) {
             _state.update { it.copy(loading = false) }
         }

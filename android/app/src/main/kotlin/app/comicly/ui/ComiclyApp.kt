@@ -41,6 +41,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.comicly.R
 import app.comicly.data.CoreGateway
 import app.comicly.ui.library.LibraryScreen
@@ -120,6 +121,7 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
     }
     val stateHolder = rememberSaveableStateHolder()
     val resumeLabel = stringResource(R.string.nav_resume)
+    val showResume = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value?.resumeButton ?: true
     val nothingToResume = stringResource(R.string.nothing_to_resume)
 
     NavigationSuiteScaffold(
@@ -154,7 +156,9 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                             ),
                         )
                     }
-                    if (railExpanded) {
+                    if (!showResume) {
+                        // Resume button turned off in Settings › Library.
+                    } else if (railExpanded) {
                         ExtendedFloatingActionButton(
                             onClick = { showMessage(nothingToResume) },
                             icon = { Icon(painterResource(R.drawable.ic_play_arrow_fill), contentDescription = null) },
