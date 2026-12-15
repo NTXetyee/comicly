@@ -89,6 +89,21 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee build/ipad.log | xcbeautify --renderer github-actions
 
+      - name: Print screenshots (base64, for reviewing without artifact access)
+        if: always()
+        working-directory: ios/build
+        run: |
+          [ -d screenshots ] || exit 0
+          mkdir -p small
+          for f in screenshots/*.png; do
+            n=$(basename "$f" .png)
+            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out "small/$n.jpg" >/dev/null
+            echo "=====SHOT $n====="
+            base64 -i "small/$n.jpg" | tr -d '\n'
+            echo
+            echo "=====END $n====="
+          done
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

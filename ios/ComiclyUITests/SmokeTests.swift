@@ -55,8 +55,9 @@ final class SmokeTests: XCTestCase {
             XCUIElement.ElementType.navigationBar.rawValue
         )
         let any = app.descendants(matching: .any).matching(predicate).firstMatch
-        if !any.waitForExistence(timeout: 3) {
-            print(app.debugDescription)
+        guard any.waitForExistence(timeout: 3) else {
+            XCTFail("No tab item labelled \(label). Accessibility tree:\n\(app.debugDescription)")
+            return
         }
         any.tap()
     }
