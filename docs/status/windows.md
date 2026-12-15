@@ -226,8 +226,11 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
     yet (that needs matching, slice 3). QUESTIONS #27: unread on a linked title doesn't lower AniList.
   - Known flake: core test `download_queue_order` failed once in four runs (the worker can start before
     the pause); not from M3.
-- **Slice 3:** matching tracker titles to sources (3.4), Unlinked titles, Sync center, Link title (L9), tracker
-  chip on the title page.
+- **Slice 3a (core 0.5.0, done 2026-12-16): automatic matching (3.4).** After a sync, unlinked titles are
+  searched for in the installed sources and clear matches link by themselves. Progress shows in Settings ›
+  Tracking and on Link titles. Adding a title from a source links it to the AniList entry with its name. The
+  score is the name alone (no authors or years in the list query), with a strict threshold.
+- **Slice 3b:** Sync center, the tracker chip on the title page, and a library badge for unlinked titles.
 
 ## App size (branch `windows/size`)
 | | x64 before | x64 after | ARM64 before | ARM64 after |

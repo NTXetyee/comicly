@@ -75,7 +75,7 @@
                             <toolkit:SettingsCard
                                 AutomationProperties.AutomationId="LinkTitles"
                                 Click="OnLinkTitlesClick"
-                                Description="{x:Bind ViewModel.LinkText, Mode=OneWay}"
+                                Description="{x:Bind LinkDescription, Mode=OneWay}"
                                 Header="Link titles"
                                 IsClickEnabled="True" />
                             <toolkit:SettingsCard Description="{x:Bind ViewModel.QueueText, Mode=OneWay}" Header="Waiting to send">

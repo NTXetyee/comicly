@@ -17,6 +17,9 @@ public sealed partial class TrackingSettingsPage : Page
 
     public TrackerSync Sync => App.Sync;
 
+    /// <summary>The automatic source search while it runs, else what's left to link.</summary>
+    public string LinkDescription => Sync.IsMatching ? Sync.MatchingText : ViewModel.LinkText;
+
     public string[] Crumbs { get; } = ["Settings", "Tracking"];
 
     public string UnavailableText => ViewModel.SignInUnavailable
@@ -29,6 +32,8 @@ public sealed partial class TrackingSettingsPage : Page
         await ViewModel.LoadAsync();
         Bindings.Update();
         App.Core.TrackersChanged += OnTrackersChanged;
+        Sync.PropertyChanged += OnSyncChanged;
+        ViewModel.PropertyChanged += OnSyncChanged;
         if (ViewModel.IsConnected)
         {
             await ViewModel.RefreshSyncInfoAsync();
@@ -40,6 +45,16 @@ public sealed partial class TrackingSettingsPage : Page
     {
         base.OnNavigatedFrom(e);
         App.Core.TrackersChanged -= OnTrackersChanged;
+        Sync.PropertyChanged -= OnSyncChanged;
+        ViewModel.PropertyChanged -= OnSyncChanged;
+    }
+
+    private void OnSyncChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TrackerSync.MatchingText) or nameof(TrackingViewModel.LinkText))
+        {
+            Bindings.Update();
+        }
     }
 
     private async void OnTrackersChanged(object? sender, EventArgs e)

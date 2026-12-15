@@ -39,8 +39,13 @@
                     <TextBlock
                         Margin="1,0,0,8"
                         Style="{StaticResource SecondaryBodyTextStyle}"
-                        Text="These titles are on your AniList but Comicly doesn't know which source to read them from. Link one and it joins your library in its AniList folder, with AniList's progress. Finding sources for them automatically comes in the next update."
+                        Text="After each sync Comicly searches your sources for your AniList titles and links the clear matches by itself. The ones left here had no clear match: link them yourself and they join your library in their AniList folder, with AniList's progress. Installing another source searches again."
                         TextWrapping="Wrap" />
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind Sync.IsMatching, Mode=OneWay}"
+                        Message="{x:Bind Sync.MatchingText, Mode=OneWay}"
+                        Severity="Informational" />
                     <TextBlock
                         Margin="1,8,0,6"
                         AutomationProperties.HeadingLevel="Level2"

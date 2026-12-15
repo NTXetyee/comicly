@@ -134,9 +134,29 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
 /// Runs AniList syncs for the whole app (M3 slice 2): on start and when the window comes back
 /// (the core skips a pull within 5 minutes), and on "Sync now". Keeps the last result for Settings.
 /// </summary>
-public sealed partial class TrackerSync(CoreHost core) : ObservableObject
+public sealed partial class TrackerSync : ObservableObject
 {
+    private readonly CoreHost core;
     private bool _running;
+
+    public TrackerSync(CoreHost core)
+    {
+        this.core = core;
+        core.TrackerMatching += (_, m) =>
+        {
+            IsMatching = m.Done < m.Total;
+            MatchingText = IsMatching
+                ? $"Finding sources for your AniList titles: {m.Done} of {m.Total} checked, {m.Linked} linked"
+                : m.Linked == 1 ? "Found a source for 1 AniList title" : $"Found sources for {m.Linked} AniList titles";
+        };
+    }
+
+    /// <summary>Progress of the automatic source search, or its last result.</summary>
+    [ObservableProperty]
+    public partial string MatchingText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsMatching { get; private set; }
 
     [ObservableProperty]
     public partial string StatusText { get; private set; } = "";

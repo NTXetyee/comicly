@@ -17,6 +17,8 @@ public sealed partial class LinkTitlesPage : Page
 
     public string[] Crumbs { get; } = ["Settings", "Tracking", "Link titles"];
 
+    public TrackerSync Sync => App.Sync;
+
     public string UnlinkedHeader => ViewModel.UnlinkedCount switch
     {
         0 => "Every AniList title has a source",
@@ -34,8 +36,44 @@ public sealed partial class LinkTitlesPage : Page
                 Bindings.Update();
             }
         };
+        App.Core.TrackersChanged += OnTrackersChanged;
         await ViewModel.LoadAsync();
         Bindings.Update();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        App.Core.TrackersChanged -= OnTrackersChanged;
+    }
+
+    // Titles linked by the automatic search move from "to link" to "Linked" as it goes.
+    private bool _reloading;
+    private bool _changedAgain;
+
+    private async void OnTrackersChanged(object? sender, EventArgs e)
+    {
+        if (_reloading)
+        {
+            _changedAgain = true;
+            return;
+        }
+        _reloading = true;
+        try
+        {
+            do
+            {
+                _changedAgain = false;
+                await Task.Delay(500);
+                await ViewModel.LoadAsync();
+                Bindings.Update();
+            }
+            while (_changedAgain);
+        }
+        finally
+        {
+            _reloading = false;
+        }
     }
 
     private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)

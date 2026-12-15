@@ -81,8 +81,11 @@ public sealed class CoreHost : IDisposable
 
     // Trackers (M3, core 0.3.0). Tokens come from and go to the platform's secure store. ----------
 
-    /// <summary>Signed in or out.</summary>
+    /// <summary>Signed in or out, or the list or waiting changes changed.</summary>
     public event EventHandler? TrackersChanged;
+
+    /// <summary>Finding sources for unlinked tracker titles (3.4).</summary>
+    public event EventHandler<CoreEvent.TrackerMatching>? TrackerMatching;
 
     public string TrackerSignInUrl(Tracker tracker) => _core.TrackerSignInUrl(tracker);
 
@@ -421,6 +424,9 @@ public sealed class CoreHost : IDisposable
                 break;
             case CoreEvent.TrackersChanged:
                 _dispatcher.Post(() => TrackersChanged?.Invoke(this, EventArgs.Empty));
+                break;
+            case CoreEvent.TrackerMatching matching:
+                _dispatcher.Post(() => TrackerMatching?.Invoke(this, matching));
                 break;
             case CoreEvent.DownloadProgress progress:
                 _dispatcher.Post(() => DownloadProgress?.Invoke(this, progress));
