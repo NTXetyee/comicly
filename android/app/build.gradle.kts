@@ -56,6 +56,7 @@ android {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
+            testProguardFiles("proguard-test-rules.pro")
         }
     }
     testBuildType = "minified"

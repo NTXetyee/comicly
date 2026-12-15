@@ -22,3 +22,7 @@
 
 # Generic signatures and annotations used by JNA's reflection.
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*, Exceptions
+
+# Annotation-only references from libraries (errorprone) that don't exist on Android.
+-dontwarn javax.lang.model.**
+-dontwarn com.google.errorprone.annotations.**
