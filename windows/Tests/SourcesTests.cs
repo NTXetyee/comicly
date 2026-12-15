@@ -44,13 +44,7 @@ public sealed class SourcesTests
 
         Assert.Null(await vm.InstallAsync(ja));
         await vm.LoadAsync();
-        // U20: during this visit the row stays where it was, marked Installed.
-        Assert.DoesNotContain(vm.Installed, s => s.Id == DemoJa);
-        Assert.True(Assert.Single(vm.Available, s => s.Id == DemoJa).JustInstalled);
-        // Opening Browse again lists it under Installed.
-        vm.Dispose();
-        vm = new BrowseViewModel(core);
-        await vm.LoadAsync();
+        // W10: it moves to Installed straight away.
         Assert.Contains(vm.Installed, s => s.Id == DemoJa);
         Assert.DoesNotContain(vm.Available, s => s.Id == DemoJa);
 
@@ -130,6 +124,8 @@ public sealed class SourcesTests
 
         vm.ResetFilters();
         Assert.DoesNotContain(vm.CurrentFilterValues(), v => v is FilterValue.Check);
+        // W12: filters left at their defaults aren't sent.
+        Assert.Empty(vm.CurrentFilterValues());
     });
 
     [Fact]

@@ -38,23 +38,31 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         await ViewModel.LoadAsync();
     }
 
-    // B15: More/Less only when six lines don't hold the whole description.
-    private void OnDescriptionTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args)
+    // W6/W7: the chevron shows only while the text is cut off, or while it is expanded (to fold it again).
+    private void OnClampedTextTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args)
     {
-        if (DescriptionText.MaxLines != 0)
+        var toggle = ToggleFor(sender);
+        if (sender.MaxLines != 0)
         {
-            MoreButton.Visibility = sender.IsTextTrimmed ? Visibility.Visible : Visibility.Collapsed;
+            toggle.Visibility = sender.IsTextTrimmed ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
-    private void OnGoToBrowseClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
+    private Button ToggleFor(TextBlock text) => ReferenceEquals(text, DescriptionText) ? DescriptionToggle : TagsToggle;
 
-    private void OnMoreClick(object sender, RoutedEventArgs e)
+    private void OnExpandToggleClick(object sender, RoutedEventArgs e)
     {
-        var expanded = DescriptionText.MaxLines == 0;
-        DescriptionText.MaxLines = expanded ? 6 : 0;
-        MoreButton.Content = expanded ? "More" : "Less";
+        var button = (Button)sender;
+        var text = (TextBlock)button.Tag;
+        var collapsedLines = ReferenceEquals(text, DescriptionText) ? 6 : 1;
+        var expand = text.MaxLines != 0;
+        text.MaxLines = expand ? 0 : collapsedLines;
+        ((FontIcon)button.Content).Glyph = expand ? "\uE70E" : "\uE70D";
+        var what = ReferenceEquals(text, DescriptionText) ? "description" : "tags";
+        AutomationProperties.SetName(button, expand ? $"Show less of the {what}" : ReferenceEquals(text, DescriptionText) ? "Show full description" : "Show all tags");
     }
+
+    private void OnGoToBrowseClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
 
     // Add: straight into the default folder when one is set (Settings › Library), otherwise ask (M9).
     private async void OnAddClick(object sender, RoutedEventArgs e)

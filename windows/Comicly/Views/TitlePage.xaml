@@ -116,27 +116,57 @@
                                     <FontIcon FontSize="14" Glyph="&#xE774;" />
                                 </Button>
                             </StackPanel>
-                            <TextBlock
-                                x:Name="DescriptionText"
-                                Margin="0,12,0,0"
-                                IsTextSelectionEnabled="True"
-                                IsTextTrimmedChanged="OnDescriptionTrimmedChanged"
-                                MaxLines="6"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="{x:Bind ViewModel.Description, Mode=OneWay}"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="Wrap" />
-                            <HyperlinkButton
-                                x:Name="MoreButton"
-                                Padding="0"
-                                Click="OnMoreClick"
-                                Content="More"
-                                Visibility="Collapsed" />
-                            <TextBlock
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind TagsText, Mode=OneWay}"
-                                TextWrapping="Wrap" />
+                            <!-- W6/W7: description and tags stay clamped; a chevron at the right end expands them. -->
+                            <Grid Margin="0,12,0,0" ColumnSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="DescriptionText"
+                                    IsTextSelectionEnabled="True"
+                                    IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
+                                    MaxLines="6"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="{x:Bind ViewModel.Description, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="Wrap" />
+                                <Button
+                                    x:Name="DescriptionToggle"
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="Show full description"
+                                    Click="OnExpandToggleClick"
+                                    Style="{StaticResource ExpandChevronButtonStyle}"
+                                    Tag="{x:Bind DescriptionText}"
+                                    Visibility="Collapsed">
+                                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                                </Button>
+                            </Grid>
+                            <Grid ColumnSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="TagsTextBlock"
+                                    IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
+                                    MaxLines="1"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind TagsText, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="Wrap" />
+                                <Button
+                                    x:Name="TagsToggle"
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="Show all tags"
+                                    Click="OnExpandToggleClick"
+                                    Style="{StaticResource ExpandChevronButtonStyle}"
+                                    Tag="{x:Bind TagsTextBlock}"
+                                    Visibility="Collapsed">
+                                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                                </Button>
+                            </Grid>
                         </StackPanel>
                     </Grid>
                     <!-- B16: same left inset as the chapter rows below. -->

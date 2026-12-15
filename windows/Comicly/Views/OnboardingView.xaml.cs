@@ -138,8 +138,34 @@ public sealed partial class OnboardingView : UserControl
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         box.IsSpellCheckEnabled = false;
-        // B14: an old error or "Added." no longer applies once the address changes.
-        box.TextChanged += (_, _) => error.Visibility = Visibility.Collapsed;
+        // W5: lists added here stay listed under the field (name and source count), so it is
+        // clear the add worked. Clearing the box raises TextChanged later, so only errors are
+        // hidden on edit.
+        var added = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetLiveSetting(added, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        void ShowAdded()
+        {
+            added.Children.Clear();
+            foreach (var list in _lists!.Lists)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                line.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Style = StyleOf("AccentGlyphStyle") });
+                var count = list.SourceCount == 1 ? "1 source" : $"{list.SourceCount} sources";
+                var text = list.HasError ? $"{list.Name} · couldn't be read" : $"{list.Name} · {count}";
+                line.Children.Add(new TextBlock { Text = text, Style = StyleOf("BodyTextBlockStyle") });
+                AutomationProperties.SetName(line, $"Added {text}");
+                added.Children.Add(line);
+            }
+            added.Visibility = added.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        _ = _lists!.LoadAsync().ContinueWith(_ => ShowAdded(), TaskScheduler.FromCurrentSynchronizationContext());
+        box.TextChanged += (_, _) =>
+        {
+            if (box.Text.Length > 0)
+            {
+                error.Visibility = Visibility.Collapsed;
+            }
+        };
         async Task AddAsync()
         {
             if (!add.IsEnabled)
@@ -150,14 +176,19 @@ public sealed partial class OnboardingView : UserControl
             add.IsEnabled = false;
             var message = await _lists.AddAsync();
             add.IsEnabled = true;
-            error.Text = message ?? "Added. Install its sources from Browse.";
-            error.Style = StyleOf(message is null ? "AccentBodyTextStyle" : "DangerBodyTextStyle");
-            error.Visibility = Visibility.Visible;
             if (message is null)
             {
                 box.Text = "";
-                error.Visibility = Visibility.Visible; // TextChanged just hid it.
+                error.Text = "Added. Install its sources from Browse.";
+                error.Style = StyleOf("AccentBodyTextStyle");
+                ShowAdded();
             }
+            else
+            {
+                error.Text = message;
+                error.Style = StyleOf("DangerBodyTextStyle");
+            }
+            error.Visibility = Visibility.Visible;
         }
         add.Click += async (_, _) => await AddAsync();
         // B6: TextBox marks Enter as handled, so listen to handled key presses too.
@@ -174,6 +205,7 @@ public sealed partial class OnboardingView : UserControl
         row.Children.Add(add);
         panel.Children.Add(row);
         panel.Children.Add(error);
+        panel.Children.Add(added);
         return new Border { Style = StyleOf("OptionCardStyle"), Child = panel };
     }
 

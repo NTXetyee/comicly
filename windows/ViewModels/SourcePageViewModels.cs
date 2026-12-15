@@ -272,6 +272,7 @@ public sealed partial class SourceBrowseViewModel(CoreHost core, string sourceId
             {
                 Filters.Add(FilterViewModel.From(f));
             }
+            _defaultKeys = Filters.Select(f => f.Value).OfType<FilterValue>().Select(KeyOf).ToHashSet();
         }, busy: false);
         if (HasError)
         {
@@ -310,7 +311,15 @@ public sealed partial class SourceBrowseViewModel(CoreHost core, string sourceId
         }
     }
 
-    public IReadOnlyList<FilterValue> CurrentFilterValues() => Filters.Select(f => f.Value).OfType<FilterValue>().ToList();
+    // W12: like Aidoku, only filters the user changed are sent. Some sources can't take their
+    // own defaults (one reads a year filter's "All" id, "", as a number and fails).
+    private HashSet<string> _defaultKeys = [];
+
+    private static string KeyOf(FilterValue v) => System.Text.Json.JsonSerializer.Serialize((object)v);
+
+    /// <summary>The filter values that differ from the source's defaults.</summary>
+    public IReadOnlyList<FilterValue> CurrentFilterValues() =>
+        Filters.Select(f => f.Value).OfType<FilterValue>().Where(v => !_defaultKeys.Contains(KeyOf(v))).ToList();
 
     public async Task LoadMoreAsync()
     {

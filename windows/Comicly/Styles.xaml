@@ -27,6 +27,16 @@
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
+    <!-- W6/W7: small borderless chevron at the right end of clamped text (title page). -->
+    <Style x:Key="ExpandChevronButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+
     <!-- Group header above a run of SettingsCards. -->
     <Style x:Key="SettingsSectionHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
         <Setter Property="Margin" Value="1,28,0,6" />

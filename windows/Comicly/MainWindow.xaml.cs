@@ -216,7 +216,7 @@ public sealed partial class MainWindow : Window
         var content = new Grid { ColumnSpacing = 8 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        content.Children.Add(new TextBlock { Text = folder.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new TextBlock { Text = folder.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         var count = new TextBlock
         {
             Text = folder.CountText,
@@ -226,12 +226,14 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(count, 1);
         content.Children.Add(count);
 
+        // W9: folders are plain text rows, shorter and smaller than the destinations above them.
         var item = new NavigationViewItem
         {
             Content = content,
             Tag = folder,
-            Icon = new FontIcon { Glyph = folder.IsAll ? "" : folder.IsTracker ? "" : "", FontSize = 14 },
+            SelectsOnInvoked = false,
         };
+        item.Resources["NavigationViewItemOnLeftMinHeight"] = 30.0;
         AutomationProperties.SetName(item, folder.AutomationName);
         AutomationProperties.SetAutomationId(item, folder.IsAll ? "Folder_all" : $"Folder_{folder.Id}");
         return item;
@@ -354,6 +356,10 @@ public sealed partial class MainWindow : Window
         _syncingSelection = true;
         try
         {
+            // W8: the bar slides when the selection moves from one item to another; clearing it
+            // first makes it appear on the new item at once. Items don't select on click
+            // (SelectsOnInvoked=False), so this is the only place selection changes.
+            Nav.SelectedItem = null;
             Nav.SelectedItem = target;
         }
         finally

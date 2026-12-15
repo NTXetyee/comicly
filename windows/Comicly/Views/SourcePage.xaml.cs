@@ -50,7 +50,6 @@ public sealed partial class SourcePage : Page
         Crumbs.ItemsSource = new[] { "Browse", ViewModel.SourceName };
         BuildListingButtons();
         BuildFilters();
-        _defaultFilters = FilterKeys();
         UpdateFiltersLabel();
         FiltersButton.Visibility = ViewModel.Filters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -100,14 +99,9 @@ public sealed partial class SourcePage : Page
     }
 
     // U8: "Filters (2)" while filters differ from the source's defaults.
-    private HashSet<string> _defaultFilters = [];
-
-    private HashSet<string> FilterKeys() =>
-        ViewModel.CurrentFilterValues().Select(v => System.Text.Json.JsonSerializer.Serialize((object)v)).ToHashSet();
-
     private void UpdateFiltersLabel()
     {
-        var active = FilterKeys().Count(k => !_defaultFilters.Contains(k));
+        var active = ViewModel.CurrentFilterValues().Count;
         FiltersLabel.Text = active == 0 ? "Filters" : $"Filters ({active})";
         AutomationProperties.SetName(FiltersButton, active == 0 ? "Filters" : $"Filters, {active} active");
     }

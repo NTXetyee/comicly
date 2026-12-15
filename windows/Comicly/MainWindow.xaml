@@ -96,33 +96,33 @@
                     AutomationProperties.AutomationId="Nav_library"
                     Content="Library"
                     IsExpanded="True"
-                    SelectsOnInvoked="True"
+                    SelectsOnInvoked="False"
                     Tag="library">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8F1;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_updates" Content="Updates" Tag="updates">
+                <NavigationViewItem SelectsOnInvoked="False" AutomationProperties.AutomationId="Nav_updates" Content="Updates" Tag="updates">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEA8F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_downloads" Content="Downloads" Tag="downloads">
+                <NavigationViewItem SelectsOnInvoked="False" AutomationProperties.AutomationId="Nav_downloads" Content="Downloads" Tag="downloads">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE896;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_browse" Content="Browse" Tag="browse">
+                <NavigationViewItem SelectsOnInvoked="False" AutomationProperties.AutomationId="Nav_browse" Content="Browse" Tag="browse">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE774;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_history" Content="History" Tag="history">
+                <NavigationViewItem SelectsOnInvoked="False" AutomationProperties.AutomationId="Nav_history" Content="History" Tag="history">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE81C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_search" Content="Search" Tag="search">
+                <NavigationViewItem SelectsOnInvoked="False" AutomationProperties.AutomationId="Nav_search" Content="Search" Tag="search">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE721;" />
                     </NavigationViewItem.Icon>
@@ -131,6 +131,7 @@
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem
                     x:Name="SettingsNavItem"
+                    SelectsOnInvoked="False"
                     AutomationProperties.AutomationId="Nav_settings"
                     Content="Settings"
                     Tag="settings">

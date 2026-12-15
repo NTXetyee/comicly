@@ -230,7 +230,6 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
 
     // U19: the lists can offer hundreds of sources; search, language and 18+ narrow them down.
     private IReadOnlyList<SourceRowViewModel> _available = [];
-    private readonly HashSet<string> _justInstalled = [];
 
     [ObservableProperty]
     public partial string AvailableQuery { get; set; } = "";
@@ -291,15 +290,14 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
         var listNames = lists.Length > 1 ? lists.ToDictionary(l => l.Url, l => l.Name) : [];
         string? ListOf(SourceInfo s) => s.ListUrl is { } url && listNames.TryGetValue(url, out var n) ? n : null;
         Installed.Clear();
-        // U20: sources installed during this visit stay in their row below (marked Installed)
-        // instead of also growing the Installed section, which pushed every row down.
-        foreach (var s in installed.Where(s => !_justInstalled.Contains(s.Id)))
+        // W10: an installed source shows under Installed straight away and leaves Available.
+        foreach (var s in installed)
         {
             Installed.Add(new SourceRowViewModel(s, ListOf(s)));
         }
         _available = available
-            .Where(s => !s.Installed || _justInstalled.Contains(s.Id))
-            .Select(s => new SourceRowViewModel(s, ListOf(s), s.Installed))
+            .Where(s => !s.Installed)
+            .Select(s => new SourceRowViewModel(s, ListOf(s)))
             .ToList();
         var languages = _available.SelectMany(r => r.Info.Languages.Append(r.Info.Lang))
             .Where(l => l != "multi")
@@ -314,11 +312,7 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
         Revision++;
     }, busy: false);
 
-    public Task<string?> InstallAsync(SourceRowViewModel row)
-    {
-        _justInstalled.Add(row.Id);
-        return Work(row, () => Core.InstallSourceAsync(row.Id));
-    }
+    public Task<string?> InstallAsync(SourceRowViewModel row) => Work(row, () => Core.InstallSourceAsync(row.Id));
 
     public Task<string?> UpdateAsync(SourceRowViewModel row) => Work(row, () => Core.UpdateSourceAsync(row.Id));
 
