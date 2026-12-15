@@ -62,6 +62,7 @@ jobs:
         run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
 
       - name: Test summary and screenshots
+        if: always()
         run: |
           for f in android/app/build/test-results/testDebugUnitTest/*.xml; do
             grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"

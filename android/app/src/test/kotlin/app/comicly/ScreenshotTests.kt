@@ -66,14 +66,14 @@ class PhoneScreenshots : ScreenshotBase() {
     @Test fun appearance() {
         launch()
         compose.onNodeWithTag("nav_Settings").performClick()
-        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithTag("settings_appearance").performClick()
         shot("phone_T2_dark")
     }
 
     @Test fun folders() {
         launch(trueBlack = true)
         compose.onNodeWithTag("nav_Settings").performClick()
-        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithTag("settings_library").performClick()
         shot("phone_T3_black")
         compose.onNodeWithText("Edit folders").performClick()
         shot("phone_T3_folders_black")
@@ -82,7 +82,7 @@ class PhoneScreenshots : ScreenshotBase() {
     @Test fun about() {
         launch(Theme.LIGHT)
         compose.onNodeWithTag("nav_Settings").performClick()
-        compose.onNodeWithText("About").performClick()
+        compose.onNodeWithTag("settings_about").performClick()
         shot("phone_T12_light")
     }
 }

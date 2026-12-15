@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -164,6 +165,7 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
         icon = page.icon,
         selected = page == selected,
         onClick = { onOpen(page) },
+        modifier = Modifier.testTag("settings_${page.route}"),
     )
 
     val q = query.trim()
