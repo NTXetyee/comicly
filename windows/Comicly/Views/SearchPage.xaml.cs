@@ -1,3 +1,6 @@
+using Comicly.Core;
+using Page = Microsoft.UI.Xaml.Controls.Page;
+using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -11,16 +14,18 @@ public sealed partial class SearchPage : Page
         InitializeComponent();
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    public SearchViewModel ViewModel { get; } = new(App.Core);
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        // Ctrl+K / compact search land here: put the cursor in the box.
+        Loaded += FocusQuery;
         if (e.Parameter is string query && query.Length > 0)
         {
             QueryBox.Text = query;
-            ShowNoResults(query);
+            await SearchAsync(query);
         }
-        // Ctrl+K / compact search land here: put the cursor in the box.
-        Loaded += FocusQuery;
     }
 
     private void FocusQuery(object sender, RoutedEventArgs e)
@@ -29,18 +34,28 @@ public sealed partial class SearchPage : Page
         QueryBox.Focus(FocusState.Programmatic);
     }
 
-    private void OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
-        ShowNoResults(args.QueryText);
+    private async void OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
+        await SearchAsync(args.QueryText);
 
-    // M0: the library is empty and there are no sources, so every search comes back empty.
-    private void ShowNoResults(string query)
+    private async void OnScopeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(query))
+        if (ViewModel.HasSearched)
         {
-            return;
+            await SearchAsync(QueryBox.Text);
         }
-        Empty.Title = $"No results for “{query.Trim()}”";
-        Empty.Text = "Your library is empty and no sources are installed yet. Add a source list to search sources.";
-        Empty.Refresh();
+    }
+
+    private async Task SearchAsync(string query)
+    {
+        ViewModel.Query = query;
+        await ViewModel.SearchAsync();
+    }
+
+    private void OnResultClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: MangaSummary item })
+        {
+            App.MainWindow.NavigateSub(typeof(TitlePage), new TitleRef(item.SourceId, item.Key, item.Title, item.CoverUrl));
+        }
     }
 }

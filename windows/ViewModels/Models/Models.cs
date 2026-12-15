@@ -4,7 +4,7 @@ namespace Comicly.ViewModels.Models;
 public sealed record FolderInfo(long Id, string Name, bool IsTracker, string? StatusKey, uint TitleCount);
 
 /// <summary>A library title as returned by <c>Core.Library()</c>.</summary>
-public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, uint UnreadCount, uint DownloadedCount);
+public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, string Key, uint UnreadCount, uint DownloadedCount);
 
 public enum CoreFailureKind
 {
@@ -13,6 +13,12 @@ public enum CoreFailureKind
     FolderLocked,
     InvalidName,
     DuplicateName,
+    Network,
+    Source,
+    /// <summary>A real (.aix) source while the WASM runtime isn't in this build.</summary>
+    SourceRuntimeMissing,
+    InvalidSourceList,
+    DuplicateSourceList,
     Unknown,
 }
 

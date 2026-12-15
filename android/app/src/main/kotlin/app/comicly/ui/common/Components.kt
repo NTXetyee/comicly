@@ -260,3 +260,27 @@ fun AccentTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Mo
         colors = ButtonDefaults.textButtonColors(contentColor = ComiclyTheme.colors.accentText),
     ) { Text(label) }
 }
+
+/** Shows a one-off core message (string resource) as a snackbar, then clears it. */
+@Composable
+fun MessageEffect(@androidx.annotation.StringRes message: Int?, onShown: () -> Unit) {
+    val show = app.comicly.ui.LocalShowMessage.current
+    val text = message?.let { androidx.compose.ui.res.stringResource(it) }
+    androidx.compose.runtime.LaunchedEffect(text) {
+        if (text != null) {
+            show(text)
+            onShown()
+        }
+    }
+}
+
+/** Display name of a source language code ("en" → "English", "multi" → "Multiple languages"). */
+@Composable
+fun languageName(code: String): String = when (code.lowercase()) {
+    "multi" -> androidx.compose.ui.res.stringResource(app.comicly.R.string.lang_multi)
+    "" -> androidx.compose.ui.res.stringResource(app.comicly.R.string.lang_unknown)
+    else -> {
+        val ui = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        java.util.Locale.forLanguageTag(code).getDisplayName(ui).replaceFirstChar { it.titlecase(ui) }.ifEmpty { code }
+    }
+}

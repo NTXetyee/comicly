@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.SourcePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    xmlns:core="using:Comicly.Core"
+    AutomationProperties.AutomationId="SourcePage">
+
+    <!-- B2 Source home (listings) and B3 search with the source's filters. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            x:Name="Crumbs"
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked" />
+
+        <Grid Grid.Row="1" Margin="36,0,36,8" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel x:Name="ListingButtons" Orientation="Horizontal" Spacing="4" />
+            <AutoSuggestBox
+                x:Name="QueryBox"
+                Grid.Column="1"
+                MaxWidth="360"
+                HorizontalAlignment="Right"
+                AutomationProperties.AutomationId="SourceQuery"
+                AutomationProperties.Name="Search this source"
+                PlaceholderText="Search this source"
+                QueryIcon="Find"
+                QuerySubmitted="OnQuerySubmitted" />
+            <Button
+                x:Name="FiltersButton"
+                Grid.Column="2"
+                AutomationProperties.AutomationId="SourceFilters"
+                AutomationProperties.Name="Filters">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="14" Glyph="&#xE71C;" />
+                    <TextBlock Text="Filters" />
+                </StackPanel>
+                <Button.Flyout>
+                    <Flyout x:Name="FiltersFlyout" Placement="BottomEdgeAlignedRight">
+                        <Grid Width="340" MaxHeight="560" RowSpacing="12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ScrollViewer>
+                                <StackPanel x:Name="FilterPanel" Spacing="12" />
+                            </ScrollViewer>
+                            <StackPanel Grid.Row="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                                <Button Click="OnResetFiltersClick" Content="Reset" />
+                                <Button
+                                    AutomationProperties.AutomationId="ApplyFilters"
+                                    Click="OnApplyFiltersClick"
+                                    Content="Apply"
+                                    Style="{StaticResource AccentButtonStyle}" />
+                            </StackPanel>
+                        </Grid>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+
+        <InfoBar
+            Grid.Row="2"
+            Margin="36,0,36,8"
+            AutomationProperties.AutomationId="SourceError"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Warning" />
+
+        <controls:EmptyState
+            Grid.Row="3"
+            Glyph="&#xE721;"
+            Text="Try other words or fewer filters."
+            Title="Nothing found"
+            Visibility="{x:Bind ViewModel.ShowEmpty, Mode=OneWay}" />
+
+        <GridView
+            x:Name="ResultsGrid"
+            Grid.Row="3"
+            Padding="36,0,36,36"
+            AutomationProperties.AutomationId="SourceResults"
+            AutomationProperties.Name="Titles"
+            IsItemClickEnabled="True"
+            ItemClick="OnItemClick"
+            ItemsSource="{x:Bind ViewModel.Items}"
+            Loaded="OnResultsLoaded"
+            SelectionMode="None"
+            SizeChanged="OnGridSizeChanged">
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Top" />
+                </Style>
+            </GridView.ItemContainerStyle>
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemTemplate>
+                <DataTemplate x:DataType="core:MangaSummary">
+                    <controls:CoverCard
+                        Margin="0,0,0,12"
+                        VerticalAlignment="Top"
+                        CoverUrl="{x:Bind CoverUrl}"
+                        SourceId="{x:Bind SourceId}"
+                        Title="{x:Bind Title}" />
+                </DataTemplate>
+            </GridView.ItemTemplate>
+            <GridView.Footer>
+                <StackPanel Margin="0,8,0,24" HorizontalAlignment="Center">
+                    <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                </StackPanel>
+            </GridView.Footer>
+        </GridView>
+    </Grid>
+</Page>

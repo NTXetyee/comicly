@@ -56,6 +56,28 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
   in memory (`InMemoryOnboarding`) until core 0.2.0's `onboarding_state()` lands, so onboarding shows
   again after the process restarts.
 
+## M1 Phase B — in progress (branch `android/m1-b`, core 0.2.0)
+- `CoreGateway` is now a thin class over the generated `Core` (all M1 calls on `Dispatchers.IO`).
+  Unit tests run the **real core** (host `libcomicly_core.so` via desktop JNA, `Core.inMemory()` with
+  the demo source) instead of a fake.
+- Onboarding uses `onboarding_state()` / `complete_onboarding_step()`; O4 offers "Add a list by URL" and
+  "Install a source file" (system file picker → install_source_package), then the added lists' sources.
+- Settings › Source Lists (T9): starts empty (owner decision 21: Comicly ships and names no
+  sources) with an empty state; add by URL, remove, refresh, per-list errors, install a source file.
+- Browse (B1): installed sources (preferred first) with update / make preferred / uninstall, and
+  available sources by language with install. Source page (B2–B4): listings, search, filters
+  (Sort, Check, Select, MultiSelect, Text, Note, Range) in a bottom sheet, infinite paging.
+- Search (S1): `global_search_streaming`, rows fill in per source as they answer.
+- Title page (M1): cover, details, tags, chapters; Add to library uses `default_folder_id` or a
+  folder picker; in the library the same sheet edits folders or removes the title.
+- Library (L1/L2): covers through Coil with `image_request()` headers, badges, cover title mode,
+  portrait/landscape columns, grid/list (Display menu), Resume button (last opened title).
+- History (H1): grouped by day, remove, clear all; incognito banner (the core records nothing).
+- Per-tab back stacks: the title and source pages open inside Library, Browse, Search and History; F1
+  re-tap pops to the tab root.
+- Debug builds: Settings › Advanced › Developer › Demo sources (restart to apply).
+- Core 0.2.2 runs real Aidoku sources (WASM); errors show as friendly messages.
+
 ## Next (M1)
 - Browse: source lists + installed sources, source home/search once the core exposes sources.
 - Library: real cover grid (image loading), badges, Display menu, pull to refresh.
@@ -65,6 +87,9 @@ Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (
 `comicly-android-apks`). Install `comicly-arm64-v8a.apk` on a modern phone, or the universal APK.
 
 ## Blockers / notes
+- Live source test (`LiveSourceTest`) reads COMICLY_LIVE_LIST / COMICLY_LIVE_SOURCE (+ optional
+  COMICLY_LIVE_QUERY / COMICLY_LIVE_CHAPTERS) from env or system properties and is skipped without
+  them; CI passes repo secrets of the same names in a non-blocking step.
 - Google Maven (dl.google.com) is blocked in the agent sandbox, so nothing builds locally; CI is
   the only build. Versions were pinned from Google Maven metadata fetched in CI.
 - Core 0.1.1 merged: T2/T3 settings (landscape columns, cover title, default folder, show "All",

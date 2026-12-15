@@ -3,7 +3,7 @@ package app.comicly.ui.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.comicly.data.CoreGateway
-import app.comicly.data.OnboardingStep
+import app.comicly.core.OnboardingStep
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

@@ -75,7 +75,7 @@ public sealed partial class OnboardingView : UserControl
         {
             ("", "Your tracker is the hub", "Pick one tracker. Lists come in, progress goes out."),
             ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU."),
-            ("", "Bring your own sources", "Aidoku-compatible source lists, starting with Comix."),
+            ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
         })
         {
             panel.Children.Add(Feature(glyph, title, text));
@@ -83,24 +83,80 @@ public sealed partial class OnboardingView : UserControl
         return panel;
     }
 
-    // O4: STUB until core 0.2.0 (source lists). Shows the layout with the official list, clearly marked.
-    private static StackPanel SourcesBody()
+    // O4 (owner decision 21): Comicly ships with no sources. Two ways in: a list URL or a source file.
+    private StackPanel SourcesBody()
+    {
+        _lists ??= new SourceListsViewModel(App.Core);
+        _sources ??= new BrowseViewModel(App.Core);
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(AddListRow());
+        panel.Children.Add(InstallFileRow());
+        return panel;
+    }
+
+    private SourceListsViewModel? _lists;
+    private BrowseViewModel? _sources;
+
+    private Border InstallFileRow()
     {
         var panel = new StackPanel { Spacing = 8 };
-        var stub = new InfoBar
+        panel.Children.Add(new TextBlock { Text = "Install a source file", Style = StyleOf("BodyStrongTextBlockStyle") });
+        panel.Children.Add(new TextBlock { Text = "An Aidoku source package (.aix) you downloaded.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        var pick = new Button { Content = "Choose a file…" };
+        AutomationProperties.SetAutomationId(pick, "OnboardingInstallFile");
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetLiveSetting(result, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        pick.Click += async (_, _) =>
         {
-            IsOpen = true,
-            IsClosable = false,
-            Severity = InfoBarSeverity.Warning,
-            Title = "Preview",
-            Message = "Adding source lists and installing sources arrives with the next update. Nothing is installed yet.",
+            if (await App.MainWindow.PickSourceFileAsync() is not { } data)
+            {
+                return;
+            }
+            var name = await _sources!.InstallFileAsync(data);
+            result.Text = name is not null ? $"Installed {name}." : _sources.ErrorMessage ?? "";
+            result.Style = StyleOf(name is not null ? "AccentBodyTextStyle" : "DangerBodyTextStyle");
+            result.Visibility = Visibility.Visible;
         };
-        AutomationProperties.SetAutomationId(stub, "OnboardingSourcesStub");
-        panel.Children.Add(stub);
-        panel.Children.Add(Option("", "Comicly Official", "Maintained by the Comicly project", selected: true));
-        panel.Children.Add(SourceRow("Comix", "comix.st · English"));
-        panel.Children.Add(Option("", "Add a list by URL", "Any Aidoku-compatible source list", selected: false));
-        return panel;
+        panel.Children.Add(pick);
+        panel.Children.Add(result);
+        return new Border { Style = StyleOf("OptionCardStyle"), Child = panel };
+    }
+
+    private Border AddListRow()
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock { Text = "Add a list by URL", Style = StyleOf("BodyStrongTextBlockStyle") });
+        panel.Children.Add(new TextBlock { Text = "Paste the address of an Aidoku-compatible source list.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var box = new TextBox { PlaceholderText = "Any Aidoku-compatible source list", InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
+        AutomationProperties.SetName(box, "Source list address");
+        var add = new Button { Content = "Add" };
+        AutomationProperties.SetAutomationId(add, "OnboardingAddList");
+        AutomationProperties.SetName(add, "Add source list");
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        add.Click += async (_, _) =>
+        {
+            _lists!.NewUrl = box.Text;
+            add.IsEnabled = false;
+            var message = await _lists.AddAsync();
+            add.IsEnabled = true;
+            error.Text = message ?? "Added. Install its sources from Browse.";
+            error.Style = StyleOf(message is null ? "AccentBodyTextStyle" : "DangerBodyTextStyle");
+            error.Visibility = Visibility.Visible;
+            if (message is null)
+            {
+                box.Text = "";
+            }
+        };
+        Grid.SetColumn(add, 1);
+        row.Children.Add(box);
+        row.Children.Add(add);
+        panel.Children.Add(row);
+        panel.Children.Add(error);
+        return new Border { Style = StyleOf("OptionCardStyle"), Child = panel };
     }
 
     private static Grid Feature(string glyph, string title, string text)
@@ -139,22 +195,6 @@ public sealed partial class OnboardingView : UserControl
         var b = new Border { Style = StyleOf(selected ? "OptionCardSelectedStyle" : "OptionCardStyle"), Child = g };
         AutomationProperties.SetName(b, $"{title}, {text}{(selected ? ", selected" : "")}");
         return b;
-    }
-
-    private static Border SourceRow(string name, string text)
-    {
-        var g = new Grid { ColumnSpacing = 14, Margin = new Thickness(36, 0, 0, 0) };
-        g.ColumnDefinitions.Add(new ColumnDefinition());
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var t = new StackPanel();
-        t.Children.Add(new TextBlock { Text = name, Style = StyleOf("BodyStrongTextBlockStyle") });
-        t.Children.Add(new TextBlock { Text = text, Style = StyleOf("SecondaryBodyTextStyle") });
-        g.Children.Add(t);
-        var install = new Button { Content = "Install", IsEnabled = false };
-        AutomationProperties.SetName(install, $"Install {name}, available in the next update");
-        Grid.SetColumn(install, 1);
-        g.Children.Add(install);
-        return new Border { Style = StyleOf("OptionCardStyle"), Child = g };
     }
 
     private static Style StyleOf(string key) => (Style)Application.Current.Resources[key];
