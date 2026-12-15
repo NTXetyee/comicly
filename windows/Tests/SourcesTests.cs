@@ -11,12 +11,12 @@ public sealed class SourcesTests
     private const string DemoJa = "comicly.demo-ja";
 
     [Fact]
-    public void Source_lists_include_the_official_and_demo_lists() => UiThread.Run(async core =>
+    public void Source_lists_include_the_demo_list() => UiThread.Run(async core =>
     {
         var vm = new SourceListsViewModel(core);
         await vm.LoadAsync();
 
-        Assert.Contains(vm.Lists, l => l.Official);
+        Assert.False(vm.IsEmpty);
         Assert.Contains(vm.Lists, l => l.Name.Contains("Demo", StringComparison.Ordinal));
         Assert.Null(vm.ErrorMessage);
     });
@@ -221,6 +221,30 @@ public sealed class SourcesTests
         var again = new OnboardingViewModel(new CoreOnboardingStore(core));
         await again.LoadAsync();
         Assert.False(again.IsActive);
+    });
+
+    [Fact]
+    public void Grid_or_list_is_saved_in_the_core() => UiThread.Run(async core =>
+    {
+        var vm = new LibraryViewModel(core);
+        await vm.LoadAsync(null);
+        Assert.False(vm.IsListLayout);
+
+        vm.IsListLayout = true;
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+
+        Assert.True((await core.GetSettingsAsync()).LibraryListView);
+        var again = new LibraryViewModel(core);
+        await again.LoadAsync(null);
+        Assert.True(again.IsListLayout);
+    });
+
+    [Fact]
+    public void A_broken_source_file_reports_an_error() => UiThread.Run(async core =>
+    {
+        var vm = new BrowseViewModel(core);
+        Assert.Null(await vm.InstallFileAsync([1, 2, 3]));
+        Assert.NotNull(vm.ErrorMessage);
     });
 
     [Fact]

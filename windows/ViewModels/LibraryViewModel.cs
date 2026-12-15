@@ -70,7 +70,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<LibraryCard> Items { get; } = [];
 
-    /// <summary>Grid (L1) or list (L2). Kept on this device for the session (no core setting yet).</summary>
+    /// <summary>Grid (L1) or list (L2), saved in the core (library_list_view).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowGridLayout), nameof(ShowListLayout))]
     public partial bool IsListLayout { get; set; }
@@ -82,6 +82,29 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public CoverTapAction TapAction => _settings.TapOnCover;
 
     private AppSettings _settings = ShellViewModel.Defaults;
+    private bool _applyingLayout;
+
+    partial void OnIsListLayoutChanged(bool value)
+    {
+        if (_applyingLayout || _settings.LibraryListView == value)
+        {
+            return;
+        }
+        _settings = _settings with { LibraryListView = value };
+        _ = SaveLayoutAsync(value);
+    }
+
+    private async Task SaveLayoutAsync(bool listView)
+    {
+        try
+        {
+            await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { LibraryListView = listView });
+        }
+        catch (CoreFailure e)
+        {
+            ErrorMessage = e.Message;
+        }
+    }
 
     /// <summary>Null shows every title ("All").</summary>
     [ObservableProperty]
@@ -166,6 +189,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             var s = await _core.GetSettingsAsync();
             var badgesChanged = s.BadgeUnread != _settings.BadgeUnread || s.BadgeDownloaded != _settings.BadgeDownloaded || s.CoverTitle != _settings.CoverTitle;
             _settings = s;
+            _applyingLayout = true;
+            IsListLayout = s.LibraryListView;
+            _applyingLayout = false;
             Columns = s.GridColumnsLandscape;
             CoverTitle = s.CoverTitle;
             if (badgesChanged)

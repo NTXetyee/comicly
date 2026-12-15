@@ -7,7 +7,7 @@
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="SourceListsPage">
 
-    <!-- T9 Settings › Source Lists: add by URL, refresh, remove. Comicly Official is pre-added. -->
+    <!-- T9 Settings › Source Lists: add by URL, refresh, remove. Comicly ships with no lists (owner decision 21). -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -42,6 +42,15 @@
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
                     Text="Your source lists" />
+                <Border Padding="16" Style="{StaticResource OptionCardStyle}" Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+                    <StackPanel Spacing="6" AutomationProperties.AutomationId="SourceListsEmpty">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="No source lists yet" />
+                        <TextBlock
+                            Style="{StaticResource SecondaryBodyTextStyle}"
+                            Text="Comicly doesn’t come with any sources. A source list is a link to an Aidoku-compatible index of sources; paste one below, then install the sources you want in Browse. You can also install a single source file (.aix) from Browse."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.Lists}">
                     <ItemsRepeater.Layout>
                         <StackLayout Spacing="4" />

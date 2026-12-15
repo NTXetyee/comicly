@@ -108,6 +108,9 @@ public sealed class CoreHost : IDisposable
 
     public Task<SourceInfo> UpdateSourceAsync(string id) => Run(() => _core.UpdateSource(id));
 
+    /// <summary>Installs a source file (.aix) the user picked.</summary>
+    public Task<SourceInfo> InstallSourcePackageAsync(byte[] data) => Run(() => _core.InstallSourcePackage(data));
+
     public Task UninstallSourceAsync(string id) => Run(() => { _core.UninstallSource(id); return true; });
 
     public Task SetPreferredSourceAsync(string? id) => Run(() => { _core.SetPreferredSource(id); return true; });

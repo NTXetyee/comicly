@@ -60,7 +60,7 @@ public sealed record OnboardingStepInfo(
             "Mihon, Tachiyomi, Aidoku, Paperback or Comicly backups"),
         OnboardingStepKind.Sources => new(kind, "O4", "Add where to read from",
             "Comicly doesn’t include any sources. Add a source list, then install the sources you want.",
-            "Continue", null, "Later", "You can add source lists any time in Settings › Source Lists"),
+            "Continue", null, "Later", "You can add sources any time in Browse or Settings › Source Lists"),
         OnboardingStepKind.Tracker => new(kind, "O2", "Pick your preferred tracker",
             "Changes you make there show up here. Chapters you read and titles you add go there.",
             "Continue", null, "Skip", "You can change this later in Settings › Tracking"),

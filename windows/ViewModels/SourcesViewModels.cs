@@ -72,6 +72,9 @@ public sealed partial class SourceListsViewModel : CoreViewModel, IDisposable
     public ObservableCollection<SourceListRow> Lists { get; } = [];
 
     [ObservableProperty]
+    public partial bool IsEmpty { get; private set; }
+
+    [ObservableProperty]
     public partial string NewUrl { get; set; } = "";
 
     public async Task LoadAsync() => await Attempt(async () => Fill(await Core.GetSourceListsAsync()), busy: false);
@@ -106,6 +109,7 @@ public sealed partial class SourceListsViewModel : CoreViewModel, IDisposable
         {
             Lists.Add(SourceListRow.From(l));
         }
+        IsEmpty = Lists.Count == 0;
     }
 
     private async void OnSourcesChanged(object? sender, EventArgs e)
@@ -198,8 +202,8 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
     public bool HasAvailable => Available.Count > 0;
     public bool ShowEmpty => !HasInstalled && !HasAvailable;
 
-    // Lists that were never fetched (Comicly Official on a fresh install) are fetched once per
-    // launch, so their sources show up without a manual refresh.
+    // Lists that were never fetched are fetched once per launch, so their sources show up
+    // without a manual refresh.
     private static int _fetchedNewLists;
 
     public async Task LoadAsync() => await Attempt(async () =>
@@ -227,6 +231,14 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
     public Task<string?> InstallAsync(SourceRowViewModel row) => Work(row, () => Core.InstallSourceAsync(row.Id));
 
     public Task<string?> UpdateAsync(SourceRowViewModel row) => Work(row, () => Core.UpdateSourceAsync(row.Id));
+
+    /// <summary>Installs a picked source file (.aix). Returns the installed source's name, or throws nothing and sets ErrorMessage.</summary>
+    public async Task<string?> InstallFileAsync(byte[] data)
+    {
+        string? name = null;
+        await Attempt(async () => name = (await Core.InstallSourcePackageAsync(data)).Name);
+        return name;
+    }
 
     public Task<string?> UninstallAsync(SourceRowViewModel row) => Work(row, () => Core.UninstallSourceAsync(row.Id));
 

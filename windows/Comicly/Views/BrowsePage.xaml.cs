@@ -40,6 +40,14 @@ public sealed partial class BrowsePage : Page, INotifyPropertyChanged
 
     private void OnSourceListsClick(object sender, RoutedEventArgs e) => App.MainWindow.NavigateSub(typeof(SourceListsPage), "Browse");
 
+    private async void OnInstallFileClick(object sender, RoutedEventArgs e)
+    {
+        if (await App.MainWindow.PickSourceFileAsync() is { } data)
+        {
+            await ViewModel.InstallFileAsync(data);
+        }
+    }
+
     private void OnOpenSourceClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: SourceRowViewModel row })

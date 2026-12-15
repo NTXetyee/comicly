@@ -131,6 +131,28 @@ public sealed partial class MainWindow : Window
 
     public void OpenLibraryFolder(long? folderId) => Navigate("library", folderId);
 
+    /// <summary>Lets the user pick a source file (.aix). Null when cancelled or unreadable.</summary>
+    public async Task<byte[]?> PickSourceFileAsync()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        picker.FileTypeFilter.Add(".aix");
+        var file = await picker.PickSingleFileAsync();
+        if (file is null)
+        {
+            return null;
+        }
+        try
+        {
+            return await File.ReadAllBytesAsync(file.Path);
+        }
+        catch (IOException e)
+        {
+            CrashLog.Note("Couldn't read source file: " + e.Message);
+            return null;
+        }
+    }
+
     public bool GoBack()
     {
         if (!ContentFrame.CanGoBack)

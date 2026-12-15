@@ -21,6 +21,11 @@
                 Style="{StaticResource PageTitleTextStyle}"
                 Text="Browse" />
             <CommandBar HorizontalAlignment="Right" Background="Transparent" DefaultLabelPosition="Right">
+                <AppBarButton AutomationProperties.AutomationId="InstallSourceFile" Click="OnInstallFileClick" Label="Install a source file">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8E5;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
                 <AppBarButton AutomationProperties.AutomationId="OpenSourceLists" Click="OnSourceListsClick" Label="Source lists">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE8FD;" />
@@ -35,7 +40,9 @@
             Glyph="&#xE774;"
             PrimaryClick="OnSourceListsClick"
             PrimaryText="Add a source list"
-            Text="Comicly ships without sources. Add a source list, then install sources from it."
+            SecondaryClick="OnInstallFileClick"
+            SecondaryText="Install a source file"
+            Text="Comicly ships without sources. Add a source list and install sources from it, or install a source file (.aix)."
             Title="No sources yet"
             Visibility="{x:Bind ViewModel.ShowEmpty, Mode=OneWay}" />
 

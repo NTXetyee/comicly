@@ -12,6 +12,11 @@ public sealed partial class LibraryPage : Page
         InitializeComponent();
         ViewModel.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(LibraryViewModel.IsListLayout))
+            {
+                GridLayoutItem.IsChecked = !ViewModel.IsListLayout;
+                ListLayoutItem.IsChecked = ViewModel.IsListLayout;
+            }
             if (e.PropertyName is nameof(LibraryViewModel.Columns) or nameof(LibraryViewModel.CoverTitle) or nameof(LibraryViewModel.ShowGridLayout))
             {
                 LayoutGrid();
