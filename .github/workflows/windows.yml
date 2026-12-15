@@ -57,6 +57,14 @@ jobs:
         env:
           COMICLY_EXE: ${{ github.workspace }}\publish\win-x64\Comicly.exe
 
+      - name: Show app crash details
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-WinEvent -LogName Application -MaxEvents 30 -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|\.NET Runtime|Windows Error Reporting' } |
+            Format-List TimeCreated, ProviderName, Message | Out-String -Width 400
+
       - name: Upload UI test screenshots
         if: always()
         uses: actions/upload-artifact@v4

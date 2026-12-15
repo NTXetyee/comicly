@@ -34,12 +34,20 @@ public partial class App : Application
     [SuppressMessage("Usage", "VSTHRD100:Avoid async void methods", Justification = "WinUI entry point.")]
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var dispatcher = new DispatcherQueueUiDispatcher(DispatcherQueue.GetForCurrentThread());
-        Core = CoreHost.Open(DataDirectory, dispatcher);
-        Shell = new ShellViewModel(Core);
+        try
+        {
+            var dispatcher = new DispatcherQueueUiDispatcher(DispatcherQueue.GetForCurrentThread());
+            Core = CoreHost.Open(DataDirectory, dispatcher);
+            Shell = new ShellViewModel(Core);
 
-        MainWindow = new MainWindow(Shell);
-        MainWindow.Activate();
-        await MainWindow.InitializeAsync();
+            MainWindow = new MainWindow(Shell);
+            MainWindow.Activate();
+            await MainWindow.InitializeAsync();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+            throw;
+        }
     }
 }
