@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.HistoryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    AutomationProperties.AutomationId="HistoryPage">
+
+    <!-- History: empty until sources and the reader land. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            Style="{StaticResource PageTitleTextStyle}"
+            Text="History" />
+        <controls:EmptyState
+            Grid.Row="1"
+            AutomationProperties.AutomationId="HistoryEmptyState"
+            Glyph="&#xE81C;"
+            Title="No reading history"
+            Text="Chapters you read show up here by day, with the page you stopped on." />
+    </Grid>
+</Page>

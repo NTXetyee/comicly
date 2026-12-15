@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.LibraryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    xmlns:models="using:Comicly.ViewModels.Models"
+    AutomationProperties.AutomationId="LibraryPage">
+
+    <!-- L1 Library (grid) / L12 Empty library. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="{StaticResource PageHeaderMargin}" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock
+                    AutomationProperties.HeadingLevel="Level1"
+                    Style="{StaticResource PageTitleTextStyle}"
+                    Text="Library" />
+                <TextBlock
+                    Style="{StaticResource PageSubtitleTextStyle}"
+                    Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}" />
+            </StackPanel>
+            <CommandBar
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Background="Transparent"
+                DefaultLabelPosition="Right"
+                IsDynamicOverflowEnabled="True">
+                <AppBarButton
+                    AutomationProperties.AutomationId="LibraryUpdates"
+                    Click="OnUpdatesClick"
+                    Label="Updates"
+                    Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xEA8F;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    AutomationProperties.AutomationId="LibraryDisplay"
+                    Click="OnDisplayClick"
+                    Label="Display">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE9E9;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+            </CommandBar>
+        </Grid>
+
+        <InfoBar
+            Grid.Row="1"
+            Margin="36,0,36,12"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Error" />
+
+        <controls:EmptyState
+            x:Name="Empty"
+            Grid.Row="2"
+            AutomationProperties.AutomationId="LibraryEmptyState"
+            Glyph="&#xE8F1;"
+            LinkClick="OnImportBackupClick"
+            LinkText="Import a backup"
+            PrimaryClick="OnConnectTrackerClick"
+            PrimaryText="Connect a tracker"
+            SecondaryClick="OnBrowseSourcesClick"
+            SecondaryText="Browse sources"
+            Text="Connect a tracker to bring your lists over, or browse sources and add titles yourself."
+            Title="Your library is empty"
+            Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
+
+        <GridView
+            Grid.Row="2"
+            Padding="36,0,36,36"
+            AutomationProperties.Name="Library titles"
+            IsItemClickEnabled="True"
+            ItemsSource="{x:Bind ViewModel.Items}"
+            SelectionMode="None"
+            Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}">
+            <GridView.ItemTemplate>
+                <DataTemplate x:DataType="models:LibraryEntry">
+                    <StackPanel
+                        Width="150"
+                        Margin="0,0,0,12"
+                        AutomationProperties.Name="{x:Bind Name}"
+                        Spacing="6">
+                        <!-- Cover card: 2:3, 6 epx radius (design 6.4). Covers load with sources in M1. -->
+                        <Border
+                            Height="225"
+                            Background="{ThemeResource ComiclyCard2Brush}"
+                            BorderBrush="{ThemeResource ComiclyStrokeBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6" />
+                        <TextBlock
+                            MaxLines="2"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Text="{x:Bind Name}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+        </GridView>
+    </Grid>
+</Page>

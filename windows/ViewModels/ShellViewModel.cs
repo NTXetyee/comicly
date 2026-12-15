@@ -1,0 +1,94 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Comicly.ViewModels.Models;
+using Comicly.ViewModels.Services;
+
+namespace Comicly.ViewModels;
+
+/// <summary>A folder entry under Library in the navigation pane. <see cref="Id"/> is null for "All".</summary>
+public sealed partial class NavFolderViewModel : ObservableObject
+{
+    public NavFolderViewModel(long? id, string name, bool isTracker, uint count)
+    {
+        Id = id;
+        Name = name;
+        IsTracker = isTracker;
+        Count = count;
+    }
+
+    public long? Id { get; }
+    public string Name { get; }
+    public bool IsTracker { get; }
+    public bool IsAll => Id is null;
+    public uint Count { get; }
+    public string CountText => Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>Narrator text, e.g. "Reading, tracker folder, 0 titles".</summary>
+    public string AutomationName =>
+        $"{Name}, {(IsAll ? "all titles" : IsTracker ? "tracker folder" : "folder")}, {Count} {(Count == 1 ? "title" : "titles")}";
+}
+
+/// <summary>Navigation shell: folder items under Library and the current theme settings.</summary>
+public sealed partial class ShellViewModel : ObservableObject
+{
+    public const string AllFolderName = "All";
+
+    private readonly CoreHost _core;
+
+    public ShellViewModel(CoreHost core)
+    {
+        _core = core;
+        _core.FoldersChanged += async (_, _) => await RefreshFoldersAsync();
+        _core.LibraryChanged += async (_, _) => await RefreshFoldersAsync();
+        _core.SettingsChanged += async (_, _) => await RefreshSettingsAsync();
+    }
+
+    /// <summary>"All" first, then the core's folders in its order (tracker folders, then custom A–Z).</summary>
+    public ObservableCollection<NavFolderViewModel> Folders { get; } = [];
+
+    [ObservableProperty]
+    public partial SettingsSnapshot Settings { get; set; } = new(AppTheme.System, false, 3);
+
+    public string? StartupError => _core.OpenError;
+
+    /// <summary>Raised after <see cref="Folders"/> was rebuilt.</summary>
+    public event EventHandler? FoldersRefreshed;
+
+    public async Task LoadAsync()
+    {
+        await RefreshFoldersAsync();
+        await RefreshSettingsAsync();
+    }
+
+    public async Task RefreshFoldersAsync()
+    {
+        try
+        {
+            var folders = await _core.GetFoldersAsync();
+            var all = await _core.GetLibraryAsync(null);
+            Folders.Clear();
+            Folders.Add(new NavFolderViewModel(null, AllFolderName, false, (uint)all.Count));
+            foreach (var f in folders)
+            {
+                Folders.Add(new NavFolderViewModel(f.Id, f.Name, f.IsTracker, f.TitleCount));
+            }
+            FoldersRefreshed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (CoreFailure)
+        {
+            // Keep the previous list; the library page shows the error.
+        }
+    }
+
+    public async Task RefreshSettingsAsync()
+    {
+        try
+        {
+            Settings = await _core.GetSettingsAsync();
+        }
+        catch (CoreFailure)
+        {
+            // Keep defaults.
+        }
+    }
+}

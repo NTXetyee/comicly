@@ -1,0 +1,95 @@
+using Comicly.ViewModels;
+using CommunityToolkit.WinUI.Controls;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Comicly.Views;
+
+public sealed partial class SettingsPage : Page
+{
+    public SettingsPage()
+    {
+        InitializeComponent();
+        BuildRows();
+    }
+
+    private void BuildRows()
+    {
+        var first = true;
+        foreach (var group in SettingsCatalog.Groups)
+        {
+            if (group.Header is { } header)
+            {
+                Rows.Children.Add(new TextBlock
+                {
+                    Text = header,
+                    Style = (Style)Application.Current.Resources["SettingsSectionHeaderTextStyle"],
+                    // Section headings for Narrator's heading navigation.
+                });
+                AutomationProperties.SetHeadingLevel((UIElement)Rows.Children[^1], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+            }
+            else if (!first)
+            {
+                Rows.Children.Add(new Border { Height = 12 });
+            }
+            first = false;
+
+            foreach (var row in group.Rows)
+            {
+                Rows.Children.Add(CreateCard(row));
+            }
+        }
+    }
+
+    private static SettingsCard CreateCard(SettingsRow row)
+    {
+        var card = new SettingsCard
+        {
+            Header = row.Title,
+            Description = row.Description,
+            HeaderIcon = new FontIcon { Glyph = row.Glyph },
+            IsClickEnabled = true,
+            Tag = row,
+        };
+        if (row.Key == "tracker")
+        {
+            // Preferred tracker card (design T1): larger, at the top.
+            card.MinHeight = 76;
+            card.Content = new TextBlock
+            {
+                Text = "Connect",
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"],
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+        }
+        AutomationProperties.SetName(card, row.AutomationName);
+        AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);
+        card.Click += OnRowClick;
+        return card;
+    }
+
+    private static void OnRowClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: SettingsRow row })
+        {
+            return;
+        }
+        var window = App.MainWindow;
+        switch (row.Target)
+        {
+            case SettingsTarget.Appearance:
+                window.NavigateSub(typeof(AppearancePage));
+                break;
+            case SettingsTarget.Library:
+                window.NavigateSub(typeof(LibrarySettingsPage));
+                break;
+            case SettingsTarget.About:
+                window.NavigateSub(typeof(AboutPage));
+                break;
+            default:
+                window.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(row));
+                break;
+        }
+    }
+}

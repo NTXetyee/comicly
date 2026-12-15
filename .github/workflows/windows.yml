@@ -1,0 +1,90 @@
+name: windows
+on:
+  push:
+    branches: ['windows/**', main]
+    paths: ['windows/**', 'core/**', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['windows/**', 'core/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+          key: windows
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # build-windows.ps1 installs uniffi-bindgen-cs without --locked, which no longer compiles
+      # (newer toml crate). Install it here with --locked; the script then skips its own install.
+      # See docs/CORE_REQUESTS.md.
+      - name: Install uniffi-bindgen-cs
+        shell: pwsh
+        run: |
+          if (-not (Get-Command uniffi-bindgen-cs -ErrorAction SilentlyContinue)) {
+            cargo install --locked uniffi-bindgen-cs --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.12.1+v0.32.2
+          }
+
+      - name: Build core (x64 + ARM64) and generate C# bindings
+        shell: pwsh
+        run: ./core/scripts/build-windows.ps1
+
+      - name: Unit tests (view models against the real core)
+        working-directory: windows
+        run: dotnet test --project Tests/Comicly.Tests.csproj -c Release
+
+      - name: Publish win-x64
+        run: dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64 -o publish/win-x64
+
+      - name: Publish win-arm64
+        run: dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o publish/win-arm64
+
+      - name: UI smoke test (launch, switch destinations)
+        working-directory: windows
+        run: dotnet test --project UITests/Comicly.UITests.csproj -c Release
+        env:
+          COMICLY_EXE: ${{ github.workspace }}\publish\win-x64\Comicly.exe
+
+      - name: Upload UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: windows/UITests/bin/**/screenshots/*.png
+          if-no-files-found: ignore
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/win-x64/* -DestinationPath comicly-windows-x64.zip
+          Compress-Archive -Path publish/win-arm64/* -DestinationPath comicly-windows-arm64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-x64
+          path: comicly-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-arm64
+          path: comicly-windows-arm64.zip

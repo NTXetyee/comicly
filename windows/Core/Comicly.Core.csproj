@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    C# bindings for the Rust core (namespace Comicly.Core).
+    Generated/*.cs and runtimes/win-<arch>/native/comicly_core.dll are produced by
+    core/scripts/build-windows.ps1 and are not committed.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Comicly.Core</RootNamespace>
+    <AssemblyName>Comicly.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Generated code: don't fail on its warnings. -->
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS1591;CS8632;CS0105;CS0168;CS0219;CS0414;CS0649;CS1998;CA1069</NoWarn>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+  <!--
+    uniffi-bindgen-cs generates internal types by default (core/comicly-core/uniffi.toml has no
+    access_modifier). Until that changes (docs/CORE_REQUESTS.md #1) the Windows projects that talk
+    to the core get access through InternalsVisibleTo; everything above ViewModels uses
+    the wrapper types in Comicly.ViewModels.Services.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Comicly.ViewModels" />
+    <InternalsVisibleTo Include="Comicly.Tests" />
+  </ItemGroup>
+  <Target Name="ComiclyCheckBindings" BeforeTargets="CoreCompile" Condition="!Exists('$(MSBuildProjectDirectory)/Generated')">
+    <Error Text="windows/Core/Generated is missing. Run core/scripts/build-windows.ps1 to build the core and generate the C# bindings." />
+  </Target>
+</Project>

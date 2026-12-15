@@ -1,0 +1,216 @@
+using System.Diagnostics;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using FlaUI.UIA3;
+using Xunit;
+
+namespace Comicly.UITests;
+
+public sealed class SmokeTests
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+    private static readonly string ShotDir = Path.Combine(AppContext.BaseDirectory, "screenshots");
+
+    [Fact]
+    public void App_launches_switches_destinations_and_edits_settings()
+    {
+        var exe = Environment.GetEnvironmentVariable("COMICLY_EXE");
+        if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+        {
+            Assert.Skip("Set COMICLY_EXE to a published Comicly.exe to run the UI smoke test.");
+        }
+        Directory.CreateDirectory(ShotDir);
+        var dataDir = Path.Combine(Path.GetTempPath(), "comicly-ui-" + Guid.NewGuid().ToString("N"));
+
+        var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+        psi.Environment["COMICLY_DATA_DIR"] = dataDir;
+        using var app = FlaUI.Core.Application.Launch(psi);
+        using var automation = new UIA3Automation();
+        try
+        {
+            var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(90))
+                ?? throw new InvalidOperationException("Comicly's window didn't appear.");
+            Assert.Equal("Comicly", window.Title);
+            Resize(window, 1440, 900);
+
+            // L12: empty library with "All" + six tracker folders under Library.
+            Find(window, "LibraryEmptyState");
+            Find(window, "Folder_all");
+            Shot(window, "L12-dark-desktop");
+
+            // Every destination opens and shows its page.
+            foreach (var (tag, expect) in new[]
+            {
+                ("updates", "UpdatesEmptyState"),
+                ("downloads", "DownloadsEmptyState"),
+                ("browse", "BrowseEmptyState"),
+                ("history", "HistoryEmptyState"),
+                ("search", "SearchEmptyState"),
+                ("settings", "Settings_appearance"),
+                ("library", "LibraryEmptyState"),
+            })
+            {
+                Activate(Find(window, "Nav_" + tag));
+                Find(window, expect);
+                Shot(window, $"{tag}-dark-desktop");
+            }
+
+            // Ctrl+3 → History (keyboard destinations).
+            window.Focus();
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+            Find(window, "HistoryEmptyState");
+
+            // T1 → T12 About shows the core version.
+            Activate(Find(window, "Nav_settings"));
+            Shot(window, "T1-dark-desktop");
+            Activate(Find(window, "Settings_about"));
+            var core = Find(window, "CoreVersion");
+            Assert.StartsWith("Core ", core.Name);
+            Shot(window, "T12-dark-desktop");
+
+            // T1 → "Coming in M2" for a row that isn't built yet.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_reader"));
+            Find(window, "ComingSoonState");
+            Shot(window, "coming-soon-dark-desktop");
+
+            // T3: create a custom folder; it appears under Library in the pane.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_library"));
+            Activate(Find(window, "NewFolder"));
+            var nameBox = Find(window, "FolderName").AsTextBox();
+            nameBox.Focus();
+            nameBox.Enter("Weekend binge");
+            Keyboard.Press(VirtualKeyShort.ENTER);
+            Retry.WhileFalse(() => window.FindFirstDescendant(cf => cf.ByName("Weekend binge, folder, 0 titles")) is not null, Timeout, throwOnTimeout: true);
+            Shot(window, "T3-dark-desktop");
+
+            // T2: Light, then Dark + true black.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_appearance"));
+            Select(Find(window, "Theme_Light"));
+            Thread.Sleep(800);
+            Shot(window, "T2-light-desktop");
+            Activate(Find(window, "Nav_library"));
+            Find(window, "LibraryEmptyState");
+            Shot(window, "L12-light-desktop");
+            Activate(Find(window, "Nav_settings"));
+            Shot(window, "T1-light-desktop");
+
+            Activate(Find(window, "Settings_appearance"));
+            Select(Find(window, "Theme_Dark"));
+            Toggle(Find(window, "TrueBlackToggle"), true);
+            Thread.Sleep(800);
+            Shot(window, "T2-black-desktop");
+            Activate(Find(window, "Nav_library"));
+            Find(window, "LibraryEmptyState");
+            Shot(window, "L12-black-desktop");
+
+            // Compact window (600 × 900): pane collapses to the hamburger.
+            Resize(window, 600, 900);
+            Thread.Sleep(800);
+            Shot(window, "L12-black-compact");
+            Find(window, "CompactSearch");
+            Toggle(FindAfterSettings(window), false);
+            Thread.Sleep(800);
+            Shot(window, "T2-dark-compact");
+        }
+        finally
+        {
+            try { app.Close(); } catch (Exception) { }
+            if (!app.HasExited) { app.Kill(); }
+            try { Directory.Delete(dataDir, true); } catch (Exception) { }
+        }
+    }
+
+    // In compact mode Settings is reached through Ctrl+5.
+    private static AutomationElement FindAfterSettings(Window window)
+    {
+        window.Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_5);
+        Activate(Find(window, "Settings_appearance"));
+        return Find(window, "TrueBlackToggle");
+    }
+
+    private static AutomationElement Find(Window window, string automationId) =>
+        Find(window, automationId, optional: false)!;
+
+    private static AutomationElement? Find(Window window, string automationId, bool optional)
+    {
+        var result = Retry.WhileNull(
+            () => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
+            optional ? TimeSpan.FromSeconds(2) : Timeout);
+        if (result.Result is null && !optional)
+        {
+            Shot(window, "failed-" + automationId);
+            throw new InvalidOperationException($"Element '{automationId}' not found.");
+        }
+        return result.Result;
+    }
+
+    private static void Activate(AutomationElement e)
+    {
+        if (e.Patterns.Invoke.TryGetPattern(out var invoke))
+        {
+            invoke.Invoke();
+        }
+        else if (e.Patterns.SelectionItem.TryGetPattern(out var select))
+        {
+            select.Select();
+        }
+        else
+        {
+            e.Click();
+        }
+        Thread.Sleep(400);
+    }
+
+    private static void Select(AutomationElement e)
+    {
+        if (e.Patterns.SelectionItem.TryGetPattern(out var select))
+        {
+            select.Select();
+        }
+        else
+        {
+            e.Click();
+        }
+    }
+
+    private static void Toggle(AutomationElement e, bool on)
+    {
+        var toggle = e.Patterns.Toggle.Pattern;
+        if ((toggle.ToggleState.Value == ToggleState.On) != on)
+        {
+            toggle.Toggle();
+        }
+    }
+
+    private static void Resize(Window window, int width, int height)
+    {
+        if (window.Patterns.Window.TryGetPattern(out var w) && w.WindowVisualState.Value != WindowVisualState.Normal)
+        {
+            w.SetWindowVisualState(WindowVisualState.Normal);
+        }
+        window.Patterns.Transform.Pattern.Move(0, 0);
+        window.Patterns.Transform.Pattern.Resize(width, height);
+        Thread.Sleep(500);
+    }
+
+    private static void Shot(Window window, string name)
+    {
+        try
+        {
+            Thread.Sleep(300);
+            Capture.Element(window).ToFile(Path.Combine(ShotDir, name + ".png"));
+        }
+        catch (Exception)
+        {
+            // Screenshots are a bonus; never fail the test on them.
+        }
+    }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.BrowsePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    AutomationProperties.AutomationId="BrowsePage">
+
+    <!-- Browse: empty until sources and the reader land. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            Style="{StaticResource PageTitleTextStyle}"
+            Text="Browse" />
+        <controls:EmptyState
+            Grid.Row="1"
+            AutomationProperties.AutomationId="BrowseEmptyState"
+            Glyph="&#xE774;"
+            Title="No sources yet"
+            Text="Comicly ships without sources. Add a source list, then install sources from it."
+            PrimaryClick="OnAddSourceListClick"
+            PrimaryText="Add a source list" />
+    </Grid>
+</Page>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.SearchPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    AutomationProperties.AutomationId="SearchPage">
+
+    <!-- S2 Search start. Results (S1) need sources (M1). -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            Style="{StaticResource PageTitleTextStyle}"
+            Text="Search" />
+        <AutoSuggestBox
+            x:Name="QueryBox"
+            Grid.Row="1"
+            MaxWidth="420"
+            Margin="36,0,36,12"
+            HorizontalAlignment="Left"
+            AutomationProperties.AutomationId="SearchQuery"
+            AutomationProperties.Name="Search titles, authors and tags"
+            PlaceholderText="Titles, authors, tags"
+            QueryIcon="Find"
+            QuerySubmitted="OnQuerySubmitted" />
+        <toolkit:Segmented
+            x:Name="ScopeSelector"
+            Grid.Row="2"
+            Margin="36,0,36,0"
+            AutomationProperties.Name="Search in"
+            SelectedIndex="0">
+            <toolkit:SegmentedItem Content="All" />
+            <toolkit:SegmentedItem Content="Library" />
+        </toolkit:Segmented>
+        <controls:EmptyState
+            x:Name="Empty"
+            Grid.Row="3"
+            AutomationProperties.AutomationId="SearchEmptyState"
+            Glyph="&#xE721;"
+            Text="Search looks through your library, every installed source and your tracker at once. Add a source list to get started."
+            Title="Nothing to search yet" />
+    </Grid>
+</Page>

@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    Executable projects that set ComiclyCopyNative=true get the Rust core's native library
+    (built by core/scripts/build-windows.ps1 into Core/runtimes/<rid>/native) copied next to
+    their output. The RID is the one being built for, or the build machine's OS + architecture
+    for plain builds (tests).
+  -->
+  <PropertyGroup Condition="'$(ComiclyCopyNative)' == 'true'">
+    <ComiclyNativeRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</ComiclyNativeRid>
+    <_ComiclyOs Condition="$([MSBuild]::IsOSPlatform('Windows'))">win</_ComiclyOs>
+    <_ComiclyOs Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</_ComiclyOs>
+    <_ComiclyOs Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx</_ComiclyOs>
+    <_ComiclyArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_ComiclyArch>
+    <ComiclyNativeRid Condition="'$(ComiclyNativeRid)' == ''">$(_ComiclyOs)-$(_ComiclyArch)</ComiclyNativeRid>
+    <ComiclyNativeDir>$(MSBuildThisFileDirectory)Core/runtimes/$(ComiclyNativeRid)/native/</ComiclyNativeDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ComiclyCopyNative)' == 'true'">
+    <None Include="$(ComiclyNativeDir)*.dll;$(ComiclyNativeDir)*.so;$(ComiclyNativeDir)*.dylib"
+          Link="%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          Visible="false" />
+  </ItemGroup>
+  <Target Name="ComiclyCheckNative" BeforeTargets="Build" Condition="'$(ComiclyCopyNative)' == 'true' and !Exists('$(ComiclyNativeDir)')">
+    <Warning Text="Comicly core native library not found in $(ComiclyNativeDir). Run core/scripts/build-windows.ps1 first." />
+  </Target>
+</Project>

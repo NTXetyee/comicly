@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared by every project under windows/. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <FileVersion>0.1.0.1</FileVersion>
+    <Authors>Comicly</Authors>
+    <Product>Comicly</Product>
+    <Copyright>GPL-3.0-only</Copyright>
+    <!-- Lets the plain net10.0 projects (Core, ViewModels, Tests) restore on any OS. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>
