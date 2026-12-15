@@ -175,6 +175,8 @@ public sealed partial class MainWindow : Window
         Nav.IsPaneVisible = !on;
         // The empty header row still takes space above the content.
         Nav.AlwaysShowHeader = !on;
+        // The startup InfoBar keeps its top margin while closed: a band above the reader.
+        StartupInfoBar.Visibility = on && !StartupInfoBar.IsOpen ? Visibility.Collapsed : Visibility.Visible;
         FlattenContentHost(on);
         if (on && Environment.GetEnvironmentVariable("COMICLY_DATA_DIR") is not null)
         {

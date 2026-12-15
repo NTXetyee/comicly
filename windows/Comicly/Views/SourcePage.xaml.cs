@@ -16,6 +16,8 @@ public sealed partial class SourcePage : Page
     public SourcePage()
     {
         InitializeComponent();
+        ListingScroller.AddHandler(PointerWheelChangedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(OnListingWheel), handledEventsToo: true);
+        ListingButtons.SizeChanged += (_, _) => SyncListingArrows();
     }
 
     public SourceBrowseViewModel ViewModel { get; private set; } = null!;
@@ -72,6 +74,33 @@ public sealed partial class SourcePage : Page
             };
             ListingButtons.Children.Add(button);
         }
+    }
+
+    // W28: the wheel scrolls the listing row sideways; arrows show where there is more.
+    private void OnListingWheel(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        var delta = e.GetCurrentPoint(ListingScroller).Properties.MouseWheelDelta;
+        if (ListingScroller.ScrollableWidth > 0)
+        {
+            ListingScroller.ChangeView(ListingScroller.HorizontalOffset - delta, null, null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnListingLeftClick(object sender, RoutedEventArgs e) =>
+        ListingScroller.ChangeView(ListingScroller.HorizontalOffset - ListingScroller.ViewportWidth * 0.8, null, null);
+
+    private void OnListingRightClick(object sender, RoutedEventArgs e) =>
+        ListingScroller.ChangeView(ListingScroller.HorizontalOffset + ListingScroller.ViewportWidth * 0.8, null, null);
+
+    private void OnListingScrolled(object? sender, ScrollViewerViewChangedEventArgs e) => SyncListingArrows();
+
+    private void OnListingSizeChanged(object sender, SizeChangedEventArgs e) => SyncListingArrows();
+
+    private void SyncListingArrows()
+    {
+        ListingLeft.Visibility = ListingScroller.HorizontalOffset > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ListingRight.Visibility = ListingScroller.HorizontalOffset < ListingScroller.ScrollableWidth - 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SyncListingButtons()

@@ -89,6 +89,16 @@ public static class ImageLoader
     {
         var ticket = (int)image.GetValue(TicketProperty) + 1;
         image.SetValue(TicketProperty, ticket);
+        // W26: a reader page decoded a moment ago goes back at once, at its full size. Waiting for
+        // the decode let recycled strip pages shrink to the placeholder and the strip jump.
+        if (GetHeaders(image) is not null && GetDecodeWidth(image) == 0 && GetUrl(image) is { } known
+            && Decoded.TryGetValue(known, out var ready))
+        {
+            image.Source = ready;
+            SetSibling(image, "PagePlaceholder", false);
+            SetSibling(image, "PageFailed", false);
+            return;
+        }
         image.Source = null;
         if (GetHeaders(image) is not null)
         {
@@ -120,6 +130,10 @@ public static class ImageLoader
                 throw new InvalidOperationException("No image");
             }
             var bitmap = await DecodeAsync(bytes, GetDecodeWidth(image));
+            if (headers is not null && GetDecodeWidth(image) == 0)
+            {
+                Remember(url, bitmap);
+            }
             if ((int)image.GetValue(TicketProperty) == ticket && GetUrl(image) == url)
             {
                 image.Source = bitmap;
@@ -136,6 +150,26 @@ public static class ImageLoader
                 SetSibling(image, "PagePlaceholder", false);
                 SetSibling(image, "PageFailed", true);
             }
+        }
+    }
+
+    // Recently shown reader pages, decoded (UI thread only).
+    private const int MaxDecoded = 24;
+    private static readonly Dictionary<string, BitmapImage> Decoded = [];
+    private static readonly LinkedList<string> DecodedOrder = new();
+
+    private static void Remember(string url, BitmapImage bitmap)
+    {
+        if (Decoded.ContainsKey(url))
+        {
+            DecodedOrder.Remove(url);
+        }
+        Decoded[url] = bitmap;
+        DecodedOrder.AddFirst(url);
+        while (DecodedOrder.Count > MaxDecoded && DecodedOrder.Last is { } oldest)
+        {
+            DecodedOrder.RemoveLast();
+            Decoded.Remove(oldest.Value);
         }
     }
 
@@ -203,6 +237,10 @@ public static class ImageLoader
 
     public static void EvictPage(string url)
     {
+        if (Decoded.Remove(url))
+        {
+            DecodedOrder.Remove(url);
+        }
         lock (PageLock)
         {
             if (Pages.Remove(url, out var bytes))

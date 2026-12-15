@@ -241,7 +241,8 @@ public sealed class SmokeTests
                 ?? throw new InvalidOperationException("No Right to left item.");
             Activate(paged);
             Find(window, "ReaderSpread");
-            // Upscaling (preview stand-in) from the same pane.
+            // R3: the settings pane; upscaling (preview stand-in) from there.
+            Activate(Find(window, "ReaderSettings"));
             Activate(Find(window, "UpscaleTitle"));
             Thread.Sleep(800);
             Shot(window, "R3-desktop");

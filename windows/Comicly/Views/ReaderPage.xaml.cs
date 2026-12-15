@@ -52,7 +52,15 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         Root.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnRootPointerReleased), handledEventsToo: true);
         Root.AddHandler(PointerMovedEvent, new PointerEventHandler(OnRootPointerDragged), handledEventsToo: true);
         Root.ContextRequested += OnContextRequested;
-        Root.PointerCaptureLost += (_, _) => EndPan();
+        Root.PointerCaptureLost += (_, _) =>
+        {
+            EndPan();
+            if (_autoScroll && _autoMoved)
+            {
+                StopAutoScroll();
+            }
+        };
+        Root.SizeChanged += (_, _) => LayoutPane();
         TopBar.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
         BottomBar.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
         TopBar.GotFocus += OnBarGotFocus;
@@ -564,7 +572,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         switch (e.Key)
         {
             case VirtualKey.Escape:
-                if (CompareView.Visibility == Visibility.Visible)
+                if (_autoScroll)
+                {
+                    StopAutoScroll();
+                }
+                else if (CompareView.Visibility == Visibility.Visible)
                 {
                     CloseCompare();
                 }
@@ -624,10 +636,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     // W14: Ctrl+wheel zooms at once, around the pointer. ZoomFactor lags behind quick notches, so
     // the target of the last step is kept until the view settles.
     private readonly Dictionary<ScrollViewer, (double Zoom, double X, double Y)> _zoom = [];
-    private double _wheelDelta;
-    private DateTimeOffset _lastWheelTurn;
 
-    private async void OnContentWheel(object sender, PointerRoutedEventArgs e)
+    private void OnContentWheel(object sender, PointerRoutedEventArgs e)
     {
         var viewer = ReferenceEquals(sender, SpreadHost) ? Paged : Strip;
         var point = e.GetCurrentPoint(viewer);
@@ -636,22 +646,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             e.Handled = true;
             ZoomAt(viewer, point.Position, delta);
-            return;
         }
-        // Paged at fit size: the wheel turns pages (one per notch; touchpads add up small steps).
-        if (viewer == Paged && CurrentZoom(Paged).Zoom <= 1.01)
-        {
-            e.Handled = true;
-            _wheelDelta += delta;
-            if (Math.Abs(_wheelDelta) < 100 || DateTimeOffset.UtcNow - _lastWheelTurn < TimeSpan.FromMilliseconds(120))
-            {
-                return;
-            }
-            var forward = _wheelDelta < 0;
-            _wheelDelta = 0;
-            _lastWheelTurn = DateTimeOffset.UtcNow;
-            await (forward ? ForwardAsync() : BackAsync());
-        }
+        // W24: the wheel never turns pages; it scrolls (a zoomed page, the strip).
     }
 
     private (double Zoom, double X, double Y) CurrentZoom(ScrollViewer viewer) =>
@@ -722,9 +718,76 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
+    // W25: middle-click autoscroll. Hold the wheel and move to scroll, or click it once and move;
+    // speed grows with the distance from where it was pressed. Any click ends a click-started one.
+    private bool _autoScroll;
+    private bool _autoMoved;
+    private Point _autoAnchor;
+    private Point _autoPointer;
+    private DateTimeOffset _autoStarted;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _autoTimer;
+
+    private void StartAutoScroll(Point at, Pointer pointer)
+    {
+        _autoScroll = true;
+        _autoMoved = false;
+        _autoAnchor = _autoPointer = at;
+        _autoStarted = DateTimeOffset.UtcNow;
+        AutoScrollMark.Margin = new Thickness(at.X - 16, at.Y - 16, 0, 0);
+        AutoScrollMark.Visibility = Visibility.Visible;
+        Root.CapturePointer(pointer);
+        if (_autoTimer is null)
+        {
+            _autoTimer = DispatcherQueue.CreateTimer();
+            _autoTimer.Interval = TimeSpan.FromMilliseconds(16);
+            _autoTimer.Tick += (_, _) => AutoScrollStep();
+        }
+        _autoTimer.Start();
+    }
+
+    private void StopAutoScroll()
+    {
+        _autoScroll = false;
+        _autoTimer?.Stop();
+        AutoScrollMark.Visibility = Visibility.Collapsed;
+        Root.ReleasePointerCaptures();
+    }
+
+    private static double AutoSpeed(double distance)
+    {
+        const double deadZone = 12;
+        var d = Math.Abs(distance) - deadZone;
+        return d <= 0 ? 0 : Math.Sign(distance) * Math.Min(d * 0.15, 120);
+    }
+
+    private void AutoScrollStep()
+    {
+        var viewer = ViewModel.IsPaged ? Paged : Strip;
+        var dx = AutoSpeed(_autoPointer.X - _autoAnchor.X);
+        var dy = AutoSpeed(_autoPointer.Y - _autoAnchor.Y);
+        if (dx != 0 || dy != 0)
+        {
+            _zoom.Remove(viewer);
+            viewer.ChangeView(viewer.HorizontalOffset + dx, viewer.VerticalOffset + dy, null, disableAnimation: true);
+        }
+    }
+
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(Root);
+        if (_autoScroll)
+        {
+            // A click (any button) ends autoscroll started by a click.
+            StopAutoScroll();
+            _suppressTap = true;
+            return;
+        }
+        if (point.Properties.IsMiddleButtonPressed)
+        {
+            StartAutoScroll(point.Position, e.Pointer);
+            e.Handled = true;
+            return;
+        }
         if (point.Properties.IsLeftButtonPressed && !IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, SidePane, CompareView))
         {
             _suppressTap = false;
@@ -745,6 +808,15 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnRootPointerDragged(object sender, PointerRoutedEventArgs e)
     {
+        if (_autoScroll)
+        {
+            _autoPointer = e.GetCurrentPoint(Root).Position;
+            if (Math.Abs(_autoPointer.X - _autoAnchor.X) > 8 || Math.Abs(_autoPointer.Y - _autoAnchor.Y) > 8)
+            {
+                _autoMoved = true;
+            }
+            return;
+        }
         if (!_rightDown)
         {
             return;
@@ -770,6 +842,15 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnRootPointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        if (_autoScroll && e.GetCurrentPoint(Root).Properties.PointerUpdateKind == PointerUpdateKind.MiddleButtonReleased)
+        {
+            // Held and moved: stop on release. A quick click keeps scrolling until the next click.
+            if (_autoMoved || DateTimeOffset.UtcNow - _autoStarted > TimeSpan.FromMilliseconds(400))
+            {
+                StopAutoScroll();
+            }
+            return;
+        }
         if (e.GetCurrentPoint(Root).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased)
         {
             EndHold();
@@ -899,7 +980,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void HideBars()
     {
-        if (ViewModel?.Settings.ReaderHideBars == false || PaneOpen)
+        if (ViewModel?.Settings.ReaderHideBars == false || PaneOpen || _menuOpen)
         {
             return;
         }
@@ -1120,9 +1201,64 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private bool PaneOpen => SidePane.Visibility == Visibility.Visible;
 
-    private void OnSettingsClick(object sender, RoutedEventArgs e) => OpenPane(chapters: false);
+    // W22: the button that opened a pane closes it again.
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => TogglePane(chapters: false);
 
-    private void OnChaptersClick(object sender, RoutedEventArgs e) => OpenPane(chapters: true);
+    private void OnChaptersClick(object sender, RoutedEventArgs e) => TogglePane(chapters: true);
+
+    private void TogglePane(bool chapters)
+    {
+        var showingChapters = ChapterPane.Visibility == Visibility.Visible;
+        if (PaneOpen && showingChapters == chapters)
+        {
+            ClosePane();
+        }
+        else
+        {
+            OpenPane(chapters);
+        }
+    }
+
+    // W21: the pane takes the margin beside the page, between the bars, never over them.
+    private void LayoutPane()
+    {
+        if (!PaneOpen)
+        {
+            return;
+        }
+        SidePane.Width = Math.Clamp(Root.ActualWidth * 0.2, 320, 420);
+        SidePane.Margin = new Thickness(0, TopBar.ActualHeight, 0, BottomBar.ActualHeight);
+    }
+
+    // W20: the chip shows the title's mode and changes it from a short menu; the pane has the rest.
+    private void OnModeChipClick(object sender, RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        foreach (var option in ReadingModeOption.All)
+        {
+            var item = new RadioMenuFlyoutItem
+            {
+                Text = option.Label,
+                GroupName = "ReadingMode",
+                IsChecked = option.Mode == ViewModel.TitleMode,
+            };
+            item.Click += async (_, _) =>
+            {
+                await ViewModel.SetTitleModeAsync(option.Mode);
+                SyncPane();
+            };
+            menu.Items.Add(item);
+            if (option.Mode == TitleReadingMode.Automatic)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
+        }
+        menu.Closed += (_, _) => _menuOpen = false;
+        _menuOpen = true;
+        menu.ShowAt(ModeButton);
+    }
+
+    private bool _menuOpen;
 
     private void OnClosePaneClick(object sender, RoutedEventArgs e) => ClosePane();
 
@@ -1133,6 +1269,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         ChapterPane.Visibility = chapters ? Visibility.Visible : Visibility.Collapsed;
         SidePane.Visibility = Visibility.Visible;
         ShowBars();
+        LayoutPane();
         if (chapters)
         {
             var rows = await ViewModel.ChapterListAsync();

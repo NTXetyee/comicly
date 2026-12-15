@@ -70,3 +70,9 @@ Fixed on branch `windows/feedback-3` (built and unit-tested; owner tests in the 
 - **W28** Source page (Browse › source): the listing chips run off the right edge and can't be reached with a
   mouse (no wheel scrolling, no visible scroll bar, no arrows). Needs wheel-to-horizontal scroll plus overflow
   arrows (or wrapping).
+- Fixed (2026-12-15): W19 zoom out to 25 %; W20 the chip opens a mode menu, the cog the pane; W21 pane width ~1/5
+  of the window (320-420 px) between the bars; W22 the buttons toggle their pane; W24 no wheel page turns; W25
+  middle-click autoscroll (hold and move, or click once; any click or Esc stops); W26 recently decoded pages go
+  back at full size at once (recycled strip pages shrank to the placeholder and the strip jumped); W28 listing
+  row scrolls with the wheel and has arrows; the band above the reader was the closed startup InfoBar's margin.
+  W27 waits for the owner's answer.
