@@ -43,7 +43,17 @@ jobs:
         run: cargo install cargo-ndk --locked || cargo install cargo-ndk
 
       - name: Build core (.so per ABI + Kotlin bindings)
-        run: core/scripts/build-android.sh
+        # Same steps as core/scripts/build-android.sh. The script itself fails on Linux
+        # (`ls ….{so,dylib}` exits 2 under pipefail when there is no .dylib) — see
+        # docs/CORE_REQUESTS.md #4. Switch back to the script once it is fixed.
+        run: |
+          set -euo pipefail
+          MOD="$PWD/android/core/src/main"
+          cd core
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 --platform 26 -o "$MOD/jniLibs" build -p comicly-core --release
+          cargo build -p comicly-core --release
+          cargo run -q -p uniffi-bindgen -- generate --library target/release/libcomicly_core.so --language kotlin --out-dir "$MOD/kotlin"
+          find "$MOD" -type f | sort
 
       - uses: gradle/actions/setup-gradle@v4
 
