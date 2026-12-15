@@ -13,6 +13,9 @@ public partial class App : Application
     {
         InitializeComponent();
         UnhandledException += (_, e) => CrashLog.Write(e.Exception);
+        // Missing resource keys and failed bindings name the culprit, unlike XamlParseException.
+        DebugSettings.XamlResourceReferenceFailed += (_, e) => CrashLog.Note("XAML resource: " + e.Message);
+        DebugSettings.BindingFailed += (_, e) => CrashLog.Note("Binding: " + e.Message);
     }
 
     /// <summary>The app's single core connection, opened at launch.</summary>

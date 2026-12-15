@@ -54,7 +54,8 @@
                     AutomationProperties.AutomationId="CompactSearch"
                     AutomationProperties.Name="Search"
                     Click="OnCompactSearchClick"
-                    Style="{StaticResource SubtleButtonStyle}"
+                    Background="Transparent"
+                    BorderThickness="0"
                     ToolTipService.ToolTip="Search (Ctrl+K)"
                     Visibility="Collapsed">
                     <FontIcon FontSize="15" Glyph="&#xE721;" />
