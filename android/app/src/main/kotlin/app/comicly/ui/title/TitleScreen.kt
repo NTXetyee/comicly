@@ -217,7 +217,7 @@ private fun statusLabel(status: MangaStatus): String = stringResource(
 @Composable
 private fun ChapterRow(chapter: Chapter, onClick: () -> Unit) {
     val context = LocalContext.current
-    val number = chapter.chapter?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }
+    val number = chapter.number?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }
     val title = when {
         number != null && !chapter.title.isNullOrBlank() -> stringResource(R.string.chapter_numbered_titled, number, chapter.title!!)
         number != null -> stringResource(R.string.chapter_numbered, number)

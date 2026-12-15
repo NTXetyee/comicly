@@ -122,8 +122,7 @@ fun CoreException.messageRes(): Int = when (this) {
     is CoreException.FolderNotFound -> R.string.error_folder_not_found
     is CoreException.Database -> R.string.error_database
     is CoreException.Network -> R.string.error_network
-    is CoreException.Source ->
-        if (message.orEmpty().contains("WASM runtime", ignoreCase = true)) R.string.error_runtime_missing else R.string.error_source
+    is CoreException.Source -> R.string.error_source
     is CoreException.SourceNotFound -> R.string.error_source_not_found
     is CoreException.SourceNotInstalled -> R.string.error_source_not_installed
     is CoreException.InvalidSourceList -> R.string.error_invalid_list

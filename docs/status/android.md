@@ -76,7 +76,7 @@ Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**
 - Per-tab back stacks: the title and source pages open inside Library, Browse, Search and History; F1
   re-tap pops to the tab root.
 - Debug builds: Settings › Advanced › Developer › Demo sources (restart to apply).
-- Real sources fail until the WASM runtime lands; "WASM runtime not available" shows as a friendly message.
+- Core 0.2.2 runs real Aidoku sources (WASM); errors show as friendly messages.
 
 ## Next (M1)
 - Browse: source lists + installed sources, source home/search once the core exposes sources.

@@ -267,7 +267,7 @@ private fun FilterControl(filter: Filter, value: FilterValue?, onChange: (Filter
         if (!title.isNullOrBlank()) Text(title, style = MaterialTheme.typography.titleSmall, color = ComiclyTheme.colors.accentText)
     }
     when (val k = filter.kind) {
-        is FilterKind.Note -> Text(k.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        is FilterKind.Note -> Text(k.content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         is FilterKind.Text -> OutlinedTextField(
             value = (value as? FilterValue.Text)?.value.orEmpty(),
             onValueChange = { if (it.isEmpty()) onClear(filter.id) else onChange(FilterValue.Text(filter.id, it)) },

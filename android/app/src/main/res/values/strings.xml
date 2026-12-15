@@ -287,7 +287,6 @@
 
     <string name="error_network">Couldn’t reach the server. Check your connection and try again.</string>
     <string name="error_source">The source ran into a problem.</string>
-    <string name="error_runtime_missing">This source can’t run yet: the source runtime arrives in the next update.</string>
     <string name="error_source_not_found">This source isn’t in any of your lists.</string>
     <string name="error_source_not_installed">Install this source first.</string>
     <string name="error_invalid_list">That address isn’t a source list Comicly can read.</string>
