@@ -87,6 +87,10 @@ Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (
 `comicly-android-apks`). Install `comicly-arm64-v8a.apk` on a modern phone, or the universal APK.
 
 ## Blockers / notes
+- The Comicly Official list URL (raw.githubusercontent.com/NTXetyee/comicly-sources/main/index.min.json)
+  answers HTTP 404 from CI and from the agent sandbox (repo private or file missing), so the live
+  MangaDex check (`LiveMangaDexRunner`, non-blocking CI step) can't run yet and users would see the
+  list's refresh error.
 - Google Maven (dl.google.com) is blocked in the agent sandbox, so nothing builds locally; CI is
   the only build. Versions were pinned from Google Maven metadata fetched in CI.
 - Core 0.1.1 merged: T2/T3 settings (landscape columns, cover title, default folder, show "All",
