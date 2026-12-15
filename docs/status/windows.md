@@ -39,15 +39,13 @@ Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflo
 - Elements built in code now take their colors from ThemeResource styles, so they follow the chosen theme even when it differs from the system theme.
 
 ### Installing the MSIX
-The package's publisher is `CN=Comicly`; sign it with a certificate that has exactly that subject. Once, in an elevated PowerShell:
-```
-$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Comicly" -KeyUsage DigitalSignature `
-  -FriendlyName "Comicly test signing" -CertStoreLocation Cert:\CurrentUser\My `
-  -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-Export-Certificate -Cert $cert -FilePath Comicly.cer
-Import-Certificate -FilePath Comicly.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-```
-Then for each build: `signtool sign /fd SHA256 /a /n Comicly Comicly_*.msix` (signtool ships with the Windows SDK) and double-click the .msix.
+CI signs every MSIX with the Comicly test certificate (`windows/signing/comicly.pfx`, subject `CN=Comicly`,
+password from the `ANDROID_KEYSTORE_PASSWORD` secret; RFC 3161 timestamp from DigiCert when that host answers)
+and checks that the signer and the package publisher are both `CN=Comicly`. Fork pull requests have no secrets,
+so their packages stay unsigned (the log says so). Each build's version is `0.1.<run number>.0`, so installs
+update in place. Each MSIX artifact also holds `Comicly.cer` and `Install-Comicly.ps1`: right-click the script →
+Run with PowerShell. It trusts the certificate in `LocalMachine\TrustedPeople` once (one elevation prompt) and
+then runs `Add-AppxPackage` for the current user.
 
 ## M1 Phase B (branch `windows/m1-b`, core 0.2.2)
 - **Onboarding** progress comes from the core (`onboarding_state` / `complete_onboarding_step`). O4 (owner decision 21: no sources, no links) offers “Add a list by URL” and “Install a source file” (.aix via the file picker → `install_source_package`), plus Later.
