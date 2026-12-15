@@ -166,6 +166,38 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (title_id, chapter_key)
     );
     "#,
+    // 7: M3 tracker sync: the user's tracker list as last pulled, linked to library titles, and
+    // the queue of changes waiting to go to the tracker.
+    r#"
+    CREATE TABLE tracker_entry (
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        entry_id INTEGER,
+        title TEXT NOT NULL,
+        alt_titles TEXT NOT NULL DEFAULT '',
+        cover_url TEXT,
+        remote_status TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        last_synced_progress INTEGER,
+        score REAL NOT NULL DEFAULT 0,
+        chapters INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        removed INTEGER NOT NULL DEFAULT 0,
+        title_id INTEGER UNIQUE REFERENCES title (id) ON DELETE SET NULL,
+        PRIMARY KEY (tracker, media_id)
+    );
+    CREATE TABLE sync_queue (
+        id INTEGER PRIMARY KEY,
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('progress', 'status', 'delete')),
+        value TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        UNIQUE (tracker, media_id, kind)
+    );
+    "#,
 ];
 
 pub struct Db {

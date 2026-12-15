@@ -527,6 +527,7 @@ impl Drop for Core {
     fn drop(&mut self) {
         self.downloads_ctl.state.lock().unwrap().stop = true;
         self.downloads_ctl.wake.notify_all();
+        self.sync_ctl.stop();
     }
 }
 

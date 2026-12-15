@@ -1,0 +1,1307 @@
+//! M3 slice 2: two-way sync with the preferred tracker (design 3.1, 3.2, 3.5; owner decision 24).
+//!
+//! The tracker owns the list (which titles, status, progress); the device owns the reading. A pull
+//! mirrors the list into `tracker_entry`. Entries linked to a library title (`title_id`) move that
+//! title between tracker folders and reconcile read marks with the 3.2 rules; entries without a
+//! title are "unlinked" until the user picks a source (`tracker_link`). Local changes (chapters
+//! read, tracker folder moves, removal from the library) go into `sync_queue`, coalesced, and a
+//! worker sends them 3 s later. Nothing is sent before a backup of the list has been written.
+
+use crate::db::Db;
+use crate::db_m1::now;
+use crate::tracker::{self, Tracker, TrackerEntry, TrackerStatus};
+use crate::{Core, CoreError, CoreEvent};
+use rusqlite::{params, OptionalExtension};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::sync::{Arc, Condvar, Mutex, Weak};
+use std::time::{Duration, Instant};
+
+/// Pull again on app open only after this long (3.1).
+const PULL_DEBOUNCE: Duration = Duration::from_secs(5 * 60);
+/// Changes wait this long so several chapters read in a row go out as one (3.5).
+const PUSH_DEBOUNCE: Duration = Duration::from_secs(3);
+/// Between two sends: AniList allows 30–90 requests a minute.
+const SEND_GAP: Duration = Duration::from_millis(2100);
+/// Daily backups kept per tracker (the first one ever is always kept).
+const BACKUPS_KEPT: usize = 14;
+
+/// One title on the tracker list, as last pulled.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TrackedTitle {
+    pub tracker: Tracker,
+    pub media_id: i64,
+    pub title: String,
+    pub alt_titles: Vec<String>,
+    pub cover_url: Option<String>,
+    pub status: TrackerStatus,
+    pub progress: u32,
+    /// Chapters the title has (0 when unknown).
+    pub chapters: u32,
+    pub score: f64,
+    /// Gone from the tracker list: kept here and flagged (3.2 "Removed on tracker").
+    pub removed: bool,
+    /// The library title it's linked to. None = unlinked: no source chosen yet.
+    pub title_id: Option<i64>,
+}
+
+/// What a sync did.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TrackerSyncResult {
+    /// Entries new on the tracker since the last pull.
+    pub added: u32,
+    /// Linked library titles the pull changed (folder or read marks).
+    pub updated: u32,
+    /// Entries removed on the tracker (flagged here).
+    pub flagged: u32,
+    /// Entries without a source yet.
+    pub unlinked: u32,
+    /// Changes sent to the tracker.
+    pub sent: u32,
+    /// Changes still waiting (offline, signed out, or failed).
+    pub queued: u32,
+    /// Why the queue couldn't be sent, if it couldn't.
+    pub queue_error: Option<String>,
+    /// The list backup written by this sync.
+    pub backup_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SyncKind {
+    Progress,
+    Status,
+    /// Remove the entry from the tracker list (decision 24).
+    Remove,
+}
+
+impl SyncKind {
+    fn key(self) -> &'static str {
+        match self {
+            SyncKind::Progress => "progress",
+            SyncKind::Status => "status",
+            SyncKind::Remove => "delete",
+        }
+    }
+
+    fn from_key(k: &str) -> Option<Self> {
+        Some(match k {
+            "progress" => SyncKind::Progress,
+            "status" => SyncKind::Status,
+            "delete" => SyncKind::Remove,
+            _ => return None,
+        })
+    }
+}
+
+/// A change waiting to go to the tracker (Settings › Advanced › Sync queue).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SyncQueueItem {
+    pub id: i64,
+    pub tracker: Tracker,
+    pub media_id: i64,
+    pub title: String,
+    pub kind: SyncKind,
+    /// Progress: the chapter number. Status: the tracker's status (e.g. COMPLETED). Remove: empty.
+    pub value: String,
+    pub attempts: u32,
+    pub error: Option<String>,
+}
+
+// ---- 3.2 progress rule --------------------------------------------------------------------------
+
+/// What to do with a linked title's progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reconcile {
+    Nothing,
+    /// The tracker is ahead: mark local chapters up to this number read.
+    MarkReadUpTo(u32),
+    /// The tracker went down (a re-read): clear local read marks above this number.
+    ClearAbove(u32),
+    /// Comicly is ahead: send this number.
+    Push(u32),
+}
+
+/// Design 3.2: the higher chapter wins, except that a value lowered on the tracker (below what
+/// was last synced) is followed as a re-read. Never lowers the tracker.
+pub(crate) fn reconcile(local: Option<u32>, remote: u32, last_synced: Option<u32>) -> Reconcile {
+    if let Some(last) = last_synced {
+        if remote < last {
+            return Reconcile::ClearAbove(remote);
+        }
+    }
+    let local = local.unwrap_or(0);
+    if remote > local {
+        Reconcile::MarkReadUpTo(remote)
+    } else if local > remote {
+        Reconcile::Push(local)
+    } else {
+        Reconcile::Nothing
+    }
+}
+
+// ---- worker -------------------------------------------------------------------------------------
+
+#[derive(Default)]
+pub(crate) struct Ctl {
+    state: Mutex<CtlState>,
+    wake: Condvar,
+}
+
+#[derive(Default)]
+struct CtlState {
+    due: Option<Instant>,
+    stop: bool,
+    last_pull: Option<Instant>,
+}
+
+impl Ctl {
+    pub(crate) fn stop(&self) {
+        self.state.lock().unwrap().stop = true;
+        self.wake.notify_all();
+    }
+
+    fn schedule(&self) {
+        self.state.lock().unwrap().due = Some(Instant::now() + PUSH_DEBOUNCE);
+        self.wake.notify_all();
+    }
+}
+
+pub(crate) fn start_worker(core: &Arc<Core>) {
+    let weak: Weak<Core> = Arc::downgrade(core);
+    let ctl = core.sync_ctl.clone();
+    // Changes left from last time go out once the app has settled.
+    let pending = core
+        .db
+        .lock()
+        .unwrap()
+        .conn
+        .query_row("SELECT COUNT(*) FROM sync_queue", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap_or(0);
+    if pending > 0 {
+        ctl.schedule();
+    }
+    // Unit tests send by hand (`tracker_send_now`), so a timer never races them.
+    if cfg!(test) {
+        return;
+    }
+    std::thread::Builder::new()
+        .name("comicly-sync".into())
+        .spawn(move || worker(weak, ctl))
+        .ok();
+}
+
+fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
+    loop {
+        {
+            let mut s = ctl.state.lock().unwrap();
+            loop {
+                if s.stop {
+                    return;
+                }
+                match s.due {
+                    Some(due) if due <= Instant::now() => {
+                        s.due = None;
+                        break;
+                    }
+                    Some(due) => {
+                        let wait = due.saturating_duration_since(Instant::now());
+                        s = ctl.wake.wait_timeout(s, wait).unwrap().0;
+                    }
+                    None => s = ctl.wake.wait(s).unwrap(),
+                }
+            }
+        }
+        let Some(core) = weak.upgrade() else { return };
+        let _ = core.send_queue(Tracker::AniList);
+    }
+}
+
+// ---- storage ------------------------------------------------------------------------------------
+
+struct Row {
+    media_id: i64,
+    entry_id: Option<i64>,
+    remote_status: String,
+    progress: u32,
+    last_synced: Option<u32>,
+    removed: bool,
+    title_id: Option<i64>,
+}
+
+fn row_by_title(db: &Db, title_id: i64) -> Result<Option<(Tracker, Row)>, CoreError> {
+    rows_where(db, "title_id = ?1", params![title_id]).map(|mut v| v.pop())
+}
+
+fn row_by_media(db: &Db, tracker: Tracker, media_id: i64) -> Result<Option<Row>, CoreError> {
+    Ok(rows_where(
+        db,
+        "tracker = ?1 AND media_id = ?2",
+        params![tracker.key(), media_id],
+    )?
+    .pop()
+    .map(|(_, r)| r))
+}
+
+fn rows_where(
+    db: &Db,
+    filter: &str,
+    args: impl rusqlite::Params,
+) -> Result<Vec<(Tracker, Row)>, CoreError> {
+    let mut st = db.conn.prepare(&format!(
+        "SELECT tracker, media_id, entry_id, remote_status, progress, last_synced_progress,
+                removed, title_id
+         FROM tracker_entry WHERE {filter}"
+    ))?;
+    let rows = st.query_map(args, |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            Row {
+                media_id: r.get(1)?,
+                entry_id: r.get(2)?,
+                remote_status: r.get(3)?,
+                progress: r.get::<_, i64>(4)?.max(0) as u32,
+                last_synced: r.get::<_, Option<i64>>(5)?.map(|v| v.max(0) as u32),
+                removed: r.get::<_, i64>(6)? != 0,
+                title_id: r.get(7)?,
+            },
+        ))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (t, r) = row?;
+        if let Some(t) = Tracker::from_key(&t) {
+            out.push((t, r));
+        }
+    }
+    Ok(out)
+}
+
+/// Highest whole chapter read (3.2: decimals floor; chapters without a number don't count).
+fn local_progress(db: &Db, title_id: i64) -> Result<Option<u32>, CoreError> {
+    let max: Option<f64> = db.conn.query_row(
+        "SELECT MAX(c.number) FROM chapter c JOIN chapter_progress p
+            ON p.title_id = c.title_id AND p.chapter_key = c.key
+         WHERE c.title_id = ?1 AND p.read = 1 AND c.number IS NOT NULL AND c.number >= 0",
+        [title_id],
+        |r| r.get(0),
+    )?;
+    Ok(max.map(|n| n.floor() as u32))
+}
+
+fn chapter_keys(db: &Db, title_id: i64, condition: &str, n: u32) -> Result<Vec<String>, CoreError> {
+    let mut st = db.conn.prepare(&format!(
+        "SELECT key FROM chapter WHERE title_id = ?1 AND number IS NOT NULL AND {condition}"
+    ))?;
+    let rows = st.query_map(params![title_id, n as f64 + 1.0], |r| r.get(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn in_library(db: &Db, title_id: i64) -> Result<bool, CoreError> {
+    Ok(db
+        .conn
+        .query_row(
+            "SELECT 1 FROM library_entry WHERE title_id = ?1",
+            [title_id],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// The status a library title's tracker folders give it (the first by folder order).
+fn folder_status(db: &Db, title_id: i64) -> Result<Option<TrackerStatus>, CoreError> {
+    let key: Option<String> = db
+        .conn
+        .query_row(
+            "SELECT f.status_key FROM folder_entry e JOIN folder f ON f.id = e.folder_id
+             WHERE e.title_id = ?1 AND f.kind = 'tracker_status' ORDER BY f.sort, f.id LIMIT 1",
+            [title_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(key.as_deref().and_then(TrackerStatus::from_folder_key))
+}
+
+/// Puts a library title in the tracker folder for `status`; custom folders stay as they are.
+fn set_status_folder(db: &Db, title_id: i64, status: TrackerStatus) -> Result<bool, CoreError> {
+    if folder_status(db, title_id)? == Some(status) {
+        return Ok(false);
+    }
+    db.conn.execute(
+        "DELETE FROM folder_entry WHERE title_id = ?1
+            AND folder_id IN (SELECT id FROM folder WHERE kind = 'tracker_status')",
+        [title_id],
+    )?;
+    db.conn.execute(
+        "INSERT OR IGNORE INTO folder_entry (folder_id, title_id)
+         SELECT id, ?1 FROM folder WHERE status_key = ?2",
+        params![title_id, status.folder_key()],
+    )?;
+    Ok(true)
+}
+
+fn pending(db: &Db, tracker: Tracker, media_id: i64, kind: SyncKind) -> Result<bool, CoreError> {
+    Ok(db
+        .conn
+        .query_row(
+            "SELECT 1 FROM sync_queue WHERE tracker = ?1 AND media_id = ?2 AND kind = ?3",
+            params![tracker.key(), media_id, kind.key()],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Adds a change, coalesced with any waiting one of the same kind (progress only goes up).
+fn enqueue(
+    db: &Db,
+    tracker: Tracker,
+    media_id: i64,
+    kind: SyncKind,
+    value: &str,
+) -> Result<(), CoreError> {
+    if kind == SyncKind::Remove {
+        db.conn.execute(
+            "DELETE FROM sync_queue WHERE tracker = ?1 AND media_id = ?2",
+            params![tracker.key(), media_id],
+        )?;
+    }
+    db.conn.execute(
+        "INSERT INTO sync_queue (tracker, media_id, kind, value, added_at) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (tracker, media_id, kind) DO UPDATE SET
+            value = CASE WHEN kind = 'progress' AND CAST(value AS INTEGER) > CAST(excluded.value AS INTEGER)
+                         THEN value ELSE excluded.value END,
+            attempts = 0, error = NULL",
+        params![tracker.key(), media_id, kind.key(), value, now()],
+    )?;
+    Ok(())
+}
+
+/// Applies a linked entry's progress to the library title (3.2). Returns whether read marks
+/// changed and whether something was queued.
+fn apply_progress(
+    db: &mut Db,
+    tracker: Tracker,
+    row: &Row,
+    title_id: i64,
+) -> Result<(bool, bool), CoreError> {
+    let local = local_progress(db, title_id)?;
+    let mut changed = false;
+    let mut queued = false;
+    let synced = match reconcile(local, row.progress, row.last_synced) {
+        Reconcile::MarkReadUpTo(n) => {
+            let keys = chapter_keys(db, title_id, "number < ?2", n)?;
+            if !keys.is_empty() {
+                db.mark_read(title_id, &keys, true)?;
+                changed = true;
+            }
+            Some(n)
+        }
+        Reconcile::ClearAbove(n) => {
+            let keys = chapter_keys(db, title_id, "number >= ?2", n)?;
+            if !keys.is_empty() {
+                db.mark_read(title_id, &keys, false)?;
+                changed = true;
+            }
+            Some(n)
+        }
+        Reconcile::Push(n) => {
+            enqueue(
+                db,
+                tracker,
+                row.media_id,
+                SyncKind::Progress,
+                &n.to_string(),
+            )?;
+            queued = true;
+            None
+        }
+        Reconcile::Nothing => Some(row.progress),
+    };
+    if let Some(n) = synced {
+        db.conn.execute(
+            "UPDATE tracker_entry SET last_synced_progress = ?3 WHERE tracker = ?1 AND media_id = ?2",
+            params![tracker.key(), row.media_id, n],
+        )?;
+    }
+    Ok((changed, queued))
+}
+
+fn upsert_entry(db: &Db, tracker: Tracker, e: &TrackerEntry) -> Result<bool, CoreError> {
+    let existed = row_by_media(db, tracker, e.media_id)?.is_some();
+    db.conn.execute(
+        "INSERT INTO tracker_entry (tracker, media_id, entry_id, title, alt_titles, cover_url,
+            remote_status, progress, score, chapters, updated_at, removed)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0)
+         ON CONFLICT (tracker, media_id) DO UPDATE SET entry_id = excluded.entry_id,
+            title = excluded.title, alt_titles = excluded.alt_titles, cover_url = excluded.cover_url,
+            remote_status = excluded.remote_status, progress = excluded.progress,
+            score = excluded.score, chapters = excluded.chapters, updated_at = excluded.updated_at,
+            removed = 0",
+        params![
+            tracker.key(),
+            e.media_id,
+            e.entry_id,
+            e.title,
+            e.alt_titles.join("\n"),
+            e.cover_url,
+            e.remote_status,
+            e.progress,
+            e.score,
+            e.chapters,
+            e.updated_at
+        ],
+    )?;
+    Ok(!existed)
+}
+
+/// Mirrors a pulled list into the database and applies it to linked library titles.
+fn apply_pull(
+    db: &mut Db,
+    tracker: Tracker,
+    entries: &[TrackerEntry],
+) -> Result<TrackerSyncResult, CoreError> {
+    let mut result = TrackerSyncResult {
+        added: 0,
+        updated: 0,
+        flagged: 0,
+        unlinked: 0,
+        sent: 0,
+        queued: 0,
+        queue_error: None,
+        backup_path: None,
+    };
+    let mut seen = HashSet::new();
+    for e in entries {
+        seen.insert(e.media_id);
+        // Removed here and the removal is still on its way: don't bring it back.
+        if pending(db, tracker, e.media_id, SyncKind::Remove)? {
+            continue;
+        }
+        if upsert_entry(db, tracker, e)? {
+            result.added += 1;
+        }
+        let row = row_by_media(db, tracker, e.media_id)?.expect("just stored");
+        let Some(title_id) = row
+            .title_id
+            .filter(|id| in_library(db, *id).unwrap_or(false))
+        else {
+            if row.title_id.is_none() {
+                result.unlinked += 1;
+            }
+            continue;
+        };
+        let mut changed = false;
+        // A folder move made here and not sent yet wins over the tracker's older status.
+        if !pending(db, tracker, e.media_id, SyncKind::Status)? {
+            changed |= set_status_folder(db, title_id, e.status)?;
+        }
+        changed |= apply_progress(db, tracker, &row, title_id)?.0;
+        if changed {
+            result.updated += 1;
+        }
+    }
+    let known: Vec<(Tracker, Row)> =
+        rows_where(db, "tracker = ?1 AND removed = 0", params![tracker.key()])?;
+    for (_, r) in known {
+        if !seen.contains(&r.media_id) && !pending(db, tracker, r.media_id, SyncKind::Remove)? {
+            db.conn.execute(
+                "UPDATE tracker_entry SET removed = 1 WHERE tracker = ?1 AND media_id = ?2",
+                params![tracker.key(), r.media_id],
+            )?;
+            result.flagged += 1;
+        }
+    }
+    Ok(result)
+}
+
+fn queue_rows(db: &Db, tracker: Option<Tracker>) -> Result<Vec<SyncQueueItem>, CoreError> {
+    let mut st = db.conn.prepare(
+        "SELECT q.id, q.tracker, q.media_id, COALESCE(e.title, ''), q.kind, q.value, q.attempts, q.error
+         FROM sync_queue q LEFT JOIN tracker_entry e ON e.tracker = q.tracker AND e.media_id = q.media_id
+         WHERE ?1 IS NULL OR q.tracker = ?1 ORDER BY q.id",
+    )?;
+    let rows = st.query_map([tracker.map(Tracker::key)], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, i64>(2)?,
+            r.get::<_, String>(3)?,
+            r.get::<_, String>(4)?,
+            r.get::<_, String>(5)?,
+            r.get::<_, i64>(6)?,
+            r.get::<_, Option<String>>(7)?,
+        ))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (id, t, media_id, title, kind, value, attempts, error) = row?;
+        if let (Some(tracker), Some(kind)) = (Tracker::from_key(&t), SyncKind::from_key(&kind)) {
+            out.push(SyncQueueItem {
+                id,
+                tracker,
+                media_id,
+                title,
+                kind,
+                value,
+                attempts: attempts.max(0) as u32,
+                error,
+            });
+        }
+    }
+    Ok(out)
+}
+
+fn tracked(tracker: Tracker, r: &rusqlite::Row) -> rusqlite::Result<TrackedTitle> {
+    let alt: String = r.get(2)?;
+    let status: String = r.get(4)?;
+    Ok(TrackedTitle {
+        tracker,
+        media_id: r.get(0)?,
+        title: r.get(1)?,
+        alt_titles: alt
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(str::to_string)
+            .collect(),
+        cover_url: r.get(3)?,
+        status: TrackerStatus::from_anilist(&status).unwrap_or(TrackerStatus::Reading),
+        progress: r.get::<_, i64>(5)?.max(0) as u32,
+        chapters: r.get::<_, i64>(6)?.max(0) as u32,
+        score: r.get(7)?,
+        removed: r.get::<_, i64>(8)? != 0,
+        title_id: r.get(9)?,
+    })
+}
+
+const TRACKED_COLUMNS: &str = "media_id, title, alt_titles, cover_url, remote_status, progress, chapters, score, removed, title_id";
+
+// ---- network ------------------------------------------------------------------------------------
+
+const SAVE_PROGRESS: &str = "mutation ($mediaId: Int, $progress: Int) {
+  SaveMediaListEntry(mediaId: $mediaId, progress: $progress) { id status progress updatedAt } }";
+const SAVE_STATUS: &str = "mutation ($mediaId: Int, $status: MediaListStatus) {
+  SaveMediaListEntry(mediaId: $mediaId, status: $status) { id status progress updatedAt } }";
+const DELETE_ENTRY: &str = "mutation ($id: Int) { DeleteMediaListEntry(id: $id) { deleted } }";
+
+fn send_one(token: &str, item: &SyncQueueItem, entry_id: Option<i64>) -> Result<Value, CoreError> {
+    match item.kind {
+        SyncKind::Progress => {
+            let p: i64 = item.value.parse().unwrap_or(0);
+            tracker::graphql(
+                Some(token),
+                SAVE_PROGRESS,
+                json!({ "mediaId": item.media_id, "progress": p }),
+            )
+        }
+        SyncKind::Status => tracker::graphql(
+            Some(token),
+            SAVE_STATUS,
+            json!({ "mediaId": item.media_id, "status": item.value }),
+        ),
+        SyncKind::Remove => match entry_id.filter(|id| *id > 0) {
+            Some(id) => tracker::graphql(Some(token), DELETE_ENTRY, json!({ "id": id })),
+            // Never pulled with its list id: nothing on the tracker to point at.
+            None => Ok(json!({ "DeleteMediaListEntry": { "deleted": true } })),
+        },
+    }
+}
+
+fn backup_dir(core: &Core) -> std::path::PathBuf {
+    core.data_dir.join("tracker-backups")
+}
+
+/// Writes the pulled list to `tracker-backups/`: the first backup ever is kept for good, then one
+/// file a day (the newest `BACKUPS_KEPT`).
+fn write_backup(
+    core: &Core,
+    account: &crate::TrackerAccount,
+    raw: &Value,
+) -> Result<String, CoreError> {
+    let dir = backup_dir(core);
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| CoreError::Tracker(format!("couldn't save the list backup ({e})")))?;
+    let key = account.tracker.key();
+    let json = tracker::export_json(account, raw);
+    let first = std::fs::read_dir(&dir)
+        .map(|it| {
+            it.flatten().any(|f| {
+                f.file_name()
+                    .to_string_lossy()
+                    .starts_with(&format!("{key}-first-"))
+            })
+        })
+        .unwrap_or(false);
+    let today = chrono::Local::now().format("%Y-%m-%d");
+    if !first {
+        std::fs::write(dir.join(format!("{key}-first-{today}.json")), &json)
+            .map_err(|e| CoreError::Tracker(format!("couldn't save the list backup ({e})")))?;
+    }
+    let path = dir.join(format!("{key}-{today}.json"));
+    std::fs::write(&path, &json)
+        .map_err(|e| CoreError::Tracker(format!("couldn't save the list backup ({e})")))?;
+    let mut daily: Vec<_> = std::fs::read_dir(&dir)
+        .map(|it| {
+            it.flatten()
+                .map(|f| f.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.starts_with(&format!("{key}-20")) && n.ends_with(".json"))
+                .collect()
+        })
+        .unwrap_or_default();
+    daily.sort();
+    while daily.len() > BACKUPS_KEPT {
+        let _ = std::fs::remove_file(dir.join(daily.remove(0)));
+    }
+    Ok(path.to_string_lossy().into_owned())
+}
+
+fn backup_key(tracker: Tracker) -> String {
+    format!("tracker_backup_{}", tracker.key())
+}
+
+// ---- exported API -------------------------------------------------------------------------------
+
+#[uniffi::export]
+impl Core {
+    /// Pulls the whole list from the tracker, applies it (3.2) and sends waiting changes.
+    /// Without `force` it does nothing within 5 minutes of the last pull and returns None
+    /// (app open / return to foreground). Library refresh and "Sync now" pass `force`. Writes a
+    /// backup of the list first (`tracker_backup_path`). 🌐
+    pub fn tracker_sync(
+        &self,
+        tracker: Tracker,
+        force: bool,
+    ) -> Result<Option<TrackerSyncResult>, CoreError> {
+        {
+            let s = self.sync_ctl.state.lock().unwrap();
+            if !force && s.last_pull.is_some_and(|t| t.elapsed() < PULL_DEBOUNCE) {
+                return Ok(None);
+            }
+        }
+        let account = self.signed_in(tracker)?;
+        let (entries, raw) = tracker::list_raw(&account)?;
+        self.sync_ctl.state.lock().unwrap().last_pull = Some(Instant::now());
+        let backup = write_backup(self, &account, &raw)?;
+        let mut result = {
+            let mut db = self.db.lock().unwrap();
+            db.conn.execute(
+                "INSERT INTO setting (key, value) VALUES (?1, ?2)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                params![backup_key(tracker), backup],
+            )?;
+            apply_pull(&mut db, tracker, &entries)?
+        };
+        result.backup_path = Some(backup);
+        self.emit(CoreEvent::LibraryChanged);
+        self.emit(CoreEvent::FoldersChanged);
+        self.emit(CoreEvent::TrackersChanged);
+        let (sent, error) = self.send_queue(tracker);
+        result.sent = sent;
+        result.queue_error = error;
+        result.queued = queue_rows(&self.db.lock().unwrap(), Some(tracker))?.len() as u32;
+        Ok(Some(result))
+    }
+
+    /// Every title on the tracker list as last pulled, by title.
+    pub fn tracker_titles(&self, tracker: Tracker) -> Result<Vec<TrackedTitle>, CoreError> {
+        let db = self.db.lock().unwrap();
+        let mut st = db.conn.prepare(&format!(
+            "SELECT {TRACKED_COLUMNS} FROM tracker_entry WHERE tracker = ?1 ORDER BY title COLLATE NOCASE"
+        ))?;
+        let rows = st.query_map([tracker.key()], |r| tracked(tracker, r))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The tracker entry a library title is linked to (the title page's tracker chip), or none.
+    pub fn tracker_title(&self, title_id: i64) -> Result<Option<TrackedTitle>, CoreError> {
+        let db = self.db.lock().unwrap();
+        let mut st = db.conn.prepare(&format!(
+            "SELECT {TRACKED_COLUMNS}, tracker FROM tracker_entry WHERE title_id = ?1"
+        ))?;
+        let row = st
+            .query_row([title_id], |r| {
+                let t: String = r.get(10)?;
+                Ok(Tracker::from_key(&t).map(|t| tracked(t, r)))
+            })
+            .optional()?;
+        Ok(match row.flatten() {
+            Some(t) => Some(t?),
+            None => None,
+        })
+    }
+
+    /// Links a tracker entry to a title from a source: adds it to the library in the tracker
+    /// folder for its status and applies the tracker's progress (3.2). A title linked to another
+    /// entry before is moved to this one. Returns the title id. 🌐 (fetches details and chapters)
+    pub fn tracker_link(
+        &self,
+        tracker: Tracker,
+        media_id: i64,
+        source_id: String,
+        key: String,
+    ) -> Result<i64, CoreError> {
+        let status = {
+            let db = self.db.lock().unwrap();
+            let row = row_by_media(&db, tracker, media_id)?.ok_or(CoreError::TitleNotFound)?;
+            TrackerStatus::from_anilist(&row.remote_status).unwrap_or(TrackerStatus::Reading)
+        };
+        self.manga_with_chapters(source_id.clone(), key.clone())?;
+        {
+            let mut db = self.db.lock().unwrap();
+            let title_id = db
+                .title_id(&source_id, &key)?
+                .ok_or(CoreError::TitleNotFound)?;
+            db.add_to_library(title_id, &[])?;
+            db.conn.execute(
+                "UPDATE tracker_entry SET title_id = NULL WHERE title_id = ?1",
+                [title_id],
+            )?;
+            db.conn.execute(
+                "UPDATE tracker_entry SET title_id = ?3, last_synced_progress = NULL
+                 WHERE tracker = ?1 AND media_id = ?2",
+                params![tracker.key(), media_id, title_id],
+            )?;
+            set_status_folder(&db, title_id, status)?;
+            let row = row_by_media(&db, tracker, media_id)?.expect("linked above");
+            let (_, queued) = apply_progress(&mut db, tracker, &row, title_id)?;
+            if queued {
+                self.sync_ctl.schedule();
+            }
+        }
+        self.emit(CoreEvent::LibraryChanged);
+        self.emit(CoreEvent::FoldersChanged);
+        self.emit(CoreEvent::TrackersChanged);
+        let db = self.db.lock().unwrap();
+        db.title_id(&source_id, &key)?
+            .ok_or(CoreError::TitleNotFound)
+    }
+
+    /// Unlinks a library title from its tracker entry. Nothing changes on the tracker.
+    pub fn tracker_unlink(&self, title_id: i64) -> Result<(), CoreError> {
+        self.db.lock().unwrap().conn.execute(
+            "UPDATE tracker_entry SET title_id = NULL WHERE title_id = ?1",
+            [title_id],
+        )?;
+        self.emit(CoreEvent::TrackersChanged);
+        Ok(())
+    }
+
+    /// "Keep (stop tracking)" for a title removed on the tracker: forgets the entry; the library
+    /// title stays.
+    pub fn tracker_forget(&self, tracker: Tracker, media_id: i64) -> Result<(), CoreError> {
+        self.db.lock().unwrap().conn.execute(
+            "DELETE FROM tracker_entry WHERE tracker = ?1 AND media_id = ?2 AND removed = 1",
+            params![tracker.key(), media_id],
+        )?;
+        self.emit(CoreEvent::TrackersChanged);
+        Ok(())
+    }
+
+    /// Changes waiting to go to a tracker (all trackers when None).
+    pub fn sync_queue(&self, tracker: Option<Tracker>) -> Result<Vec<SyncQueueItem>, CoreError> {
+        queue_rows(&self.db.lock().unwrap(), tracker)
+    }
+
+    /// Sends waiting changes now ("Retry"). Returns how many went out. 🌐
+    pub fn tracker_send_now(&self, tracker: Tracker) -> Result<u32, CoreError> {
+        let (sent, error) = self.send_queue(tracker);
+        match error {
+            Some(e) if sent == 0 => Err(CoreError::Tracker(e)),
+            _ => Ok(sent),
+        }
+    }
+
+    /// The newest backup of the tracker list this device wrote, if any.
+    pub fn tracker_backup_path(&self, tracker: Tracker) -> Result<Option<String>, CoreError> {
+        self.db.lock().unwrap().get(&backup_key(tracker))
+    }
+
+    /// The folder with every list backup (the first one ever is kept for good).
+    pub fn tracker_backup_folder(&self) -> String {
+        backup_dir(self).to_string_lossy().into_owned()
+    }
+}
+
+// ---- hooks from library and reader --------------------------------------------------------------
+
+impl Core {
+    /// A chapter was read (reader or by hand): queue the new highest chapter (3.5).
+    pub(crate) fn sync_after_read(&self, title_id: i64) {
+        let queued = (|| -> Result<bool, CoreError> {
+            let db = self.db.lock().unwrap();
+            if db.settings()?.incognito {
+                return Ok(false);
+            }
+            let Some((tracker, row)) = row_by_title(&db, title_id)? else {
+                return Ok(false);
+            };
+            if row.removed {
+                return Ok(false);
+            }
+            let Some(local) = local_progress(&db, title_id)? else {
+                return Ok(false);
+            };
+            if local > row.progress.max(row.last_synced.unwrap_or(0)) {
+                enqueue(
+                    &db,
+                    tracker,
+                    row.media_id,
+                    SyncKind::Progress,
+                    &local.to_string(),
+                )?;
+                return Ok(true);
+            }
+            Ok(false)
+        })()
+        .unwrap_or(false);
+        if queued {
+            self.emit(CoreEvent::TrackersChanged);
+            self.sync_ctl.schedule();
+        }
+    }
+
+    /// A library title's folders changed: a new tracker folder is a status change (3.2).
+    pub(crate) fn sync_after_folders(&self, title_id: i64) {
+        let queued = (|| -> Result<bool, CoreError> {
+            let db = self.db.lock().unwrap();
+            let Some((tracker, row)) = row_by_title(&db, title_id)? else {
+                return Ok(false);
+            };
+            if row.removed {
+                return Ok(false);
+            }
+            let Some(status) = folder_status(&db, title_id)? else {
+                return Ok(false);
+            };
+            if status.to_anilist() == row.remote_status {
+                db.conn.execute(
+                    "DELETE FROM sync_queue WHERE tracker = ?1 AND media_id = ?2 AND kind = 'status'",
+                    params![tracker.key(), row.media_id],
+                )?;
+                return Ok(false);
+            }
+            enqueue(&db, tracker, row.media_id, SyncKind::Status, status.to_anilist())?;
+            Ok(true)
+        })()
+        .unwrap_or(false);
+        if queued {
+            self.emit(CoreEvent::TrackersChanged);
+            self.sync_ctl.schedule();
+        }
+    }
+
+    /// The user removed a linked title from the library: remove it from the tracker list too
+    /// (decision 24). Only this explicit removal does that; uninstalling a source, signing out or
+    /// losing the data folder never do.
+    pub(crate) fn sync_before_remove(&self, title_id: i64) {
+        let queued = (|| -> Result<bool, CoreError> {
+            let db = self.db.lock().unwrap();
+            let Some((tracker, row)) = row_by_title(&db, title_id)? else {
+                return Ok(false);
+            };
+            if row.removed {
+                // Already gone from the tracker: just stop tracking it.
+                db.conn.execute(
+                    "DELETE FROM tracker_entry WHERE tracker = ?1 AND media_id = ?2",
+                    params![tracker.key(), row.media_id],
+                )?;
+                return Ok(false);
+            }
+            enqueue(&db, tracker, row.media_id, SyncKind::Remove, "")?;
+            db.conn.execute(
+                "UPDATE tracker_entry SET title_id = NULL WHERE tracker = ?1 AND media_id = ?2",
+                params![tracker.key(), row.media_id],
+            )?;
+            Ok(true)
+        })()
+        .unwrap_or(false);
+        if queued {
+            self.emit(CoreEvent::TrackersChanged);
+            self.sync_ctl.schedule();
+        }
+    }
+
+    /// Chapters of a linked title were stored: apply the tracker's progress to them (3.5 "opening
+    /// a title page"), without the network.
+    pub(crate) fn sync_after_chapters(&self, title_id: i64) {
+        let (changed, queued) = (|| -> Result<(bool, bool), CoreError> {
+            let mut db = self.db.lock().unwrap();
+            let Some((tracker, row)) = row_by_title(&db, title_id)? else {
+                return Ok((false, false));
+            };
+            if row.removed || !in_library(&db, title_id)? {
+                return Ok((false, false));
+            }
+            apply_progress(&mut db, tracker, &row, title_id)
+        })()
+        .unwrap_or((false, false));
+        if changed {
+            self.emit(CoreEvent::LibraryChanged);
+        }
+        if queued {
+            self.sync_ctl.schedule();
+        }
+    }
+
+    /// Sends the queue, oldest first. Stops at the first network error or sign-out (the rest
+    /// waits for the next trigger). Nothing goes out before a backup of the list exists, or in
+    /// incognito mode. Returns how many were sent and why it stopped early.
+    pub(crate) fn send_queue(&self, tracker: Tracker) -> (u32, Option<String>) {
+        let items = {
+            let db = self.db.lock().unwrap();
+            if db.settings().map(|s| s.incognito).unwrap_or(false) {
+                return (0, None);
+            }
+            match queue_rows(&db, Some(tracker)) {
+                Ok(items) if !items.is_empty() => items,
+                _ => return (0, None),
+            }
+        };
+        let note = |id: i64, error: &str| {
+            let db = self.db.lock().unwrap();
+            let _ = db.conn.execute(
+                "UPDATE sync_queue SET attempts = attempts + 1, error = ?2 WHERE id = ?1",
+                params![id, error],
+            );
+        };
+        let has_backup = self
+            .db
+            .lock()
+            .unwrap()
+            .get(&backup_key(tracker))
+            .ok()
+            .flatten()
+            .is_some();
+        if !has_backup {
+            let msg = format!(
+                "Waiting for a backup of your {} list (it's taken on the next sync)",
+                tracker.name()
+            );
+            for i in &items {
+                let db = self.db.lock().unwrap();
+                let _ = db.conn.execute(
+                    "UPDATE sync_queue SET error = ?2 WHERE id = ?1",
+                    params![i.id, msg],
+                );
+            }
+            self.emit(CoreEvent::TrackersChanged);
+            return (0, Some(msg));
+        }
+        let Some(token) = tracker::token(tracker) else {
+            let msg = format!("Sign in to {} again", tracker.name());
+            for i in &items {
+                note(i.id, &msg);
+            }
+            self.emit(CoreEvent::TrackersChanged);
+            return (0, Some(msg));
+        };
+        let mut sent = 0;
+        let mut stopped = None;
+        for (n, item) in items.iter().enumerate() {
+            if n > 0 {
+                std::thread::sleep(SEND_GAP);
+            }
+            let entry_id = {
+                let db = self.db.lock().unwrap();
+                row_by_media(&db, tracker, item.media_id)
+                    .ok()
+                    .flatten()
+                    .and_then(|r| r.entry_id)
+            };
+            match send_one(&token, item, entry_id) {
+                Ok(data) => {
+                    let db = self.db.lock().unwrap();
+                    let saved = &data["SaveMediaListEntry"];
+                    let _ = match item.kind {
+                        SyncKind::Remove => db.conn.execute(
+                            "DELETE FROM tracker_entry WHERE tracker = ?1 AND media_id = ?2",
+                            params![tracker.key(), item.media_id],
+                        ),
+                        _ => db.conn.execute(
+                            "UPDATE tracker_entry SET
+                                entry_id = COALESCE(?3, entry_id),
+                                remote_status = COALESCE(?4, remote_status),
+                                progress = COALESCE(?5, progress),
+                                last_synced_progress = COALESCE(?5, last_synced_progress),
+                                updated_at = COALESCE(?6, updated_at)
+                             WHERE tracker = ?1 AND media_id = ?2",
+                            params![
+                                tracker.key(),
+                                item.media_id,
+                                saved["id"].as_i64(),
+                                saved["status"].as_str(),
+                                saved["progress"].as_i64(),
+                                saved["updatedAt"].as_i64()
+                            ],
+                        ),
+                    };
+                    let _ = db
+                        .conn
+                        .execute("DELETE FROM sync_queue WHERE id = ?1", [item.id]);
+                    sent += 1;
+                }
+                Err(e @ (CoreError::TrackerSignedOut(_) | CoreError::Network(_))) => {
+                    let msg = e.to_string();
+                    note(item.id, &msg);
+                    stopped = Some(msg);
+                    break;
+                }
+                Err(e) => note(item.id, &e.to_string()),
+            }
+        }
+        self.emit(CoreEvent::TrackersChanged);
+        (sent, stopped)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reconcile_follows_design_3_2() {
+        // Tracker ahead: mark local read up to it.
+        assert_eq!(
+            reconcile(Some(10), 12, Some(10)),
+            Reconcile::MarkReadUpTo(12)
+        );
+        // Nothing read here yet (fresh install): take the tracker's, never send a lower one.
+        assert_eq!(reconcile(None, 40, None), Reconcile::MarkReadUpTo(40));
+        assert_eq!(reconcile(None, 0, None), Reconcile::Nothing);
+        // Comicly ahead: push.
+        assert_eq!(reconcile(Some(15), 12, Some(12)), Reconcile::Push(15));
+        assert_eq!(reconcile(Some(5), 0, None), Reconcile::Push(5));
+        // Lowered on the tracker below what was last synced: a re-read, follow it.
+        assert_eq!(reconcile(Some(20), 3, Some(20)), Reconcile::ClearAbove(3));
+        // Equal.
+        assert_eq!(reconcile(Some(7), 7, Some(7)), Reconcile::Nothing);
+    }
+
+    /// The fake list: (media id, list entry id, status, progress).
+    type Remote = Arc<Mutex<Vec<(i64, i64, &'static str, u32)>>>;
+    type Calls = Arc<Mutex<Vec<(String, Value)>>>;
+
+    fn fake_anilist(remote: Remote, calls: Calls) {
+        *tracker::fake().lock().unwrap() = Some(Box::new(move |query: &str, vars: &Value| {
+            if query.contains("MediaListCollection") {
+                let entries: Vec<Value> = remote.lock().unwrap().iter().map(|(m, id, st, p)| json!({
+                    "id": id, "status": st, "progress": p, "progressVolumes": 0, "score": 0, "updatedAt": 1,
+                    "media": { "id": m, "chapters": null, "title": { "userPreferred": format!("Title {m}") } }
+                })).collect();
+                return json!({ "data": { "MediaListCollection": { "lists": [ { "entries": entries } ] } } });
+            }
+            let kind = if query.contains("DeleteMediaListEntry") {
+                "delete"
+            } else if query.contains("$progress") {
+                "progress"
+            } else {
+                "status"
+            };
+            calls.lock().unwrap().push((kind.to_string(), vars.clone()));
+            if kind == "delete" {
+                return json!({ "data": { "DeleteMediaListEntry": { "deleted": true } } });
+            }
+            let mut r = remote.lock().unwrap();
+            let e = r
+                .iter_mut()
+                .find(|e| e.0 == vars["mediaId"].as_i64().unwrap())
+                .unwrap();
+            if let Some(p) = vars["progress"].as_u64() {
+                e.3 = p as u32;
+            }
+            if let Some(st) = vars["status"].as_str() {
+                e.2 = if st == "COMPLETED" {
+                    "COMPLETED"
+                } else {
+                    "CURRENT"
+                };
+            }
+            json!({ "data": { "SaveMediaListEntry": { "id": e.1, "status": e.2, "progress": e.3, "updatedAt": 2 } } })
+        }));
+    }
+
+    fn read_keys(core: &Core, title_id: i64) -> Vec<String> {
+        let db = core.db.lock().unwrap();
+        let mut keys: Vec<String> = db
+            .progress(title_id)
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.read)
+            .map(|p| p.chapter_key)
+            .collect();
+        keys.sort();
+        keys
+    }
+
+    fn folder_of(core: &Core, key: &str) -> i64 {
+        core.folders()
+            .unwrap()
+            .into_iter()
+            .find(|f| f.status_key.as_deref() == Some(key))
+            .unwrap()
+            .id
+    }
+
+    #[test]
+    fn pulls_links_pushes_and_removes() {
+        // Tracker state is global (tokens, the fake): one test drives it all.
+        let remote: Remote = Arc::new(Mutex::new(vec![
+            (1, 11, "CURRENT", 3),
+            (2, 12, "PLANNING", 0),
+        ]));
+        let calls: Calls = Arc::new(Mutex::new(Vec::new()));
+        fake_anilist(remote.clone(), calls.clone());
+        let core = Core::in_memory().unwrap();
+        let account = crate::TrackerAccount {
+            tracker: Tracker::AniList,
+            user_id: 7,
+            name: "reader".into(),
+            avatar_url: None,
+            expires_at: None,
+        };
+        tracker::save_account(&core.db.lock().unwrap(), Some(&account), Tracker::AniList).unwrap();
+        tracker::set_token(Tracker::AniList, Some("t".into()));
+
+        // First pull: both entries come in unlinked, a backup is written, nothing is sent.
+        let r = core.tracker_sync(Tracker::AniList, true).unwrap().unwrap();
+        assert_eq!((r.added, r.unlinked, r.sent, r.queued), (2, 2, 0, 0));
+        let backup = core.tracker_backup_path(Tracker::AniList).unwrap().unwrap();
+        assert!(std::fs::read_to_string(&backup)
+            .unwrap()
+            .contains("MediaListCollection"));
+        assert!(std::fs::read_dir(core.tracker_backup_folder())
+            .unwrap()
+            .flatten()
+            .any(|f| f
+                .file_name()
+                .to_string_lossy()
+                .starts_with("anilist-first-")));
+        // Within 5 minutes an unforced sync does nothing.
+        assert!(core
+            .tracker_sync(Tracker::AniList, false)
+            .unwrap()
+            .is_none());
+
+        // Link: into Reading, chapters 1-3 read from the tracker; nothing goes out.
+        let id = core
+            .tracker_link(
+                Tracker::AniList,
+                1,
+                crate::source::demo::MAIN_ID.into(),
+                "demo-1".into(),
+            )
+            .unwrap();
+        assert_eq!(
+            core.title_folders(id).unwrap(),
+            vec![folder_of(&core, "reading")]
+        );
+        assert_eq!(read_keys(&core, id), ["demo-1-1", "demo-1-2", "demo-1-3"]);
+        assert_eq!(core.tracker_title(id).unwrap().unwrap().media_id, 1);
+        assert!(core.sync_queue(None).unwrap().is_empty());
+
+        // Reading chapter 5 queues progress 5; marking it unread again doesn't lower anything.
+        let ch5 = crate::Chapter {
+            key: "demo-1-5".into(),
+            title: None,
+            number: Some(5.0),
+            volume: None,
+            date_uploaded: None,
+            scanlators: vec![],
+            lang: None,
+            url: None,
+            thumbnail: None,
+            locked: false,
+        };
+        core.record_progress(
+            crate::source::demo::MAIN_ID.into(),
+            "demo-1".into(),
+            ch5,
+            9,
+            10,
+        )
+        .unwrap();
+        let q = core.sync_queue(None).unwrap();
+        assert_eq!(
+            (q.len(), q[0].kind, q[0].value.as_str()),
+            (1, SyncKind::Progress, "5")
+        );
+        core.mark_read(
+            crate::source::demo::MAIN_ID.into(),
+            "demo-1".into(),
+            vec!["demo-1-5".into()],
+            false,
+        )
+        .unwrap();
+        assert_eq!(core.sync_queue(None).unwrap()[0].value, "5");
+        assert_eq!(core.tracker_send_now(Tracker::AniList).unwrap(), 1);
+        assert_eq!(calls.lock().unwrap()[0].1["progress"], 5);
+        assert_eq!(core.tracker_title(id).unwrap().unwrap().progress, 5);
+
+        // Moving to Completed sends the status.
+        core.set_title_folders(id, vec![folder_of(&core, "completed")])
+            .unwrap();
+        assert_eq!(core.sync_queue(None).unwrap()[0].value, "COMPLETED");
+        core.tracker_send_now(Tracker::AniList).unwrap();
+        assert_eq!(calls.lock().unwrap()[1].1["status"], "COMPLETED");
+
+        // Lowered on AniList (a re-read): followed, marks above 2 cleared, nothing sent back.
+        remote.lock().unwrap()[0] = (1, 11, "CURRENT", 2);
+        let r = core.tracker_sync(Tracker::AniList, true).unwrap().unwrap();
+        assert_eq!((r.updated, r.sent), (1, 0));
+        assert_eq!(read_keys(&core, id), ["demo-1-1", "demo-1-2"]);
+        assert_eq!(
+            core.title_folders(id).unwrap(),
+            vec![folder_of(&core, "reading")]
+        );
+        assert_eq!(calls.lock().unwrap().len(), 2);
+
+        // Removed on AniList: kept here and flagged.
+        remote.lock().unwrap().retain(|e| e.0 != 2);
+        let r = core.tracker_sync(Tracker::AniList, true).unwrap().unwrap();
+        assert_eq!(r.flagged, 1);
+        assert!(core
+            .tracker_titles(Tracker::AniList)
+            .unwrap()
+            .iter()
+            .any(|t| t.media_id == 2 && t.removed));
+
+        // Incognito: reading queues nothing.
+        let mut settings = core.settings().unwrap();
+        settings.incognito = true;
+        core.set_settings(settings.clone()).unwrap();
+        core.mark_read(
+            crate::source::demo::MAIN_ID.into(),
+            "demo-1".into(),
+            vec!["demo-1-9".into()],
+            true,
+        )
+        .unwrap();
+        assert!(core.sync_queue(None).unwrap().is_empty());
+        settings.incognito = false;
+        core.set_settings(settings).unwrap();
+
+        // Removing from the library removes it on AniList too (decision 24).
+        core.remove_from_library(id).unwrap();
+        let q = core.sync_queue(None).unwrap();
+        assert_eq!((q.len(), q[0].kind), (1, SyncKind::Remove));
+        // The removal still waiting: a pull doesn't bring the title back.
+        core.tracker_sync(Tracker::AniList, true).unwrap();
+        let calls_now = calls.lock().unwrap().clone();
+        let (kind, vars) = calls_now.last().unwrap();
+        assert_eq!((kind.as_str(), vars["id"].as_i64()), ("delete", Some(11)));
+        assert!(core
+            .tracker_titles(Tracker::AniList)
+            .unwrap()
+            .iter()
+            .all(|t| t.media_id != 1));
+
+        // Signed out: changes wait.
+        tracker::set_token(Tracker::AniList, None);
+        assert!(matches!(
+            core.tracker_sync(Tracker::AniList, true),
+            Err(CoreError::TrackerSignedOut(_))
+        ));
+    }
+}

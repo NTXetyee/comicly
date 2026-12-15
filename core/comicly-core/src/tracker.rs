@@ -5,8 +5,7 @@
 //! core keeps them in memory only. The account's public part (user id, name, avatar) is stored so
 //! Settings can show it offline.
 //!
-//! Nothing here writes to the tracker yet: pushes and the sync queue come in slice 2, after the
-//! user's list is backed up (`tracker_export`).
+//! Writing to the tracker (the sync queue) lives in `sync.rs`.
 
 use crate::{http, Core, CoreError};
 use serde_json::{json, Value};
@@ -21,9 +20,19 @@ pub enum Tracker {
 }
 
 impl Tracker {
-    fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Tracker::AniList => "anilist",
+        }
+    }
+
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
+        (key == "anilist").then_some(Tracker::AniList)
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Tracker::AniList => "AniList",
         }
     }
 }
@@ -58,7 +67,7 @@ pub enum TrackerStatus {
 }
 
 impl TrackerStatus {
-    fn from_anilist(s: &str) -> Option<Self> {
+    pub(crate) fn from_anilist(s: &str) -> Option<Self> {
         Some(match s {
             "CURRENT" => TrackerStatus::Reading,
             "PLANNING" => TrackerStatus::Planning,
@@ -66,6 +75,29 @@ impl TrackerStatus {
             "PAUSED" => TrackerStatus::OnHold,
             "DROPPED" => TrackerStatus::Dropped,
             "REPEATING" => TrackerStatus::Rereading,
+            _ => return None,
+        })
+    }
+
+    pub(crate) fn to_anilist(self) -> &'static str {
+        match self {
+            TrackerStatus::Reading => "CURRENT",
+            TrackerStatus::Planning => "PLANNING",
+            TrackerStatus::Completed => "COMPLETED",
+            TrackerStatus::OnHold => "PAUSED",
+            TrackerStatus::Dropped => "DROPPED",
+            TrackerStatus::Rereading => "REPEATING",
+        }
+    }
+
+    pub(crate) fn from_folder_key(key: &str) -> Option<Self> {
+        Some(match key {
+            "reading" => TrackerStatus::Reading,
+            "planning" => TrackerStatus::Planning,
+            "completed" => TrackerStatus::Completed,
+            "on_hold" => TrackerStatus::OnHold,
+            "dropped" => TrackerStatus::Dropped,
+            "rereading" => TrackerStatus::Rereading,
             _ => return None,
         })
     }
@@ -88,6 +120,8 @@ impl TrackerStatus {
 pub struct TrackerEntry {
     /// The tracker's id for the title (AniList media id).
     pub media_id: i64,
+    /// The tracker's id for this list entry (AniList MediaList id; deleting needs it).
+    pub entry_id: i64,
     pub title: String,
     /// Other names (romaji, English, native, synonyms) for matching.
     pub alt_titles: Vec<String>,
@@ -190,8 +224,31 @@ pub(crate) fn token_from_redirect(callback: &str) -> Result<(String, Option<i64>
     ))
 }
 
+/// Tests answer GraphQL calls here instead of AniList: (query, variables) -> response body.
+#[cfg(test)]
+pub(crate) type FakeAniList = Box<dyn Fn(&str, &Value) -> Value + Send>;
+#[cfg(test)]
+pub(crate) fn fake() -> &'static Mutex<Option<FakeAniList>> {
+    static F: OnceLock<Mutex<Option<FakeAniList>>> = OnceLock::new();
+    F.get_or_init(|| Mutex::new(None))
+}
+
 /// A GraphQL call. Waits out a 429 once (Retry-After, at most a minute), as AniList asks.
-fn graphql(token: Option<&str>, query: &str, variables: Value) -> Result<Value, CoreError> {
+pub(crate) fn graphql(
+    token: Option<&str>,
+    query: &str,
+    variables: Value,
+) -> Result<Value, CoreError> {
+    #[cfg(test)]
+    {
+        let _ = token;
+        let f = fake().lock().unwrap();
+        let f = f
+            .as_ref()
+            .expect("tests must not reach AniList: set tracker::fake()");
+        return parse_response(200, f(query, &variables));
+    }
+    #[allow(unreachable_code)]
     let body = json!({ "query": query, "variables": variables });
     for attempt in 0..2 {
         let mut req = http::client()
@@ -276,22 +333,31 @@ fn parse_viewer(
     })
 }
 
-const LIST: &str = r#"query ($userId: Int) {
+// Everything a list entry holds, so the backup can restore it (dates, notes, rereads, privacy,
+// custom lists), plus what sync and matching need.
+pub(crate) const LIST: &str = r#"query ($userId: Int) {
   MediaListCollection(userId: $userId, type: MANGA) {
-    lists { entries {
-      status progress progressVolumes score updatedAt
-      media { id chapters synonyms coverImage { large }
+    lists { name isCustomList entries {
+      id status progress progressVolumes score updatedAt repeat priority private notes
+      hiddenFromStatusLists customLists
+      startedAt { year month day } completedAt { year month day }
+      media { id chapters volumes format synonyms coverImage { large }
         title { userPreferred romaji english native } }
     } }
   }
 }"#;
 
-/// The user's whole manga list. One call (AniList returns every list in it).
-pub(crate) fn list(account: &TrackerAccount) -> Result<Vec<TrackerEntry>, CoreError> {
-    let token =
-        token(account.tracker).ok_or_else(|| CoreError::TrackerSignedOut("AniList".into()))?;
+/// The user's whole manga list, parsed, and the raw answer (for backups). One call (AniList
+/// returns every list in it).
+pub(crate) fn list_raw(account: &TrackerAccount) -> Result<(Vec<TrackerEntry>, Value), CoreError> {
+    let token = token(account.tracker)
+        .ok_or_else(|| CoreError::TrackerSignedOut(account.tracker.name().into()))?;
     let data = graphql(Some(&token), LIST, json!({ "userId": account.user_id }))?;
-    Ok(parse_list(&data))
+    Ok((parse_list(&data), data))
+}
+
+pub(crate) fn list(account: &TrackerAccount) -> Result<Vec<TrackerEntry>, CoreError> {
+    Ok(list_raw(account)?.0)
 }
 
 fn parse_list(data: &Value) -> Vec<TrackerEntry> {
@@ -337,6 +403,7 @@ fn parse_list(data: &Value) -> Vec<TrackerEntry> {
             alt_titles.dedup();
             out.push(TrackerEntry {
                 media_id,
+                entry_id: e["id"].as_i64().unwrap_or(0),
                 title,
                 alt_titles,
                 cover_url: m["coverImage"]["large"].as_str().map(str::to_string),
@@ -353,24 +420,15 @@ fn parse_list(data: &Value) -> Vec<TrackerEntry> {
     out
 }
 
-/// The list as JSON, for a backup file the user keeps (taken before anything pushes).
-pub(crate) fn export_json(account: &TrackerAccount, entries: &[TrackerEntry]) -> String {
-    let rows: Vec<Value> = entries
-        .iter()
-        .map(|e| {
-            json!({
-                "media_id": e.media_id, "title": e.title, "status": e.remote_status,
-                "progress": e.progress, "progress_volumes": e.progress_volumes,
-                "score": e.score, "updated_at": e.updated_at,
-            })
-        })
-        .collect();
+/// The list as JSON, for a backup file the user keeps (taken before anything pushes). Holds
+/// AniList's own answer unchanged, so every field of every entry is in it.
+pub(crate) fn export_json(account: &TrackerAccount, raw: &Value) -> String {
     serde_json::to_string_pretty(&json!({
         "tracker": account.tracker.key(),
         "user": account.name,
         "user_id": account.user_id,
         "exported_at": chrono::Utc::now().timestamp(),
-        "entries": rows,
+        "list": raw,
     }))
     .unwrap_or_default()
 }
@@ -436,16 +494,14 @@ impl Core {
     /// The user's list as JSON, for a backup file the app saves where the user picks. 🌐
     pub fn tracker_export(&self, tracker: Tracker) -> Result<String, CoreError> {
         let account = self.signed_in(tracker)?;
-        let entries = list(&account)?;
-        Ok(export_json(&account, &entries))
+        let (_, raw) = list_raw(&account)?;
+        Ok(export_json(&account, &raw))
     }
 }
 
 impl Core {
-    fn signed_in(&self, tracker: Tracker) -> Result<TrackerAccount, CoreError> {
-        let name = match tracker {
-            Tracker::AniList => "AniList",
-        };
+    pub(crate) fn signed_in(&self, tracker: Tracker) -> Result<TrackerAccount, CoreError> {
+        let name = tracker.name();
         let account = load_account(&self.db.lock().unwrap(), tracker)?
             .ok_or_else(|| CoreError::TrackerSignedOut(name.into()))?;
         if token(tracker).is_none() {
@@ -546,8 +602,11 @@ mod tests {
         assert_eq!(entries[0].progress, 97);
         assert_eq!(entries[1].status, TrackerStatus::Rereading);
         assert_eq!(entries[1].chapters, 40);
-        let backup: Value = serde_json::from_str(&export_json(&a, &entries)).unwrap();
-        assert_eq!(backup["entries"][0]["status"], "CURRENT");
+        let backup: Value = serde_json::from_str(&export_json(&a, &list)).unwrap();
+        assert_eq!(
+            backup["list"]["MediaListCollection"]["lists"][0]["entries"][0]["status"],
+            "CURRENT"
+        );
         assert_eq!(backup["user_id"], 42);
     }
 

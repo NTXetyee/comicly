@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.4.0** (additive, M3 slice 2: two-way AniList sync). `tracker_sync`, linking, the sync queue and list
+  backups; reading, tracker folder moves and removal now queue changes for AniList. See "M3 sync".
 - **0.3.1** (no API change): Comicly's AniList client id (60281, registered by the owner) is built in, so
   sign-in works in every build. `COMICLY_ANILIST_CLIENT_ID` at build time still overrides it.
 - **0.3.0** (additive, starts M3; `CoreEvent` and `CoreError` gain cases, so exhaustive matches need them):
@@ -363,8 +365,41 @@ cancel_all_downloads()                        // L11 "Cancel all"
 ```
 - **Rate limits.** AniList allows 90 requests a minute (30 while its API is degraded). The core waits out one 429
   (Retry-After, at most 60 s) and then reports "AniList is busy".
-- **Next slices.** 2: pull into tracker folders, the sync queue and pushes (3.1/3.2, decision 24 for removals).
-  3: matching tracker titles to sources (3.4), Sync center, Link title.
+- **Next slices.** 2 is below. 3: matching tracker titles to sources (3.4), Sync center, Link title.
+
+### M3 sync, slice 2 (core 0.4.0) — additive
+Design 3.1/3.2/3.5 and decision 24. The core does all of it; apps call these and show the results.
+```
+tracker_sync(tracker, force) -> TrackerSyncResult?   🌐 pull the whole list, apply it, send waiting changes.
+        // force = false (app open / foreground): None within 5 min of the last pull. Library refresh and
+        // "Sync now" pass true. Every sync first writes the list to tracker-backups/ (the first ever is kept
+        // for good, then one a day, 14 kept). Nothing is ever sent before a backup exists.
+TrackerSyncResult { added, updated, flagged, unlinked, sent, queued, queue_error?, backup_path? }
+tracker_titles(tracker) -> [TrackedTitle]   // the list as last pulled
+tracker_title(title_id) -> TrackedTitle?    // the entry a library title is linked to (title page chip)
+TrackedTitle { tracker, media_id, title, alt_titles, cover_url?, status, progress, chapters, score,
+               removed /* gone on the tracker: flag it */, title_id? /* None = unlinked */ }
+tracker_link(tracker, media_id, source_id, key) -> title_id   🌐 adds to the library in the status folder and
+        // applies the tracker's progress (chapters <= progress marked read). Matching (3.4) comes in slice 3.
+tracker_unlink(title_id)                    // nothing changes on the tracker
+tracker_forget(tracker, media_id)           // "Keep (stop tracking)" for an entry removed on the tracker
+sync_queue(tracker?) -> [SyncQueueItem { id, tracker, media_id, title, kind, value, attempts, error? }]
+enum SyncKind { Progress, Status, Remove }
+tracker_send_now(tracker) -> u32            🌐 "Retry"
+tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
+```
+- **What queues a change** (sent by the core 3 s later, coalesced, 2 s apart): a chapter read in the reader
+  or marked read by hand (the highest whole chapter number read; never lower than the tracker); moving a
+  linked title to another tracker folder (status); `remove_from_library` on a linked title (removes it from
+  the AniList list, decision 24). Nothing else removes: not uninstalling a source, signing out or losing
+  data. Marking unread never lowers AniList.
+- **What a pull does to linked titles:** status → tracker folder (custom folders untouched, a folder move not
+  sent yet wins); progress by 3.2 (tracker higher → mark read; lowered below the last synced value → treat as
+  a re-read and clear marks above it; local higher → send). Entries gone from the list are flagged
+  (`removed`), not deleted. Opening a linked title's chapters applies the stored progress too.
+- **Incognito** queues nothing from reading and sends nothing. **Signed out:** the queue waits
+  (`queue_error` "Sign in to AniList again").
+- Events: `TrackersChanged` (list, queue or account), plus `LibraryChanged` / `FoldersChanged` after a pull.
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

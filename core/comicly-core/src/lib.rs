@@ -18,6 +18,7 @@ mod model;
 mod reader;
 mod runtime;
 mod source;
+mod sync;
 mod tracker;
 
 use std::collections::HashMap;
@@ -27,6 +28,7 @@ pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use model::*;
 use source::{demo, package, DynSource};
+pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 
 uniffi::setup_scaffolding!();
@@ -89,6 +91,7 @@ pub struct Core {
     /// App data directory (in-memory cores use a temp folder); downloads default to a subfolder.
     data_dir: std::path::PathBuf,
     downloads_ctl: Arc<downloads::Ctl>,
+    sync_ctl: Arc<sync::Ctl>,
 }
 
 #[uniffi::export]
@@ -457,6 +460,8 @@ impl Core {
 
     /// Removes a title from the library and all folders. History keeps it.
     pub fn remove_from_library(&self, title_id: i64) -> Result<(), CoreError> {
+        // Decision 24: a linked title leaves the tracker list too.
+        self.sync_before_remove(title_id);
         self.db.lock().unwrap().remove_from_library(title_id)?;
         self.emit(CoreEvent::LibraryChanged);
         self.emit(CoreEvent::FoldersChanged);
@@ -474,6 +479,7 @@ impl Core {
             .lock()
             .unwrap()
             .set_title_folders(title_id, &folder_ids)?;
+        self.sync_after_folders(title_id);
         self.emit(CoreEvent::LibraryChanged);
         self.emit(CoreEvent::FoldersChanged);
         Ok(())
@@ -547,6 +553,7 @@ impl Core {
         page_count: u32,
     ) -> Result<(), CoreError> {
         let became_read;
+        let title_id;
         {
             let db = self.db.lock().unwrap();
             if db.settings()?.incognito {
@@ -555,6 +562,7 @@ impl Core {
             let id = db
                 .title_id(&source_id, &manga_key)?
                 .ok_or(CoreError::TitleNotFound)?;
+            title_id = id;
             let was_read = db
                 .progress(id)?
                 .iter()
@@ -566,6 +574,7 @@ impl Core {
         self.emit(CoreEvent::HistoryChanged);
         if became_read {
             self.emit(CoreEvent::LibraryChanged);
+            self.sync_after_read(title_id);
         }
         Ok(())
     }
@@ -578,14 +587,19 @@ impl Core {
         chapter_keys: Vec<String>,
         read: bool,
     ) -> Result<(), CoreError> {
-        {
+        let id = {
             let mut db = self.db.lock().unwrap();
             let id = db
                 .title_id(&source_id, &manga_key)?
                 .ok_or(CoreError::TitleNotFound)?;
             db.mark_read(id, &chapter_keys, read)?;
-        }
+            id
+        };
         self.emit(CoreEvent::LibraryChanged);
+        // Marking unread never lowers the tracker (3.2: the higher chapter wins).
+        if read {
+            self.sync_after_read(id);
+        }
         Ok(())
     }
 
@@ -755,6 +769,7 @@ impl Core {
             demo,
             data_dir,
             downloads_ctl: Arc::new(downloads::Ctl::default()),
+            sync_ctl: Arc::new(sync::Ctl::default()),
         };
         if demo {
             core.seed_demo()?;
@@ -773,6 +788,7 @@ impl Core {
         }
         let core = Arc::new(core);
         Self::start_download_worker(&core);
+        sync::start_worker(&core);
         Ok(core)
     }
 
@@ -897,6 +913,7 @@ impl Core {
             d.title = known.title;
         }
         let chapters = ch.unwrap_or_default();
+        let mut stored = None;
         {
             let mut db = self.db.lock().unwrap();
             if details && !d.title.is_empty() {
@@ -913,9 +930,13 @@ impl Core {
             if chapters_requested {
                 if let Some(id) = db.title_id(source_id, key)? {
                     db.store_chapters(id, &chapters)?;
+                    stored = Some(id);
                 }
             }
             d.in_library = db.in_library(source_id, key)?;
+        }
+        if let Some(id) = stored {
+            self.sync_after_chapters(id);
         }
         if chapters_requested && d.in_library.is_some() {
             self.emit(CoreEvent::LibraryChanged);
