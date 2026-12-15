@@ -116,6 +116,8 @@ public sealed class CoreHost : IDisposable
 
     public Task TrackerUnlinkAsync(long titleId) => Run(() => { _core.TrackerUnlink(titleId); return true; });
 
+    public Task TrackerSearchAgainAsync(Tracker tracker) => Run(() => { _core.TrackerSearchAgain(tracker); return true; });
+
     public Task TrackerForgetAsync(Tracker tracker, long mediaId) => Run(() => { _core.TrackerForget(tracker, mediaId); return true; });
 
     public Task<SyncQueueItem[]> GetSyncQueueAsync(Tracker? tracker = null) => Run(() => _core.SyncQueue(tracker));

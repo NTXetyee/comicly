@@ -46,11 +46,20 @@
                         IsOpen="{x:Bind Sync.IsMatching, Mode=OneWay}"
                         Message="{x:Bind Sync.MatchingText, Mode=OneWay}"
                         Severity="Informational" />
-                    <TextBlock
-                        Margin="1,8,0,6"
-                        AutomationProperties.HeadingLevel="Level2"
-                        Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="{x:Bind UnlinkedHeader, Mode=OneWay}" />
+                    <Grid Margin="1,8,0,6">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            AutomationProperties.HeadingLevel="Level2"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Text="{x:Bind UnlinkedHeader, Mode=OneWay}" />
+                        <Button
+                            HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="SearchAgain"
+                            Click="OnSearchAgainClick"
+                            Content="Search again"
+                            IsEnabled="{x:Bind Sync.CanSearch, Mode=OneWay}"
+                            ToolTipService.ToolTip="Search your sources again for the titles below" />
+                    </Grid>
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Unlinked}">
                         <ItemsRepeater.Layout>
                             <StackLayout Spacing="{StaticResource SettingsCardSpacing}" />

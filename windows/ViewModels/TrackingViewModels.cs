@@ -156,7 +156,10 @@ public sealed partial class TrackerSync : ObservableObject
     public partial string MatchingText { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSearch))]
     public partial bool IsMatching { get; private set; }
+
+    public bool CanSearch => !IsMatching;
 
     [ObservableProperty]
     public partial string StatusText { get; private set; } = "";
@@ -348,6 +351,9 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
         await LoadAsync();
         return failed is null;
     }
+
+    /// <summary>Searches the sources again for every title that found nothing.</summary>
+    public Task SearchAgainAsync() => Attempt(() => Core.TrackerSearchAgainAsync(Tracker.AniList), busy: false);
 
     /// <summary>Unlinks: the title stays in the library, AniList is untouched.</summary>
     public async Task UnlinkAsync(TrackedRow row)
