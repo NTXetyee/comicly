@@ -100,7 +100,7 @@ struct BrowseRoot: View {
             if !updates.isEmpty {
                 Section("Updates") {
                     ForEach(updates) { source in
-                        SourceRow(source: source, showsVersionChange: true) {
+                        SourceRow(source: source, newVersion: model.available.first(where: { $0.id == source.id })?.version) {
                             SourceActionButton(title: "Update", busy: model.busy.contains(source.id)) {
                                 Task { await model.update(source) }
                             }
@@ -137,7 +137,8 @@ struct BrowseRoot: View {
 /// Source row: icon, name (+ Preferred), language · version · host, and an optional action.
 struct SourceRow<Action: View>: View {
     let source: SourceInfo
-    var showsVersionChange = false
+    /// Version offered by the source's list, shown as "v1 → v2" in the Updates section.
+    var newVersion: UInt32?
     @ViewBuilder var action: Action
     @Environment(\.palette) var palette
 
@@ -174,15 +175,19 @@ struct SourceRow<Action: View>: View {
 
     var subtitle: String {
         var parts = [source.lang == "multi" ? String(localized: "Multi") : source.lang.uppercased()]
-        parts.append(showsVersionChange ? String(localized: "update to v\(Int(source.version))") : "v\(source.version)")
+        if let newVersion, newVersion != source.version {
+            parts.append("v\(source.version) → v\(newVersion)")
+        } else {
+            parts.append("v\(source.version)")
+        }
         if let host = source.baseUrl.flatMap({ URL(string: $0)?.host() }) { parts.append(host) }
         return parts.joined(separator: " · ")
     }
 }
 
 extension SourceRow where Action == EmptyView {
-    init(source: SourceInfo, showsVersionChange: Bool = false) {
-        self.init(source: source, showsVersionChange: showsVersionChange) { EmptyView() }
+    init(source: SourceInfo, newVersion: UInt32? = nil) {
+        self.init(source: source, newVersion: newVersion) { EmptyView() }
     }
 }
 

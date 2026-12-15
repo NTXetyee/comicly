@@ -9,6 +9,7 @@ struct TitleScreen: View {
     @State var showsFolderPicker = false
     @State var confirmsRemove = false
     @State var expandsDescription = false
+    @State var sourceName: String?
 
     var body: some View {
         ScrollView {
@@ -46,6 +47,7 @@ struct TitleScreen: View {
         }
         .task {
             if model == nil { model = TitleModel(ref: ref, client: app.client) }
+            sourceName = try? await app.client?.installedSources().first(where: { $0.id == ref.sourceID })?.name
             await model?.load()
         }
         .sheet(isPresented: $showsFolderPicker) {
@@ -88,7 +90,7 @@ struct TitleScreen: View {
                             .font(.footnote)
                             .foregroundStyle(palette.secondaryLabel)
                     }
-                    Text(ref.sourceID)
+                    Text(sourceName ?? ref.sourceID)
                         .font(.footnote)
                         .foregroundStyle(palette.tertiaryLabel)
                 }
