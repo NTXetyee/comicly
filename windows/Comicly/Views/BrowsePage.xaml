@@ -213,7 +213,12 @@
                                         Spacing="6"
                                         Visibility="{x:Bind JustInstalled}">
                                         <FontIcon FontSize="14" Glyph="&#xE73E;" Style="{StaticResource AccentGlyphStyle}" />
-                                        <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="Installed" />
+                                        <TextBlock VerticalAlignment="Center" Style="{StaticResource SecondaryBodyTextStyle}" Text="Installed" />
+                                        <Button
+                                            AutomationProperties.Name="{x:Bind OpenLabel}"
+                                            Click="OnOpenSourceClick"
+                                            Content="Open"
+                                            Tag="{x:Bind}" />
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>

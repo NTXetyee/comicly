@@ -219,6 +219,14 @@ public sealed partial class TitleViewModel(CoreHost core, TitleRef title) : Core
         return folders.Select(f => new FolderChoiceViewModel(f, current.Contains(f.Id))).ToList();
     }
 
+    /// <summary>U13: a folder made from the folder picker; null and ErrorMessage set when refused.</summary>
+    public async Task<FolderChoiceViewModel?> CreateFolderAsync(string name)
+    {
+        FolderInfo? folder = null;
+        await Attempt(async () => folder = await Core.CreateFolderAsync(name.Trim()), busy: false);
+        return folder is null ? null : new FolderChoiceViewModel(folder, true);
+    }
+
     public Task<string?> AddToLibraryAsync(IReadOnlyList<long> folderIds) =>
         Attempt(async () => TitleId = await Core.AddToLibraryAsync(Ref.SourceId, Ref.Key, folderIds));
 

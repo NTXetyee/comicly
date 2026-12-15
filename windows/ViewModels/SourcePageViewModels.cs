@@ -359,6 +359,9 @@ public sealed partial class SourceBrowseViewModel(CoreHost core, string sourceId
     }
 }
 
+/// <summary>Opens a source page with a search already run (Search › See all).</summary>
+public sealed record SourceSearch(string SourceId, string Query);
+
 // Global search (S1/S2) ------------------------------------------------------------------
 
 /// <summary>Results of one source (or the library) in global search.</summary>
@@ -378,6 +381,10 @@ public sealed partial class SearchSectionViewModel(string id, string name) : Obs
 
     public bool HasError => Error is not null;
     public bool ShowNoResults => !IsLoading && !HasError && Items.Count == 0;
+    public bool HasItems => Items.Count > 0;
+    /// <summary>U9: a source section links to that source's own search; the library has none.</summary>
+    public bool CanSeeAll => HasItems && Id != SearchViewModel.LibrarySectionId;
+    public string SeeAllLabel => $"See all results from {Name}";
 
     public string StatusText => IsLoading ? "Searching…" : HasError ? Error! : Items.Count switch { 0 => "No results", 1 => "1 result", var n => $"{n} results" };
 
@@ -392,6 +399,8 @@ public sealed partial class SearchSectionViewModel(string id, string name) : Obs
         IsLoading = false;
         OnPropertyChanged(nameof(ShowNoResults));
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(HasItems));
+        OnPropertyChanged(nameof(CanSeeAll));
     }
 }
 
@@ -471,9 +480,14 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
         {
             void Apply(SourceResults r)
             {
-                if (generation == _generation && sourcesSections.TryGetValue(r.SourceId, out var section))
+                if (generation == _generation && sourcesSections.TryGetValue(r.SourceId, out var section) && section.IsLoading)
                 {
                     section.Fill(r.Items, r.Error is null ? null : FriendlySourceError(r.Error));
+                    // U22: sources without results drop to the end, as one line each.
+                    if (!section.HasItems && Sections.IndexOf(section) is var i and >= 0 && i != Sections.Count - 1)
+                    {
+                        Sections.Move(i, Sections.Count - 1);
+                    }
                 }
             }
             SourceResults[] all = [];

@@ -67,9 +67,10 @@ public static class ImageLoader
                 image.Source = bitmap;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // A missing cover leaves the placeholder; never crash a list over it.
+            System.Diagnostics.Debug.WriteLine($"Image failed: {url}: {ex.Message}");
         }
     }
 

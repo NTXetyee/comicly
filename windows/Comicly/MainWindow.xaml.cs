@@ -76,6 +76,7 @@ public sealed partial class MainWindow : Window
         await _shell.LoadAsync();
         RebuildFolderItems();
         _theme.Apply(_shell.Settings);
+        UpdateIncognito();
 
         if (_shell.StartupError is { } error)
         {
@@ -86,6 +87,9 @@ public sealed partial class MainWindow : Window
         Navigate("library");
         await StartOnboardingAsync();
     }
+
+    private void UpdateIncognito() =>
+        IncognitoIcon.Visibility = _shell.Settings.Incognito ? Visibility.Visible : Visibility.Collapsed;
 
     private bool OnboardingVisible => OnboardingHost.Visibility == Visibility.Visible;
 
@@ -177,6 +181,7 @@ public sealed partial class MainWindow : Window
         if (e.PropertyName == nameof(ShellViewModel.Settings))
         {
             _theme.Apply(_shell.Settings);
+            UpdateIncognito();
         }
     }
 
@@ -239,6 +244,12 @@ public sealed partial class MainWindow : Window
             return;
         }
         var invoked = args.InvokedItemContainer?.Tag;
+        if (ReferenceEquals(args.InvokedItemContainer, LibraryNavItem))
+        {
+            // U5: the click toggled the folder list; going to Library should show it, so open it
+            // again after the toggle. The chevron still collapses it.
+            DispatcherQueue.TryEnqueue(() => LibraryNavItem.IsExpanded = true);
+        }
         var isCurrent = invoked switch
         {
             NavFolderViewModel f => IsCurrent("library", f.Id),

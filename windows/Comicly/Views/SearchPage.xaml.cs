@@ -57,6 +57,14 @@ public sealed partial class SearchPage : Page
         await ViewModel.SearchAsync();
     }
 
+    private void OnSeeAllClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SearchSectionViewModel section })
+        {
+            App.MainWindow.NavigateSub(typeof(SourcePage), new SourceSearch(section.Id, ViewModel.Query.Trim()));
+        }
+    }
+
     private void OnResultClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: MangaSummary item })

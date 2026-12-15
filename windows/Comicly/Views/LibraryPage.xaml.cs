@@ -75,6 +75,36 @@ public sealed partial class LibraryPage : Page
         }
     }
 
+    private void OnOpenItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: LibraryCard card })
+        {
+            App.MainWindow.NavigateSub(typeof(TitlePage), card.ToRef());
+        }
+    }
+
+    private async void OnRemoveItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: LibraryCard card })
+        {
+            return;
+        }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"Remove “{card.Name}” from your library?",
+            Content = "It leaves every folder. History and your tracker are not changed.",
+            PrimaryButtonText = "Remove",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.RemoveAsync(card);
+        }
+    }
+
     // B9: these are Settings pages; open them inside the Settings tab so the pane and Back agree.
     private void OnConnectTrackerClick(object sender, RoutedEventArgs e) => OpenSetting("tracking");
 

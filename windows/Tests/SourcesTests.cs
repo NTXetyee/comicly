@@ -44,7 +44,15 @@ public sealed class SourcesTests
 
         Assert.Null(await vm.InstallAsync(ja));
         await vm.LoadAsync();
+        // U20: during this visit the row stays where it was, marked Installed.
+        Assert.DoesNotContain(vm.Installed, s => s.Id == DemoJa);
+        Assert.True(Assert.Single(vm.Available, s => s.Id == DemoJa).JustInstalled);
+        // Opening Browse again lists it under Installed.
+        vm.Dispose();
+        vm = new BrowseViewModel(core);
+        await vm.LoadAsync();
         Assert.Contains(vm.Installed, s => s.Id == DemoJa);
+        Assert.DoesNotContain(vm.Available, s => s.Id == DemoJa);
 
         Assert.Null(await vm.UpdateAsync(vm.Installed.Single(s => s.Id == Demo)));
         await vm.LoadAsync();
@@ -58,6 +66,26 @@ public sealed class SourcesTests
         Assert.Null(await vm.UninstallAsync(vm.Installed.Single(s => s.Id == DemoJa)));
         await vm.LoadAsync();
         Assert.DoesNotContain(vm.Installed, s => s.Id == DemoJa);
+    });
+
+    [Fact]
+    public void Browse_filters_available_sources_by_name_and_language() => UiThread.Run(async core =>
+    {
+        var vm = new BrowseViewModel(core);
+        await vm.LoadAsync();
+        var ja = Assert.Single(vm.Available, s => s.Id == DemoJa);
+
+        vm.AvailableQuery = "no such source";
+        Assert.Empty(vm.Available);
+        Assert.StartsWith("0 of ", vm.AvailableCountText);
+
+        vm.AvailableQuery = "";
+        vm.LanguageIndex = vm.Languages.ToList().IndexOf("Japanese");
+        Assert.Contains(vm.Available, s => s.Id == DemoJa);
+        Assert.All(vm.Available, s => Assert.Contains("Japanese", s.Subtitle));
+
+        vm.LanguageIndex = 0;
+        Assert.Contains(vm.Available, s => s.Id == ja.Id);
     });
 
     [Fact]

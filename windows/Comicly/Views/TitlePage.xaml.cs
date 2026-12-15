@@ -109,14 +109,49 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
             Margin = new Thickness(0, 0, 0, 8),
         });
         var boxes = new List<(CheckBox Box, FolderChoiceViewModel Choice)>();
-        foreach (var choice in choices)
+        var list = new StackPanel { Spacing = 2 };
+        void AddBox(FolderChoiceViewModel choice)
         {
             var box = new CheckBox { Content = choice.Name, IsChecked = choice.IsSelected };
             AutomationProperties.SetAutomationId(box, $"PickFolder_{choice.Id}");
             AutomationProperties.SetName(box, $"{choice.Name}, {choice.Kind}");
             boxes.Add((box, choice));
-            panel.Children.Add(box);
+            list.Children.Add(box);
         }
+        foreach (var choice in choices)
+        {
+            AddBox(choice);
+        }
+        panel.Children.Add(list);
+
+        // U13: make a folder right here, ticked, instead of leaving for Settings › Library.
+        var newRow = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        newRow.ColumnDefinitions.Add(new ColumnDefinition());
+        newRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var nameBox = new TextBox { PlaceholderText = "New folder name" };
+        AutomationProperties.SetName(nameBox, "New folder name");
+        var create = new Button { Content = "Create" };
+        var createError = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Style = (Style)Application.Current.Resources["DangerBodyTextStyle"] };
+        create.Click += async (_, _) =>
+        {
+            if (await ViewModel.CreateFolderAsync(nameBox.Text) is { } made)
+            {
+                AddBox(made);
+                nameBox.Text = "";
+                createError.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                createError.Text = ViewModel.ErrorMessage ?? "";
+                createError.Visibility = Visibility.Visible;
+                ViewModel.ErrorMessage = null; // shown here, not on the page behind the dialog
+            }
+        };
+        Grid.SetColumn(create, 1);
+        newRow.Children.Add(nameBox);
+        newRow.Children.Add(create);
+        panel.Children.Add(newRow);
+        panel.Children.Add(createError);
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,

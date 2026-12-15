@@ -23,7 +23,13 @@ public sealed partial class SourcePage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        var sourceId = e.Parameter as string ?? "";
+        // From Search › See all the page opens with that query.
+        var (sourceId, query) = e.Parameter switch
+        {
+            SourceSearch s => (s.SourceId, s.Query),
+            string id => (id, ""),
+            _ => ("", ""),
+        };
         // B5: the page is cached; coming back from a title keeps search, filters, listing and
         // scroll position. Any other arrival starts fresh (the Frame may hand us a cached page).
         if (e.NavigationMode == NavigationMode.Back && ViewModel is not null && ViewModel.SourceId == sourceId)
@@ -35,6 +41,12 @@ public sealed partial class SourcePage : Page
         Bindings.Update();
         Crumbs.ItemsSource = new[] { "Browse", "…" };
         await ViewModel.LoadAsync();
+        if (query.Length > 0)
+        {
+            QueryBox.Text = query;
+            ViewModel.Query = query;
+            await ViewModel.SearchAsync();
+        }
         Crumbs.ItemsSource = new[] { "Browse", ViewModel.SourceName };
         BuildListingButtons();
         BuildFilters();

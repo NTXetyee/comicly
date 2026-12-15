@@ -7,7 +7,8 @@
     Title="Comicly">
 
     <!-- Navigation shell (design 2.2 / chapter 10): title bar with search, NavigationView with folders under Library. -->
-    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}">
+    <!-- B12: Grid-level shortcuts showed a "Ctrl+K" tip wherever the mouse rested. -->
+    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -48,6 +49,17 @@
                     QuerySubmitted="OnTitleSearchSubmitted" />
             </TitleBar.Content>
             <TitleBar.RightHeader>
+                <StackPanel Orientation="Horizontal">
+                <!-- U14: incognito is visible everywhere, not only in Settings and History. -->
+                <FontIcon
+                    x:Name="IncognitoIcon"
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Incognito mode is on"
+                    FontSize="15"
+                    Glyph="&#xED1A;"
+                    ToolTipService.ToolTip="Incognito mode is on: history is paused"
+                    Visibility="Collapsed" />
                 <Button
                     x:Name="CompactSearchButton"
                     Width="40"
@@ -62,6 +74,7 @@
                     Visibility="Collapsed">
                     <FontIcon FontSize="15" Glyph="&#xE721;" />
                 </Button>
+                </StackPanel>
             </TitleBar.RightHeader>
         </TitleBar>
 

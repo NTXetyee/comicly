@@ -182,6 +182,7 @@ public sealed partial class SourceRowViewModel(SourceInfo info, string? listName
     public string AutomationName => $"{Name}, {Subtitle}{(UpdateAvailable ? ", update available" : "")}";
     public string InstallId => "Install_" + Id;
     public string InstallLabel => $"Install {Name}";
+    public string OpenLabel => $"Open {Name}";
     public string UpdateLabel => $"Update {Name}";
     public string MoreLabel => $"More options for {Name}";
     public string PreferredActionText => Preferred ? "Stop preferring this source" : "Make preferred source";
@@ -290,7 +291,9 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
         var listNames = lists.Length > 1 ? lists.ToDictionary(l => l.Url, l => l.Name) : [];
         string? ListOf(SourceInfo s) => s.ListUrl is { } url && listNames.TryGetValue(url, out var n) ? n : null;
         Installed.Clear();
-        foreach (var s in installed)
+        // U20: sources installed during this visit stay in their row below (marked Installed)
+        // instead of also growing the Installed section, which pushed every row down.
+        foreach (var s in installed.Where(s => !_justInstalled.Contains(s.Id)))
         {
             Installed.Add(new SourceRowViewModel(s, ListOf(s)));
         }

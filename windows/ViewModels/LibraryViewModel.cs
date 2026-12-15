@@ -133,6 +133,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Page subtitle: the folder being shown.</summary>
     public string Subtitle => FolderId is null ? "All titles" : FolderName;
 
+    /// <summary>U6: remove from the context menu; the list reloads on the core's LibraryChanged.</summary>
+    public async Task RemoveAsync(LibraryCard card)
+    {
+        try
+        {
+            await _core.RemoveFromLibraryAsync(card.Entry.TitleId);
+            ErrorMessage = null;
+        }
+        catch (CoreFailure e)
+        {
+            ErrorMessage = e.Message;
+        }
+    }
+
     public async Task LoadAsync(long? folderId)
     {
         FolderId = folderId;
