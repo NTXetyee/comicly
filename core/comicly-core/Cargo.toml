@@ -19,6 +19,14 @@ serde_json = "1"
 reqwest = { version = "0.12.28", default-features = false, features = ["blocking", "rustls-tls-webpki-roots", "cookies", "gzip", "brotli", "deflate", "charset", "http2"] }
 url = "2.5"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# WASM source runtime: an interpreter, so it also runs on iOS (no JIT).
+wasmi = "2"
+scraper = { version = "0.25", default-features = false, features = ["errors"] }
+ego-tree = "0.10"
+postcard = { version = "1.1", default-features = false, features = ["alloc"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono-tz = "0.10"
+anyhow = "1"
 
 [dev-dependencies]
 tempfile = "3"

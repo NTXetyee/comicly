@@ -13,6 +13,7 @@ mod db_m1;
 mod error;
 mod http;
 mod model;
+mod runtime;
 mod source;
 
 use std::collections::HashMap;
@@ -66,7 +67,7 @@ const ONBOARDING_STEPS: [OnboardingStep; 2] = [OnboardingStep::Welcome, Onboardi
 
 #[derive(uniffi::Object)]
 pub struct Core {
-    db: Mutex<db::Db>,
+    db: Arc<Mutex<db::Db>>,
     listeners: Mutex<Vec<Arc<dyn EventListener>>>,
     /// Sources instantiated so far, by id.
     loaded: Mutex<HashMap<String, DynSource>>,
@@ -507,7 +508,7 @@ impl Core {
 impl Core {
     fn build(db: db::Db, demo: bool) -> Result<Arc<Self>, CoreError> {
         let core = Self {
-            db: Mutex::new(db),
+            db: Arc::new(Mutex::new(db)),
             listeners: Mutex::new(Vec::new()),
             loaded: Mutex::new(HashMap::new()),
             demo,
@@ -574,7 +575,7 @@ impl Core {
                 Arc::new(demo::DemoSource::new(row.manifest))
             }
             None => return Err(CoreError::SourceNotInstalled(id.into())),
-            Some(bytes) => source::load(&package::parse(&bytes)?)?,
+            Some(bytes) => source::load(&package::parse(&bytes)?, Some(self.db.clone()))?,
         };
         self.loaded
             .lock()
@@ -1147,5 +1148,98 @@ mod tests {
         })
         .unwrap();
         assert_eq!(core.installed_sources().unwrap().len(), 1);
+    }
+
+    /// Aidoku's example source (aidoku-rs `examples/example-source`, MIT), built for wasm32.
+    const EXAMPLE_WASM: &[u8] = include_bytes!("../tests/fixtures/example-source.wasm");
+    const EXAMPLE_JSON: &str = r#"{"info":{"id":"en.example-source","name":"Example Source","version":1,"url":"https://aidoku.app","contentRating":0,"languages":["en"]},"listings":[{"id":"test","name":"Test"}]}"#;
+
+    fn example_core() -> Arc<Core> {
+        let core = demo();
+        let pkg = source::package::build_test_package(EXAMPLE_JSON, EXAMPLE_WASM);
+        let info = core.install_source_package(pkg).unwrap();
+        assert_eq!(info.id, "en.example-source");
+        assert!(info.installed);
+        core
+    }
+
+    #[test]
+    fn wasm_example_source_browse() {
+        let core = example_core();
+        let id = "en.example-source".to_string();
+        let listings = core.source_listings(id.clone()).unwrap();
+        let ids: Vec<_> = listings.iter().map(|l| l.id.as_str()).collect();
+        assert_eq!(ids, ["test", "listing"]);
+        assert_eq!(listings[1].kind, ListingKind::List);
+
+        let filters = core.source_filters(id.clone()).unwrap();
+        assert_eq!(filters.len(), 7);
+        assert!(matches!(filters[1].kind, FilterKind::Sort { .. }));
+        assert!(matches!(
+            filters[4].kind,
+            FilterKind::MultiSelect {
+                can_exclude: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            filters[6].kind,
+            FilterKind::Range { decimal: true, .. }
+        ));
+
+        let p = core.browse(id.clone(), None, None, vec![], 1).unwrap();
+        assert_eq!(p.items.len(), 20);
+        assert_eq!(p.items[0].title, "Manga 1");
+        assert!(p.has_next);
+        let q = core
+            .browse(
+                id.clone(),
+                None,
+                Some("Manga 2".into()),
+                vec![FilterValue::Sort {
+                    id: "sort".into(),
+                    index: 1,
+                    ascending: false,
+                }],
+                2,
+            )
+            .unwrap();
+        assert_eq!(q.items.len(), 9);
+        assert_eq!(q.items[0].title, "Manga 21");
+
+        let l = core
+            .browse(id.clone(), Some("listing".into()), None, vec![], 1)
+            .unwrap();
+        assert_eq!(l.items.len(), 1);
+        let err = core
+            .browse(id.clone(), Some("test".into()), None, vec![], 1)
+            .unwrap_err();
+        assert!(
+            matches!(&err, CoreError::Source(m) if m.contains("Not supported")),
+            "{err:?}"
+        );
+        let img = core
+            .image_request(id, "https://aidoku.app/images/icon.png".into())
+            .unwrap();
+        assert_eq!(
+            img.headers.get("Referer").map(String::as_str),
+            Some("https://aidoku.app/")
+        );
+    }
+
+    #[test]
+    fn wasm_example_source_title() {
+        let core = example_core();
+        let id = "en.example-source".to_string();
+        // Chapters only: no network involved.
+        let ch = core.chapters(id.clone(), "3".into()).unwrap();
+        assert_eq!(ch.len(), 8);
+        assert_eq!(ch[0].chapter, Some(8.0));
+        assert_eq!(ch[2].date_uploaded, Some(1692318525));
+        assert_eq!(ch[1].title.as_deref(), Some("Title"));
+        let t = core.add_to_library(id.clone(), "3".into(), vec![]).unwrap();
+        let lib = core.library(None).unwrap();
+        assert_eq!(lib[0].title_id, t);
+        assert_eq!(lib[0].name, "");
     }
 }
