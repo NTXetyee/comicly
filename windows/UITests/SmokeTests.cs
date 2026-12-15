@@ -24,7 +24,14 @@ public sealed class SmokeTests
             Assert.Skip("Set COMICLY_EXE to a published Comicly.exe to run the UI smoke test.");
         }
         Directory.CreateDirectory(ShotDir);
-        var dataDir = Path.Combine(Path.GetTempPath(), "comicly-ui-" + Guid.NewGuid().ToString("N"));
+        // CI keeps the data dir (COMICLY_UI_DATA) so the workflow can print crash.log.
+        var dataDir = Environment.GetEnvironmentVariable("COMICLY_UI_DATA") is { Length: > 0 } d
+            ? d
+            : Path.Combine(Path.GetTempPath(), "comicly-ui-" + Guid.NewGuid().ToString("N"));
+        if (Directory.Exists(dataDir))
+        {
+            Directory.Delete(dataDir, true);
+        }
 
         var psi = new ProcessStartInfo(exe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
         psi.Environment["COMICLY_DATA_DIR"] = dataDir;
@@ -121,7 +128,10 @@ public sealed class SmokeTests
         finally
         {
             try { if (!process.HasExited) { process.Kill(); } } catch (Exception) { }
-            try { Directory.Delete(dataDir, true); } catch (Exception) { }
+            if (Environment.GetEnvironmentVariable("COMICLY_UI_DATA") is not { Length: > 0 })
+            {
+                try { Directory.Delete(dataDir, true); } catch (Exception) { }
+            }
         }
     }
 
@@ -185,7 +195,15 @@ public sealed class SmokeTests
     {
         if (e.Patterns.Invoke.TryGetPattern(out var invoke))
         {
-            invoke.Invoke();
+            try
+            {
+                invoke.Invoke();
+            }
+            catch (InvalidCastException)
+            {
+                // Some WinUI peers fail UIA Invoke across the COM boundary; a real click works.
+                e.Click();
+            }
         }
         else if (e.Patterns.SelectionItem.TryGetPattern(out var select))
         {

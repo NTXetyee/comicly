@@ -60,6 +60,36 @@ jobs:
         run: dotnet test --project UITests/Comicly.UITests.csproj -c Release
         env:
           COMICLY_EXE: ${{ github.workspace }}\publish\win-x64\Comicly.exe
+          COMICLY_UI_DATA: ${{ runner.temp }}\comicly-ui
+
+      - name: Show app log from the UI test
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'comicly-ui\crash.log'
+          if (Test-Path $log) { Get-Content $log } else { 'No crash.log' }
+
+      # Artifacts can't be fetched from every review environment; also print the screenshots
+      # as small base64 JPEGs between markers so they can be read straight from the log.
+      - name: Print screenshots
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $params = New-Object System.Drawing.Imaging.EncoderParameters 1
+          $params.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]70)
+          Get-ChildItem windows/UITests/bin -Recurse -Filter *.png | ForEach-Object {
+            $img = [System.Drawing.Image]::FromFile($_.FullName)
+            $w = [int]($img.Width * 0.6); $h = [int]($img.Height * 0.6)
+            $bmp = New-Object System.Drawing.Bitmap $img, $w, $h
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, $codec, $params)
+            "SHOT-BEGIN $($_.BaseName)"
+            [Convert]::ToBase64String($ms.ToArray())
+            "SHOT-END"
+            $img.Dispose(); $bmp.Dispose()
+          }
 
       - name: Show app crash details
         if: failure()
