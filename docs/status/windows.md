@@ -116,6 +116,8 @@ and events, the download queue API with progress events, and `Challenge` + `set_
 | # | Feedback | Status |
 |---|---|---|
 | W1 | The spark in the logo touches the “C”; on the other platforms it doesn't. | Fixed on `windows/feedback-1`: icon, window logo and MSIX tiles redrawn from the Android vector (`ic_launcher_foreground.xml`): same arc and spark, with a gap. (The iOS AppIcon also overlaps; passed to the orchestrator.) |
+| W2 | True black can be switched on in light mode; it should disappear there. | Fixed on `windows/feedback-1`: the row shows only when the app is dark (Dark, or System while Windows is dark). Cross-platform: passed to the orchestrator for iOS and Android. |
+| W3 | Side navigation: grey highlights on tabs I'm not on; the page I'm on doesn't get the lime bar. | Fixed on `windows/feedback-1`: switching tabs re-synced the selection while the old page was still on the back stack, so the previous tab was re-selected (and selection flipped under the click). Selection now syncs after the back stack is cleared; the smoke test checks the selected item. |
 
 ## Blockers / notes
 - None blocking. CI runners' screen is 1024×768 and in light theme, so “desktop” shots are ~1040 wide; the tour scrolls rows into view.

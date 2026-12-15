@@ -1,4 +1,5 @@
 using Comicly.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -18,6 +19,7 @@ public sealed partial class AppearancePage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        ViewModel.SystemIsDark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
         await ViewModel.LoadAsync();
     }
 
