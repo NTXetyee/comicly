@@ -5,7 +5,11 @@ The orchestrator implements it, regenerates bindings and replies inline.
 
 | # | Platform | Request | Status |
 |---|---|---|---|
-| 1 | Android | `AppSettings`: add `grid_columns_landscape` (T2 "Covers per row (landscape)") and a cover-title position enum (On cover / Below / Hidden). Android shows them disabled until then. | open |
-| 2 | Android | Library settings for T3: default folder for new titles, show "All" folder, badge toggles (unread, downloaded, tracker status, upscaled), tap-on-cover action, resume button, library refresh options. Android shows them disabled with mockup defaults. | open |
-| 3 | Android | `Folder` for the "All" pseudo-folder: either a `library_count()` or a total in `folders()`, so the "All" tab can show a count like the others. | open |
-| 4 | Android | `core/scripts/build-android.sh` fails on Linux: `LIB=$(ls target/$PROFILE/libcomicly_core.{so,dylib} 2>/dev/null \| head -1)` exits 2 under `set -o pipefail` when no `.dylib` exists. Suggest `LIB=$(ls … 2>/dev/null \| head -1 \|\| true)` or picking by `uname`. android.yml runs the same steps inline until then. | open |
+| 1 | iOS | Extended `AppSettings` (landscape columns, cover title, badges, default folder, show All, tap on cover, resume button, refresh options). | done (main, 0.1.1) |
+| 2 | iOS | `AppSettings.incognito`. Stored now; history/sync honour it once they exist. | done (main, 0.1.1) |
+| 3 | iOS | `reorder_folders(ids)`. | done (main, 0.1.1) |
+| 4 | Android | Same `AppSettings` fields as iOS #1. | done (main, 0.1.1) |
+| 5 | Android | Library settings for T3 — same as iOS #1. | done (main, 0.1.1) |
+| 6 | Android | `library_count()` for the "All" folder. | done (main, 0.1.1) |
+| 7 | Android | `build-android.sh` on Linux picks the lib by `uname`. | done (main, 0.1.1) |
+| 8 | Windows | C# `access_modifier = "public"`. | done (main, 0.1.1) |

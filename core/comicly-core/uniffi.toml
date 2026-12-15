@@ -9,4 +9,5 @@ ffi_module_filename = "ComiclyCoreFFI"
 
 [bindings.csharp]
 namespace = "Comicly.Core"
+access_modifier = "public"
 cdylib_name = "comicly_core"
