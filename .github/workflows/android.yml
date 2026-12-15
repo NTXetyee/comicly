@@ -82,7 +82,9 @@ jobs:
       - name: Instrumented test summary
         if: always()
         run: |
-          find android/app/build/outputs/androidTest-results -name '*.xml' -exec grep -ho '<testsuite name="[^"]*" tests="[0-9]*" failures="[0-9]*" errors="[0-9]*" skipped="[0-9]*"' {} + || true
+          find android/app/build/outputs/androidTest-results android/app/build/outputs/connected_android_test_additional_output -type f 2>/dev/null | head -20
+          find android/app/build/outputs/androidTest-results -name '*.xml' -exec grep -ho '<testsuite [^>]*>' {} + || true
+          find android/app/build/outputs/androidTest-results -name '*.xml' -exec grep -ho '<testcase name="[^"]*" classname="[^"]*"' {} + || true
 
       - name: Live source check (network, informational; skipped without the secrets)
         continue-on-error: true
