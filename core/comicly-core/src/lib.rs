@@ -1012,7 +1012,7 @@ mod tests {
         assert_eq!(d.in_library, None);
         let ch = core.chapters(id.clone(), "demo-5".into()).unwrap();
         assert_eq!(ch.len(), 40);
-        assert_eq!(ch[0].chapter, Some(40.0));
+        assert_eq!(ch[0].number, Some(40.0));
         let both = core
             .manga_with_chapters(id.clone(), "demo-5".into())
             .unwrap();
