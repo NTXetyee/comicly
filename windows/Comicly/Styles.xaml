@@ -45,6 +45,19 @@
         <Setter Property="MinWidth" Value="0" />
     </Style>
 
+    <!-- Reader settings pane (R3) rows. -->
+    <Style x:Key="ReaderSettingRowStyle" TargetType="Grid">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="Background" Value="{ThemeResource ComiclyCardBrush}" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style x:Key="ReaderSwitchStyle" TargetType="ToggleSwitch" BasedOn="{StaticResource DefaultToggleSwitchStyle}">
+        <Setter Property="OnContent" Value="" />
+        <Setter Property="OffContent" Value="" />
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+
     <!-- Group header above a run of SettingsCards. -->
     <Style x:Key="SettingsSectionHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
         <Setter Property="Margin" Value="1,28,0,6" />

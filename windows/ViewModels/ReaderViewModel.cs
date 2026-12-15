@@ -179,6 +179,73 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         PlaceAt(CurrentPage);
     }
 
+    /// <summary>R3: changes a reader setting (they apply to every title) and applies it here.</summary>
+    public async Task UpdateSettingsAsync(Func<AppSettings, AppSettings> change)
+    {
+        await Attempt(async () => await Core.SetSettingsAsync(change(await Core.GetSettingsAsync())), busy: false);
+        await ReloadSettingsAsync();
+    }
+
+    // Upscaling (R1 chip, R3, R7, R8) ------------------------------------------------------------
+    // STUB: the core has no upscale settings yet (docs/CORE_REQUESTS.md). The choices live in
+    // memory for this run of the app, per title, so the UI can be tried with the preview upscaler.
+
+    public static readonly string[] UpscaleModels = ["animevideov3", "Anime4K"];
+
+    private sealed record UpscaleChoice(bool On, string Model, int Scale);
+
+    private static readonly Dictionary<string, UpscaleChoice> UpscaleChoices = [];
+    private static bool _showOriginalWhileHeld = true;
+
+    private UpscaleChoice Upscale =>
+        UpscaleChoices.GetValueOrDefault($"{Ref.SourceId}|{Ref.Key}") ?? new UpscaleChoice(false, UpscaleModels[0], 2);
+
+    public bool UpscaleOn => Upscale.On;
+    public string UpscaleModel => Upscale.Model;
+    public int UpscaleScale => Upscale.Scale;
+    public bool ShowOriginalWhileHeld => _showOriginalWhileHeld;
+
+    /// <summary>The model R7 offers to "upscale again with".</summary>
+    public string OtherUpscaleModel => UpscaleModels.First(m => m != UpscaleModel);
+
+    /// <summary>R1 / R2 chip: "2× · preview" while upscaling is on.</summary>
+    public string UpscaleChipText => $"{UpscaleScale}× · preview";
+
+    public void SetUpscale(bool? on = null, string? model = null, int? scale = null)
+    {
+        var now = Upscale;
+        UpscaleChoices[$"{Ref.SourceId}|{Ref.Key}"] = new UpscaleChoice(on ?? now.On, model ?? now.Model, Math.Clamp(scale ?? now.Scale, 2, 4));
+        OnPropertyChanged(nameof(UpscaleOn));
+        OnPropertyChanged(nameof(UpscaleModel));
+        OnPropertyChanged(nameof(UpscaleScale));
+        OnPropertyChanged(nameof(OtherUpscaleModel));
+        OnPropertyChanged(nameof(UpscaleChipText));
+    }
+
+    public void SetShowOriginalWhileHeld(bool on)
+    {
+        _showOriginalWhileHeld = on;
+        OnPropertyChanged(nameof(ShowOriginalWhileHeld));
+    }
+
+    // R4: chapter list ----------------------------------------------------------------------------
+
+    /// <summary>The title's chapters as the source lists them, with read state, for the chapter pane.</summary>
+    public async Task<IReadOnlyList<ChapterRow>> ChapterListAsync()
+    {
+        IReadOnlyList<ChapterProgress> progress = [];
+        try
+        {
+            progress = await Core.GetChapterProgressAsync(Ref.SourceId, Ref.Key);
+        }
+        catch (CoreFailure)
+        {
+            // Without progress the list still opens chapters.
+        }
+        var byKey = progress.ToDictionary(p => p.ChapterKey);
+        return Ref.Chapters.Select(c => new ChapterRow(c, byKey.GetValueOrDefault(c.Key))).ToList();
+    }
+
     /// <summary>Settings changed elsewhere (Settings › Reader, the reader's pane).</summary>
     public async Task ReloadSettingsAsync()
     {
@@ -254,10 +321,21 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         return spreads;
     }
 
+    /// <summary>Pages never paired: wide images and text pages.</summary>
+    private HashSet<int> AlonePages()
+    {
+        var alone = new HashSet<int>(_widePages);
+        foreach (var page in Pages.Where(p => p.IsText))
+        {
+            alone.Add(page.Index);
+        }
+        return alone;
+    }
+
     private void RebuildSpreads()
     {
         var atEnd = IsAtEnd;
-        Spreads = BuildSpreads(Pages.Count, DoublePage, _widePages);
+        Spreads = BuildSpreads(Pages.Count, DoublePage, AlonePages());
         OnPropertyChanged(nameof(Spreads));
         if (atEnd)
         {
@@ -424,7 +502,7 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         {
             ErrorMessage = "This chapter has no pages.";
         }
-        Spreads = BuildSpreads(Pages.Count, DoublePage, _widePages);
+        Spreads = BuildSpreads(Pages.Count, DoublePage, AlonePages());
         OnPropertyChanged(nameof(Spreads));
         if (Pages.Count == 0)
         {

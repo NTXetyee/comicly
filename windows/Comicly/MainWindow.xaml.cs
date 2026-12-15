@@ -176,10 +176,29 @@ public sealed partial class MainWindow : Window
         // The empty header row still takes space above the content.
         Nav.AlwaysShowHeader = !on;
         FlattenContentHost(on);
+        if (on && Environment.GetEnvironmentVariable("COMICLY_DATA_DIR") is not null)
+        {
+            // Test runs: log what sits around the reader (W13 edge to edge).
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogReaderHost);
+        }
         if (!on)
         {
             SetFullScreen(false);
         }
+    }
+
+    private void LogReaderHost()
+    {
+        var lines = new List<string> { "Reader host (ContentFrame up to the window):" };
+        for (DependencyObject? e = ContentFrame; e is not null; e = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(e))
+        {
+            if (e is FrameworkElement f)
+            {
+                var padding = f switch { Control c => c.Padding, Grid g => g.Padding, Border b => b.Padding, _ => default };
+                lines.Add($"  {f.GetType().Name} '{f.Name}' offset={f.ActualOffset} size={f.ActualWidth:0}x{f.ActualHeight:0} margin={f.Margin} padding={padding}");
+            }
+        }
+        Services.CrashLog.Note(string.Join("\n", lines));
     }
 
     // NavigationView frames its content with a margin, border and rounded corner; the reader's

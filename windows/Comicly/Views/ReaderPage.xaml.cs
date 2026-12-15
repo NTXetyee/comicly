@@ -60,7 +60,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         Paged.SizeChanged += (_, _) => OnPagedSizeChanged();
         Paged.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Paged); } };
         Strip.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Strip); } };
-        ModeButton.Flyout = BuildModeMenu();
+        BuildModeTiles();
     }
 
     public Visibility NoNext(bool hasNext) => hasNext ? Visibility.Collapsed : Visibility.Visible;
@@ -108,6 +108,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 break;
             case nameof(ReaderViewModel.CurrentPage):
                 SyncSlider();
+                break;
+            case nameof(ReaderViewModel.UpscaleChipText):
+                OnUpscaleChanged();
                 break;
             case nameof(ReaderViewModel.IsLoading) when !ViewModel.IsLoading:
                 // Runs after the view model has placed the new chapter's position.
@@ -273,11 +276,32 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 return; // The spreads were rebuilt; CurrentSpread changes and this runs again.
             }
         }
+        if (ViewModel.UpscaleOn && !_showingOriginal)
+        {
+            var upLeft = await UpscaledAsync(leftRow);
+            var upRight = rightRow is null ? null : await UpscaledAsync(rightRow);
+            if (generation != _spreadGeneration)
+            {
+                return;
+            }
+            left = upLeft ?? left;
+            right = upRight ?? right;
+        }
         LeftImage.Source = left;
         RightImage.Source = right;
         RightImage.Visibility = right is null ? Visibility.Collapsed : Visibility.Visible;
         LayoutSpread();
         Preload();
+    }
+
+    /// <summary>The page through the upscaler (the preview stand-in for now).</summary>
+    private async Task<BitmapImage?> UpscaledAsync(ReaderPageRow row)
+    {
+        if (row.ImageUrl is not { } url || await ImageLoader.GetPageBytesAsync(url, row.Headers) is not { } bytes)
+        {
+            return null;
+        }
+        return await UpscalePreview.UpscaleAsync(bytes, url, ViewModel.UpscaleModel, ViewModel.UpscaleScale);
     }
 
     /// <summary>Sizes the spread to the viewport (Settings › Scaling) and lets it scroll when bigger.</summary>
@@ -540,7 +564,15 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         switch (e.Key)
         {
             case VirtualKey.Escape:
-                if (App.MainWindow.IsFullScreen)
+                if (CompareView.Visibility == Visibility.Visible)
+                {
+                    CloseCompare();
+                }
+                else if (PaneOpen)
+                {
+                    ClosePane();
+                }
+                else if (App.MainWindow.IsFullScreen)
                 {
                     ToggleFullScreen();
                 }
@@ -651,9 +683,54 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private (double X, double Y) _panOrigin;
     private const double DragThreshold = 4;
 
+    // Hold the left button on an upscaled page to see the original (R8, Settings: show original while held).
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _holdTimer;
+    private bool _showingOriginal;
+    private bool _suppressTap;
+
+    private void StartHold()
+    {
+        if (!ViewModel.IsPaged || !ViewModel.UpscaleOn || !ViewModel.ShowOriginalWhileHeld)
+        {
+            return;
+        }
+        _holdTimer ??= CreateHoldTimer();
+        _holdTimer.Start();
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateHoldTimer()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(350);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            _showingOriginal = true;
+            _suppressTap = true;
+            _ = ShowSpreadAsync();
+        };
+        return timer;
+    }
+
+    private void EndHold()
+    {
+        _holdTimer?.Stop();
+        if (_showingOriginal)
+        {
+            _showingOriginal = false;
+            _ = ShowSpreadAsync();
+        }
+    }
+
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(Root);
+        if (point.Properties.IsLeftButtonPressed && !IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, SidePane, CompareView))
+        {
+            _suppressTap = false;
+            StartHold();
+            return;
+        }
         if (!point.Properties.IsRightButtonPressed)
         {
             return;
@@ -693,6 +770,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnRootPointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        if (e.GetCurrentPoint(Root).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased)
+        {
+            EndHold();
+            return;
+        }
         if (!_rightDown || e.GetCurrentPoint(Root).Properties.PointerUpdateKind != PointerUpdateKind.RightButtonReleased)
         {
             return;
@@ -726,8 +808,20 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     // W16: a click on the left / right half turns the page (Settings › Tap zones).
     private async void OnRootTapped(object sender, TappedRoutedEventArgs e)
     {
-        if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed))
+        if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed, SidePane, CompareView))
         {
+            return;
+        }
+        // The hold that showed the original isn't also a page turn.
+        if (_suppressTap)
+        {
+            _suppressTap = false;
+            return;
+        }
+        // A click on the pages closes an open pane instead of turning.
+        if (PaneOpen)
+        {
+            ClosePane();
             return;
         }
         var x = e.GetPosition(Root).X;
@@ -805,7 +899,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void HideBars()
     {
-        if (ViewModel?.Settings.ReaderHideBars == false || ModeButton.Flyout?.IsOpen == true)
+        if (ViewModel?.Settings.ReaderHideBars == false || PaneOpen)
         {
             return;
         }
@@ -861,29 +955,224 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
-    // W17: reading mode for this title ----------------------------------------------------------
+    // R3 reader settings / R4 chapters ---------------------------------------------------------
 
-    private MenuFlyout BuildModeMenu()
+    private bool _syncingPane;
+
+    private static readonly (TitleReadingMode Mode, string Label, string Glyph)[] ModeTileSpecs =
+    [
+        (TitleReadingMode.RightToLeft, "Right to left", "\uE736"),
+        (TitleReadingMode.LeftToRight, "Left to right", "\uE736"),
+        (TitleReadingMode.Vertical, "Vertical", "\uE8A9"),
+        (TitleReadingMode.Webtoon, "Long strip", "\uE7C3"),
+    ];
+
+    private void BuildModeTiles()
     {
-        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
-        menu.Opening += (_, _) =>
+        for (var i = 0; i < ModeTileSpecs.Length; i++)
         {
-            foreach (var item in menu.Items.OfType<RadioMenuFlyoutItem>())
+            var (mode, label, glyph) = ModeTileSpecs[i];
+            var content = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
+            var icon = new FontIcon { Glyph = glyph, FontSize = 20 };
+            if (mode == TitleReadingMode.RightToLeft)
             {
-                item.IsChecked = ((ReadingModeOption)item.Tag).Mode == ViewModel.TitleMode;
+                // The same book, read the other way.
+                icon.RenderTransformOrigin = new Point(0.5, 0.5);
+                icon.RenderTransform = new ScaleTransform { ScaleX = -1 };
             }
-        };
-        foreach (var option in ReadingModeOption.All)
-        {
-            var item = new RadioMenuFlyoutItem { Text = option.Label, GroupName = "ReadingMode", Tag = option };
-            item.Click += async (_, _) => await ViewModel.SetTitleModeAsync(option.Mode);
-            menu.Items.Add(item);
-            if (option.Mode == TitleReadingMode.Automatic)
+            content.Children.Add(icon);
+            content.Children.Add(new TextBlock
             {
-                menu.Items.Add(new MenuFlyoutSeparator());
+                Text = label,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            });
+            var tile = new ToggleButton
+            {
+                Content = content,
+                Tag = mode,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Padding = new Thickness(4, 10, 4, 10),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tile, label);
+            tile.Click += OnModeTileClick;
+            Grid.SetColumn(tile, i);
+            ModeTiles.Children.Add(tile);
+        }
+        DefaultModeButton.Tag = TitleReadingMode.Default;
+        AutomaticModeButton.Tag = TitleReadingMode.Automatic;
+    }
+
+    private async void OnModeTileClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: TitleReadingMode mode })
+        {
+            await ViewModel.SetTitleModeAsync(mode);
+            SyncPane();
+        }
+    }
+
+    /// <summary>Shows the current values in the pane without writing them back.</summary>
+    private void SyncPane()
+    {
+        _syncingPane = true;
+        foreach (var tile in ModeTiles.Children.OfType<ToggleButton>().Append(DefaultModeButton).Append(AutomaticModeButton))
+        {
+            tile.IsChecked = (TitleReadingMode)tile.Tag == ViewModel.TitleMode;
+        }
+        var s = ViewModel.Settings;
+        LayoutBox.SelectedIndex = s.ReaderPageLayout switch { PageLayout.Single => 1, PageLayout.Double => 2, _ => 0 };
+        ScalingBox.SelectedIndex = s.ReaderScaling switch { PageScaling.FitWidth => 1, PageScaling.FitHeight => 2, PageScaling.Original => 3, _ => 0 };
+        BackgroundBox.SelectedIndex = s.ReaderBackground switch { ReaderBackground.Gray => 1, ReaderBackground.White => 2, _ => 0 };
+        ZonesBox.SelectedIndex = s.ReaderTapZones switch { TapZones.Edges => 1, TapZones.Off => 2, _ => 0 };
+        UpscaleSwitch.IsOn = ViewModel.UpscaleOn;
+        ModelA.IsChecked = ViewModel.UpscaleModel == (string)ModelA.Tag;
+        ModelB.IsChecked = ViewModel.UpscaleModel == (string)ModelB.Tag;
+        ScaleBox.SelectedIndex = ViewModel.UpscaleScale - 2;
+        HoldSwitch.IsOn = ViewModel.ShowOriginalWhileHeld;
+        GapsSwitch.IsOn = s.ReaderStripGaps;
+        InvertSwitch.IsOn = s.ReaderInvertTapZones;
+        HideBarsSwitch.IsOn = s.ReaderHideBars;
+        ScreenOnSwitch.IsOn = s.ReaderKeepScreenOn;
+        _syncingPane = false;
+    }
+
+    private async Task ChangeSettingAsync(Func<AppSettings, AppSettings> change)
+    {
+        if (_syncingPane)
+        {
+            return;
+        }
+        await ViewModel.UpdateSettingsAsync(change);
+        KeepScreenOn(ViewModel.Settings.ReaderKeepScreenOn);
+    }
+
+    private async void OnLayoutChanged(object sender, SelectionChangedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderPageLayout = LayoutBox.SelectedIndex switch { 1 => PageLayout.Single, 2 => PageLayout.Double, _ => PageLayout.Auto } });
+
+    private async void OnScalingChanged(object sender, SelectionChangedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderScaling = ScalingBox.SelectedIndex switch { 1 => PageScaling.FitWidth, 2 => PageScaling.FitHeight, 3 => PageScaling.Original, _ => PageScaling.FitScreen } });
+
+    private async void OnBackgroundChanged(object sender, SelectionChangedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderBackground = BackgroundBox.SelectedIndex switch { 1 => ReaderBackground.Gray, 2 => ReaderBackground.White, _ => ReaderBackground.Black } });
+
+    private async void OnZonesChanged(object sender, SelectionChangedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderTapZones = ZonesBox.SelectedIndex switch { 1 => TapZones.Edges, 2 => TapZones.Off, _ => TapZones.Halves } });
+
+    private async void OnGapsToggled(object sender, RoutedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderStripGaps = GapsSwitch.IsOn });
+
+    private async void OnInvertToggled(object sender, RoutedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderInvertTapZones = InvertSwitch.IsOn });
+
+    private async void OnHideBarsToggled(object sender, RoutedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderHideBars = HideBarsSwitch.IsOn });
+
+    private async void OnScreenOnToggled(object sender, RoutedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderKeepScreenOn = ScreenOnSwitch.IsOn });
+
+    private void OnUpscaleToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_syncingPane)
+        {
+            ViewModel.SetUpscale(on: UpscaleSwitch.IsOn);
+        }
+    }
+
+    private void OnModelClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string model })
+        {
+            ViewModel.SetUpscale(model: model);
+            SyncPane();
+        }
+    }
+
+    private void OnScaleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncingPane && ScaleBox.SelectedIndex >= 0)
+        {
+            ViewModel.SetUpscale(scale: ScaleBox.SelectedIndex + 2);
+        }
+    }
+
+    private void OnHoldToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_syncingPane)
+        {
+            ViewModel.SetShowOriginalWhileHeld(HoldSwitch.IsOn);
+        }
+    }
+
+    /// <summary>Upscaling changed: the chip, and the pages on screen.</summary>
+    private void OnUpscaleChanged()
+    {
+        var on = ViewModel.UpscaleOn ? Visibility.Visible : Visibility.Collapsed;
+        UpscaleChip.Visibility = on;
+        MiniUpscale.Visibility = on;
+        if (ViewModel.IsPaged)
+        {
+            _ = ShowSpreadAsync();
+        }
+    }
+
+    private bool PaneOpen => SidePane.Visibility == Visibility.Visible;
+
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => OpenPane(chapters: false);
+
+    private void OnChaptersClick(object sender, RoutedEventArgs e) => OpenPane(chapters: true);
+
+    private void OnClosePaneClick(object sender, RoutedEventArgs e) => ClosePane();
+
+    private async void OpenPane(bool chapters)
+    {
+        PaneTitle.Text = chapters ? "Chapters" : "Reader settings";
+        SettingsPane.Visibility = chapters ? Visibility.Collapsed : Visibility.Visible;
+        ChapterPane.Visibility = chapters ? Visibility.Visible : Visibility.Collapsed;
+        SidePane.Visibility = Visibility.Visible;
+        ShowBars();
+        if (chapters)
+        {
+            var rows = await ViewModel.ChapterListAsync();
+            ChapterPane.ItemsSource = rows;
+            var current = rows.FirstOrDefault(r => r.Chapter.Key == ViewModel.Chapter.Key);
+            ChapterPane.SelectedItem = current;
+            if (current is not null)
+            {
+                ChapterPane.ScrollIntoView(current, ScrollIntoViewAlignment.Leading);
+            }
+            ChapterPane.Focus(FocusState.Programmatic);
+        }
+        else
+        {
+            SyncPane();
+            ModeTiles.Children.OfType<ToggleButton>().FirstOrDefault(t => t.IsChecked == true)?.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private void ClosePane()
+    {
+        if (!PaneOpen)
+        {
+            return;
+        }
+        SidePane.Visibility = Visibility.Collapsed;
+        Focus(FocusState.Programmatic);
+        ShowBars();
+    }
+
+    private async void OnChapterPaneClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is ChapterRow row)
+        {
+            ClosePane();
+            if (row.Chapter.Key != ViewModel.Chapter.Key)
+            {
+                await ViewModel.OpenChapterAsync(row.Chapter, (int)row.StartPage);
             }
         }
-        return menu;
     }
 
     // R7: page actions --------------------------------------------------------------------------
@@ -901,9 +1190,21 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         copy.Click += async (_, _) => await CopyPageAsync(row);
         var reload = new MenuFlyoutItem { Text = "Reload page", Icon = new FontIcon { Glyph = "" } };
         reload.Click += (_, _) => ReloadPage(row, url);
+        var share = new MenuFlyoutItem { Text = "Share…", Icon = new FontIcon { Glyph = "\uE72D" } };
+        share.Click += async (_, _) => await SharePageAsync(row);
         menu.Items.Add(save);
+        menu.Items.Add(share);
         menu.Items.Add(copy);
         menu.Items.Add(new MenuFlyoutSeparator());
+        if (ViewModel.UpscaleOn)
+        {
+            var compare = new MenuFlyoutItem { Text = "Compare with original", Icon = new FontIcon { Glyph = "\uE7B3" } };
+            compare.Click += async (_, _) => await OpenCompareAsync(row);
+            var again = new MenuFlyoutItem { Text = $"Upscale again with {ViewModel.OtherUpscaleModel}", Icon = new FontIcon { Glyph = "\uE945" } };
+            again.Click += (_, _) => ViewModel.SetUpscale(model: ViewModel.OtherUpscaleModel);
+            menu.Items.Add(compare);
+            menu.Items.Add(again);
+        }
         menu.Items.Add(reload);
         menu.ShowAt(Root, at);
     }
@@ -983,6 +1284,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void ReloadPage(ReaderPageRow row, string url)
     {
+        UpscalePreview.Forget(url);
         ImageLoader.EvictPage(url);
         _decoded.Remove(url);
         if (ViewModel.IsPaged)
@@ -993,6 +1295,172 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             ImageLoader.Reload(image);
         }
+    }
+
+    // R8: compare --------------------------------------------------------------------------------
+
+    private double _compareSplit = 0.5;
+    private bool _compareDragging;
+
+    private async Task OpenCompareAsync(ReaderPageRow row)
+    {
+        if (row.ImageUrl is not { } url || await PageBytesAsync(row) is not { } bytes)
+        {
+            return;
+        }
+        var original = await ImageLoader.DecodeAsync(bytes, 0);
+        var upscaled = await UpscalePreview.UpscaleAsync(bytes, url, ViewModel.UpscaleModel, ViewModel.UpscaleScale);
+        if (upscaled is null)
+        {
+            return;
+        }
+        CompareOriginal.Source = original;
+        CompareUpscaled.Source = upscaled;
+        CompareLeftText.Text = $"Original · {original.PixelWidth} px";
+        CompareRightText.Text = $"{ViewModel.UpscaleModel} {ViewModel.UpscaleScale}× (preview) · {upscaled.PixelWidth} px";
+        _compareSplit = 0.5;
+        CompareView.Visibility = Visibility.Visible;
+        HideBars();
+        LayoutCompare();
+        CompareSlider.Value = 50;
+        CompareSlider.Focus(FocusState.Programmatic);
+    }
+
+    private void CloseCompare()
+    {
+        CompareView.Visibility = Visibility.Collapsed;
+        CompareOriginal.Source = CompareUpscaled.Source = null;
+        Focus(FocusState.Programmatic);
+    }
+
+    private void OnCloseCompareClick(object sender, RoutedEventArgs e) => CloseCompare();
+
+    private void OnCompareSizeChanged(object sender, SizeChangedEventArgs e) => LayoutCompare();
+
+    private void LayoutCompare()
+    {
+        if (CompareOriginal.Source is not BitmapImage { PixelHeight: > 0 } page)
+        {
+            return;
+        }
+        var width = CompareCanvas.ActualWidth;
+        var height = CompareCanvas.ActualHeight;
+        var ratio = (double)page.PixelWidth / page.PixelHeight;
+        var h = Math.Min(height, width / ratio);
+        var w = h * ratio;
+        var left = (width - w) / 2;
+        var top = (height - h) / 2;
+        foreach (var image in new[] { CompareOriginal, CompareUpscaled })
+        {
+            image.Width = w;
+            image.Height = h;
+            Canvas.SetLeft(image, left);
+            Canvas.SetTop(image, top);
+        }
+        // The upscaled page shows to the right of the divider.
+        var x = left + w * _compareSplit;
+        CompareUpscaled.Clip = new RectangleGeometry { Rect = new Rect(w * _compareSplit, 0, Math.Max(0, w * (1 - _compareSplit)), h) };
+        CompareLine.Height = height;
+        Canvas.SetLeft(CompareLine, x - 1);
+        Canvas.SetTop(CompareLine, 0);
+        Canvas.SetLeft(CompareHandle, x - 18);
+        Canvas.SetTop(CompareHandle, height / 2 - 18);
+        CompareLeftLabel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(CompareLeftLabel, x - CompareLeftLabel.DesiredSize.Width - 12);
+        Canvas.SetTop(CompareLeftLabel, 16);
+        Canvas.SetLeft(CompareRightLabel, x + 12);
+        Canvas.SetTop(CompareRightLabel, 16);
+    }
+
+    private void MoveDivider(double x)
+    {
+        if (CompareOriginal.Width is not > 0 || double.IsNaN(CompareOriginal.Width))
+        {
+            return;
+        }
+        var left = Canvas.GetLeft(CompareOriginal);
+        _compareSplit = Math.Clamp((x - left) / CompareOriginal.Width, 0, 1);
+        CompareSlider.Value = _compareSplit * 100;
+        LayoutCompare();
+    }
+
+    private void OnComparePressed(object sender, PointerRoutedEventArgs e)
+    {
+        _compareDragging = true;
+        CompareCanvas.CapturePointer(e.Pointer);
+        MoveDivider(e.GetCurrentPoint(CompareCanvas).Position.X);
+    }
+
+    private void OnCompareDrag(object sender, PointerRoutedEventArgs e)
+    {
+        if (_compareDragging)
+        {
+            MoveDivider(e.GetCurrentPoint(CompareCanvas).Position.X);
+        }
+    }
+
+    private void OnCompareReleased(object sender, PointerRoutedEventArgs e)
+    {
+        _compareDragging = false;
+        CompareCanvas.ReleasePointerCapture(e.Pointer);
+    }
+
+    // Keyboard and screen readers move the divider with the (nearly invisible) slider.
+    private void OnCompareSliderChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (Math.Abs(e.NewValue / 100 - _compareSplit) > 0.001)
+        {
+            _compareSplit = e.NewValue / 100;
+            LayoutCompare();
+        }
+    }
+
+    // R7: share ---------------------------------------------------------------------------------
+
+    private async Task SharePageAsync(ReaderPageRow row)
+    {
+        if (await PageBytesAsync(row) is not { } bytes)
+        {
+            return;
+        }
+        var name = SafeFileName($"{ViewModel.Ref.MangaTitle} - {ViewModel.ChapterTitle} - {row.Index + 1:000}") + ImageExtension(bytes);
+        var folder = await StorageFolder.GetFolderFromPathAsync(Path.GetTempPath());
+        var file = await folder.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
+        await FileIO.WriteBytesAsync(file, bytes);
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+        var manager = ShareInterop.GetForWindow(hwnd);
+        void OnRequested(DataTransferManager sender, DataRequestedEventArgs args)
+        {
+            sender.DataRequested -= OnRequested;
+            args.Request.Data.Properties.Title = name;
+            args.Request.Data.SetStorageItems([file]);
+        }
+        manager.DataRequested += OnRequested;
+        ShareInterop.ShowShareUIForWindow(hwnd);
+    }
+
+    private static class ShareInterop
+    {
+        [ComImport]
+        [Guid("3A3DCD6C-3EAB-43DC-BCDE-45671CE800C8")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IDataTransferManagerInterop
+        {
+            IntPtr GetForWindow([In] IntPtr appWindow, [In] ref Guid riid);
+            void ShowShareUIForWindow(IntPtr appWindow);
+        }
+
+        private static readonly Guid DataTransferManagerIid = new(0xa5caee9b, 0x8708, 0x49d1, 0x8d, 0x36, 0x67, 0xd2, 0x5a, 0x8d, 0xa0, 0x0c);
+
+        private static IDataTransferManagerInterop Interop => DataTransferManager.As<IDataTransferManagerInterop>();
+
+        public static DataTransferManager GetForWindow(IntPtr hwnd)
+        {
+            var iid = DataTransferManagerIid;
+            return WinRT.MarshalInterface<DataTransferManager>.FromAbi(Interop.GetForWindow(hwnd, ref iid));
+        }
+
+        public static void ShowShareUIForWindow(IntPtr hwnd) => Interop.ShowShareUIForWindow(hwnd);
     }
 
     private static string ImageExtension(byte[] b) => b switch

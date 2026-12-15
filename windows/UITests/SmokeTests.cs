@@ -241,13 +241,42 @@ public sealed class SmokeTests
                 ?? throw new InvalidOperationException("No Right to left item.");
             Activate(paged);
             Find(window, "ReaderSpread");
-            Thread.Sleep(2000);
+            // Upscaling (preview stand-in) from the same pane.
+            Activate(Find(window, "UpscaleTitle"));
+            Thread.Sleep(800);
+            Shot(window, "R3-desktop");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            Thread.Sleep(2500);
             Shot(window, "R1-desktop");
+            // R4: chapters without leaving the reader.
+            Activate(Find(window, "ReaderChapters"));
+            Find(window, "ReaderChapterPane");
+            Thread.Sleep(800);
+            Shot(window, "R4-desktop");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            Thread.Sleep(400);
+            // R7 page menu, then R8 compare.
+            var spread = Find(window, "ReaderSpread");
+            Mouse.MoveTo(spread.BoundingRectangle.Center());
+            Mouse.Click(MouseButton.Right);
+            Thread.Sleep(600);
+            Shot(window, "R7-desktop");
+            var compare = Retry.WhileNull(() => window.Automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("Compare with original")), Timeout).Result;
+            if (compare is not null)
+            {
+                Activate(compare);
+                Find(window, "ReaderCompare");
+                Thread.Sleep(1500);
+                Shot(window, "R8-desktop");
+                Keyboard.Press(VirtualKeyShort.ESCAPE);
+                Thread.Sleep(400);
+            }
             // End, then one more turn: the end-of-chapter page (R5).
             Keyboard.Press(VirtualKeyShort.END);
             Thread.Sleep(800);
             Keyboard.Press(VirtualKeyShort.SPACE);
-            Find(window, "ReaderEndPage");
+            // The end page is a panel (no UIA element of its own): look for its text.
+            Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Finished")), Timeout, throwOnTimeout: true);
             Thread.Sleep(600);
             Shot(window, "R5-desktop");
             Keyboard.Press(VirtualKeyShort.ESCAPE);

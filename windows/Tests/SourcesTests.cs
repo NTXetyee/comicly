@@ -449,6 +449,43 @@ public sealed class SourcesTests
     });
 
     [Fact]
+    public void Reader_pane_changes_settings_lists_chapters_and_keeps_text_pages_alone() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.SetTitleReadingModeAsync(Demo, title.Ref.Key, TitleReadingMode.RightToLeft);
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await reader.LoadAsync();
+
+        // R3: settings apply to every title and to this reader at once.
+        await reader.UpdateSettingsAsync(s => s with { ReaderPageLayout = PageLayout.Double, ReaderBackground = ReaderBackground.White });
+        Assert.True(reader.DoublePage);
+        Assert.Equal(ReaderBackground.White, (await core.GetSettingsAsync()).ReaderBackground);
+
+        // The demo chapter ends with a text page: never paired with an image.
+        var last = reader.Pages.Count - 1;
+        Assert.True(reader.Pages[last].IsText);
+        Assert.Contains(new Spread(last, null), reader.Spreads);
+
+        // R4: the title's chapters with read state, the one open among them.
+        var rows = await reader.ChapterListAsync();
+        Assert.Equal(title.Chapters.Count, rows.Count);
+        Assert.Contains(rows, r => r.Chapter.Key == reader.Chapter.Key);
+        await reader.OpenChapterAsync(title.Chapters[^2].Chapter);
+        Assert.Equal(title.Chapters[^2].Chapter.Key, reader.Chapter.Key);
+
+        // Upscaling (stub): per title, for this run of the app.
+        Assert.False(reader.UpscaleOn);
+        reader.SetUpscale(on: true, scale: 3);
+        Assert.Equal("3× · preview", reader.UpscaleChipText);
+        Assert.Equal("Anime4K", reader.OtherUpscaleModel);
+        reader.SetUpscale(model: reader.OtherUpscaleModel);
+        Assert.Equal("Anime4K", reader.UpscaleModel);
+        var again = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        Assert.True(again.UpscaleOn);
+        reader.SetUpscale(on: false);
+    });
+
+    [Fact]
     public void Incognito_reader_records_no_progress() => UiThread.Run(async core =>
     {
         var title = await OpenDemoTitleAsync(core);

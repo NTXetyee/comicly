@@ -109,7 +109,16 @@ preloaded (Settings › Pages to preload); a page that fails shows Try again. Ke
 Background black / gray / white. Tests: spreads, paged turns + end page + chapter edges, per-title mode, reopening
 a finished chapter, preload (56 unit tests). Tour: strip, mode menu, paged, end page (not run locally this time:
 the owner was using the PC; CI runs it).
-Next: R3 reader settings pane, R4 chapter list, R6 page overview, T4 Settings › Reader; then B6 and downloads.
+**Slice 3b (owner: "R1 to R8, no need for R6"; prepare the upscaling UI now):** R3 pane on the right (mode
+tiles for this title plus Default / Automatic; Upscaling; Display: page layout, scaling, background, strip gaps;
+Controls: click zones, swap, hide bars, keep screen on), R4 chapter pane (read state, opens a chapter), R7 adds
+Share (Windows share sheet) and, with upscaling on, Compare with original / Upscale again with the other model,
+R8 compare view (drag the divider; a hidden slider moves it by keyboard and screen reader), hold a page to see
+the original, the upscale chip in the top bar and the mini chip. Upscaling is a STUB: plain resize labelled
+"preview", choices in memory per title (CORE_REQUESTS #15); paged modes only, the strip shows originals. Text
+pages are never paired in a spread. Hidden bars fade but stay reachable by Tab and screen readers.
+Next: T4 Settings › Reader; then B6 and downloads. Known: a ~16 px band above the reader under the NavigationView
+(diagnostic logged in test runs).
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background
