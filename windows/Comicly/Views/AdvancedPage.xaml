@@ -18,9 +18,10 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="Caches, logs and resets arrive in a later update." TextWrapping="Wrap" />
 
@@ -46,6 +47,7 @@
                     </toolkit:SettingsCard>
                 </StackPanel>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

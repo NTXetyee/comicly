@@ -18,9 +18,10 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <InfoBar
                     IsClosable="False"
@@ -70,10 +71,12 @@
                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                         Glyph="&#xE73E;" />
                 </toolkit:SettingsCard>
+                <!-- U17: hidden until built (decision #13 prefers hiding to disabled rows). -->
                 <toolkit:SettingsCard
                     Description="Coming in a later version"
                     Header="Custom accent"
-                    IsEnabled="False">
+                    IsEnabled="False"
+                    Visibility="Collapsed">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xEA3A;" />
                     </toolkit:SettingsCard.HeaderIcon>
@@ -112,6 +115,7 @@
                     </ComboBox>
                 </toolkit:SettingsCard>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

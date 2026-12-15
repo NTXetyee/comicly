@@ -20,16 +20,11 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock
-                    AutomationProperties.HeadingLevel="Level1"
-                    Style="{StaticResource PageTitleTextStyle}"
-                    Text="Library" />
-                <TextBlock
-                    Style="{StaticResource PageSubtitleTextStyle}"
-                    Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}" />
-            </StackPanel>
+            <BreadcrumbBar
+                VerticalAlignment="Center"
+                AutomationProperties.HeadingLevel="Level1"
+                ItemClicked="OnCrumbClicked"
+                ItemsSource="{x:Bind ViewModel.Crumbs, Mode=OneWay}" />
             <CommandBar
                 Grid.Column="1"
                 VerticalAlignment="Center"
@@ -50,7 +45,7 @@
                         <FontIcon Glyph="&#xE9E9;" />
                     </AppBarButton.Icon>
                     <AppBarButton.Flyout>
-                        <MenuFlyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <RadioMenuFlyoutItem
                                 x:Name="GridLayoutItem"
                                 Click="OnGridLayoutClick"
@@ -71,7 +66,7 @@
                                 </RadioMenuFlyoutItem.Icon>
                             </RadioMenuFlyoutItem>
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Click="OnDisplayMoreClick" Text="Sort and filter…" />
+                            <MenuFlyoutItem Click="OnDisplayMoreClick" Text="Sort and filter (soon)" />
                         </MenuFlyout>
                     </AppBarButton.Flyout>
                 </AppBarButton>
@@ -93,11 +88,11 @@
             Glyph="&#xE8F1;"
             LinkClick="OnImportBackupClick"
             LinkText="Import a backup"
-            PrimaryClick="OnConnectTrackerClick"
-            PrimaryText="Connect a tracker"
-            SecondaryClick="OnBrowseSourcesClick"
-            SecondaryText="Browse sources"
-            Text="Connect a tracker to bring your lists over, or browse sources and add titles yourself."
+            PrimaryClick="OnBrowseSourcesClick"
+            PrimaryText="Browse sources"
+            SecondaryClick="OnConnectTrackerClick"
+            SecondaryText="Connect a tracker"
+            Text="Browse your sources and add titles. Trackers, which bring your lists over, arrive in a later update."
             Title="Your library is empty"
             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
 
@@ -136,7 +131,23 @@
                         Title="{x:Bind Name}"
                         TitleHidden="{x:Bind TitleHidden}"
                         TitleOnCover="{x:Bind TitleOnCover}"
-                        Unread="{x:Bind UnreadBadge}" />
+                        Unread="{x:Bind UnreadBadge}">
+                        <!-- U6: right-click / Shift+F10 on a title. -->
+                        <controls:CoverCard.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Click="OnOpenItemClick" Tag="{x:Bind}" Text="Open">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8A7;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnRemoveItemClick" Tag="{x:Bind}" Text="Remove from library">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </controls:CoverCard.ContextFlyout>
+                    </controls:CoverCard>
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>
@@ -155,6 +166,20 @@
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:LibraryCard">
                     <Grid Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}" ColumnSpacing="14">
+                        <Grid.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Click="OnOpenItemClick" Tag="{x:Bind}" Text="Open">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8A7;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnRemoveItemClick" Tag="{x:Bind}" Text="Remove from library">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Grid.ContextFlyout>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="52" />
                             <ColumnDefinition Width="*" />

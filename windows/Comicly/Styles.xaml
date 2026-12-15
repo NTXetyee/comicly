@@ -8,6 +8,8 @@
     <Thickness x:Key="PageHeaderMargin">36,14,36,10</Thickness>
     <Thickness x:Key="PageContentMargin">36,0,36,36</Thickness>
     <x:Double x:Key="SettingsMaxWidth">1000</x:Double>
+    <!-- Chapter list header lines up with the rows (ListViewItem padding 12). -->
+    <Thickness x:Key="ChapterRowInset">12,8,0,4</Thickness>
     <x:Double x:Key="SettingsCardSpacing">4</x:Double>
 
     <!-- Breadcrumb headers inside Settings, same size as page titles (Subtitle, 20/28 Semibold). -->
@@ -23,6 +25,16 @@
     <Style x:Key="PageSubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+
+    <!-- W6/W7: small borderless chevron at the right end of clamped text (title page). -->
+    <Style x:Key="ExpandChevronButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
     </Style>
 
     <!-- Group header above a run of SettingsCards. -->

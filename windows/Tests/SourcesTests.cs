@@ -44,7 +44,9 @@ public sealed class SourcesTests
 
         Assert.Null(await vm.InstallAsync(ja));
         await vm.LoadAsync();
+        // W10: it moves to Installed straight away.
         Assert.Contains(vm.Installed, s => s.Id == DemoJa);
+        Assert.DoesNotContain(vm.Available, s => s.Id == DemoJa);
 
         Assert.Null(await vm.UpdateAsync(vm.Installed.Single(s => s.Id == Demo)));
         await vm.LoadAsync();
@@ -58,6 +60,26 @@ public sealed class SourcesTests
         Assert.Null(await vm.UninstallAsync(vm.Installed.Single(s => s.Id == DemoJa)));
         await vm.LoadAsync();
         Assert.DoesNotContain(vm.Installed, s => s.Id == DemoJa);
+    });
+
+    [Fact]
+    public void Browse_filters_available_sources_by_name_and_language() => UiThread.Run(async core =>
+    {
+        var vm = new BrowseViewModel(core);
+        await vm.LoadAsync();
+        var ja = Assert.Single(vm.Available, s => s.Id == DemoJa);
+
+        vm.AvailableQuery = "no such source";
+        Assert.Empty(vm.Available);
+        Assert.StartsWith("0 of ", vm.AvailableCountText);
+
+        vm.AvailableQuery = "";
+        vm.LanguageIndex = vm.Languages.ToList().IndexOf("Japanese");
+        Assert.Contains(vm.Available, s => s.Id == DemoJa);
+        Assert.All(vm.Available, s => Assert.Contains("Japanese", s.Subtitle));
+
+        vm.LanguageIndex = 0;
+        Assert.Contains(vm.Available, s => s.Id == ja.Id);
     });
 
     [Fact]
@@ -102,6 +124,8 @@ public sealed class SourcesTests
 
         vm.ResetFilters();
         Assert.DoesNotContain(vm.CurrentFilterValues(), v => v is FilterValue.Check);
+        // W12: filters left at their defaults aren't sent.
+        Assert.Empty(vm.CurrentFilterValues());
     });
 
     [Fact]
@@ -131,6 +155,104 @@ public sealed class SourcesTests
         Assert.False(demo.IsLoading);
         Assert.Contains(demo.Items, i => i.Title == title);
         Assert.False(vm.IsBusy);
+    });
+
+    [Fact]
+    public void Overlapping_searches_finish_with_one_section_per_source() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var title = browse.Items[0].Title;
+
+        // Opening Search with a query used to start a second search from the scope selector.
+        var vm = new SearchViewModel(core) { Query = title };
+        var first = vm.SearchAsync();
+        var second = vm.SearchAsync();
+        var both = Task.WhenAll(first, second);
+        Assert.Same(both, await Task.WhenAny(both, Task.Delay(TimeSpan.FromSeconds(20))));
+
+        var demo = Assert.Single(vm.Sections, s => s.Id == Demo);
+        Assert.False(demo.IsLoading);
+        Assert.Contains(demo.Items, i => i.Title == title);
+        Assert.False(vm.IsBusy);
+    });
+
+    [Fact]
+    public void Library_search_ignores_case_in_turkish_culture() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var item = browse.Items.First(i => i.Title.Contains('i', StringComparison.Ordinal) || i.Title.Contains('I', StringComparison.Ordinal));
+        await core.AddToLibraryAsync(Demo, item.Key, []);
+
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        try
+        {
+            var vm = new SearchViewModel(core) { Query = item.Title.ToUpperInvariant(), Scope = 1 };
+            await vm.SearchAsync();
+            var library = Assert.Single(vm.Sections, s => s.Id == SearchViewModel.LibrarySectionId);
+            Assert.Contains(library.Items, i => i.Key == item.Key);
+
+            vm.Query = item.Title.ToLowerInvariant();
+            await vm.SearchAsync();
+            library = Assert.Single(vm.Sections, s => s.Id == SearchViewModel.LibrarySectionId);
+            Assert.Contains(library.Items, i => i.Key == item.Key);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = previous;
+        }
+    });
+
+    [Fact]
+    public void Reader_loads_a_chapter_and_moves_between_chapters() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var title = new TitleViewModel(core, new TitleRef(Demo, browse.Items[0].Key, browse.Items[0].Title));
+        await title.LoadAsync();
+        var chapters = title.Chapters.Select(c => c.Chapter).ToList();
+        Assert.True(chapters.Count > 1);
+
+        // Open the last chapter in the list (the oldest when the list is newest first).
+        var reader = new ReaderViewModel(core, new ReaderRef(Demo, title.Ref.Key, title.Title, chapters, chapters.Count - 1));
+        await reader.LoadAsync();
+        Assert.Null(reader.ErrorMessage);
+        Assert.NotEmpty(reader.Pages);
+        Assert.All(reader.Pages, p => Assert.True(p.ImageUrl is not null || p.Text is not null));
+        Assert.True(reader.HasNext);
+        Assert.False(reader.HasPrevious);
+
+        var first = reader.Index;
+        await reader.NextAsync();
+        Assert.NotEqual(first, reader.Index);
+        Assert.NotEmpty(reader.Pages);
+        Assert.True(reader.HasPrevious);
+    });
+
+    [Fact]
+    public void Title_from_an_uninstalled_source_shows_library_state_and_can_be_removed() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var item = browse.Items[0];
+        var first = new TitleViewModel(core, new TitleRef(Demo, item.Key, item.Title));
+        await first.LoadAsync();
+        Assert.Null(await first.AddToLibraryAsync([]));
+
+        var sources = new BrowseViewModel(core);
+        await sources.LoadAsync();
+        Assert.Null(await sources.UninstallAsync(sources.Installed.Single(s => s.Id == Demo)));
+
+        var vm = new TitleViewModel(core, new TitleRef(Demo, item.Key, item.Title));
+        await vm.LoadAsync();
+        Assert.True(vm.SourceMissing);
+        Assert.True(vm.InLibrary);
+        Assert.True(vm.ShowActions);
+        Assert.Equal("Source not installed", vm.StatusText);
+        Assert.Null(await vm.RemoveFromLibraryAsync());
+        Assert.False(vm.InLibrary);
     });
 
     [Fact]

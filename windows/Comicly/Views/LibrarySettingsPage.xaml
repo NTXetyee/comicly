@@ -19,9 +19,10 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <InfoBar
                     x:Name="ErrorBar"
@@ -197,8 +198,9 @@
                     Header="Skip titles not started">
                     <ToggleSwitch AutomationProperties.Name="Skip titles not started" IsOn="{x:Bind ViewModel.RefreshSkipUnstarted, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
-                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Refreshing the library also pulls changes from your preferred tracker. Refresh arrives with sources in M1; these choices are saved now." />
+                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Refreshing the library also pulls changes from your preferred tracker. Library refresh arrives in a later update; these choices are saved now." />
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

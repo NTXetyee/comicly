@@ -73,8 +73,8 @@ public sealed partial class OnboardingView : UserControl
         var panel = new StackPanel { Spacing = 16 };
         foreach (var (glyph, title, text) in new[]
         {
-            ("", "Your tracker is the hub", "Pick one tracker. Lists come in, progress goes out."),
-            ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU."),
+            ("", "Your tracker is the hub", "Pick one tracker. Lists come in, progress goes out. Coming in a later update."),
+            ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU. Coming in a later update."),
             ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
         })
         {
@@ -137,25 +137,75 @@ public sealed partial class OnboardingView : UserControl
         AutomationProperties.SetName(add, "Add source list");
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        add.Click += async (_, _) =>
+        box.IsSpellCheckEnabled = false;
+        // W5: lists added here stay listed under the field (name and source count), so it is
+        // clear the add worked. Clearing the box raises TextChanged later, so only errors are
+        // hidden on edit.
+        var added = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetLiveSetting(added, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        void ShowAdded()
         {
+            added.Children.Clear();
+            foreach (var list in _lists!.Lists)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                line.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Style = StyleOf("AccentGlyphStyle") });
+                var count = list.SourceCount == 1 ? "1 source" : $"{list.SourceCount} sources";
+                var text = list.HasError ? $"{list.Name} · couldn't be read" : $"{list.Name} · {count}";
+                line.Children.Add(new TextBlock { Text = text, Style = StyleOf("BodyTextBlockStyle") });
+                AutomationProperties.SetName(line, $"Added {text}");
+                added.Children.Add(line);
+            }
+            added.Visibility = added.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        _ = _lists!.LoadAsync().ContinueWith(_ => ShowAdded(), TaskScheduler.FromCurrentSynchronizationContext());
+        box.TextChanged += (_, _) =>
+        {
+            if (box.Text.Length > 0)
+            {
+                error.Visibility = Visibility.Collapsed;
+            }
+        };
+        async Task AddAsync()
+        {
+            if (!add.IsEnabled)
+            {
+                return;
+            }
             _lists!.NewUrl = box.Text;
             add.IsEnabled = false;
             var message = await _lists.AddAsync();
             add.IsEnabled = true;
-            error.Text = message ?? "Added. Install its sources from Browse.";
-            error.Style = StyleOf(message is null ? "AccentBodyTextStyle" : "DangerBodyTextStyle");
-            error.Visibility = Visibility.Visible;
             if (message is null)
             {
                 box.Text = "";
+                error.Text = "Added. Install its sources from Browse.";
+                error.Style = StyleOf("AccentBodyTextStyle");
+                ShowAdded();
             }
-        };
+            else
+            {
+                error.Text = message;
+                error.Style = StyleOf("DangerBodyTextStyle");
+            }
+            error.Visibility = Visibility.Visible;
+        }
+        add.Click += async (_, _) => await AddAsync();
+        // B6: TextBox marks Enter as handled, so listen to handled key presses too.
+        box.AddHandler(KeyDownEvent, new Microsoft.UI.Xaml.Input.KeyEventHandler(async (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter)
+            {
+                e.Handled = true;
+                await AddAsync();
+            }
+        }), handledEventsToo: true);
         Grid.SetColumn(add, 1);
         row.Children.Add(box);
         row.Children.Add(add);
         panel.Children.Add(row);
         panel.Children.Add(error);
+        panel.Children.Add(added);
         return new Border { Style = StyleOf("OptionCardStyle"), Child = panel };
     }
 

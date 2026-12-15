@@ -6,7 +6,7 @@
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AboutPage">
 
-    <!-- T12 About (Donate is hidden until a payment platform is chosen, owner decision #2): version, core version, license, credits. Placeholder icon. -->
+    <!-- T12 About (Donate is hidden until a payment platform is chosen, owner decision #2): version, core version, license, credits. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -18,10 +18,11 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 x:Name="Rows"
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <Border
                     Padding="24"
@@ -43,8 +44,8 @@
                             Text="Comicly" />
                         <TextBlock
                             HorizontalAlignment="Center"
+                            x:Name="VersionText"
                             AutomationProperties.AutomationId="AppVersion"
-                            Tapped="OnVersionTapped"
                             IsTextSelectionEnabled="True"
                             Style="{StaticResource SecondaryBodyTextStyle}"
                             Text="{x:Bind ViewModel.VersionLine}" />
@@ -64,18 +65,6 @@
                             IsOpen="False"
                             Message="Developer options are on: Settings › Advanced."
                             Severity="Success" />
-                        <Border
-                            Margin="0,8,0,0"
-                            Padding="10,3"
-                            HorizontalAlignment="Center"
-                            BorderBrush="{ThemeResource ComiclyStrokeBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10">
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Placeholder icon" />
-                        </Border>
                     </StackPanel>
                 </Border>
 
@@ -129,6 +118,7 @@
                     IsClickEnabled="True"
                     Tag="https://www.gnu.org/licenses/gpl-3.0.html" />
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

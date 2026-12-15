@@ -113,7 +113,10 @@ public sealed class AboutViewModel
     public string AppVersion { get; }
     public string Build { get; }
     public string CoreVersion { get; }
-    public string VersionLine => $"Version {AppVersion} ({Build}) · sideloaded";
+    /// <summary>The release name shown to testers; the assembly version stays numeric.</summary>
+    public const string ReleaseName = "alpha v0.1";
+
+    public string VersionLine => $"Version {ReleaseName} · {AppVersion} ({Build}) · sideloaded";
     public string CoreLine => $"Core {CoreVersion}";
     public string License => "Free and open source · GPL-3.0";
 }

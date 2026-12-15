@@ -138,6 +138,10 @@ public sealed class CoreHost : IDisposable
     public Task<MangaWithChapters> GetMangaWithChaptersAsync(string sourceId, string key) =>
         Run(() => _core.MangaWithChapters(sourceId, key));
 
+    /// <summary>Pages of a chapter with the headers to load each image (core <c>pages</c>).</summary>
+    public Task<Page[]> GetPagesAsync(string sourceId, string key, Chapter chapter) =>
+        Run(() => _core.Pages(sourceId, key, chapter));
+
     public Task<long> AddToLibraryAsync(string sourceId, string key, IReadOnlyList<long> folderIds) =>
         Run(() => _core.AddToLibrary(sourceId, key, folderIds.ToArray()));
 
@@ -195,18 +199,30 @@ public sealed class CoreHost : IDisposable
         CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, "Tracker folders follow your preferred tracker, so they can't be renamed or deleted.", e),
         CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, "This folder doesn't exist any more.", e),
         CoreException.Database => new(CoreFailureKind.Database, $"Comicly couldn't read or write its database ({e.Message}).", e),
+        CoreException.Network when HttpStatus(e) is >= 400 and < 500 and var status =>
+            new(CoreFailureKind.Network, $"The server answered, but there's nothing Comicly can use at this address (HTTP {status}). Check the address.", e),
         CoreException.Network => new(CoreFailureKind.Network, $"Couldn't reach the server. Check your connection and try again. ({Detail(e)})", e),
         CoreException.Source when e.Message.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase) =>
             new(CoreFailureKind.SourceRuntimeMissing, "This source needs the source runtime, which arrives in a later update. The demo source works already.", e),
         CoreException.Source => new(CoreFailureKind.Source, $"The source reported a problem: {Detail(e)}", e),
         CoreException.SourceNotFound => new(CoreFailureKind.Source, "This source isn't in any of your source lists.", e),
         CoreException.SourceNotInstalled => new(CoreFailureKind.Source, "This source isn't installed any more.", e),
+        // B21: parser details ("expected value at line 1 column 1") mean nothing to people.
+        CoreException.InvalidSourceList when Detail(e).Contains("line ", StringComparison.Ordinal) =>
+            new(CoreFailureKind.InvalidSourceList, "That address isn't a source list Comicly can read. Use the link to the list's index file (it usually ends in .json).", e),
         CoreException.InvalidSourceList => new(CoreFailureKind.InvalidSourceList, $"That address isn't a source list Comicly can read. ({Detail(e)})", e),
         CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, "This source list is already added.", e),
         CoreException.InvalidPackage => new(CoreFailureKind.Source, $"This source package can't be installed. ({Detail(e)})", e),
         CoreException.TitleNotFound => new(CoreFailureKind.Unknown, "This title isn't available any more.", e),
         _ => new(CoreFailureKind.Unknown, e.Message, e),
     };
+
+    // The core reports non-2xx answers as "network error: HTTP 404 for <url>".
+    private static int? HttpStatus(CoreException e)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(e.Message, @"\bHTTP (\d{3})\b");
+        return m.Success ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
+    }
 
     // Flat errors carry the core's Display text ("network error: …"); keep the part after the prefix.
     private static string Detail(CoreException e)

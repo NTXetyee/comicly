@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
         try
         {
             InitializeComponent();
+            IncognitoIcon.Data = Icons.IncognitoGeometry();
         }
         catch (Microsoft.UI.Xaml.Markup.XamlParseException)
         {
@@ -76,6 +77,7 @@ public sealed partial class MainWindow : Window
         await _shell.LoadAsync();
         RebuildFolderItems();
         _theme.Apply(_shell.Settings);
+        UpdateIncognito();
 
         if (_shell.StartupError is { } error)
         {
@@ -86,6 +88,9 @@ public sealed partial class MainWindow : Window
         Navigate("library");
         await StartOnboardingAsync();
     }
+
+    private void UpdateIncognito() =>
+        IncognitoIcon.Visibility = _shell.Settings.Incognito ? Visibility.Visible : Visibility.Collapsed;
 
     private bool OnboardingVisible => OnboardingHost.Visibility == Visibility.Visible;
 
@@ -104,12 +109,17 @@ public sealed partial class MainWindow : Window
             Nav.Visibility = Visibility.Visible;
             TitleSearchBox.IsEnabled = true;
             CompactSearchButton.IsEnabled = true;
+            TitleSearchBox.Opacity = 1;
+            AppTitleBar.IsBackButtonVisible = true;
             Navigate("library");
         };
         OnboardingHost.Attach(onboarding);
         Nav.Visibility = Visibility.Collapsed;
         TitleSearchBox.IsEnabled = false;
         CompactSearchButton.IsEnabled = false;
+        // B13: a disabled box still looked usable; hide it (keeping its space) and the back button.
+        TitleSearchBox.Opacity = 0;
+        AppTitleBar.IsBackButtonVisible = false;
         OnboardingHost.Visibility = Visibility.Visible;
     }
 
@@ -172,6 +182,7 @@ public sealed partial class MainWindow : Window
         if (e.PropertyName == nameof(ShellViewModel.Settings))
         {
             _theme.Apply(_shell.Settings);
+            UpdateIncognito();
         }
     }
 
@@ -206,7 +217,7 @@ public sealed partial class MainWindow : Window
         var content = new Grid { ColumnSpacing = 8 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        content.Children.Add(new TextBlock { Text = folder.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new TextBlock { Text = folder.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         var count = new TextBlock
         {
             Text = folder.CountText,
@@ -216,12 +227,13 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(count, 1);
         content.Children.Add(count);
 
+        // W9: folders are plain text rows, shorter and smaller than the destinations above them.
         var item = new NavigationViewItem
         {
             Content = content,
             Tag = folder,
-            Icon = new FontIcon { Glyph = folder.IsAll ? "" : folder.IsTracker ? "" : "", FontSize = 14 },
         };
+        item.Resources["NavigationViewItemOnLeftMinHeight"] = 30.0;
         AutomationProperties.SetName(item, folder.AutomationName);
         AutomationProperties.SetAutomationId(item, folder.IsAll ? "Folder_all" : $"Folder_{folder.Id}");
         return item;
@@ -233,7 +245,19 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        // W8: ItemInvoked comes before the pane selects the clicked item; with nothing selected
+        // the bar appears on the new item instead of sliding there from the old one.
+        if (!ReferenceEquals(Nav.SelectedItem, args.InvokedItemContainer))
+        {
+            Nav.SelectedItem = null;
+        }
         var invoked = args.InvokedItemContainer?.Tag;
+        if (ReferenceEquals(args.InvokedItemContainer, LibraryNavItem))
+        {
+            // U5: the click toggled the folder list; going to Library should show it, so open it
+            // again after the toggle. The chevron still collapses it.
+            DispatcherQueue.TryEnqueue(() => LibraryNavItem.IsExpanded = true);
+        }
         var isCurrent = invoked switch
         {
             NavFolderViewModel f => IsCurrent("library", f.Id),
@@ -338,6 +362,9 @@ public sealed partial class MainWindow : Window
         _syncingSelection = true;
         try
         {
+            // W8: the bar slides only when the selection moves from one item to another;
+            // clearing it first makes it appear on the new item at once.
+            Nav.SelectedItem = null;
             Nav.SelectedItem = target;
         }
         finally
@@ -351,11 +378,12 @@ public sealed partial class MainWindow : Window
     private NavigationViewItem? FindFolderItem(long? id) =>
         LibraryNavItem.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag is NavFolderViewModel f && f.Id == id);
 
-    private void UpdateBackButton()
-    {
-        AppTitleBar.IsBackButtonVisible = ContentFrame.CanGoBack;
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
-    }
+    // B19: the back button always takes its place (disabled at a root page), so the search box
+    // in the title bar no longer jumps sideways when it appears.
+    private void UpdateBackButton() => AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+
+    /// <summary>U10: the Search page's query shows in the title-bar box too.</summary>
+    public void ShowQuery(string query) => TitleSearchBox.Text = query;
 
     // Minimal mode (< 641 epx): hamburger and a search button move into the title bar (compact mockups).
     private void OnNavDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)

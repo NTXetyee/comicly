@@ -64,8 +64,20 @@
                                 AutomationProperties.LiveSetting="Polite"
                                 Style="{StaticResource TertiaryCaptionTextStyle}"
                                 Text="{x:Bind StatusText, Mode=OneWay}" />
+                            <HyperlinkButton
+                                Padding="4,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{x:Bind SeeAllLabel}"
+                                Click="OnSeeAllClick"
+                                Content="See all"
+                                Tag="{x:Bind}"
+                                Visibility="{x:Bind CanSeeAll, Mode=OneWay}" />
                         </StackPanel>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+                        <ScrollViewer
+                            HorizontalScrollBarVisibility="Visible"
+                            HorizontalScrollMode="Enabled"
+                            VerticalScrollMode="Disabled"
+                            Visibility="{x:Bind HasItems, Mode=OneWay}">
                             <ItemsRepeater ItemsSource="{x:Bind Items}">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Orientation="Horizontal" Spacing="12" />

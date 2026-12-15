@@ -81,7 +81,17 @@ public sealed partial class SettingsPage : Page
                 VerticalAlignment = VerticalAlignment.Center,
             };
         }
-        AutomationProperties.SetName(card, row.AutomationName);
+        else if (row.Milestone is not null)
+        {
+            // U4: rows that open a "Coming in M…" page say so before they are clicked.
+            card.Content = new TextBlock
+            {
+                Text = "Soon",
+                Style = (Style)Application.Current.Resources["TertiaryCaptionTextStyle"],
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+        }
+        AutomationProperties.SetName(card, row.Milestone is not null && row.Key != "tracker" ? row.AutomationName + ", coming soon" : row.AutomationName);
         AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);
         card.Click += OnRowClick;
         return card;
@@ -105,7 +115,7 @@ public sealed partial class SettingsPage : Page
         {
             Header = row.Title,
             Description = row.Description,
-            HeaderIcon = new FontIcon { Glyph = row.Glyph },
+            HeaderIcon = Services.Icons.Incognito(),
             Content = toggle,
         };
         AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);

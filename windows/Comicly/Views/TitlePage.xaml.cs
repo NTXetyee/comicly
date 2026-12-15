@@ -36,15 +36,33 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         };
         Bindings.Update();
         await ViewModel.LoadAsync();
-        MoreButton.Visibility = string.IsNullOrEmpty(ViewModel.Description) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void OnMoreClick(object sender, RoutedEventArgs e)
+    // W6/W7: the chevron shows only while the text is cut off, or while it is expanded (to fold it again).
+    private void OnClampedTextTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args)
     {
-        var expanded = DescriptionText.MaxLines == 0;
-        DescriptionText.MaxLines = expanded ? 6 : 0;
-        MoreButton.Content = expanded ? "More" : "Less";
+        var toggle = ToggleFor(sender);
+        if (sender.MaxLines != 0)
+        {
+            toggle.Visibility = sender.IsTextTrimmed ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
+
+    private Button ToggleFor(TextBlock text) => ReferenceEquals(text, DescriptionText) ? DescriptionToggle : TagsToggle;
+
+    private void OnExpandToggleClick(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var text = (TextBlock)button.Tag;
+        var collapsedLines = ReferenceEquals(text, DescriptionText) ? 6 : 1;
+        var expand = text.MaxLines != 0;
+        text.MaxLines = expand ? 0 : collapsedLines;
+        ((FontIcon)button.Content).Glyph = expand ? "\uE70E" : "\uE70D";
+        var what = ReferenceEquals(text, DescriptionText) ? "description" : "tags";
+        AutomationProperties.SetName(button, expand ? $"Show less of the {what}" : ReferenceEquals(text, DescriptionText) ? "Show full description" : "Show all tags");
+    }
+
+    private void OnGoToBrowseClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
 
     // Add: straight into the default folder when one is set (Settings › Library), otherwise ask (M9).
     private async void OnAddClick(object sender, RoutedEventArgs e)
@@ -99,14 +117,49 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
             Margin = new Thickness(0, 0, 0, 8),
         });
         var boxes = new List<(CheckBox Box, FolderChoiceViewModel Choice)>();
-        foreach (var choice in choices)
+        var list = new StackPanel { Spacing = 2 };
+        void AddBox(FolderChoiceViewModel choice)
         {
             var box = new CheckBox { Content = choice.Name, IsChecked = choice.IsSelected };
             AutomationProperties.SetAutomationId(box, $"PickFolder_{choice.Id}");
             AutomationProperties.SetName(box, $"{choice.Name}, {choice.Kind}");
             boxes.Add((box, choice));
-            panel.Children.Add(box);
+            list.Children.Add(box);
         }
+        foreach (var choice in choices)
+        {
+            AddBox(choice);
+        }
+        panel.Children.Add(list);
+
+        // U13: make a folder right here, ticked, instead of leaving for Settings › Library.
+        var newRow = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        newRow.ColumnDefinitions.Add(new ColumnDefinition());
+        newRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var nameBox = new TextBox { PlaceholderText = "New folder name" };
+        AutomationProperties.SetName(nameBox, "New folder name");
+        var create = new Button { Content = "Create" };
+        var createError = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Style = (Style)Application.Current.Resources["DangerBodyTextStyle"] };
+        create.Click += async (_, _) =>
+        {
+            if (await ViewModel.CreateFolderAsync(nameBox.Text) is { } made)
+            {
+                AddBox(made);
+                nameBox.Text = "";
+                createError.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                createError.Text = ViewModel.ErrorMessage ?? "";
+                createError.Visibility = Visibility.Visible;
+                ViewModel.ErrorMessage = null; // shown here, not on the page behind the dialog
+            }
+        };
+        Grid.SetColumn(create, 1);
+        newRow.Children.Add(nameBox);
+        newRow.Children.Add(create);
+        panel.Children.Add(newRow);
+        panel.Children.Add(createError);
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -133,5 +186,15 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged
         }
     }
 
-    private void OnChapterClick(object sender, ItemClickEventArgs e) => ReaderInfo.IsOpen = true;
+    // Alpha reader: opens the chapter; previous / next follow the list's order.
+    private void OnChapterClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not ChapterRow row || ViewModel.SourceMissing)
+        {
+            return;
+        }
+        var chapters = ViewModel.Chapters.Select(c => c.Chapter).ToList();
+        var index = ViewModel.Chapters.IndexOf(row);
+        App.MainWindow.NavigateSub(typeof(ReaderPage), new ReaderRef(ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Title, chapters, index));
+    }
 }

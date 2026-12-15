@@ -17,6 +17,8 @@ public sealed partial class AboutPage : Page
                 card.ActionIcon = new FontIcon { Glyph = "\uE8A7" };
             }
         }
+        // B4: text selection marks Tapped as handled, so listen to handled taps too.
+        VersionText.AddHandler(TappedEvent, new Microsoft.UI.Xaml.Input.TappedEventHandler(OnVersionTapped), handledEventsToo: true);
     }
 
     public AboutViewModel ViewModel { get; } = new(typeof(App).Assembly);
@@ -28,7 +30,12 @@ public sealed partial class AboutPage : Page
     // Clicking the version five times shows the Developer section in Settings › Advanced.
     private void OnVersionTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
     {
-        if (++_versionTaps < 5 || App.Prefs.DeveloperMode)
+        if (App.Prefs.DeveloperMode)
+        {
+            DeveloperInfo.IsOpen = true; // Already on: say so instead of doing nothing.
+            return;
+        }
+        if (++_versionTaps < 5)
         {
             return;
         }
@@ -57,7 +64,7 @@ public sealed partial class AboutPage : Page
     {
         if (sender is FrameworkElement { Tag: string title })
         {
-            App.MainWindow.NavigateSub(typeof(ComingSoonPage), new ComingSoonInfo(title, "a later version"));
+            App.MainWindow.NavigateSub(typeof(ComingSoonPage), new ComingSoonInfo(title, "a later version", "Settings › About"));
         }
     }
 }

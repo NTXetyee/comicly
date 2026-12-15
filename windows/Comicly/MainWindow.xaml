@@ -7,7 +7,8 @@
     Title="Comicly">
 
     <!-- Navigation shell (design 2.2 / chapter 10): title bar with search, NavigationView with folders under Library. -->
-    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}">
+    <!-- B12: Grid-level shortcuts showed a "Ctrl+K" tip wherever the mouse rested. -->
+    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -25,7 +26,8 @@
         <TitleBar
             x:Name="AppTitleBar"
             Title="Comicly"
-            IsBackButtonVisible="False"
+            IsBackButtonEnabled="False"
+            IsBackButtonVisible="True"
             IsPaneToggleButtonVisible="False"
             BackRequested="OnTitleBarBackRequested"
             PaneToggleRequested="OnTitleBarPaneToggleRequested">
@@ -40,13 +42,25 @@
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="TitleSearch"
-                    AutomationProperties.Name="Search titles, sources and settings"
-                    PlaceholderText="Search titles, sources, settings"
+                    AutomationProperties.AcceleratorKey="Control+K"
+                    AutomationProperties.Name="Search your library and sources"
+                    PlaceholderText="Search library and sources (Ctrl+K)"
                     QueryIcon="Find"
-                    QuerySubmitted="OnTitleSearchSubmitted"
-                    ToolTipService.ToolTip="Search (Ctrl+K)" />
+                    QuerySubmitted="OnTitleSearchSubmitted" />
             </TitleBar.Content>
             <TitleBar.RightHeader>
+                <StackPanel Orientation="Horizontal">
+                <!-- U14: incognito is visible everywhere, not only in Settings and History. -->
+                <PathIcon
+                    x:Name="IncognitoIcon"
+                    AutomationProperties.AutomationId="IncognitoIcon"
+                    Width="16"
+                    Height="16"
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Incognito mode is on"
+                    ToolTipService.ToolTip="Incognito mode is on: history is paused"
+                    Visibility="Collapsed" />
                 <Button
                     x:Name="CompactSearchButton"
                     Width="40"
@@ -61,6 +75,7 @@
                     Visibility="Collapsed">
                     <FontIcon FontSize="15" Glyph="&#xE721;" />
                 </Button>
+                </StackPanel>
             </TitleBar.RightHeader>
         </TitleBar>
 

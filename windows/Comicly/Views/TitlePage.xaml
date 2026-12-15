@@ -67,7 +67,7 @@
                                 Margin="0,10,0,0"
                                 Orientation="Horizontal"
                                 Spacing="8"
-                                Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}">
+                                Visibility="{x:Bind ViewModel.ShowActions, Mode=OneWay}">
                                 <Button
                                     x:Name="AddButton"
                                     AutomationProperties.AutomationId="AddToLibrary"
@@ -103,46 +103,86 @@
                                     </DropDownButton.Flyout>
                                 </DropDownButton>
                                 <Button
+                                    AutomationProperties.AutomationId="GoToBrowse"
+                                    Click="OnGoToBrowseClick"
+                                    Content="Go to Browse"
+                                    ToolTipService.ToolTip="Reinstall the source from Browse"
+                                    Visibility="{x:Bind ViewModel.SourceMissing, Mode=OneWay}" />
+                                <Button
                                     AutomationProperties.Name="Open in browser"
                                     Click="OnOpenInBrowserClick"
-                                    ToolTipService.ToolTip="Open in browser">
+                                    ToolTipService.ToolTip="Open in browser"
+                                    Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}">
                                     <FontIcon FontSize="14" Glyph="&#xE774;" />
                                 </Button>
                             </StackPanel>
-                            <TextBlock
-                                x:Name="DescriptionText"
-                                Margin="0,12,0,0"
-                                IsTextSelectionEnabled="True"
-                                MaxLines="6"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="{x:Bind ViewModel.Description, Mode=OneWay}"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="Wrap" />
-                            <HyperlinkButton
-                                x:Name="MoreButton"
-                                Padding="0"
-                                Click="OnMoreClick"
-                                Content="More" />
-                            <TextBlock
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind TagsText, Mode=OneWay}"
-                                TextWrapping="Wrap" />
+                            <!-- W6/W7: description and tags stay clamped; a chevron at the right end expands them. -->
+                            <Grid Margin="0,12,0,0" ColumnSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="DescriptionText"
+                                    IsTextSelectionEnabled="True"
+                                    IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
+                                    MaxLines="6"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="{x:Bind ViewModel.Description, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="Wrap" />
+                                <Button
+                                    x:Name="DescriptionToggle"
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="Show full description"
+                                    Click="OnExpandToggleClick"
+                                    Style="{StaticResource ExpandChevronButtonStyle}"
+                                    Tag="{x:Bind DescriptionText}"
+                                    Visibility="Collapsed">
+                                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                                </Button>
+                            </Grid>
+                            <Grid ColumnSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="TagsTextBlock"
+                                    IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
+                                    MaxLines="1"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind TagsText, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="Wrap" />
+                                <Button
+                                    x:Name="TagsToggle"
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="Show all tags"
+                                    Click="OnExpandToggleClick"
+                                    Style="{StaticResource ExpandChevronButtonStyle}"
+                                    Tag="{x:Bind TagsTextBlock}"
+                                    Visibility="Collapsed">
+                                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                                </Button>
+                            </Grid>
                         </StackPanel>
                     </Grid>
-                    <InfoBar
-                        x:Name="ReaderInfo"
-                        IsOpen="False"
-                        Message="Reading arrives in M2, together with downloads."
-                        Severity="Informational" />
+                    <!-- B16: same left inset as the chapter rows below. -->
                     <TextBlock
-                        Margin="0,8,0,4"
+                        Margin="{StaticResource ChapterRowInset}"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="{x:Bind ViewModel.ChapterCountText, Mode=OneWay}"
                         Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}" />
                 </StackPanel>
             </ListView.Header>
+            <ListView.ItemContainerStyle>
+                <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="12,0" />
+                </Style>
+            </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:ChapterRow">
                     <StackPanel Padding="0,8" AutomationProperties.Name="{x:Bind AutomationName}">

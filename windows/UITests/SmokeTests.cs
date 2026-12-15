@@ -132,6 +132,15 @@ public sealed class SmokeTests
             // T1 → T12 About shows the core version.
             Activate(Find(window, "Nav_settings"));
             Shot(window, "T1-dark-desktop");
+
+            // Incognito: the title-bar icon must draw (it is a vector shape, not a font glyph).
+            var incognito = Find(window, "IncognitoToggle");
+            incognito.Patterns.Toggle.Pattern.Toggle();
+            Find(window, "IncognitoIcon");
+            Thread.Sleep(500);
+            Shot(window, "T1-incognito-desktop");
+            incognito.Patterns.Toggle.Pattern.Toggle();
+
             Activate(Find(window, "Settings_about"));
             var core = Find(window, "CoreVersion");
             Assert.StartsWith("Core ", core.Name);
@@ -199,6 +208,22 @@ public sealed class SmokeTests
             Find(window, "TitleName");
             Thread.Sleep(1000);
             Shot(window, "M2-desktop");
+
+            // Alpha reader: open the first chapter, see its pages, come back.
+            var chapter = Retry.WhileNull(() => Find(window, "Chapters").FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout).Result
+                ?? throw new InvalidOperationException("The title has no chapters.");
+            if (chapter.Patterns.ScrollItem.TryGetPattern(out var into))
+            {
+                into.ScrollIntoView();
+                Thread.Sleep(300);
+            }
+            chapter.Click();
+            Find(window, "ReaderPages");
+            Thread.Sleep(2500);
+            Shot(window, "R1-desktop");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            Find(window, "TitleName");
+
             Activate(Find(window, "AddToLibrary"));
             Find(window, "FolderPicker");
             var box = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByControlType(ControlType.CheckBox)), Timeout).Result

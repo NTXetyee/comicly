@@ -75,11 +75,55 @@ public sealed partial class LibraryPage : Page
         }
     }
 
-    private void OnConnectTrackerClick(object sender, RoutedEventArgs e) =>
-        App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find("tracking")!));
+    private void OnOpenItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: LibraryCard card })
+        {
+            App.MainWindow.NavigateSub(typeof(TitlePage), card.ToRef());
+        }
+    }
+
+    private async void OnRemoveItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: LibraryCard card })
+        {
+            return;
+        }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"Remove “{card.Name}” from your library?",
+            Content = "It leaves every folder. History and your tracker are not changed.",
+            PrimaryButtonText = "Remove",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.RemoveAsync(card);
+        }
+    }
+
+    // B9: these are Settings pages; open them inside the Settings tab so the pane and Back agree.
+    private void OnConnectTrackerClick(object sender, RoutedEventArgs e) => OpenSetting("tracking");
 
     private void OnBrowseSourcesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
 
-    private void OnImportBackupClick(object sender, RoutedEventArgs e) =>
-        App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find("backups")!));
+    private void OnImportBackupClick(object sender, RoutedEventArgs e) => OpenSetting("backups");
+
+    private static void OpenSetting(string id)
+    {
+        App.MainWindow.Navigate("settings");
+        App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find(id)!));
+    }
+
+    // "Library" in "Library › On Hold" goes to All.
+    private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (args.Index == 0 && ViewModel.FolderId is not null)
+        {
+            App.MainWindow.OpenLibraryFolder(null);
+        }
+    }
 }
