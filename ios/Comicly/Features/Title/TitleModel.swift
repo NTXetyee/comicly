@@ -91,7 +91,7 @@ final class TitleModel {
     static func label(for chapter: Chapter) -> String {
         var parts: [String] = []
         if let volume = chapter.volume { parts.append(String(localized: "Vol. \(volume.formatted())")) }
-        if let number = chapter.chapter { parts.append(String(localized: "Ch. \(number.formatted())")) }
+        if let number = chapter.number { parts.append(String(localized: "Ch. \(number.formatted())")) }
         let numbers = parts.joined(separator: " ")
         switch (numbers.isEmpty, chapter.title?.isEmpty == false ? chapter.title : nil) {
         case (true, let title?): return title
