@@ -46,7 +46,7 @@ struct Info {
 #[derive(Deserialize)]
 struct RawListing {
     id: Option<String>,
-    name: String,
+    name: Option<String>,
     #[serde(default)]
     kind: Option<u8>,
 }
@@ -69,10 +69,14 @@ pub fn parse_source_json(bytes: &[u8]) -> Result<(SourceManifest, Vec<Listing>),
     let listings = sj
         .listings
         .into_iter()
-        .map(|l| Listing {
-            id: l.id.unwrap_or_else(|| l.name.clone()),
-            name: l.name,
-            kind: if l.kind == Some(1) {
+        .filter_map(|l| {
+            let id = l.id.clone().or_else(|| l.name.clone())?;
+            Some((id.clone(), l.name.unwrap_or(id), l.kind))
+        })
+        .map(|(id, name, kind)| Listing {
+            id,
+            name,
+            kind: if kind == Some(1) {
                 ListingKind::List
             } else {
                 ListingKind::Default
@@ -143,6 +147,15 @@ mod tests {
         assert_eq!(p.manifest.id, "en.example-source");
         assert_eq!(p.manifest.base_url.as_deref(), Some("https://aidoku.app"));
         assert_eq!(p.listings[0].id, "test");
+        // Current packages may give listings only an id, and urls instead of url.
+        let (m, l) = parse_source_json(
+            br#"{"info":{"id":"en.x","name":"X","version":29,"urls":["https://x.example"],"contentRating":1,"languages":["en"]},
+                "listings":[{"id":"Trending Webtoon"},{"id":"Trending Manga"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(m.base_url.as_deref(), Some("https://x.example"));
+        assert_eq!(l[1].id, "Trending Manga");
+        assert_eq!(l[1].name, "Trending Manga");
         assert_eq!(p.wasm.len(), 8);
     }
 

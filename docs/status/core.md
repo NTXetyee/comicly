@@ -1,10 +1,10 @@
 # Core status
 
-Core **0.2.3** on `core/size` (milestone M1). 0.2.0 (API) and 0.2.2 (runtime) are merged.
+Core **0.2.7** on `core/compat` (includes `core/m2-pages`). 0.2.0, 0.2.2, 0.2.3, 0.2.4 are merged.
 
 ## Done
 - **Step 1: API.** Full M1 surface (see `docs/core-api.md`, "M1 surface"): onboarding, source lists
-  (Comicly Official pre-added), available/installed sources with install/update/uninstall/sideload,
+  (none pre-added, owner decision 21), available/installed sources with install/update/uninstall/sideload,
   preferred source and order, listings, filters (Aidoku model), browse/search, global search (plain and
   streaming), details/chapters, add/remove library, title folders, image requests, history (honours
   incognito). Migration 2 adds the tables; migration 1 is unchanged and an M0 database upgrades in place.
@@ -23,13 +23,11 @@ Core **0.2.3** on `core/size` (milestone M1). 0.2.0 (API) and 0.2.2 (runtime) ar
   (aarch64-apple-ios and -sim on macOS), Windows (x64 build, ARM64 check) jobs, and generates
   Swift, Kotlin and C# bindings.
 
+- **Live test** passed against a real list and source (search 1.4 s, details + chapters 0.6 s, pages 0.4 s,
+  headers, library, history). It now reads the list and source from env vars and names none.
+- **M2 groundwork:** `pages()` through the `Source` trait (WASM, demo), with per-page headers.
+
 ## Not done / known gaps
-- **No real source tested yet.** `NTXetyee/comicly-sources` `index.min.json` is still 404 (the first source
-  will be `en.mangadex`; Comix is dropped). A live test is ready:
-  `cargo test --test live -- --ignored --nocapture` (refresh lists, install `en.mangadex`, search, details +
-  chapters, add to a folder, history). `COMICLY_LIVE_LIST` / `COMICLY_LIVE_SOURCE` / `COMICLY_LIVE_QUERY`
-  point it elsewhere. Running it against Aidoku's community MangaDex build was blocked by this session's
-  auto-mode permissions (it downloads and runs a third-party package); it needs the owner's approval or a CI run.
 - Sources that need JavaScript, a WebView (e.g. Cloudflare challenges) or canvas fail on the affected
   calls. HTML mutation imports (`set_text`, `remove`, …) return errors, as in the upstream runner.
 - Home layouts (`get_home`), source settings UI, page lists (M2) are not exposed yet.
@@ -50,4 +48,4 @@ Core **0.2.3** on `core/size` (milestone M1). 0.2.0 (API) and 0.2.2 (runtime) ar
   rustls + ring (~1 MB).
 
 ## Next
-- Run the live test as soon as MangaDex is published in Comicly Official; fix whatever it hits.
+- Fix the gaps the compat survey finds (js stubs, Madara-style sources, JSON-vs-HTML responses).

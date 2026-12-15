@@ -46,6 +46,12 @@ pub trait Source: Send + Sync {
         chapters: bool,
     ) -> Result<(MangaDetails, Option<Vec<crate::Chapter>>), CoreError>;
     fn image_request(&self, url: &str) -> Result<ImageRequest, CoreError>;
+    /// Pages of a chapter, with the headers needed to load each image.
+    fn pages(
+        &self,
+        manga: &MangaDetails,
+        chapter: &crate::Chapter,
+    ) -> Result<Vec<crate::Page>, CoreError>;
 }
 
 pub type DynSource = Arc<dyn Source>;
