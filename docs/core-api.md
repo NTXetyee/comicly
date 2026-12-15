@@ -61,6 +61,7 @@ record AppSettings {
   tap_on_cover: CoverTapAction,         // OpenDetails (default) | ResumeReading
   resume_button = true,
   refresh_ongoing_only = true, refresh_wifi_only = false,
+  refresh_on_app_open = false, refresh_skip_unstarted = false, notify_new_chapters = true,
   incognito = false,                    // stored now; history/sync honour it from M2/M3
 }
 // Fields after grid_columns_portrait have defaults in Kotlin/C#/Swift, except the two enums.
@@ -77,6 +78,8 @@ mutating call; hop to the UI thread yourself.
 ## Changelog
 - **0.1.1** (M0 core requests): extended `AppSettings`, `reorder_folders`, `library_count`,
   C# types are `public` (drop `InternalsVisibleTo`), `build-android.sh` works on Linux.
+
+- **0.1.2**: `refresh_on_app_open`, `refresh_skip_unstarted`, `notify_new_chapters` (Android T3 rows).
 
 ## Roadmap
 M1 sources (Aidoku WASM runtime, comix.st), M2 reader + downloads, M3 trackers + sync,

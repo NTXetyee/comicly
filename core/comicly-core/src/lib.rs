@@ -268,6 +268,8 @@ mod tests {
             default_folder_id: Some(f.id),
             incognito: true,
             badge_upscaled: true,
+            notify_new_chapters: false,
+            refresh_skip_unstarted: true,
             ..AppSettings::default()
         };
         core.set_settings(s.clone()).unwrap();

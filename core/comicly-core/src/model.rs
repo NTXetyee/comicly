@@ -86,6 +86,15 @@ pub struct AppSettings {
     /// Library refresh only on Wi-Fi / unmetered networks.
     #[uniffi(default = false)]
     pub refresh_wifi_only: bool,
+    /// Refresh the library when the app opens (tracker sync on open is separate and always on).
+    #[uniffi(default = false)]
+    pub refresh_on_app_open: bool,
+    /// Skip titles with no chapter read yet during library refresh.
+    #[uniffi(default = false)]
+    pub refresh_skip_unstarted: bool,
+    /// Notify about new chapters found by library refresh.
+    #[uniffi(default = true)]
+    pub notify_new_chapters: bool,
     /// Incognito: no history, no tracker sync. Honoured by the core from M2/M3.
     #[uniffi(default = false)]
     pub incognito: bool,
@@ -109,6 +118,9 @@ impl Default for AppSettings {
             resume_button: true,
             refresh_ongoing_only: true,
             refresh_wifi_only: false,
+            refresh_on_app_open: false,
+            refresh_skip_unstarted: false,
+            notify_new_chapters: true,
             incognito: false,
         }
     }
