@@ -76,11 +76,11 @@
                             </Grid.ColumnDefinitions>
                             <Grid.ContextFlyout>
                                 <MenuFlyout>
-                                    <MenuFlyoutItem Click="OnMoveTopClick" Tag="{x:Bind}" Text="Move to top" />
-                                    <MenuFlyoutItem Click="OnMoveUpClick" Tag="{x:Bind}" Text="Move up" />
-                                    <MenuFlyoutItem Click="OnMoveDownClick" Tag="{x:Bind}" Text="Move down" />
+                                    <MenuFlyoutItem Click="OnMoveTopClick" IsEnabled="{x:Bind CanMove, Mode=OneWay}" Tag="{x:Bind}" Text="Move to top" />
+                                    <MenuFlyoutItem Click="OnMoveUpClick" IsEnabled="{x:Bind CanMove, Mode=OneWay}" Tag="{x:Bind}" Text="Move up" />
+                                    <MenuFlyoutItem Click="OnMoveDownClick" IsEnabled="{x:Bind CanMove, Mode=OneWay}" Tag="{x:Bind}" Text="Move down" />
                                     <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Click="OnRetryClick" Tag="{x:Bind}" Text="Retry" />
+                                    <MenuFlyoutItem Click="OnRetryClick" IsEnabled="{x:Bind IsFailed, Mode=OneWay}" Tag="{x:Bind}" Text="Retry" />
                                     <MenuFlyoutItem Click="OnCancelClick" Tag="{x:Bind}" Text="Cancel download" />
                                 </MenuFlyout>
                             </Grid.ContextFlyout>

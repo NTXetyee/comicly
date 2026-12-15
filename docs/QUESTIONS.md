@@ -27,6 +27,7 @@ Format: question · default in use · who asked · date.
 | 20 | Windows: the title-bar back arrow appeared and disappeared, moving the search box. | Always shown, disabled at the root (WinUI's usual title bar) | windows | 2026-12-15 |
 | 22 | Windows reader (W16): clicks on the left / right half turn pages, so there is no middle tap to show the bars (R1). | Bars come back when the mouse moves near the top or bottom edge; Settings › Tap zones "Edges" gives a middle third that toggles them. No double-click zoom (Ctrl+wheel instead). | windows | 2026-12-15 |
 | 23 | Reader "Automatic" (W17): the owner wrote "left to right for manga, right to left for comics". The design and the core follow the source: manga right to left, webtoon / manhwa / manhua tags → long strip, else the source's own direction. | Kept the design's rule; "Long strip" stays a mode of its own next to "Vertical" (gaps between pages vs none). Per-title choice: Default (Settings › Reader), Automatic, Right to left, Left to right, Vertical, Long strip. | windows | 2026-12-15 |
+| 26 | T6 Settings › Downloads: Wi-Fi only, parallel downloads, background, automatic downloads, delete after reading and CBZ need core settings (CORE_REQUESTS #18). Hide those rows until the core has them, or show them disabled as "coming soon"? | Hidden (decision 13: settings that don't work yet aren't shown). Windows T6 shows location and space used only. | Windows | 2026-12-16 |
 
 ## Owner decisions (2026-12-15)
 | # | Decision |

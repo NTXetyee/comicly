@@ -14,7 +14,7 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Heading), nameof(Detail), nameof(Progress), nameof(IsIndeterminate), nameof(ShowProgress),
-        nameof(IsFailed), nameof(IsChallenge), nameof(ShowRetry), nameof(CanPause), nameof(AutomationName))]
+        nameof(IsFailed), nameof(IsChallenge), nameof(ShowRetry), nameof(CanMove), nameof(AutomationName))]
     public partial DownloadItem Item { get; set; } = item;
 
     /// <summary>Section header shown above this row (the first of its group), or empty.</summary>
@@ -51,7 +51,8 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
 
     public bool ShowRetry => IsFailed && !IsChallenge;
 
-    public bool CanPause => !IsFailed;
+    /// <summary>Waiting rows can be reordered; the one downloading and failed ones can't.</summary>
+    public bool CanMove => Item.State is DownloadState.Queued or DownloadState.Paused;
 
     public string AutomationName => $"{Heading}, {Detail}";
 
@@ -142,15 +143,24 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
 
     public Task RetryAsync(DownloadRowViewModel row) => Attempt(() => Core.RetryDownloadAsync(row.Id), busy: false);
 
-    /// <summary>Moves a waiting row up or down (-1 / +1), or to the top (int.MinValue).</summary>
+    /// <summary>
+    /// Moves a waiting row up or down (-1 / +1), or to the top of the waiting rows (int.MinValue).
+    /// The core's index counts the queue without failed items; the chapter downloading stays first.
+    /// </summary>
     public Task MoveAsync(DownloadRowViewModel row, int by)
     {
-        var index = Rows.IndexOf(row);
-        if (index < 0)
+        if (!row.CanMove)
         {
             return Task.CompletedTask;
         }
-        var to = by == int.MinValue ? 0 : Math.Clamp(index + by, 0, Rows.Count - 1);
+        var queue = Rows.Where(r => !r.IsFailed).ToList();
+        var index = queue.IndexOf(row);
+        var first = queue.FindIndex(r => r.CanMove);
+        if (index < 0 || first < 0)
+        {
+            return Task.CompletedTask;
+        }
+        var to = by == int.MinValue ? first : Math.Clamp(index + by, first, queue.Count - 1);
         return to == index ? Task.CompletedTask : Attempt(() => Core.MoveDownloadAsync(row.Id, to), busy: false);
     }
 

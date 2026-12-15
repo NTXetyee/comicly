@@ -63,7 +63,8 @@ public sealed class DownloadNotifier
         try
         {
             var queue = await _core.GetDownloadsAsync();
-            if (queue.Any(d => d.State is DownloadState.Queued or DownloadState.Downloading))
+            // Paused (Pause all, or a browser check) still counts as pending; failed ones don't.
+            if (queue.Any(d => d.State is not DownloadState.Failed))
             {
                 return;
             }

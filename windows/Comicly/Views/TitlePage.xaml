@@ -36,6 +36,11 @@
                         IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
                         Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                         Severity="Error" />
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.IsOffline, Mode=OneWay}"
+                        Message="Showing the chapters saved last time. Downloaded chapters read offline."
+                        Severity="Informational" />
                     <Grid ColumnSpacing="24">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="180" />
@@ -116,7 +121,7 @@
                                 <DropDownButton
                                     AutomationProperties.AutomationId="TitleDownload"
                                     AutomationProperties.Name="Download, options"
-                                    Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}">
+                                    Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <FontIcon FontSize="14" Glyph="&#xE896;" />
                                         <TextBlock Text="Download" />
@@ -210,7 +215,7 @@
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="{x:Bind ViewModel.ChapterCountText, Mode=OneWay}"
-                        Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}" />
+                        Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}" />
                 </StackPanel>
             </ListView.Header>
             <ListView.ItemContainerStyle>

@@ -309,6 +309,27 @@ public sealed class SmokeTests
             Keyboard.Press(VirtualKeyShort.ENTER);
             Find(window, "InLibrary");
             Shot(window, "M1-desktop");
+
+            // M2 downloads: queue the unread chapters, then see the marks and the queue (L11).
+            Activate(Find(window, "TitleDownload"));
+            if (Find(window, "DownloadUnread", optional: true) is { } downloadUnread)
+            {
+                Activate(downloadUnread);
+                Thread.Sleep(3000);
+                Shot(window, "M3-downloads-desktop");
+                Activate(Find(window, "Nav_downloads"));
+                Find(window, "DownloadsPage");
+                Thread.Sleep(500);
+                Shot(window, "L11-desktop");
+                Keyboard.Press(VirtualKeyShort.ESCAPE);
+                Find(window, "TitleName");
+            }
+            else
+            {
+                // Menu flyouts can sit outside the window's tree; note it without failing the run.
+                Shot(window, "note-download-menu-not-found");
+                Keyboard.Press(VirtualKeyShort.ESCAPE);
+            }
             Activate(Find(window, "Nav_library"));
             Retry.WhileNull(() => Find(window, "LibraryGrid").FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout, throwOnTimeout: true);
             Thread.Sleep(1500);

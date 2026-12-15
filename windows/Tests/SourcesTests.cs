@@ -759,6 +759,48 @@ public sealed class SourcesTests
         Assert.Equal(0, await library.DownloadUnreadAsync(library.Items.Single()));
     });
 
+    [Fact]
+    public void Download_queue_reorders_waiting_rows() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await core.PauseDownloadsAsync();
+        await title.DownloadAsync([title.Chapters[^1], title.Chapters[^2], title.Chapters[^3]]);
+        var queue = new DownloadsViewModel(core);
+        await queue.LoadAsync();
+        var last = queue.Rows[2];
+        await queue.MoveAsync(last, int.MinValue);
+        await queue.LoadAsync();
+        Assert.Equal(last.Id, queue.Rows[0].Id);
+        await queue.MoveAsync(queue.Rows[0], 1);
+        await queue.LoadAsync();
+        Assert.Equal(last.Id, queue.Rows[1].Id);
+        queue.Dispose();
+    });
+
+    [Fact]
+    public void Old_downloads_keep_working_after_the_location_changes() => UiThread.Run(async core =>
+    {
+        var title = await OpenDemoTitleAsync(core);
+        await title.DownloadAsync([title.Chapters[^1]]);
+        await WaitUntilAsync(async () => (await core.GetDownloadedChaptersAsync(Demo, title.Ref.Key)).Length == 1);
+
+        var settings = new DownloadSettingsViewModel(core);
+        var folder = Path.Combine(Path.GetTempPath(), "comicly-dl-" + Guid.NewGuid().ToString("N"));
+        await settings.SetLocationAsync(folder);
+        Assert.Equal(folder, settings.Location);
+
+        await title.DownloadAsync([title.Chapters[^2]]);
+        await WaitUntilAsync(async () => (await core.GetDownloadedChaptersAsync(Demo, title.Ref.Key)).Length == 2);
+        Assert.NotEmpty(Directory.GetFiles(folder, "*", SearchOption.AllDirectories));
+
+        var reader = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await reader.LoadAsync();
+        var page = reader.Pages.First(p => p.ImageUrl is not null).ImageUrl!;
+        Assert.StartsWith("file://", page);
+        Assert.True(File.Exists(new Uri(page).LocalPath));
+        Assert.DoesNotContain(folder, new Uri(page).LocalPath);
+    });
+
     [Theory]
     [InlineData(0UL, "0 bytes")]
     [InlineData(2048UL, "2 KB")]

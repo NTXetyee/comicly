@@ -216,7 +216,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(Authors), nameof(StatusText), nameof(Description), nameof(Tags), nameof(CoverUrl), nameof(Url), nameof(HasDetails), nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Authors), nameof(StatusText), nameof(Description), nameof(Tags), nameof(CoverUrl), nameof(Url), nameof(HasDetails), nameof(ShowActions), nameof(ShowChapterHeader))]
     public partial MangaDetails? Details { get; private set; }
 
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
@@ -238,7 +238,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     public bool HasDetails => Details is not null;
     /// <summary>Library actions show with details, and for a library title whose source is gone (to remove it).</summary>
-    public bool ShowActions => HasDetails || InLibrary;
+    public bool ShowActions => HasDetails || InLibrary || IsOffline;
     public bool InLibrary => TitleId is not null;
     public string LibraryButtonText => InLibrary ? "In library" : "Add to library";
     public string Title => Details?.Title ?? Ref.Title ?? "";
@@ -294,6 +294,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             if (result is null)
             {
                 await FindInLibraryAsync();
+                await LoadStoredChaptersAsync();
                 return;
             }
             Details = result.Details;
@@ -383,6 +384,40 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         var index = Chapters.IndexOf(row);
         return index < 0 ? Task.CompletedTask : SetReadAsync(Chapters.Skip(index).ToList(), true);
     }
+
+    // Offline (or the source fails): the chapters the core stored last time, so downloaded ones
+    // still open and progress still shows.
+    private async Task LoadStoredChaptersAsync()
+    {
+        try
+        {
+            var stored = await Core.GetStoredChaptersAsync(Ref.SourceId, Ref.Key);
+            if (stored.Length == 0)
+            {
+                return;
+            }
+            Chapters.Clear();
+            foreach (var c in stored)
+            {
+                Chapters.Add(new ChapterRow(c));
+            }
+            IsOffline = true;
+            OnPropertyChanged(nameof(ChapterCountText));
+            await RefreshProgressAsync();
+            await RefreshDownloadsAsync();
+        }
+        catch (CoreFailure)
+        {
+            // The load error is already shown.
+        }
+    }
+
+    /// <summary>Showing stored chapters because the source couldn't be reached.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowActions), nameof(ShowChapterHeader))]
+    public partial bool IsOffline { get; private set; }
+
+    public bool ShowChapterHeader => HasDetails || IsOffline;
 
     // Without the source, the library still knows whether the title is in it.
     private async Task FindInLibraryAsync()

@@ -154,8 +154,13 @@ empties ("3 chapters of X ready to read offline"); clicking it opens Downloads. 
 chapters from disk (`file://`, already handled by `ImageLoader`). Unit-tested on the demo source (download, read
 from disk, delete; pause, cancel, resume; library "Download unread"). Not built: Wi-Fi only, parallel downloads,
 automatic downloads, delete after reading and CBZ (T6 rows). The core has no settings for them (CORE_REQUESTS #18),
-so the page leaves them out. L10 "download from Updates" waits for library refresh (CORE_REQUESTS #12).
-**M2 is feature-complete on Windows.**
+so the page leaves them out (QUESTIONS #26). L10 "download from Updates" waits for library refresh (CORE_REQUESTS #12).
+Offline: when the source can't be reached, the title page lists the chapters the core stored (`stored_chapters`)
+with a note, so downloaded chapters still open; the reader already prefers stored chapters. Not built vs. the
+mockups: per-row pause (the core pauses the whole queue), drag to reorder (menu instead), M4 multi-select.
+Not yet checked by hand: reading with the network off, the notification on a real install, the queue rows on
+screen (the UI smoke test now shoots the title page and L11 after "Download unread").
+**M2 features are in on Windows; waiting on the owner's test pass.**
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background
