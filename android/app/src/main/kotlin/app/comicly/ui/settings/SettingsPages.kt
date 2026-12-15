@@ -2,6 +2,14 @@ package app.comicly.ui.settings
 
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -291,13 +299,13 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
         }
         SettingsGroup(
             header = stringResource(R.string.libset_refresh),
-            footer = stringResource(R.string.libset_refresh_footer) + " " + stringResource(R.string.libset_later_footer),
+            footer = stringResource(R.string.libset_refresh_footer),
         ) {
-            SwitchRow(stringResource(R.string.libset_refresh_open), checked = true, onCheckedChange = null)
-            SwitchRow(stringResource(R.string.libset_new_chapter_notif), checked = true, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_refresh_open), checked = s.refreshOnAppOpen, onCheckedChange = { on -> set { it.copy(refreshOnAppOpen = on) } })
+            SwitchRow(stringResource(R.string.libset_new_chapter_notif), checked = s.notifyNewChapters, onCheckedChange = { on -> set { it.copy(notifyNewChapters = on) } })
             SwitchRow(stringResource(R.string.libset_wifi_only), checked = s.refreshWifiOnly, onCheckedChange = { on -> set { it.copy(refreshWifiOnly = on) } })
             SwitchRow(stringResource(R.string.libset_skip_completed), checked = s.refreshOngoingOnly, onCheckedChange = { on -> set { it.copy(refreshOngoingOnly = on) } })
-            SwitchRow(stringResource(R.string.libset_skip_not_started), checked = false, onCheckedChange = null)
+            SwitchRow(stringResource(R.string.libset_skip_not_started), checked = s.refreshSkipUnstarted, onCheckedChange = { on -> set { it.copy(refreshSkipUnstarted = on) } })
         }
     }
 }
@@ -328,7 +336,7 @@ fun EditFoldersPage(onBack: () -> Unit) {
             state.trackerFolders.forEach { folder ->
                 SettingsRow(
                     title = folder.name,
-                    subtitle = stringResource(R.string.folders_titles, folder.titleCount.toInt()),
+                    value = folder.titleCount.toString(),
                     icon = R.drawable.ic_folder,
                     trailing = {
                         Icon(
@@ -347,7 +355,7 @@ fun EditFoldersPage(onBack: () -> Unit) {
             if (state.customFolders.isEmpty()) {
                 SettingsRow(title = stringResource(R.string.folders_none), enabled = false)
             }
-            state.customFolders.forEach { folder -> CustomFolderRow(folder, vm::startRename, vm::startDelete) }
+            ReorderableFolders(state.customFolders, vm::startRename, vm::startDelete, vm::reorder)
             SettingsRow(
                 title = stringResource(R.string.folders_new),
                 leading = { RowIcon(R.drawable.ic_create_new_folder) },
@@ -392,15 +400,98 @@ fun EditFoldersPage(onBack: () -> Unit) {
     }
 }
 
+/**
+ * Custom folders in user order (L6). Drag the handle to reorder; TalkBack gets "Move up" /
+ * "Move down" actions. The new order is sent to the core when the drag ends.
+ */
 @Composable
-private fun CustomFolderRow(folder: Folder, onRename: (Folder) -> Unit, onDelete: (Folder) -> Unit) {
+private fun ReorderableFolders(
+    folders: List<Folder>,
+    onRename: (Folder) -> Unit,
+    onDelete: (Folder) -> Unit,
+    onReorder: (List<Long>) -> Unit,
+) {
+    var order by remember(folders) { mutableStateOf(folders) }
+    var draggingId by remember { mutableStateOf<Long?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val heights = remember { mutableMapOf<Long, Int>() }
+    val moveUp = stringResource(R.string.folders_move_up)
+    val moveDown = stringResource(R.string.folders_move_down)
+
+    fun move(from: Int, to: Int): List<Folder> = order.toMutableList().apply { add(to, removeAt(from)) }
+    fun commit() {
+        if (order.map { it.id } != folders.map { it.id }) onReorder(order.map { it.id })
+    }
+
+    order.forEachIndexed { index, folder ->
+        val dragging = draggingId == folder.id
+        val actions = buildList {
+            if (index > 0) add(CustomAccessibilityAction(moveUp) { order = move(index, index - 1); commit(); true })
+            if (index < order.lastIndex) add(CustomAccessibilityAction(moveDown) { order = move(index, index + 1); commit(); true })
+        }
+        CustomFolderRow(
+            folder = folder,
+            onRename = onRename,
+            onDelete = onDelete,
+            modifier = Modifier
+                .onSizeChanged { heights[folder.id] = it.height }
+                .zIndex(if (dragging) 1f else 0f)
+                .graphicsLayer {
+                    translationY = if (dragging) dragOffset else 0f
+                    shadowElevation = if (dragging) 8f else 0f
+                }
+                .semantics { customActions = actions },
+            handle = Modifier.pointerInput(folder.id) {
+                detectDragGestures(
+                    onDragStart = {
+                        draggingId = folder.id
+                        dragOffset = 0f
+                    },
+                    onDragEnd = {
+                        draggingId = null
+                        dragOffset = 0f
+                        commit()
+                    },
+                    onDragCancel = {
+                        draggingId = null
+                        dragOffset = 0f
+                        order = folders
+                    },
+                    onDrag = drag@{ change, amount ->
+                        change.consume()
+                        dragOffset += amount.y
+                        val i = order.indexOfFirst { it.id == folder.id }
+                        val h = (heights[folder.id] ?: return@drag).toFloat()
+                        if (dragOffset > h / 2 && i < order.lastIndex) {
+                            order = move(i, i + 1)
+                            dragOffset -= h
+                        } else if (dragOffset < -h / 2 && i > 0) {
+                            order = move(i, i - 1)
+                            dragOffset += h
+                        }
+                    },
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun CustomFolderRow(
+    folder: Folder,
+    onRename: (Folder) -> Unit,
+    onDelete: (Folder) -> Unit,
+    modifier: Modifier = Modifier,
+    handle: Modifier = Modifier,
+) {
     SettingsRow(
         title = folder.name,
         subtitle = stringResource(R.string.folders_titles, folder.titleCount.toInt()),
         icon = R.drawable.ic_folder,
         onClick = { onRename(folder) },
+        modifier = modifier,
         trailing = {
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onRename(folder) }) {
                     Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.folders_rename_cd, folder.name))
                 }
@@ -409,6 +500,13 @@ private fun CustomFolderRow(folder: Folder, onRename: (Folder) -> Unit, onDelete
                         painterResource(R.drawable.ic_delete),
                         contentDescription = stringResource(R.string.folders_delete_cd, folder.name),
                         tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Box(handle.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painterResource(R.drawable.ic_drag_indicator),
+                        contentDescription = stringResource(R.string.folders_reorder_cd, folder.name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

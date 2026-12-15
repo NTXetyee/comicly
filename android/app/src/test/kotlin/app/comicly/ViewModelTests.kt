@@ -108,6 +108,17 @@ class FoldersViewModelTest {
     }
 
     @Test
+    fun `reorder custom folders`() = runTest {
+        val core = FakeCoreGateway()
+        val a = core.createFolder("A")
+        val b = core.createFolder("B")
+        val vm = FoldersViewModel(core)
+        vm.reorder(listOf(b.id, a.id))
+        assertEquals(listOf("B", "A"), vm.state.value.customFolders.map { it.name })
+        assertEquals(listOf("B", "A"), core.folders().drop(6).map { it.name })
+    }
+
+    @Test
     fun `locked tracker folder reports a message instead of a dialog error`() = runTest {
         val core = FakeCoreGateway()
         val vm = FoldersViewModel(core)
