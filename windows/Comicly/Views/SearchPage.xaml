@@ -23,6 +23,7 @@
         <AutoSuggestBox
             x:Name="QueryBox"
             Grid.Row="1"
+            Width="420"
             MaxWidth="420"
             Margin="36,0,36,12"
             HorizontalAlignment="Left"
