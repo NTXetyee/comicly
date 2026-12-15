@@ -19,6 +19,7 @@
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
             <StackPanel
+                x:Name="Rows"
                 MaxWidth="{StaticResource SettingsMaxWidth}"
                 Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
@@ -73,7 +74,6 @@
 
                 <Border Height="12" />
                 <toolkit:SettingsCard
-                    ActionIcon="{x:Bind OpenIcon}"
                     Click="OnLinkClick"
                     Header="Source code on GitHub"
                     IsClickEnabled="True"
@@ -108,28 +108,24 @@
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Built on" />
                 <toolkit:SettingsCard
-                    ActionIcon="{x:Bind OpenIcon}"
                     Click="OnLinkClick"
                     Description="Source format and layout inspiration"
                     Header="Aidoku"
                     IsClickEnabled="True"
                     Tag="https://github.com/Aidoku/Aidoku" />
                 <toolkit:SettingsCard
-                    ActionIcon="{x:Bind OpenIcon}"
                     Click="OnLinkClick"
                     Description="BSD-3-Clause"
                     Header="Real-ESRGAN (animevideov3)"
                     IsClickEnabled="True"
                     Tag="https://github.com/xinntao/Real-ESRGAN" />
                 <toolkit:SettingsCard
-                    ActionIcon="{x:Bind OpenIcon}"
                     Click="OnLinkClick"
                     Description="MIT"
                     Header="Anime4K"
                     IsClickEnabled="True"
                     Tag="https://github.com/bloc97/Anime4K" />
                 <toolkit:SettingsCard
-                    ActionIcon="{x:Bind OpenIcon}"
                     Click="OnLinkClick"
                     Description="GPL-3.0 for Comicly; MIT for the Windows App SDK and Community Toolkit"
                     Header="Open source licenses"

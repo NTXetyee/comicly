@@ -9,6 +9,14 @@ public sealed partial class AboutPage : Page
     public AboutPage()
     {
         InitializeComponent();
+        // External links get an "open in browser" icon; each card needs its own element.
+        foreach (var card in Rows.Children.OfType<CommunityToolkit.WinUI.Controls.SettingsCard>())
+        {
+            if (card.Tag is string url && url.StartsWith("https://", StringComparison.Ordinal))
+            {
+                card.ActionIcon = new FontIcon { Glyph = "\uE8A7" };
+            }
+        }
     }
 
     public AboutViewModel ViewModel { get; } = new(typeof(App).Assembly);
