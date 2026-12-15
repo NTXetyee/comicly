@@ -113,6 +113,17 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+      - name: APK size report
+        if: hashFiles('android/release.p12') != ''
+        run: |
+          for f in dist-release/*.apk; do
+            dex=$(unzip -l "$f" | awk '/classes[0-9]*\.dex$/ {s+=$1} END {print s}')
+            so=$(unzip -l "$f" | awk '/libcomicly_core\.so$/ {s+=$1} END {print s}')
+            total=$(unzip -l "$f" | tail -1 | awk '{print $1}')
+            printf "SIZE %-28s apk=%6.1f MB  unpacked=%6.1f MB  dex=%5.1f MB  core.so=%5.1f MB\n" "$(basename "$f")" \
+              "$(echo "$(stat -c %s "$f")/1048576" | bc -l)" "$(echo "$total/1048576" | bc -l)" "$(echo "${dex:-0}/1048576" | bc -l)" "$(echo "${so:-0}/1048576" | bc -l)"
+          done
+
       - name: Upload release APKs
         if: hashFiles('android/release.p12') != ''
         uses: actions/upload-artifact@v4
