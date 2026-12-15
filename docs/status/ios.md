@@ -88,9 +88,11 @@ Branches: M0, M1 Phase A and Phase B are merged into `main`. Open work is on `io
 - Source errors (e.g. `.aix` sources the runtime can't run yet) show a friendly message.
 
 ## In progress on `ios/icon` (not merged yet)
-Head `8d09ba4`. CI: run 49551400600 (icon commit) was still running and run 49554612178 (all
-three changes) was queued when the cloud sessions paused, so **none of these are confirmed green
-yet**. Earlier `ios/m1-b` was green (run 49531518195).
+CI on `ios/icon`: run 49551400600 (icon redraw, `eb18ed4`) is **green** with the IPA. Run
+49554612178 (all three changes, `8d09ba4`) **failed** on one UI test,
+`testRetappingSettingsPopsToRoot` (F1 re-tap in Settings). It passed in every earlier run and
+none of these changes touch it, so it may be flaky, but that's unconfirmed. Every other test passed,
+including `testTrueBlackOnlyInDark` and the `SourcePackage` tests. Re-run it locally first.
 - **Icon spark (owner feedback)**: `AppIcon-1024.png` and `AppLogo.png` redrawn from Android's
   `ic_launcher_foreground.xml` geometry (its 72dp visible area mapped to the 1024 canvas), so the
   star no longer touches the C. Re-render with the SVG paths in that file if it changes again.
