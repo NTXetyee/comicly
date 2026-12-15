@@ -52,9 +52,8 @@ jobs:
           key: android
       - run: command -v cargo-ndk || cargo install --locked cargo-ndk
       - name: Build for Android (cargo-ndk)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 --platform 26 -o ../jniLibs build -p comicly-core --release
           ls -l ../jniLibs/*/libcomicly_core.so
 
