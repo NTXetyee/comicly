@@ -7,8 +7,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for p in com/android/tools/build/gradle androidx/compose/compose-bom androidx/activity/activity-compose androidx/lifecycle/lifecycle-viewmodel-compose androidx/compose/material3/material3 androidx/compose/material3/material3-adaptive-navigation-suite androidx/compose/material3/adaptive/adaptive androidx/compose/material3/adaptive/adaptive-layout androidx/navigation/navigation-compose androidx/core/core-ktx androidx/test/ext/junit androidx/test/espresso/espresso-core androidx/core/core-splashscreen; do
-            echo "== $p"; curl -s https://dl.google.com/dl/android/maven2/$p/maven-metadata.xml | grep -oE "<version>[^<]*" | sed 's/<version>//' | tail -15 | tr '\n' ' '; echo
+          G=https://dl.google.com/dl/android/maven2
+          curl -s $G/androidx/compose/compose-bom/2026.12.00/compose-bom-2026.12.00.pom | grep -B1 -A1 "material3\|<artifactId>ui<\|foundation<" | grep -E "artifactId|version"
+          mkdir s && cd s
+          for a in androidx/compose/material3/material3-adaptive-navigation-suite/1.5.0/material3-adaptive-navigation-suite-1.5.0 androidx/compose/material3/material3/1.5.0/material3-1.5.0 androidx/compose/material3/adaptive/adaptive/1.3.0/adaptive-1.3.0; do
+            curl -sfO $G/$a-sources.jar || echo "missing $a"
           done
-          ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools $ANDROID_HOME/ndk || true
-          echo "NDK: $ANDROID_NDK_HOME $ANDROID_NDK_LATEST_HOME"
+          for j in *.jar; do unzip -qo $j -d src; done
+          echo "=== NavigationSuiteScaffold"; grep -rn -A25 "^fun NavigationSuiteScaffold(\|^fun NavigationSuiteScaffoldLayout(\|^fun NavigationSuite(" src --include=*.kt | grep -v "^\S*-\s*\*" | head -150
+          echo "=== calculateFrom"; grep -rn "fun calculateFromAdaptiveInfo\|fun currentWindowAdaptiveInfo\|class NavigationSuiteType\|val .*: NavigationSuiteType\|class WindowSizeClass\|fun isWidthAtLeastBreakpoint\|WIDTH_DP_.*LOWER_BOUND\|val windowWidthSizeClass" src | head -30
+          echo "=== NavigationRail"; grep -rn -A14 "^fun NavigationRail(\|^fun WideNavigationRail(\|^fun ShortNavigationBar(" src --include=*.kt | grep -v "\*" | head -80
+          echo "=== Segmented"; grep -rn "^fun SingleChoiceSegmentedButtonRow\|fun SingleChoiceSegmentedButtonRowScope.SegmentedButton(\|fun itemShape" src | head
+          echo "=== ListItem"; grep -rn "^fun ListItem(\|^fun SegmentedListItem(\|fun ExpressiveListItem" src | head
+          echo "=== PrimaryScrollableTabRow"; grep -rn -A12 "^fun PrimaryScrollableTabRow(" src | grep -v "\*" | head -20
