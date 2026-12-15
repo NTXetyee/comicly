@@ -5,6 +5,11 @@ modelled on Aidoku's layout. The full spec is the design document in `design/` (
 `cd design && npm ci && npm run build`, or read the sources in `design/src/doc/` and
 `design/src/screens/`). Screen IDs (O1, L4, M6, R3, T7 …) refer to that document.
 
+> **Since 2026-12-15: one local session at a time, starting with Windows. Read `docs/HANDOFF.md` first.**
+> That session may edit any folder. The ownership table below still describes the boundaries: core
+> changes get their own commits, a version bump and a `docs/core-api.md` changelog entry; platform
+> code never re-implements core behaviour.
+
 ## Who owns what
 | Path | Owner | Notes |
 |---|---|---|
