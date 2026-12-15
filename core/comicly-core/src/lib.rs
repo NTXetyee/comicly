@@ -168,7 +168,7 @@ impl Core {
 
     // ---- source lists ----------------------------------------------------------------------
 
-    /// Source lists, Comicly Official first.
+    /// Source lists the user added, in the order they were added. None are pre-added.
     pub fn source_lists(&self) -> Result<Vec<SourceList>, CoreError> {
         self.db.lock().unwrap().source_lists()
     }
@@ -182,7 +182,7 @@ impl Core {
         let parsed = self.fetch_list(&url)?;
         {
             let mut db = self.db.lock().unwrap();
-            db.add_source_list(&url, false)?;
+            db.add_source_list(&url)?;
             db.store_list(&url, Ok(&parsed))?;
         }
         self.emit(CoreEvent::SourcesChanged);
@@ -467,6 +467,29 @@ impl Core {
         }
     }
 
+    /// Pages of a chapter (M2). Pass the `Chapter` as returned by `chapters()`. Each image page
+    /// comes with the headers needed to load it. Blocks on the network.
+    pub fn pages(
+        &self,
+        source_id: String,
+        manga_key: String,
+        chapter: Chapter,
+    ) -> Result<Vec<Page>, CoreError> {
+        let src = self.source(&source_id)?;
+        let mut manga = source::bare_manga(&source_id, &manga_key);
+        if let Some((name, cover, url)) = self
+            .db
+            .lock()
+            .unwrap()
+            .title_by_key(&source_id, &manga_key)?
+        {
+            manga.title = name;
+            manga.cover_url = cover;
+            manga.url = url;
+        }
+        src.pages(&manga, &chapter)
+    }
+
     // ---- history ---------------------------------------------------------------------------
 
     /// Records that a title page was opened. Call after `manga_details` (or for a library
@@ -523,7 +546,7 @@ impl Core {
     fn seed_demo(&self) -> Result<(), CoreError> {
         let mut db = self.db.lock().unwrap();
         if db.source_list(demo::LIST_URL)?.is_none() {
-            db.add_source_list(demo::LIST_URL, false)?;
+            db.add_source_list(demo::LIST_URL)?;
             let parsed = demo_list();
             db.store_list(demo::LIST_URL, Ok(&parsed))?;
             if db.installed_row(demo::MAIN_ID)?.is_none() {
@@ -880,14 +903,13 @@ mod tests {
     }
 
     #[test]
-    fn official_and_demo_lists() {
+    fn no_default_list_only_demo() {
         let core = demo();
         let lists = core.source_lists().unwrap();
-        assert_eq!(lists[0].name, "Comicly Official");
-        assert!(lists[0].official);
-        assert_eq!(lists[0].last_refreshed, None);
-        assert_eq!(lists[1].url, demo::LIST_URL);
-        assert_eq!(lists[1].source_count, 2);
+        assert_eq!(lists.len(), 1);
+        assert_eq!(lists[0].url, demo::LIST_URL);
+        assert_eq!(lists[0].name, demo::LIST_NAME);
+        assert_eq!(lists[0].source_count, 2);
         assert!(matches!(
             core.add_source_list(demo::LIST_URL.into()),
             Err(CoreError::DuplicateSourceList)
@@ -896,14 +918,14 @@ mod tests {
             core.add_source_list("ftp://example.com/x.json".into()),
             Err(CoreError::InvalidSourceList(_))
         ));
-        // A real core without the demo flag has only the official list and no sources.
+        // A real core starts with no lists and no sources.
         let dir = tempfile::tempdir().unwrap();
         let real = Core::new(CoreConfig {
             data_dir: dir.path().to_string_lossy().into(),
             demo_sources: false,
         })
         .unwrap();
-        assert_eq!(real.source_lists().unwrap().len(), 1);
+        assert!(real.source_lists().unwrap().is_empty());
         assert!(real.installed_sources().unwrap().is_empty());
         assert!(real.available_sources().unwrap().is_empty());
     }
@@ -1138,7 +1160,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(core.folders().unwrap().len(), 7);
-        assert_eq!(core.source_lists().unwrap().len(), 2);
+        assert_eq!(core.source_lists().unwrap().len(), 1);
         assert_eq!(core.installed_sources().unwrap().len(), 1);
         drop(core);
         // Re-opening doesn't re-seed or fail.
@@ -1315,7 +1337,6 @@ mod tests {
         let lists = core.refresh_source_lists().unwrap();
         let local = lists.iter().find(|l| l.url == url).unwrap();
         assert_eq!(local.error, None);
-        // The official list isn't reachable from tests; it reports an error and stays.
         assert!(core.installed_sources().unwrap()[0].update_available);
         let up = core.update_source(info.id.clone()).unwrap();
         assert_eq!(up.version, 2);
@@ -1345,5 +1366,71 @@ mod tests {
             core.add_source_list(url.replace("index.min.json", "missing.json")),
             Err(CoreError::Network(_))
         ));
+    }
+
+    #[test]
+    fn demo_pages() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let ch = core.chapters(id.clone(), "demo-2".into()).unwrap();
+        let pages = core.pages(id, "demo-2".into(), ch[0].clone()).unwrap();
+        assert_eq!(pages.len(), 9);
+        assert_eq!(pages[0].index, 0);
+        assert!(pages[0].url.as_deref().unwrap().contains("demo-2-"));
+        assert!(pages[0].headers.contains_key("Referer"));
+        assert!(pages[8].url.is_none());
+        assert!(pages[8].text.as_deref().unwrap().starts_with("# End of"));
+    }
+
+    #[test]
+    fn wasm_example_source_pages() {
+        let core = example_core();
+        let id = "en.example-source".to_string();
+        let ch = core.chapters(id.clone(), "3".into()).unwrap();
+        let pages = core.pages(id, "3".into(), ch[0].clone()).unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(
+            pages[0].url.as_deref(),
+            Some("https://aidoku.app/images/icon.png")
+        );
+        assert_eq!(pages[0].description.as_deref(), Some("Description"));
+        assert!(pages[0].headers.contains_key("User-Agent"));
+        assert_eq!(pages[1].index, 1);
+        assert!(pages[1].text.as_deref().unwrap().starts_with("# Title"));
+        assert!(pages[1].url.is_none());
+    }
+
+    #[test]
+    fn migration_3_drops_unused_preadded_list() {
+        for keep in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            {
+                let conn = rusqlite::Connection::open(dir.path().join("comicly.db")).unwrap();
+                conn.execute_batch(db::MIGRATIONS[0]).unwrap();
+                conn.execute_batch(db::MIGRATIONS[1]).unwrap();
+                conn.pragma_update(None, "user_version", 2).unwrap();
+                // What migration 2 used to seed.
+                conn.execute(
+                    "INSERT INTO source_list (url, name, sort, official) VALUES ('https://example.com/index.min.json', 'Pre-added', 0, 1)",
+                    [],
+                )
+                .unwrap();
+                if keep {
+                    conn.execute(
+                        "INSERT INTO installed_source (id, name, version, languages, content_rating, list_url, sort, installed_at)
+                         VALUES ('en.x', 'X', 1, 'en', 0, 'https://example.com/index.min.json', 0, 0)",
+                        [],
+                    )
+                    .unwrap();
+                }
+            }
+            let core = Core::new(CoreConfig {
+                data_dir: dir.path().to_string_lossy().into(),
+                demo_sources: false,
+            })
+            .unwrap();
+            let lists = core.source_lists().unwrap();
+            assert_eq!(lists.len(), keep as usize, "keep = {keep}");
+        }
     }
 }

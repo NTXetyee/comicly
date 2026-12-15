@@ -76,6 +76,13 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.2.7** (**breaking**, branch `core/compat`): no pre-added source list (owner decision 21). `SourceList.official`
+  is removed. Migration 3 deletes the list earlier versions pre-added, unless a source was installed from it
+  (then it stays as an ordinary list). Search/listing results keep the source's full entry, so details get
+  fields like the title URL that some sources need.
+- **0.2.6** (fix, branch `core/compat`): packages whose listings have only an `id` install (they were rejected);
+  source lists may be a bare array of current-format items.
+- **0.2.5** (additive, branch `core/m2-pages`): `pages(source_id, manga_key, chapter) -> [Page]` for M2.
 - **0.2.4**: `AppSettings.library_list_view` (default false), so grid/list is saved in the core and in backups.
 - **0.2.3** (no API change, branch `core/size`): about 3.5 MB smaller (Linux x86_64 stripped .so 12.3 → 8.7 MB).
   HTTP/1.1 with gzip/deflate only (no HTTP/2, brotli or charset decoding); `parse_date` uses a built-in zone
@@ -92,7 +99,7 @@ mutating call; hop to the UI thread yourself.
   search, title details/chapters, add to library, history, demo source. See "M1 surface" below.
 
 ## Roadmap
-M1 sources (Aidoku WASM runtime, comix.st), M2 reader + downloads, M3 trackers + sync,
+M1 sources (Aidoku WASM runtime), M2 reader + downloads, M3 trackers + sync,
 M4 upscaling scheduling, M5 backups import. The surface grows per milestone; breaking changes
 are announced in this file.
 
@@ -109,8 +116,9 @@ Core.in_memory()                                // always has the demo source in
 onboarding_state() -> OnboardingState { pending_steps: [OnboardingStep] }   // Welcome, Sources (M3/M4 append)
 complete_onboarding_step(step)
 
-// Source lists (Settings › Source Lists). "Comicly Official" is pre-added (official = true).
-source_lists() -> [SourceList { url, name, source_count, last_refreshed: i64?, error: String?, official }]
+// Source lists (Settings › Source Lists). None are pre-added: the user adds a list URL, or
+// installs a source file with install_source_package (owner decision 21).
+source_lists() -> [SourceList { url, name, source_count, last_refreshed: i64?, error: String? }]
 add_source_list(url) -> SourceList          🌐 fetches + validates first; DuplicateSourceList / InvalidSourceList / Network
 remove_source_list(url)                     // installed sources stay installed
 refresh_source_lists() -> [SourceList]      🌐 per-list failures land in SourceList.error, old entries kept
@@ -176,12 +184,23 @@ preferred, order) and `HistoryChanged`. `LibraryChanged` and `FoldersChanged` fi
   no Group (Aidoku dropped it); MultiSelect replaces genre groups.
 - `global_search_async` is `global_search_streaming`: it blocks like every other call, but pushes each
   source's results to the listener as soon as they arrive.
-- Added: `manga_with_chapters`, `install_source_package`, `SourceList.{last_refreshed, error, official}`,
+- Added: `manga_with_chapters`, `install_source_package`, `SourceList.{last_refreshed, error}`,
   `SourceInfo.{languages, base_url, preferred, list_url}`, `Chapter.{thumbnail, locked}`, `MangaDetails.viewer`.
 - `record_opened(source_id, key)` (not a title id): History lists any opened title, in the library or not.
   `HistoryEntry` has `chapter_key`/`chapter_label` (null until M2) instead of `chapter`.
 - `set_preferred_source` takes an optional id.
 - `refresh_source_lists` returns the lists and reports per-list errors instead of failing.
+
+### M2 groundwork (0.2.5)
+```
+pages(source_id, manga_key, chapter: Chapter) -> [Page]   🌐 pass the Chapter as chapters() returned it
+record Page { index: u32 (0-based), url: String?, text: String?, headers: {String: String},
+              thumbnail: String?, description: String? }
+  // exactly one of url (image; load it with headers) and text (Markdown text page) is set.
+  // headers come from the source's get_image_request with the page's context, resolved up front.
+  // Chapters made of canvas images or zip archives fail with Source(...) for now.
+```
+The demo source returns 6–10 placeholder image pages plus a final text page per chapter.
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

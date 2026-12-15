@@ -1,33 +1,30 @@
-//! Live test against the Comicly Official list and its first real source (MangaDex). Ignored by default
-//! (needs the network and the published list):
-//! `cargo test --test live -- --ignored --nocapture`
-//! `COMICLY_LIVE_LIST` overrides the list URL, `COMICLY_LIVE_SOURCE` the source id.
+//! Live test against a real source list and source. Ignored by default, and skipped unless
+//! both are given (the repository names none):
+//! `COMICLY_LIVE_LIST=<list url> COMICLY_LIVE_SOURCE=<source id> cargo test --test live -- --ignored --nocapture`
+//! `COMICLY_LIVE_QUERY` sets the search (default "one piece"); pick a title with readable chapters.
 
 use comicly_core::{Core, CoreConfig};
 
-fn env_or(key: &str, default: &str) -> String {
-    std::env::var(key).unwrap_or_else(|_| default.to_string())
-}
-
 #[test]
 #[ignore]
-fn official_search_details_library() {
-    let id = env_or("COMICLY_LIVE_SOURCE", "en.mangadex");
+fn live_search_details_pages_library() {
+    let (Ok(list), Ok(id)) = (
+        std::env::var("COMICLY_LIVE_LIST"),
+        std::env::var("COMICLY_LIVE_SOURCE"),
+    ) else {
+        eprintln!("skipped: set COMICLY_LIVE_LIST and COMICLY_LIVE_SOURCE");
+        return;
+    };
+    let query = std::env::var("COMICLY_LIVE_QUERY").unwrap_or_else(|_| "one piece".into());
     let dir = tempfile::tempdir().unwrap();
     let core = Core::new(CoreConfig {
         data_dir: dir.path().to_string_lossy().into(),
         demo_sources: false,
     })
     .unwrap();
-    if let Ok(list) = std::env::var("COMICLY_LIVE_LIST") {
-        core.add_source_list(list).unwrap();
-    }
-    for l in core.refresh_source_lists().unwrap() {
-        println!(
-            "list: {} ({} sources) {:?}",
-            l.name, l.source_count, l.error
-        );
-    }
+    assert!(core.source_lists().unwrap().is_empty());
+    let l = core.add_source_list(list).unwrap();
+    println!("list: {} ({} sources)", l.name, l.source_count);
     let info = core.install_source(id.clone()).unwrap();
     println!("installed {} v{}", info.name, info.version);
     let listings = core.source_listings(id.clone()).unwrap();
@@ -38,7 +35,7 @@ fn official_search_details_library() {
     );
 
     let t = std::time::Instant::now();
-    let results = core.global_search("solo leveling".into()).unwrap();
+    let results = core.global_search(query).unwrap();
     println!("global search took {:?}", t.elapsed());
     let r = &results[0];
     assert!(r.error.is_none(), "search failed: {:?}", r.error);
@@ -63,6 +60,17 @@ fn official_search_details_library() {
     );
     assert!(!full.details.title.is_empty());
     assert!(!full.chapters.is_empty());
+
+    let t = std::time::Instant::now();
+    let pages = core
+        .pages(id.clone(), first.key.clone(), full.chapters[0].clone())
+        .unwrap();
+    println!("pages took {:?}: {} pages", t.elapsed(), pages.len());
+    if let Some(p) = pages.first() {
+        println!("first page: {:?} {:?}", p.url, p.headers);
+    }
+    assert!(!pages.is_empty());
+    assert!(pages.iter().all(|p| p.url.is_some() || p.text.is_some()));
     if let Some(cover) = &full.details.cover_url {
         println!(
             "cover: {:?}",
