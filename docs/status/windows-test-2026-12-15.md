@@ -86,21 +86,21 @@ button.
 
 | Item | Status |
 |---|---|
-| B1 covers | Checked. Default `Comicly/<version> (Windows)` User-Agent when the source's image request has none; failures logged. Some image hosts still answer 403 with the source's own headers (site-side; core request 11). |
+| B1 covers | Checked. Two causes: (1) requests without a User-Agent were refused, so the app sends `Comicly/<version> (Windows)` when the source sets none; (2) when a source sets a browser User-Agent, one image host redirects to an HTML page, which was cached and failed to decode (WIC 0x88982F50), so whole result sets stayed blank. Now only real image bytes are kept, and a non-image answer is retried once with the Comicly User-Agent. Still open: another host answers 403 to the source's headers (core request 11). |
 | B2 search twice / hang | Checked. Superseded searches stop at each await; the scope selector only re-runs on a real change. Test: overlapping searches. |
-| B3 maximized layout | Checked on Settings and Browse; same change on About, Advanced, Appearance, Library settings, Source Lists (Grid between ScrollViewer and the MaxWidth column). |
+| B3 maximized layout | Checked maximized on Settings, Appearance, Library settings, Source Lists and Advanced; About and Browse settings have the same change but weren't viewed maximized. |
 | B4 developer unlock | Checked. |
 | B5 source page state on Back | Checked (query and scroll kept). |
 | B6 Enter adds a list | Checked in Settings; built in onboarding O4. |
 | B7 404 message | Checked. |
 | B8 menu placement | Built (`BottomEdgeAlignedRight`). |
 | B9 nav after Connect a tracker | Built (opens inside Settings). |
-| B10 double highlight after search | Checked. |
-| B11 uninstalled-source title | Built: library state (Remove works), "Source not installed", Go to Browse. |
+| B10 double highlight after search | No direct change; not seen again after the B2 fix. |
+| B11 uninstalled-source title | Built and tested: library state (Remove works), "Source not installed", Go to Browse. |
 | B12 Ctrl+K tip | Built (root-grid accelerator tips hidden; shortcut in the placeholder). |
 | B13 search box in onboarding | Built (hidden during onboarding). |
 | B14 stale error | Checked in Settings; built in O4. |
-| B15 More/Less | Checked (only when the text is cut). |
+| B15 More/Less | Checked: hidden for a short description, shown and working for a long one. |
 | B16 chapter header inset | Built. |
 | B17 stale install banner | Built (closes on the next action). |
 | B18 "1 results" | Checked. |
@@ -115,7 +115,7 @@ button.
 | U2 | Built: unbuilt welcome features say "Coming in a later update"; Import a backup stays (decision 17). |
 | U3 install from O4 | Open (design change). |
 | U4 | Checked ("Soon"; QUESTIONS 17). |
-| U5 | Checked. |
+| U5 | Checked (clicking Library keeps the folders open; the chevron still collapses them). |
 | U6 | Checked (Open, Remove from library). |
 | U7 | Open: needs library refresh in the core (core request 12). |
 | U8 | Built ("Filters (n)"). |
@@ -133,3 +133,5 @@ button.
 | U20 | Checked (row stays, Installed + Open). |
 | U21 | Checked. |
 | U22 | Built (empty sources go last as one line). |
+
+UI smoke test and screenshot tour pass against a Release x64 publish; view-model tests 46/46.

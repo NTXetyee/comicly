@@ -210,6 +210,30 @@ public sealed class SourcesTests
     });
 
     [Fact]
+    public void Title_from_an_uninstalled_source_shows_library_state_and_can_be_removed() => UiThread.Run(async core =>
+    {
+        var browse = new SourceBrowseViewModel(core, Demo);
+        await browse.LoadAsync();
+        var item = browse.Items[0];
+        var first = new TitleViewModel(core, new TitleRef(Demo, item.Key, item.Title));
+        await first.LoadAsync();
+        Assert.Null(await first.AddToLibraryAsync([]));
+
+        var sources = new BrowseViewModel(core);
+        await sources.LoadAsync();
+        Assert.Null(await sources.UninstallAsync(sources.Installed.Single(s => s.Id == Demo)));
+
+        var vm = new TitleViewModel(core, new TitleRef(Demo, item.Key, item.Title));
+        await vm.LoadAsync();
+        Assert.True(vm.SourceMissing);
+        Assert.True(vm.InLibrary);
+        Assert.True(vm.ShowActions);
+        Assert.Equal("Source not installed", vm.StatusText);
+        Assert.Null(await vm.RemoveFromLibraryAsync());
+        Assert.False(vm.InLibrary);
+    });
+
+    [Fact]
     public void Title_page_loads_adds_to_a_folder_and_records_history() => UiThread.Run(async core =>
     {
         var browse = new SourceBrowseViewModel(core, Demo);

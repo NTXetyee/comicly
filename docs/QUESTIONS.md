@@ -24,6 +24,7 @@ Format: question · default in use · who asked · date.
 | 17 | Windows: Settings rows that open "Coming in M…" pages looked like working rows. | They show a small "Soon"; Library › Sort and filter says "(soon)"; welcome features not built yet say "Coming in a later update" (Import a backup stays, per decision 17) | windows | 2026-12-15 |
 | 18 | Windows: Browse with several lists has hundreds of sources. | Find box, language and 18+ filters, and the list name on each row when there is more than one list. A source installed during a visit stays in its row (Installed, Open) and moves to Installed the next time Browse opens | windows | 2026-12-15 |
 | 19 | Windows: Search results per source are a sideways strip. | Each source with results gets "See all" (opens that source with the query); sources with no results go to the end as one line | windows | 2026-12-15 |
+| 20 | Windows: the title-bar back arrow appeared and disappeared, moving the search box. | Always shown, disabled at the root (WinUI's usual title bar) | windows | 2026-12-15 |
 
 ## Owner decisions (2026-12-15)
 | # | Decision |
