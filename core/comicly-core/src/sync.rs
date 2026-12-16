@@ -369,6 +369,10 @@ pub(crate) fn local_progress(db: &Db, title_id: i64) -> Result<Option<u32>, Core
     Ok(max.map(|n| n.floor() as u32))
 }
 
+/// A `chapter_keys` condition: the chapter isn't marked read.
+const UNREAD: &str = "key NOT IN (SELECT chapter_key FROM chapter_progress
+    WHERE title_id = ?1 AND read = 1)";
+
 pub(crate) fn chapter_keys(
     db: &Db,
     title_id: i64,
@@ -518,8 +522,11 @@ pub(crate) fn apply_progress(
     let mut changed = false;
     let mut queued = false;
     let synced = match reconcile(local, row.progress, row.last_synced) {
+        // Only chapters whose read mark changes: when the tracker is ahead of the source's
+        // chapters, the ones read already would otherwise be marked again on every pull, counted
+        // as an update and logged each time.
         Reconcile::MarkReadUpTo(n) => {
-            let keys = chapter_keys(db, title_id, "number < ?2", n)?;
+            let keys = chapter_keys(db, title_id, &format!("number < ?2 AND {UNREAD}"), n)?;
             if !keys.is_empty() {
                 db.mark_read(title_id, &keys, true)?;
                 changed = true;
@@ -538,7 +545,7 @@ pub(crate) fn apply_progress(
             Some(n)
         }
         Reconcile::ClearAbove(n) => {
-            let keys = chapter_keys(db, title_id, "number >= ?2", n)?;
+            let keys = chapter_keys(db, title_id, &format!("number >= ?2 AND NOT {UNREAD}"), n)?;
             if !keys.is_empty() {
                 db.mark_read(title_id, &keys, false)?;
                 changed = true;
@@ -1697,6 +1704,46 @@ pub(crate) mod tests {
             core.tracker_sync(Tracker::AniList, true),
             Err(CoreError::TrackerSignedOut(_))
         ));
+    }
+
+    /// AniList ahead of the source's chapters: the first pull marks what there is, later pulls
+    /// change nothing (no "updated", no new activity).
+    #[test]
+    fn tracker_ahead_of_the_source_settles() {
+        let _turn = TRACKER_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let remote: Remote = Arc::new(Mutex::new(vec![(1, 11, "CURRENT", 999)]));
+        let calls: Calls = Arc::new(Mutex::new(Vec::new()));
+        let found: Found = Arc::new(Mutex::new(Vec::new()));
+        fake_anilist_with(remote, calls, found);
+        let core = Core::in_memory().unwrap();
+        let account = crate::TrackerAccount {
+            tracker: Tracker::AniList,
+            user_id: 7,
+            name: "reader".into(),
+            avatar_url: None,
+            expires_at: None,
+        };
+        tracker::save_account(&core.db.lock().unwrap(), Some(&account), Tracker::AniList).unwrap();
+        tracker::set_token(Tracker::AniList, Some("t".into()));
+        core.tracker_sync(Tracker::AniList, true).unwrap();
+        let id = core
+            .tracker_link(
+                Tracker::AniList,
+                1,
+                crate::source::demo::MAIN_ID.into(),
+                "demo-1".into(),
+            )
+            .unwrap();
+        let all_read = read_keys(&core, id).len();
+        assert!(all_read > 0);
+        let logged = core.sync_log(500).unwrap().len();
+        for _ in 0..2 {
+            let r = core.tracker_sync(Tracker::AniList, true).unwrap().unwrap();
+            assert_eq!((r.updated, r.sent), (0, 0));
+        }
+        assert_eq!(core.sync_log(500).unwrap().len(), logged);
+        assert_eq!(read_keys(&core, id).len(), all_read);
+        assert!(core.sync_queue(None).unwrap().is_empty());
     }
 
     #[test]

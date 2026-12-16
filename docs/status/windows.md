@@ -265,8 +265,8 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
   - After restarting Comicly, MyAnimeList was still signed in. The token is 1617 characters, stored in two
     Credential Manager parts.
 - **Open bugs:**
-  - The library sync line says "41 updated" on every sync (11:54 and 12:34). The same
-    pulled updates are probably being applied again each time.
+  - Fixed in core 0.8.2: the sync line said "41 updated" on every sync, because titles where AniList was
+    ahead of the source's chapters were marked again each pull. Checked live: "Everything matches".
   - The Settings home page "Preferred tracker" card still says "Connect" while AniList is signed in.
 - **Still to do in M3:**
   - MangaUpdates, Kitsu, MangaBaka (needs an owner-registered client) and MangaDex (personal client).

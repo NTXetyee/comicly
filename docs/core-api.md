@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.8.2** (no API change). Fix: when the tracker is ahead of the source's chapters, every pull marked
+  the same read chapters again, counted the title as updated and wrote a new "changed on AniList" entry to
+  the sync log. A pull now marks read only unread chapters, and clears only read ones.
 - **0.8.1** (no API change). MyAnimeList: the list is backed up to `tracker-backups/myanimelist-*.json`
   before the first change each day; nothing is sent if that fails (decision 25). A failed code
   exchange shows MyAnimeList's reason. The state must match. Only one token refresh runs at a time.
