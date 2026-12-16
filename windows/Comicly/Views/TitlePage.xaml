@@ -190,6 +190,17 @@
                                         </MenuFlyout>
                                     </DropDownButton.Flyout>
                                 </DropDownButton>
+                                <!-- M10: move to the same series on another source (also in the In library menu). -->
+                                <Button
+                                    AutomationProperties.AutomationId="ChangeSourceButton"
+                                    Click="OnChangeSourceClick"
+                                    ToolTipService.ToolTip="Read this title from another source. Read chapters, folders and tracking move with it."
+                                    Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="14" Glyph="&#xE8AB;" />
+                                        <TextBlock Text="Change source" />
+                                    </StackPanel>
+                                </Button>
                                 <Button
                                     AutomationProperties.AutomationId="GoToBrowse"
                                     Click="OnGoToBrowseClick"
