@@ -1,3 +1,4 @@
+using Comicly.Core;
 using Comicly.Services;
 using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
@@ -33,6 +34,7 @@ public sealed partial class TrackingSettingsPage : Page
         await ViewModel.LoadAsync();
         await ViewModel.LoadMalAsync();
         await ViewModel.LoadKitsuAsync();
+        await ViewModel.LoadMangaUpdatesAsync();
         Bindings.Update();
         App.Core.TrackersChanged += OnTrackersChanged;
         Sync.PropertyChanged += OnSyncChanged;
@@ -200,28 +202,36 @@ public sealed partial class TrackingSettingsPage : Page
 
     private async void OnConnectKitsuClick(object sender, RoutedEventArgs e)
     {
-        if (await SignInKitsuAsync(this))
+        if (await SignInPasswordAsync(this, TrackingViewModel.Kitsu))
         {
             await ViewModel.LoadKitsuAsync();
         }
     }
 
-    /// <summary>
-    /// Kitsu sign-in: email (or username) and password in a Comicly dialog. The password goes to
-    /// Kitsu once through the core and is never stored; only the token goes to Credential Manager.
-    /// Also used by the tracking sheet.
-    /// </summary>
-    public static async Task<bool> SignInKitsuAsync(FrameworkElement owner)
+    private async void OnConnectMangaUpdatesClick(object sender, RoutedEventArgs e)
     {
-        var email = new TextBox
+        if (await SignInPasswordAsync(this, TrackingViewModel.MangaUpdates))
         {
-            Header = "Email",
-            PlaceholderText = "The email on your Kitsu account",
-            InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } },
-        };
-        AutomationProperties.SetAutomationId(email, "KitsuEmail");
+            await ViewModel.LoadMangaUpdatesAsync();
+        }
+    }
+
+    /// <summary>
+    /// Password sign-in (Kitsu: email; MangaUpdates: username) in a Comicly dialog. The password
+    /// goes to the tracker once through the core and is never stored; only the token goes to
+    /// Credential Manager. Also used by the tracking sheet.
+    /// </summary>
+    public static async Task<bool> SignInPasswordAsync(FrameworkElement owner, Tracker tracker)
+    {
+        var (name, userHeader, userHint) = TrackingViewModel.PasswordSignIn(tracker);
+        var email = new TextBox { Header = userHeader, PlaceholderText = userHint };
+        if (tracker == Tracker.Kitsu)
+        {
+            email.InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } };
+        }
+        AutomationProperties.SetAutomationId(email, tracker == Tracker.Kitsu ? "KitsuEmail" : $"{name}User");
         var password = new PasswordBox { Header = "Password" };
-        AutomationProperties.SetAutomationId(password, "KitsuPassword");
+        AutomationProperties.SetAutomationId(password, $"{name}Password");
         var error = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
@@ -231,7 +241,7 @@ public sealed partial class TrackingSettingsPage : Page
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
         var note = new TextBlock
         {
-            Text = "Comicly sends these to Kitsu once to sign in. The password isn't kept.",
+            Text = $"Comicly sends these to {name} once to sign in. The password isn't kept.",
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         };
@@ -239,7 +249,7 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = owner.XamlRoot,
-            Title = "Connect Kitsu",
+            Title = $"Connect {name}",
             Content = new StackPanel { Spacing = 12, MinWidth = 320, Children = { email, password, note, error, progress } },
             PrimaryButtonText = "Sign in",
             CloseButtonText = "Cancel",
@@ -262,19 +272,19 @@ public sealed partial class TrackingSettingsPage : Page
             error.Visibility = Visibility.Collapsed;
             email.IsEnabled = password.IsEnabled = false;
             Validate();
-            var token = await vm.SignInKitsuAsync(email.Text.Trim(), password.Password);
+            var token = await vm.SignInPasswordAsync(tracker, email.Text.Trim(), password.Password);
             progress.IsActive = false;
             email.IsEnabled = password.IsEnabled = true;
             if (token is not null)
             {
-                TokenStore.Save(TokenStore.KeyFor(TrackingViewModel.Kitsu), token);
+                TokenStore.Save(TokenStore.KeyFor(tracker), token);
                 password.Password = "";
                 signedIn = true;
                 deferral.Complete();
                 dialog.Hide();
                 return;
             }
-            error.Text = vm.ErrorMessage ?? "Kitsu sign-in didn't finish. Try again.";
+            error.Text = vm.ErrorMessage ?? $"{name} sign-in didn't finish. Try again.";
             error.Visibility = Visibility.Visible;
             password.Password = "";
             password.Focus(FocusState.Programmatic);
@@ -302,6 +312,25 @@ public sealed partial class TrackingSettingsPage : Page
         {
             await ViewModel.SignOutKitsuAsync();
             TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.Kitsu));
+        }
+    }
+
+    private async void OnSignOutMangaUpdatesClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Sign out of MangaUpdates?",
+            Content = "Comicly forgets the sign-in on this PC. Your lists on MangaUpdates stay as they are.",
+            PrimaryButtonText = "Sign out",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.SignOutMangaUpdatesAsync();
+            TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.MangaUpdates));
         }
     }
 

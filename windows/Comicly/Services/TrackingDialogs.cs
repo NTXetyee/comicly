@@ -28,9 +28,9 @@ public static class TrackingDialogs
                     {
                         await Views.TrackingSettingsPage.SignInMalAsync(owner);
                     }
-                    else if (info.Tracker == Tracker.Kitsu)
+                    else if (info.Tracker is Tracker.Kitsu or Tracker.MangaUpdates)
                     {
-                        await Views.TrackingSettingsPage.SignInKitsuAsync(owner);
+                        await Views.TrackingSettingsPage.SignInPasswordAsync(owner, info.Tracker);
                     }
                     break;
                 case OtherTrackerAction.Track:

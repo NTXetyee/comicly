@@ -184,24 +184,65 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public async Task LoadKitsuAsync() =>
         await Attempt(async () => KitsuAccount = await Core.GetTrackerAccountAsync(Kitsu), busy: false);
 
-    /// <summary>Signs in to Kitsu; returns the token to store (the password is not kept).</summary>
-    public async Task<string?> SignInKitsuAsync(string email, string password)
-    {
-        string? token = null;
-        await Attempt(async () =>
-        {
-            var result = await Core.TrackerSignInPasswordAsync(Kitsu, email, password);
-            KitsuAccount = result.Account;
-            token = result.Token;
-        });
-        return token;
-    }
-
     public async Task SignOutKitsuAsync()
     {
         await Attempt(() => Core.TrackerSignOutAsync(Kitsu), busy: false);
         KitsuAccount = null;
     }
+
+    // MangaUpdates: edited by hand; signs in with username and password in a Comicly dialog. --
+
+    public const Tracker MangaUpdates = Tracker.MangaUpdates;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MangaUpdatesConnected), nameof(MangaUpdatesDisconnected), nameof(MangaUpdatesText))]
+    public partial TrackerAccount? MangaUpdatesAccount { get; private set; }
+
+    public bool MangaUpdatesConnected => MangaUpdatesAccount is not null;
+    public bool MangaUpdatesDisconnected => MangaUpdatesAccount is null;
+
+    public string MangaUpdatesText => MangaUpdatesAccount is { } a
+        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
+        : "Not connected · track titles by hand from their tracking sheet";
+
+    public async Task LoadMangaUpdatesAsync() =>
+        await Attempt(async () => MangaUpdatesAccount = await Core.GetTrackerAccountAsync(MangaUpdates), busy: false);
+
+    public async Task SignOutMangaUpdatesAsync()
+    {
+        await Attempt(() => Core.TrackerSignOutAsync(MangaUpdates), busy: false);
+        MangaUpdatesAccount = null;
+    }
+
+    /// <summary>
+    /// Signs in to a tracker that takes a password (Kitsu, MangaUpdates); returns the token to
+    /// store. The password is not kept.
+    /// </summary>
+    public async Task<string?> SignInPasswordAsync(Tracker tracker, string user, string password)
+    {
+        string? token = null;
+        await Attempt(async () =>
+        {
+            var result = await Core.TrackerSignInPasswordAsync(tracker, user, password);
+            if (tracker == MangaUpdates)
+            {
+                MangaUpdatesAccount = result.Account;
+            }
+            else
+            {
+                KitsuAccount = result.Account;
+            }
+            token = result.Token;
+        });
+        return token;
+    }
+
+    /// <summary>The password dialog's wording for each tracker that signs in with one.</summary>
+    public static (string Name, string UserHeader, string UserHint) PasswordSignIn(Tracker tracker) => tracker switch
+    {
+        Tracker.MangaUpdates => ("MangaUpdates", "Username", "Your MangaUpdates username"),
+        _ => ("Kitsu", "Email", "The email on your Kitsu account"),
+    };
 }
 
 /// <summary>

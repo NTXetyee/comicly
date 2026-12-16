@@ -60,7 +60,7 @@ public partial class App : Application
             Core = CoreHost.Open(DataDirectory, dispatcher, DemoSources);
             Core.BrowserCheck = new Services.BrowserCheck(DispatcherQueue.GetForCurrentThread());
             // M3: the tracker token lives in Credential Manager; the core only keeps it in memory.
-            foreach (var tracker in new[] { Comicly.Core.Tracker.AniList, Comicly.Core.Tracker.MyAnimeList, Comicly.Core.Tracker.Kitsu })
+            foreach (var tracker in new[] { Comicly.Core.Tracker.AniList, Comicly.Core.Tracker.MyAnimeList, Comicly.Core.Tracker.Kitsu, Comicly.Core.Tracker.MangaUpdates })
             {
                 if (Services.TokenStore.Load(Services.TokenStore.KeyFor(tracker)) is { } token)
                 {

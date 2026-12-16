@@ -142,6 +142,20 @@ public sealed class TrackingTests
     }
 
     [Fact]
+    public void MangaUpdates_signs_in_with_a_username_and_offers_no_rereading()
+    {
+        var info = new ManualTracker(Tracker.MangaUpdates, true, "ntx", null, 3, 0, 10);
+        var row = OtherTrackerRow.From(info);
+        Assert.Equal(("MangaUpdates", OtherTrackerAction.Track), (row.Name, row.Action));
+        Assert.Equal(("MangaUpdates", "Username"), (TrackingViewModel.PasswordSignIn(Tracker.MangaUpdates).Name, TrackingViewModel.PasswordSignIn(Tracker.MangaUpdates).UserHeader));
+        Assert.Equal("Email", TrackingViewModel.PasswordSignIn(Tracker.Kitsu).UserHeader);
+        var vm = new ManualTrackerViewModel(null!, 1, "Ashen Crown", info);
+        Assert.DoesNotContain(vm.Statuses, c => c.Status == TrackerStatus.Rereading);
+        Assert.Equal(1, vm.ScoreStep);
+        Assert.Contains(ManualTrackerViewModel.StatusesFor(Tracker.Kitsu), c => c.Status == TrackerStatus.Rereading);
+    }
+
+    [Fact]
     public void Manual_results_describe_format_and_list_state()
     {
         var r = new ManualSearchResult(Tracker.MyAnimeList, "2", "Berserk", [], null, "LIGHT_NOVEL", 0, 1989, "", TrackerStatus.OnHold, 300, 9);

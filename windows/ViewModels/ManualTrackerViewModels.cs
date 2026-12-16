@@ -59,10 +59,15 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
     public double ScoreStep { get; } = info.Tracker == Tracker.Kitsu ? 0.5 : 1;
     public uint LocalProgress { get; } = info.LocalProgress;
 
-    public IReadOnlyList<StatusChoice> Statuses { get; } = StatusChoice.All;
+    /// <summary>MangaUpdates has no re-reading list, so it doesn't offer Rereading.</summary>
+    public IReadOnlyList<StatusChoice> Statuses { get; } = StatusesFor(info.Tracker);
 
     public IReadOnlyList<StatusChoice> TrackStatuses { get; } =
-        [new StatusChoice(null, "Automatic"), .. StatusChoice.All];
+        [new StatusChoice(null, "Automatic"), .. StatusesFor(info.Tracker)];
+
+    public static IReadOnlyList<StatusChoice> StatusesFor(Tracker tracker) => tracker == Tracker.MangaUpdates
+        ? [.. StatusChoice.All.Where(c => c.Status != TrackerStatus.Rereading)]
+        : StatusChoice.All;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTracked), nameof(IsSearching), nameof(ChaptersText))]
