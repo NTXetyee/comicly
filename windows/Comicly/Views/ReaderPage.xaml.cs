@@ -869,6 +869,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private bool _showingOriginal;
     private bool _suppressTap;
 
+    // Only a left click (or touch / pen) turns pages: a middle click for autoscroll can also be
+    // reported as a tap when it's quick, or arrive while the previous autoscroll is ending.
+    private bool _lastPressLeft = true;
+
     private void StartHold()
     {
         if (!ViewModel.IsPaged || !ViewModel.UpscaleOn || !ViewModel.ShowOriginalWhileHeld)
@@ -974,6 +978,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     {
         StopWheelScroll();
         var point = e.GetCurrentPoint(Root);
+        _lastPressLeft = e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse
+            || point.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.LeftButtonPressed;
         if (_autoScroll)
         {
             // A click (any button) ends autoscroll started by a click.
@@ -1090,6 +1096,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     {
         if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed, SidePane, CompareView))
         {
+            return;
+        }
+        if (!_lastPressLeft || _autoScroll)
+        {
+            _suppressTap = false;
             return;
         }
         // The hold that showed the original isn't also a page turn.

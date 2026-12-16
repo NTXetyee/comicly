@@ -111,7 +111,7 @@ public sealed class AboutViewModel
     public string Build { get; }
     public string CoreVersion { get; }
     /// <summary>The release name shown to testers; the assembly version stays numeric.</summary>
-    public const string ReleaseName = "alpha v0.2";
+    public const string ReleaseName = "alpha v0.2.1";
 
     public string VersionLine => $"Version {ReleaseName} · {AppVersion} ({Build}) · sideloaded";
     public string CoreLine => $"Core {CoreVersion}";

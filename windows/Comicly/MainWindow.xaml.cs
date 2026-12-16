@@ -189,6 +189,16 @@ public sealed partial class MainWindow : Window
     public void NavigateSub(Type page, object? parameter = null) =>
         ContentFrame.Navigate(page, parameter, new DrillInNavigationTransitionInfo());
 
+    /// <summary>Shows another page in place of the current one (Back skips the replaced page).</summary>
+    public void ReplaceSub(Type page, object? parameter = null)
+    {
+        ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
+        if (ContentFrame.BackStack.Count > 0)
+        {
+            ContentFrame.BackStack.RemoveAt(ContentFrame.BackStack.Count - 1);
+        }
+    }
+
     public void OpenLibraryFolder(long? folderId) => Navigate("library", folderId);
 
     /// <summary>Lets the user pick one or more source files (.aix). Empty when cancelled.</summary>

@@ -81,7 +81,10 @@
                             <toolkit:SettingsCard Description="{x:Bind ViewModel.QueueText, Mode=OneWay}" Header="Waiting to send">
                                 <Button Click="OnSendNowClick" Content="Send now" />
                             </toolkit:SettingsCard>
-                            <toolkit:SettingsCard Description="{x:Bind ViewModel.ExpiryText, Mode=OneWay}" Header="{x:Bind ViewModel.ListText, Mode=OneWay}" />
+                            <toolkit:SettingsCard
+                                Description="{x:Bind ViewModel.ExpiryText, Mode=OneWay}"
+                                Header="{x:Bind ViewModel.ListText, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
                             <toolkit:SettingsCard Description="Comicly saves your list here before every sync. The first one is kept for good." Header="List backups">
                                 <Button Click="OnOpenBackupsClick" Content="Open folder" />
                             </toolkit:SettingsCard>

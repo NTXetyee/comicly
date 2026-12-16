@@ -152,6 +152,11 @@
                                                     <FontIcon Glyph="&#xE8B7;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
+                                            <MenuFlyoutItem AutomationProperties.AutomationId="ChangeSource" Click="OnChangeSourceClick" Text="Change source…">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE8AB;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
                                             <MenuFlyoutItem Click="OnRemoveClick" Text="Remove from library">
                                                 <MenuFlyoutItem.Icon>
                                                     <FontIcon Glyph="&#xE74D;" />

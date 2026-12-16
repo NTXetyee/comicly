@@ -178,6 +178,90 @@ public sealed partial class LibraryPage : Page
         }
     }
 
+    // Selection (Select, Ctrl+A) and moving titles to another source ----------------------------
+
+    private ListViewBase Shown => ViewModel.ShowListLayout ? List : Grid;
+
+    private bool IsSelecting => SelectButton.IsChecked == true;
+
+    private void SetSelecting(bool on)
+    {
+        SelectButton.IsChecked = on;
+        foreach (var view in new ListViewBase[] { Grid, List })
+        {
+            view.SelectionMode = on ? ListViewSelectionMode.Multiple : ListViewSelectionMode.None;
+            view.IsItemClickEnabled = !on;
+        }
+        var v = on ? Visibility.Visible : Visibility.Collapsed;
+        MoveSelectedButton.Visibility = v;
+        SelectAllButton.Visibility = v;
+        UpdateSelectionLabel();
+    }
+
+    private void OnSelectClick(object sender, RoutedEventArgs e) => SetSelecting(SelectButton.IsChecked == true);
+
+    private void OnSelectAllClick(object sender, RoutedEventArgs e) => Shown.SelectAll();
+
+    private void OnSelectAllInvoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        // Ctrl+A in a text box selects its text, not the library.
+        if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is TextBox or AutoSuggestBox)
+        {
+            return;
+        }
+        args.Handled = true;
+        if (!IsSelecting)
+        {
+            SetSelecting(true);
+        }
+        Shown.SelectAll();
+    }
+
+    private void OnEscapeInvoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsSelecting)
+        {
+            args.Handled = true;
+            SetSelecting(false);
+        }
+    }
+
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSelectionLabel();
+
+    private void UpdateSelectionLabel()
+    {
+        var n = IsSelecting ? Shown.SelectedItems.Count : 0;
+        MoveSelectedButton.IsEnabled = n > 0;
+        MoveSelectedButton.Label = n == 0 ? "Change source…" : n == 1 ? "Change source of 1…" : $"Change source of {n}…";
+        SelectButton.Label = IsSelecting ? (n == 0 ? "Done" : $"{n} selected") : "Select";
+    }
+
+    private async void OnMoveSelectedClick(object sender, RoutedEventArgs e)
+    {
+        var ids = Shown.SelectedItems.OfType<LibraryCard>().Select(c => c.Entry.TitleId).ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+        if (ids.Count == 1 && Shown.SelectedItems[0] is LibraryCard one)
+        {
+            await Services.MigrationDialogs.ChangeSourceAsync(this, one.Entry.TitleId, one.SourceId, one.Name);
+        }
+        else if (!await Services.MigrationDialogs.MoveTitlesAsync(this, ids))
+        {
+            return;
+        }
+        SetSelecting(false);
+    }
+
+    private async void OnChangeSourceItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: LibraryCard card })
+        {
+            await Services.MigrationDialogs.ChangeSourceAsync(this, card.Entry.TitleId, card.SourceId, card.Name);
+        }
+    }
+
     private async void OnRemoveItemClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: LibraryCard card })

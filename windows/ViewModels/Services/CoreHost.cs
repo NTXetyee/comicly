@@ -87,6 +87,9 @@ public sealed class CoreHost : IDisposable
     /// <summary>Finding sources for unlinked tracker titles (3.4).</summary>
     public event EventHandler<CoreEvent.TrackerMatching>? TrackerMatching;
 
+    /// <summary>Moving library titles to another source.</summary>
+    public event EventHandler<CoreEvent.Migrating>? Migrating;
+
     public string TrackerSignInUrl(Tracker tracker) => _core.TrackerSignInUrl(tracker);
 
     public string TrackerRedirectUri(Tracker tracker) => _core.TrackerRedirectUri(tracker);
@@ -115,6 +118,15 @@ public sealed class CoreHost : IDisposable
         RunSource(() => _core.TrackerLink(tracker, mediaId, sourceId, key));
 
     public Task TrackerUnlinkAsync(long titleId) => Run(() => { _core.TrackerUnlink(titleId); return true; });
+
+    public Task<MigrationCandidate[]> MigrationSearchAsync(long titleId, string sourceId, string? query) =>
+        RunSource(() => _core.MigrationSearch(titleId, sourceId, query));
+
+    public Task<MigrateResult> MigrateTitleAsync(long titleId, string sourceId, string key, MigrateOptions options) =>
+        RunSource(() => _core.MigrateTitle(titleId, sourceId, key, options));
+
+    public Task<MigrateBatchResult> MigrateTitlesAsync(IReadOnlyList<long> titleIds, string sourceId, MigrateOptions options) =>
+        Run(() => _core.MigrateTitles(titleIds.ToArray(), sourceId, options));
 
     public Task TrackerSearchAgainAsync(Tracker tracker) => Run(() => { _core.TrackerSearchAgain(tracker); return true; });
 
@@ -429,6 +441,9 @@ public sealed class CoreHost : IDisposable
                 break;
             case CoreEvent.TrackerMatching matching:
                 _dispatcher.Post(() => TrackerMatching?.Invoke(this, matching));
+                break;
+            case CoreEvent.Migrating migrating:
+                _dispatcher.Post(() => Migrating?.Invoke(this, migrating));
                 break;
             case CoreEvent.DownloadProgress progress:
                 _dispatcher.Post(() => DownloadProgress?.Invoke(this, progress));

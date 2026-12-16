@@ -7,6 +7,12 @@
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="LibraryPage">
 
+    <Page.KeyboardAccelerators>
+        <!-- Ctrl+A selects every title shown; Esc leaves selection. -->
+        <KeyboardAccelerator Key="A" Invoked="OnSelectAllInvoked" Modifiers="Control" />
+        <KeyboardAccelerator Key="Escape" Invoked="OnEscapeInvoked" />
+    </Page.KeyboardAccelerators>
+
     <!-- L1 Library (grid) / L12 Empty library. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -31,6 +37,35 @@
                 Background="Transparent"
                 DefaultLabelPosition="Right"
                 IsDynamicOverflowEnabled="True">
+                <AppBarButton
+                    x:Name="MoveSelectedButton"
+                    AutomationProperties.AutomationId="LibraryChangeSource"
+                    Click="OnMoveSelectedClick"
+                    IsEnabled="False"
+                    Label="Change source…"
+                    Visibility="Collapsed">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8AB;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    x:Name="SelectAllButton"
+                    Click="OnSelectAllClick"
+                    Label="Select all"
+                    Visibility="Collapsed">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8B3;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarToggleButton
+                    x:Name="SelectButton"
+                    AutomationProperties.AutomationId="LibrarySelect"
+                    Click="OnSelectClick"
+                    Label="Select">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE762;" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
                 <AppBarButton
                     AutomationProperties.AutomationId="LibraryUpdates"
                     Click="OnUpdatesClick"
@@ -130,6 +165,7 @@
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
             ItemsSource="{x:Bind ViewModel.Items}"
+            SelectionChanged="OnSelectionChanged"
             SelectionMode="None"
             SizeChanged="OnGridSizeChanged"
             Visibility="{x:Bind ViewModel.ShowGridLayout, Mode=OneWay}">
@@ -175,6 +211,11 @@
                                         <FontIcon Glyph="&#xE896;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8AB;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem Click="OnRemoveItemClick" Tag="{x:Bind}" Text="Remove from library">
                                     <MenuFlyoutItem.Icon>
@@ -190,6 +231,7 @@
 
         <!-- L2: list layout -->
         <ListView
+            x:Name="List"
             Grid.Row="2"
             Padding="36,0,36,36"
             AutomationProperties.AutomationId="LibraryList"
@@ -197,6 +239,7 @@
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
             ItemsSource="{x:Bind ViewModel.Items}"
+            SelectionChanged="OnSelectionChanged"
             SelectionMode="None"
             Visibility="{x:Bind ViewModel.ShowListLayout, Mode=OneWay}">
             <ListView.ItemTemplate>
@@ -217,6 +260,11 @@
                                 <MenuFlyoutItem Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE896;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8AB;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutSeparator />

@@ -134,6 +134,20 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         }
     }
 
+    // M10: the same series on another source; the page then shows it there.
+    private async void OnChangeSourceClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.TitleId is not { } id)
+        {
+            return;
+        }
+        var title = ViewModel.Title;
+        if (await Services.MigrationDialogs.ChangeSourceAsync(this, id, ViewModel.Ref.SourceId, title) is { } moved)
+        {
+            App.MainWindow.ReplaceSub(typeof(TitlePage), new TitleRef(moved.SourceId, moved.Key, title));
+        }
+    }
+
     private async void OnRemoveClick(object sender, RoutedEventArgs e)
     {
         var dialog = new ContentDialog

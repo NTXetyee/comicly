@@ -851,6 +851,42 @@ public sealed class SourcesTests
         Assert.Empty(await core.GetSyncQueueAsync());
     });
 
+    [Fact]
+    public void Change_source_moves_a_title_and_reports_misses() => UiThread.Run(async core =>
+    {
+        var item = (await core.BrowseAsync(Demo, null, "crimson", [], 1)).Items[0];
+        var id = await core.AddToLibraryAsync(Demo, item.Key, []);
+
+        // Only one source installed: nowhere to go.
+        var alone = new ChangeSourceViewModel(core, id, Demo, item.Title);
+        await alone.SearchAsync();
+        Assert.Empty(alone.Results);
+        Assert.StartsWith("Install another source", alone.StatusText);
+
+        await core.InstallSourceAsync(DemoJa);
+        var vm = new ChangeSourceViewModel(core, id, Demo, item.Title);
+        await vm.SearchAsync();
+        Assert.NotEmpty(vm.Results);
+        Assert.All(vm.Results, r => Assert.Equal(DemoJa, r.SourceId));
+        Assert.Contains("% match", vm.Results[0].Detail);
+        vm.Selected = vm.Results[0];
+        var moved = await vm.SwitchAsync();
+        Assert.NotNull(moved);
+        var library = await core.GetLibraryAsync(null);
+        var entry = Assert.Single(library);
+        Assert.Equal(DemoJa, entry.SourceId);
+
+        // Back to the first source by name: "ja …" has no clear match there, so it stays.
+        var move = new MoveTitlesViewModel(core, [entry.TitleId]);
+        await move.LoadAsync();
+        move.Target = move.Sources.Single(s => s.Id == Demo);
+        var result = await move.MoveAsync();
+        Assert.NotNull(result);
+        Assert.Equal(0u, result!.Moved);
+        Assert.Single(result.NotFound);
+        Assert.Contains("No clear match", MoveTitlesViewModel.Describe(result, "Demo"));
+    });
+
     [Theory]
     [InlineData(0UL, "0 bytes")]
     [InlineData(2048UL, "2 KB")]
