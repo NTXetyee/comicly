@@ -38,7 +38,10 @@ didn't take, the known hosted-runner flake in `windows.md` › Blockers, seen he
 | O5 First sync screen | **Not checked** | Only shows after a sign-in in O2. |
 | Settings › Tracking, signed out | **Checked** | Preferred card, Change (T13) picker → confirmation → Kitsu sign-in → Cancel keeps AniList. MangaDex form has client id/secret/username/password. MAL web sign-in opens. Signed-out problems: B3–B6. |
 | Tracking sheet (M6) from the title page, signed out | **Checked** | Other trackers with Connect; Connect opens the dialog over the sheet and Esc goes back to the sheet. |
-| Tracker sign-in, Track / Edit / Stop tracking, backups, sheet round-trip, preferred switch to another tracker | **Not checked** | Waiting for test accounts from the owner. |
+| AniList sign-in (Settings › Tracking) and first sync | **Checked** (second round, test account) | The owner signed in with the AniList test account in the web dialog. Sync progress: 0 titles pulled (empty test list), 6 folders, done. The card then reads "Signed in as … · syncs both ways", "Synced at … Everything matches", sign-in valid one year. Token in PasswordVault (two entries; no secret in files). |
+| AniList list backups | **Checked** | `tracker-backups/` holds a dated backup and a first backup kept for good. "Save backup…" not run this round. |
+| AniList Track / Edit / Stop tracking, sheet round-trip | **Checked** | Demo title tracked from the sheet (search by name, pick, Track). Chapters 1–3 marked read → AniList Reading, progress 3 (read back from AniList's public API). Sheet edit to 5 chapters, score 7 → AniList 5 / 7, Comicly marks chapters 1–5 read. Chapter 5 marked unread → AniList 4. Remove from AniList… (one confirmation) → entry gone on AniList, title stays in the library as "Not on AniList". The title line ("AniList · Ch. N synced") followed each change. |
+| MAL, Kitsu, MangaUpdates, MangaDex sign-in; preferred switch to another tracker; O5 | **Not checked** | Accounts exist; next round, one tracker at a time. |
 | Downloads: notification when the queue empties | **Checked** | "Downloads finished — 1 chapter of The Silent Blade ready to read offline". |
 | Reader panes (R3 / R4) | **Checked** | Button closes its pane on second press; Esc closes the pane only; a click on the page closes it without turning the page. |
 | Reading with the network off, B6 on a real site | **Not checked** | Not attempted. |
@@ -62,6 +65,8 @@ Severity: **High** = broken or blocks a main flow · **Med** = wrong or confusin
 | B11 | Low | Settings › About | Five quick clicks on the version (double-click speed) don't unlock the developer options; five slow ones do. The InfoBar that appears pushes the page down. | Count each click, or say how many are left. |
 | B12 | Low | Title bar search | After a search, the title-bar box keeps "blade" on every other page and in the reader. | |
 | B13 | Low | After closing the Add to library dialog with Esc | The "Add to library" tooltip pops up at the button and stays until the mouse moves. | Same family as the earlier floating tooltip (B12 of 2026-12-15). |
+| B14 | Low | Settings › Tracking, AniList signed in, right after the first sync | "Link titles" still says "Sync to bring your AniList list in" though a sync just finished. | Page contradicts itself. |
+| B15 | Low | Start after a Windows restart with the app open | "Comicly closed unexpectedly last time" banner; crash.log shows no exception, Windows ended the process. | Don't call a system shutdown a crash (handle session end). |
 
 ## Inconvenient or confusing interactions
 
