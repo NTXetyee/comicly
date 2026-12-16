@@ -43,7 +43,9 @@ didn't take, the known hosted-runner flake in `windows.md` › Blockers, seen he
 | AniList Track / Edit / Stop tracking, sheet round-trip | **Checked** | Demo title tracked from the sheet (search by name, pick, Track). Chapters 1–3 marked read → AniList Reading, progress 3 (read back from AniList's public API). Sheet edit to 5 chapters, score 7 → AniList 5 / 7, Comicly marks chapters 1–5 read. Chapter 5 marked unread → AniList 4. Remove from AniList… (one confirmation) → entry gone on AniList, title stays in the library as "Not on AniList". The title line ("AniList · Ch. N synced") followed each change. |
 | MyAnimeList sign-in (Settings › Tracking, AniList preferred) | **Checked** | The owner signed in in the web dialog; the row reads "Signed in as … · edit it on a title's tracking sheet". |
 | MyAnimeList Track / Edit / Stop tracking from the sheet | **Checked** | Track opens "Track on MyAnimeList" (search, pick, status Automatic) → added with Comicly's 4 read chapters; MAL's public list showed Reading, 4. Edit to 6 chapters, score 8 → MAL 6 / 8. Stop tracking… with "Also remove it from my list there" → entry gone on MAL, row back to "Not tracked". |
-| Kitsu, MangaUpdates, MangaDex sign-in; preferred switch to another tracker; O5 | **Not checked** | Accounts exist; next round, one tracker at a time. |
+| Kitsu sign-in (email + password dialog) | **Checked** | The owner signed in; the row reads "Signed in as … · edit it on a title's tracking sheet". |
+| Kitsu Track / Edit / Stop tracking from the sheet | **Checked** | Kitsu has no entry for the demo title (its own API returns the same two unrelated results), so an unrelated result was tracked on the test account: added with Comicly's 4 read chapters. Edit to 7 chapters, score 9 → Kitsu progress 7, rating 18/20 (read back from Kitsu's public API). Stop tracking… with "Also remove it from my list there" → Kitsu library empty. |
+| MangaUpdates, MangaDex sign-in; preferred switch to another tracker; O5 | **Not checked** | Accounts exist; next round, one tracker at a time. |
 | Downloads: notification when the queue empties | **Checked** | "Downloads finished — 1 chapter of The Silent Blade ready to read offline". |
 | Reader panes (R3 / R4) | **Checked** | Button closes its pane on second press; Esc closes the pane only; a click on the page closes it without turning the page. |
 | Reading with the network off, B6 on a real site | **Not checked** | Not attempted. |
@@ -69,6 +71,8 @@ Severity: **High** = broken or blocks a main flow · **Med** = wrong or confusin
 | B13 | Low | After closing the Add to library dialog with Esc | The "Add to library" tooltip pops up at the button and stays until the mouse moves. | Same family as the earlier floating tooltip (B12 of 2026-12-15). |
 | B14 | Low | Settings › Tracking, AniList signed in, right after the first sync | "Link titles" still says "Sync to bring your AniList list in" though a sync just finished. | Page contradicts itself. |
 | B15 | Low | Start after a Windows restart with the app open | "Comicly closed unexpectedly last time" banner; crash.log shows no exception, Windows ended the process. | Don't call a system shutdown a crash (handle session end). |
+| B16 | Med | Tracking sheet for a title not on AniList (search box focused) | The first Esc clears the search box; further Esc presses do nothing, even with the box empty. Only Close closes the sheet. | Breaks "Esc always backs out one step". |
+| B17 | Low | Kitsu / MAL edit dialog | The dialog title is the Comicly title ("Kitsu · The Crimson Blade"); nothing shows which tracker entry it is linked to, which matters when the tracker's match has another name. | Show the linked entry's name. |
 
 ## Inconvenient or confusing interactions
 
