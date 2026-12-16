@@ -33,6 +33,8 @@ public sealed partial class LibraryPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
+        App.MainWindow.PointerPressedAnywhere += OnWindowPointerPressed;
         ShowSortOptions();
         await ViewModel.LoadAsync(e.Parameter as long?);
     }
@@ -40,6 +42,7 @@ public sealed partial class LibraryPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
         ViewModel.Dispose();
     }
 
@@ -231,6 +234,41 @@ public sealed partial class LibraryPage : Page
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSelectionLabel();
+
+    // W5.8 (like the title page's W5.3): a press anywhere but a cover, the toolbar or a scroll bar
+    // ends selecting: the navigation pane, the title bar, the header, empty space between covers.
+    private void OnWindowPointerPressed(object? source)
+    {
+        if (!ReferenceEquals(Frame?.Content, this) || XamlRoot is null || !IsSelecting)
+        {
+            return;
+        }
+        var onItem = false;
+        for (var node = source as DependencyObject; node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, LibraryCommands) || node is Microsoft.UI.Xaml.Controls.Primitives.ScrollBar)
+            {
+                return;
+            }
+            onItem |= node is GridViewItem or ListViewItem;
+            if (ReferenceEquals(node, Grid) || ReferenceEquals(node, List))
+            {
+                if (onItem)
+                {
+                    return;
+                }
+                break;
+            }
+        }
+        // After the press has been routed (it may be starting a navigation away).
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ReferenceEquals(Frame?.Content, this) && IsSelecting)
+            {
+                SetSelecting(false);
+            }
+        });
+    }
 
     private void UpdateSelectionLabel()
     {

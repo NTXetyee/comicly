@@ -32,6 +32,7 @@
                 ItemClicked="OnCrumbClicked"
                 ItemsSource="{x:Bind ViewModel.Crumbs, Mode=OneWay}" />
             <CommandBar
+                x:Name="LibraryCommands"
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Background="Transparent"
