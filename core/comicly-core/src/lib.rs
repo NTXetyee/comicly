@@ -15,6 +15,7 @@ mod downloads;
 mod error;
 mod http;
 mod matching;
+mod migration;
 mod model;
 mod reader;
 mod runtime;
@@ -27,6 +28,7 @@ use std::sync::{Arc, Mutex};
 
 pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
+pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
 pub use model::*;
 use source::{demo, package, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};

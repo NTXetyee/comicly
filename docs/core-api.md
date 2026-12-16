@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.6.0** (change source, M10). `migration_search`, `migrate_title`, `migrate_titles` and the records
+  `MigrationCandidate`, `MigrateOptions`, `MigrateResult`, `MigrateBatchResult`; new event
+  `CoreEvent.Migrating { done, total, moved }` (exhaustive matches need it). See "Change source".
 - **0.5.0** (M3 slice 3a: automatic matching, 3.4). After a sync, unlinked AniList entries are searched for
   in the installed sources (preferred first) and confident matches link by themselves. New event
   `CoreEvent.TrackerMatching { done, total, linked }` (exhaustive matches need it). See "M3 matching".
@@ -406,6 +409,20 @@ tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
 - **Incognito** queues nothing from reading and sends nothing. **Signed out:** the queue waits
   (`queue_error` "Sign in to AniList again").
 - Events: `TrackersChanged` (list, queue or account), plus `LibraryChanged` / `FoldersChanged` after a pull.
+
+### Change source (M10, core 0.6.0)
+- `migration_search(title_id, source_id, query?)`: one source's results for a library title, scored
+  0–1 by name (its own name and its tracker entry's names), best first. Search each source on its own
+  thread to fill the sheet as they answer.
+- `migrate_title(title_id, source_id, key, options)`: moves the library title to that title. Read
+  chapters move by chapter number (`keep_read`), tracker folders always and custom folders with
+  `keep_folders`, plus the reading mode, History and the tracker link. The old title leaves the
+  library without touching the tracker (a move, not a removal). Its queued downloads are dropped; its
+  downloaded chapters are deleted with `delete_old_downloads`. Then 3.2 runs against the tracker.
+  Fails with `Tracker` when both titles are linked to different tracker entries.
+- `migrate_titles(title_ids, source_id, options)`: many at once, each to its confident name match
+  (≥ 0.90 and 0.08 ahead, as in matching), 2 at a time, reporting `Migrating`. Returns how many moved,
+  were already there, had no clear match (names) or failed. Blocking: call it off the UI thread.
 
 ### M3 matching, slice 3a (core 0.5.0)
 - **When:** after a sync that left entries unlinked, and when a source is installed (entries that found

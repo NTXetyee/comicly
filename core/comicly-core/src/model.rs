@@ -241,6 +241,13 @@ pub enum CoreEvent {
         total: u32,
         linked: u32,
     },
+    /// Moving library titles to another source (`migrate_titles`): `done` of `total`, `moved` so
+    /// far. Ends with done == total.
+    Migrating {
+        done: u32,
+        total: u32,
+        moved: u32,
+    },
 }
 
 // ---------------------------------------------------------------------------------------------

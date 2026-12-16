@@ -107,7 +107,7 @@ pub(crate) fn similarity(a: &str, b: &str) -> f64 {
 }
 
 /// The best similarity between any of an entry's names and a candidate's name.
-fn score(names: &[String], candidate: &str) -> f64 {
+pub(crate) fn score(names: &[String], candidate: &str) -> f64 {
     let c = normalize(candidate);
     names.iter().map(|n| similarity(n, &c)).fold(0.0, f64::max)
 }
