@@ -165,6 +165,43 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         await Attempt(() => Core.TrackerSignOutAsync(Mal), busy: false);
         MalAccount = null;
     }
+
+    // Kitsu: edited by hand too; signs in with email and password in a Comicly dialog. ---------
+
+    public const Tracker Kitsu = Tracker.Kitsu;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KitsuConnected), nameof(KitsuDisconnected), nameof(KitsuText))]
+    public partial TrackerAccount? KitsuAccount { get; private set; }
+
+    public bool KitsuConnected => KitsuAccount is not null;
+    public bool KitsuDisconnected => KitsuAccount is null;
+
+    public string KitsuText => KitsuAccount is { } a
+        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
+        : "Not connected · track titles by hand from their tracking sheet";
+
+    public async Task LoadKitsuAsync() =>
+        await Attempt(async () => KitsuAccount = await Core.GetTrackerAccountAsync(Kitsu), busy: false);
+
+    /// <summary>Signs in to Kitsu; returns the token to store (the password is not kept).</summary>
+    public async Task<string?> SignInKitsuAsync(string email, string password)
+    {
+        string? token = null;
+        await Attempt(async () =>
+        {
+            var result = await Core.TrackerSignInPasswordAsync(Kitsu, email, password);
+            KitsuAccount = result.Account;
+            token = result.Token;
+        });
+        return token;
+    }
+
+    public async Task SignOutKitsuAsync()
+    {
+        await Attempt(() => Core.TrackerSignOutAsync(Kitsu), busy: false);
+        KitsuAccount = null;
+    }
 }
 
 /// <summary>

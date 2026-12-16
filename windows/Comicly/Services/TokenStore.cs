@@ -18,6 +18,7 @@ internal static class TokenStore
     {
         Comicly.Core.Tracker.AniList => "anilist",
         Comicly.Core.Tracker.MyAnimeList => "myanimelist",
+        Comicly.Core.Tracker.Kitsu => "kitsu",
         _ => tracker.ToString().ToLowerInvariant(),
     };
 

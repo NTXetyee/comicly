@@ -125,6 +125,16 @@ public sealed class TrackingTests
     }
 
     [Fact]
+    public void Kitsu_is_a_manual_tracker_with_half_point_scores()
+    {
+        var info = new ManualTracker(Tracker.Kitsu, false, null, null, 3, 0, 10);
+        var row = OtherTrackerRow.From(info);
+        Assert.Equal(("Kitsu", OtherTrackerAction.Connect), (row.Name, row.Action));
+        Assert.Equal(0.5, new ManualTrackerViewModel(null!, 1, "Ashen Crown", info).ScoreStep);
+        Assert.Equal(1, new ManualTrackerViewModel(null!, 1, "Ashen Crown", info with { Tracker = Tracker.MyAnimeList }).ScoreStep);
+    }
+
+    [Fact]
     public void Manual_results_describe_format_and_list_state()
     {
         var r = new ManualSearchResult(Tracker.MyAnimeList, "2", "Berserk", [], null, "LIGHT_NOVEL", 0, 1989, "", TrackerStatus.OnHold, 300, 9);

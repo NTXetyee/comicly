@@ -269,11 +269,18 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
     ahead of the source's chapters were marked again each pull. Checked live: "Everything matches".
   - Fixed: the Settings home page "Preferred tracker" card said "Connect" even while signed in. It now
     shows "AniList · Preferred tracker · Signed in as … · <last sync>" (checked live).
+- **Slice 5b (core 0.10.0 + Windows, 2026-12-16): Kitsu, edited by hand.**
+  - Settings › Tracking › Kitsu: Connect opens a Comicly dialog (email or username + password; the
+    password goes to Kitsu once through the core and is never kept), and Sign out. The token goes to
+    Credential Manager under `kitsu`.
+  - The tracking sheet lists Kitsu with Connect / Track / Edit, like MyAnimeList. The score steps by 0.5.
+  - Core tests use a fake Kitsu. **Not yet checked against the real Kitsu** (build `pub-m3-kitsu`).
+    Unverified API details: JSON token request without a client id/secret, and the library-entry filters.
 - **Still to do in M3:**
-  - MangaUpdates, Kitsu, MangaBaka (needs an owner-registered client) and MangaDex (personal client).
+  - MangaUpdates, MangaBaka (needs an owner-registered client) and MangaDex (personal client).
   - Onboarding tracker step.
   - M3 acceptance against real AniList and MAL.
-  - API notes for these are in the session's research. The sheet lists the other trackers as "Coming soon".
+  - API notes for these are in the session's research. The sheet lists the remaining trackers as "Coming soon".
 
 ## App size (branch `windows/size`)
 | | x64 before | x64 after | ARM64 before | ARM64 after |

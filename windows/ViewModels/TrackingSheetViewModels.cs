@@ -88,6 +88,7 @@ public sealed record OtherTrackerRow(string Name, string State, string ActionTex
     {
         Tracker.AniList => "AniList",
         Tracker.MyAnimeList => "MyAnimeList",
+        Tracker.Kitsu => "Kitsu",
         _ => t.ToString(),
     };
 
@@ -212,7 +213,7 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
         catch (CoreFailure)
         {
         }
-        foreach (var name in new[] { "MangaUpdates", "Kitsu", "MangaBaka", "MangaDex" })
+        foreach (var name in new[] { "MangaUpdates", "MangaBaka", "MangaDex" })
         {
             Others.Add(new OtherTrackerRow(name, "Coming soon", "", OtherTrackerAction.None));
         }

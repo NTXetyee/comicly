@@ -54,6 +54,9 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
     public Tracker Tracker { get; } = info.Tracker;
     public string Name { get; } = OtherTrackerRow.TrackerName(info.Tracker);
     public double ScoreMax { get; } = info.ScoreMax;
+
+    /// <summary>Kitsu takes half points (its 1–20 scale); the others whole ones.</summary>
+    public double ScoreStep { get; } = info.Tracker == Tracker.Kitsu ? 0.5 : 1;
     public uint LocalProgress { get; } = info.LocalProgress;
 
     public IReadOnlyList<StatusChoice> Statuses { get; } = StatusChoice.All;

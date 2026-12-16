@@ -24,10 +24,13 @@ public static class TrackingDialogs
             switch (request.Action)
             {
                 case OtherTrackerAction.Connect:
-                    // Only MyAnimeList can be connected so far.
                     if (info.Tracker == Tracker.MyAnimeList)
                     {
                         await Views.TrackingSettingsPage.SignInMalAsync(owner);
+                    }
+                    else if (info.Tracker == Tracker.Kitsu)
+                    {
+                        await Views.TrackingSettingsPage.SignInKitsuAsync(owner);
                     }
                     break;
                 case OtherTrackerAction.Track:

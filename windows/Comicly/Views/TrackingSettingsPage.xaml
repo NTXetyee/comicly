@@ -128,10 +128,30 @@
                                 Visibility="{x:Bind ViewModel.MalConnected, Mode=OneWay}" />
                         </Grid>
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="KitsuCard"
+                        Description="{x:Bind ViewModel.KitsuText, Mode=OneWay}"
+                        Header="Kitsu">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectKitsu"
+                                Click="OnConnectKitsuClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.KitsuDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutKitsu"
+                                Click="OnSignOutKitsuClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.KitsuConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="Your sign-ins are kept in Windows Credential Manager on this PC. MangaUpdates, Kitsu, MangaBaka and MangaDex come later."
+                        Text="Your sign-ins are kept in Windows Credential Manager on this PC; passwords are never kept. MangaUpdates, MangaBaka and MangaDex come later."
                         TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>

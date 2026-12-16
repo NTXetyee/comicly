@@ -121,6 +121,10 @@ public sealed class CoreHost : IDisposable
 
     public Task<TrackerSignIn> TrackerSignInAsync(Tracker tracker, string callbackUrl) => Run(() => _core.TrackerSignIn(tracker, callbackUrl));
 
+    /// <summary>Kitsu: the password goes to the core once and is never kept.</summary>
+    public Task<TrackerSignIn> TrackerSignInPasswordAsync(Tracker tracker, string username, string password) =>
+        Run(() => _core.TrackerSignInPassword(tracker, username, password));
+
     public void TrackerUseToken(Tracker tracker, string token) => _core.TrackerUseToken(tracker, token);
 
     public Task TrackerSignOutAsync(Tracker tracker) => Run(() => { _core.TrackerSignOut(tracker); return true; });

@@ -1,6 +1,7 @@
 using Comicly.Services;
 using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -31,6 +32,7 @@ public sealed partial class TrackingSettingsPage : Page
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
         await ViewModel.LoadMalAsync();
+        await ViewModel.LoadKitsuAsync();
         Bindings.Update();
         App.Core.TrackersChanged += OnTrackersChanged;
         Sync.PropertyChanged += OnSyncChanged;
@@ -193,6 +195,112 @@ public sealed partial class TrackingSettingsPage : Page
         {
             await ViewModel.SignOutMalAsync();
             TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.Mal));
+        }
+    }
+
+    private async void OnConnectKitsuClick(object sender, RoutedEventArgs e)
+    {
+        if (await SignInKitsuAsync(this))
+        {
+            await ViewModel.LoadKitsuAsync();
+        }
+    }
+
+    /// <summary>
+    /// Kitsu sign-in: email (or username) and password in a Comicly dialog. The password goes to
+    /// Kitsu once through the core and is never stored; only the token goes to Credential Manager.
+    /// Also used by the tracking sheet.
+    /// </summary>
+    public static async Task<bool> SignInKitsuAsync(FrameworkElement owner)
+    {
+        var email = new TextBox
+        {
+            Header = "Email or username",
+            InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } },
+        };
+        AutomationProperties.SetAutomationId(email, "KitsuEmail");
+        var password = new PasswordBox { Header = "Password" };
+        AutomationProperties.SetAutomationId(password, "KitsuPassword");
+        var error = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
+        };
+        AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        var note = new TextBlock
+        {
+            Text = "Comicly sends these to Kitsu once to sign in. The password isn't kept.",
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+        };
+        var progress = new ProgressRing { IsActive = false, Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Left };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = owner.XamlRoot,
+            Title = "Connect Kitsu",
+            Content = new StackPanel { Spacing = 12, MinWidth = 320, Children = { email, password, note, error, progress } },
+            PrimaryButtonText = "Sign in",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+            RequestedTheme = owner.ActualTheme,
+        };
+        void Validate() => dialog.IsPrimaryButtonEnabled =
+            !progress.IsActive && !string.IsNullOrWhiteSpace(email.Text) && password.Password.Length > 0;
+        email.TextChanged += (_, _) => Validate();
+        password.PasswordChanged += (_, _) => Validate();
+        var vm = new TrackingViewModel(App.Core);
+        var signedIn = false;
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            // Stay open while signing in; close only when it worked.
+            args.Cancel = true;
+            var deferral = args.GetDeferral();
+            progress.IsActive = true;
+            error.Visibility = Visibility.Collapsed;
+            email.IsEnabled = password.IsEnabled = false;
+            Validate();
+            var token = await vm.SignInKitsuAsync(email.Text.Trim(), password.Password);
+            progress.IsActive = false;
+            email.IsEnabled = password.IsEnabled = true;
+            if (token is not null)
+            {
+                TokenStore.Save(TokenStore.KeyFor(TrackingViewModel.Kitsu), token);
+                password.Password = "";
+                signedIn = true;
+                deferral.Complete();
+                dialog.Hide();
+                return;
+            }
+            error.Text = vm.ErrorMessage ?? "Kitsu sign-in didn't finish. Try again.";
+            error.Visibility = Visibility.Visible;
+            password.Password = "";
+            password.Focus(FocusState.Programmatic);
+            Validate();
+            deferral.Complete();
+        };
+        await dialog.ShowAsync();
+        password.Password = "";
+        return signedIn;
+    }
+
+    private async void OnSignOutKitsuClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Sign out of Kitsu?",
+            Content = "Comicly forgets the sign-in on this PC. Your list on Kitsu stays as it is.",
+            PrimaryButtonText = "Sign out",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.SignOutKitsuAsync();
+            TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.Kitsu));
         }
     }
 

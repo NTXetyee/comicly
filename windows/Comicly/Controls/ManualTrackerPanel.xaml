@@ -46,7 +46,7 @@
                     Header="Score"
                     Maximum="{x:Bind ViewModel.ScoreMax}"
                     Minimum="0"
-                    SmallChange="1"
+                    SmallChange="{x:Bind ViewModel.ScoreStep}"
                     SpinButtonPlacementMode="Compact"
                     Value="{x:Bind ViewModel.Score, Mode=TwoWay}" />
             </Grid>
