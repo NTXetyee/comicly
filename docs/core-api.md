@@ -76,6 +76,19 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.12.0** (M3: MangaDex, tracked by hand). New `Tracker.MangaDex` (key `mangadex`; exhaustive
+  matches need a new arm), last in `manual_trackers()`. New field `ManualTracker.has_progress`: false for
+  MangaDex, which keeps only a reading status and a 1–10 rating per title (no chapter count), so hide the
+  chapters field there; its `behind` is always 0 and its entry's `progress` 0.
+  MangaDex has no sign-in for apps: each user registers a **personal API client** on mangadex.org
+  (Settings › API clients, approved by MangaDex). New `tracker_sign_in_client(tracker, client_id,
+  client_secret, username, password)` signs in with it (OAuth password grant). The password is sent once
+  and never stored. The returned token blob holds the access and refresh tokens **and the user's client id
+  and secret** (a refresh needs them), so it goes only to the secure store; the core refreshes it (access
+  tokens last 15 minutes) and emits `TrackerTokenChanged`. `tracker_sign_in_password` refuses MangaDex.
+  Re-reading is MangaDex's `re_reading`. Before the first write each day every status and rating is saved
+  to `tracker-backups/mangadex-*.json`; nothing is sent if that fails. Stop tracking with "remove from
+  list" clears the status and the rating.
 - **0.11.0** (M3: MangaUpdates, tracked by hand). New `Tracker.MangaUpdates` (key `mangaupdates`;
   exhaustive matches need a new arm). It is in `manual_trackers()` after Kitsu, and
   `manual_search/track/save/refresh/stop` work for it like Kitsu. Sign in with

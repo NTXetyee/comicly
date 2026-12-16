@@ -519,6 +519,9 @@ impl Core {
         match tracker {
             Tracker::Kitsu => self.kitsu_sign_in(&username, &password),
             Tracker::MangaUpdates => self.mu_sign_in(&username, &password),
+            Tracker::MangaDex => Err(CoreError::Tracker(
+                "MangaDex signs in with your API client too (tracker_sign_in_client)".into(),
+            )),
             other => Err(CoreError::Tracker(format!(
                 "{} signs in on its own page",
                 other.name()

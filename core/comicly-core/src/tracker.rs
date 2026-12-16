@@ -23,6 +23,8 @@ pub enum Tracker {
     Kitsu,
     /// Edited by hand; signs in with username and password (`mangaupdates.rs`).
     MangaUpdates,
+    /// Edited by hand; signs in through the user's own API client (`mangadex.rs`).
+    MangaDex,
 }
 
 impl Tracker {
@@ -32,6 +34,7 @@ impl Tracker {
             Tracker::MyAnimeList => "myanimelist",
             Tracker::Kitsu => "kitsu",
             Tracker::MangaUpdates => "mangaupdates",
+            Tracker::MangaDex => "mangadex",
         }
     }
 
@@ -41,6 +44,7 @@ impl Tracker {
             "myanimelist" => Some(Tracker::MyAnimeList),
             "kitsu" => Some(Tracker::Kitsu),
             "mangaupdates" => Some(Tracker::MangaUpdates),
+            "mangadex" => Some(Tracker::MangaDex),
             _ => None,
         }
     }
@@ -58,7 +62,10 @@ impl Tracker {
 
     /// Signs in with a password in a Comicly dialog (`tracker_sign_in_password`), not a web page.
     pub(crate) fn signs_in_with_password(self) -> bool {
-        matches!(self, Tracker::Kitsu | Tracker::MangaUpdates)
+        matches!(
+            self,
+            Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex
+        )
     }
 
     pub(crate) fn name(self) -> &'static str {
@@ -67,6 +74,7 @@ impl Tracker {
             Tracker::MyAnimeList => "MyAnimeList",
             Tracker::Kitsu => "Kitsu",
             Tracker::MangaUpdates => "MangaUpdates",
+            Tracker::MangaDex => "MangaDex",
         }
     }
 }
@@ -218,10 +226,12 @@ pub(crate) fn sign_in_url(tracker: Tracker) -> Result<String, CoreError> {
             ))
         }
         Tracker::MyAnimeList => crate::manual::mal_sign_in_url(),
-        Tracker::Kitsu | Tracker::MangaUpdates => Err(CoreError::Tracker(format!(
-            "{} signs in with a password (tracker_sign_in_password)",
-            tracker.name()
-        ))),
+        Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex => {
+            Err(CoreError::Tracker(format!(
+                "{} signs in with a password (tracker_sign_in_password)",
+                tracker.name()
+            )))
+        }
     }
 }
 
@@ -489,7 +499,7 @@ impl Core {
         match tracker {
             Tracker::AniList => ANILIST_REDIRECT_URI.to_string(),
             Tracker::MyAnimeList => crate::manual::MAL_REDIRECT_URI.to_string(),
-            Tracker::Kitsu | Tracker::MangaUpdates => String::new(),
+            Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex => String::new(),
         }
     }
 

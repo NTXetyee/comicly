@@ -15,6 +15,7 @@ mod downloads;
 mod error;
 mod http;
 mod kitsu;
+mod mangadex;
 mod mangaupdates;
 mod manual;
 mod matching;
