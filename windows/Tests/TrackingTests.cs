@@ -61,6 +61,30 @@ public sealed class TrackingTests
     }
 
     [Fact]
+    public void Other_tracker_rows_offer_connect_track_or_edit()
+    {
+        ManualTracker Info(bool connected, ManualEntry? entry, uint behind) =>
+            new(Tracker.MyAnimeList, connected, connected ? "ntx" : null, entry, 97, behind, 10);
+        var entry = new ManualEntry("2", "Ashen Crown", null, TrackerStatus.Reading, 90, 8, 0, 0);
+
+        var off = OtherTrackerRow.From(Info(false, null, 0));
+        Assert.Equal(("MyAnimeList", "Not connected", OtherTrackerAction.Connect), (off.Name, off.State, off.Action));
+        Assert.Equal(OtherTrackerAction.Track, OtherTrackerRow.From(Info(true, null, 0)).Action);
+
+        var tracked = OtherTrackerRow.From(Info(true, entry, 7));
+        Assert.Equal(("Manual · Reading · Ch. 90", "Edit", "7 chapters behind your progress"), (tracked.State, tracked.ActionText, tracked.Behind));
+        Assert.Contains("7 chapters behind", tracked.AutomationName);
+        Assert.False(OtherTrackerRow.From(Info(true, entry, 0)).HasBehind);
+    }
+
+    [Fact]
+    public void Manual_results_describe_format_and_list_state()
+    {
+        var r = new ManualSearchResult(Tracker.MyAnimeList, "2", "Berserk", [], null, "LIGHT_NOVEL", 0, 1989, "", TrackerStatus.OnHold, 300, 9);
+        Assert.Equal("Light novel · 1989 · on your list: On Hold, Ch. 300", new ManualResultRow(r).Detail);
+    }
+
+    [Fact]
     public void Search_results_describe_format_year_chapters_and_list_state()
     {
         var r = new TrackerSearchResult(Tracker.AniList, 5, "Ashen Crown", [], null, "MANGA", 112, 2022, "RELEASING", TrackerStatus.Reading, 90, 77);

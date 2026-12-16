@@ -94,6 +94,31 @@ public sealed class CoreHost : IDisposable
 
     public string TrackerRedirectUri(Tracker tracker) => _core.TrackerRedirectUri(tracker);
 
+    public bool TrackerIsRedirect(Tracker tracker, string url) => _core.TrackerIsRedirect(tracker, url);
+
+    /// <summary>
+    /// The core refreshed a tracker's token (MyAnimeList). Raised on the core's thread so the app
+    /// can store it before anything else happens.
+    /// </summary>
+    public event EventHandler<CoreEvent.TrackerTokenChanged>? TrackerTokenChanged;
+
+    // Trackers edited by hand (M3 slice 5, core 0.8.0: M6–M8). ---------------------------------
+
+    public Task<ManualTracker[]> GetManualTrackersAsync(long titleId) => Run(() => _core.ManualTrackers(titleId));
+
+    public Task<ManualSearchResult[]> ManualSearchAsync(Tracker tracker, string query) => Run(() => _core.ManualSearch(tracker, query));
+
+    public Task<ManualEntry> ManualTrackAsync(long titleId, Tracker tracker, ManualSearchResult result, TrackerStatus? status) =>
+        Run(() => _core.ManualTrack(titleId, tracker, result, status));
+
+    public Task<ManualEntry> ManualSaveAsync(long titleId, Tracker tracker, TrackerStatus status, uint progress, double score) =>
+        Run(() => _core.ManualSave(titleId, tracker, status, progress, score));
+
+    public Task<ManualEntry?> ManualRefreshAsync(long titleId, Tracker tracker) => Run(() => _core.ManualRefresh(titleId, tracker));
+
+    public Task ManualStopAsync(long titleId, Tracker tracker, bool removeFromList) =>
+        Run(() => { _core.ManualStop(titleId, tracker, removeFromList); return true; });
+
     public Task<TrackerSignIn> TrackerSignInAsync(Tracker tracker, string callbackUrl) => Run(() => _core.TrackerSignIn(tracker, callbackUrl));
 
     public void TrackerUseToken(Tracker tracker, string token) => _core.TrackerUseToken(tracker, token);
@@ -456,6 +481,9 @@ public sealed class CoreHost : IDisposable
                 break;
             case CoreEvent.TrackersChanged:
                 _dispatcher.Post(() => TrackersChanged?.Invoke(this, EventArgs.Empty));
+                break;
+            case CoreEvent.TrackerTokenChanged token:
+                TrackerTokenChanged?.Invoke(this, token);
                 break;
             case CoreEvent.TrackerMatching matching:
                 _dispatcher.Post(() => TrackerMatching?.Invoke(this, matching));

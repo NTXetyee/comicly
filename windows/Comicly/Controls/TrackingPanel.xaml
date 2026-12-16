@@ -158,7 +158,12 @@
             </ItemsRepeater.Layout>
             <ItemsRepeater.ItemTemplate>
                 <DataTemplate x:DataType="vm:OtherTrackerRow">
-                    <Grid Padding="12,8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="6" ColumnSpacing="8">
+                    <Grid
+                        Padding="12,8"
+                        AutomationProperties.Name="{x:Bind AutomationName}"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        ColumnSpacing="8"
+                        CornerRadius="6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -166,12 +171,20 @@
                         <StackPanel>
                             <TextBlock Text="{x:Bind Name}" />
                             <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind State}" />
+                            <TextBlock
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                Text="{x:Bind Behind}"
+                                Visibility="{x:Bind HasBehind}" />
                         </StackPanel>
-                        <TextBlock
+                        <Button
                             Grid.Column="1"
                             VerticalAlignment="Center"
-                            Style="{StaticResource TertiaryCaptionTextStyle}"
-                            Text="{x:Bind Action}" />
+                            AutomationProperties.Name="{x:Bind ActionText}"
+                            Click="OnOtherClick"
+                            Content="{x:Bind ActionText}"
+                            Tag="{x:Bind}"
+                            Visibility="{x:Bind CanAct}" />
                     </Grid>
                 </DataTemplate>
             </ItemsRepeater.ItemTemplate>

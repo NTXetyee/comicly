@@ -128,6 +128,43 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         Account = null;
         ListText = "";
     }
+
+    // MyAnimeList (M3 slice 5): edited by hand on the title page, so only an account here. ------
+
+    public const Tracker Mal = Tracker.MyAnimeList;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MalConnected), nameof(MalDisconnected), nameof(MalText))]
+    public partial TrackerAccount? MalAccount { get; private set; }
+
+    public bool MalConnected => MalAccount is not null;
+    public bool MalDisconnected => MalAccount is null;
+
+    public string MalText => MalAccount is { } a
+        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
+        : "Not connected · track titles by hand from their tracking sheet";
+
+    public async Task LoadMalAsync() =>
+        await Attempt(async () => MalAccount = await Core.GetTrackerAccountAsync(Mal), busy: false);
+
+    /// <summary>Finishes the MyAnimeList sign-in; returns the token to store.</summary>
+    public async Task<string?> CompleteMalSignInAsync(string callbackUrl)
+    {
+        string? token = null;
+        await Attempt(async () =>
+        {
+            var result = await Core.TrackerSignInAsync(Mal, callbackUrl);
+            MalAccount = result.Account;
+            token = result.Token;
+        });
+        return token;
+    }
+
+    public async Task SignOutMalAsync()
+    {
+        await Attempt(() => Core.TrackerSignOutAsync(Mal), busy: false);
+        MalAccount = null;
+    }
 }
 
 /// <summary>

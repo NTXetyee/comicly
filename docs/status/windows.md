@@ -246,10 +246,17 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
     with Undo; the title page and sheet show "Ch. 56 synced".
   - Not yet done: a sheet save round-trip against real AniList (backup in
     `%LOCALAPPDATA%\Comicly-backup-20261216-m3night`).
+- **Slice 5a (core 0.8.0 + Windows, 2026-12-16): MyAnimeList, edited by hand (3.3).**
+  - Settings › Tracking › MyAnimeList: Connect (PKCE in the in-app web view) and Sign out.
+  - The token is a JSON blob in PasswordVault, stored in parts because Credential Manager caps passwords at
+    2560 bytes. The core refreshes it and the app saves the new one (`TrackerTokenChanged`).
+  - The tracking sheet lists MyAnimeList with Connect / Track / Edit and "N chapters behind".
+    - Track (M8) searches MAL. A title already on the list is linked as it is; otherwise it is added.
+    - Edit (M7) re-reads the entry, then prefills status, chapters (Comicly's progress when ahead) and
+      score 0–10. It sends only on Save. "Stop tracking", optionally also removing the title from the list.
+  - Core tests use a fake MAL. Not checked live yet: it needs the owner to sign in.
 - **Still to do in M3:**
-  - The other five trackers. MAL client id 63b6d105203e84f45a89bf1185dddaf9 is registered, with PKCE plain.
-    MangaBaka needs an owner-registered client. MangaDex needs a personal client.
-  - Manual trackers (M7/M8 for the others).
+  - MangaUpdates, Kitsu, MangaBaka (needs an owner-registered client) and MangaDex (personal client).
   - Onboarding tracker step.
   - M3 acceptance against real AniList and MAL.
   - API notes for these are in the session's research. The sheet lists the other trackers as "Coming soon".

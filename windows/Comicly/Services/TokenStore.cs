@@ -10,11 +10,56 @@ internal static class TokenStore
 {
     private const string Resource = "Comicly";
 
+    // Credential Manager holds at most 2560 bytes per password (1280 UTF-16 characters), and a
+    // MyAnimeList token pair is longer: long tokens go in parts ("myanimelist", "myanimelist#1"…).
+    private const int PartLength = 1000;
+
+    public static string KeyFor(Comicly.Core.Tracker tracker) => tracker switch
+    {
+        Comicly.Core.Tracker.AniList => "anilist",
+        Comicly.Core.Tracker.MyAnimeList => "myanimelist",
+        _ => tracker.ToString().ToLowerInvariant(),
+    };
+
     public static string? Load(string tracker)
+    {
+        var first = LoadOne(tracker);
+        if (first is null)
+        {
+            return null;
+        }
+        var whole = new System.Text.StringBuilder(first);
+        for (var i = 1; LoadOne($"{tracker}#{i}") is { } part; i++)
+        {
+            whole.Append(part);
+        }
+        return whole.ToString();
+    }
+
+    public static void Save(string tracker, string token)
+    {
+        Delete(tracker);
+        var vault = new PasswordVault();
+        for (var i = 0; i * PartLength < token.Length; i++)
+        {
+            var part = token.Substring(i * PartLength, Math.Min(PartLength, token.Length - (i * PartLength)));
+            vault.Add(new PasswordCredential(Resource, i == 0 ? tracker : $"{tracker}#{i}", part));
+        }
+    }
+
+    public static void Delete(string tracker)
+    {
+        DeleteOne(tracker);
+        for (var i = 1; i < 32 && DeleteOne($"{tracker}#{i}"); i++)
+        {
+        }
+    }
+
+    private static string? LoadOne(string name)
     {
         try
         {
-            var credential = new PasswordVault().Retrieve(Resource, tracker);
+            var credential = new PasswordVault().Retrieve(Resource, name);
             credential.RetrievePassword();
             return credential.Password;
         }
@@ -25,21 +70,17 @@ internal static class TokenStore
         }
     }
 
-    public static void Save(string tracker, string token)
-    {
-        Delete(tracker);
-        new PasswordVault().Add(new PasswordCredential(Resource, tracker, token));
-    }
-
-    public static void Delete(string tracker)
+    private static bool DeleteOne(string name)
     {
         try
         {
             var vault = new PasswordVault();
-            vault.Remove(vault.Retrieve(Resource, tracker));
+            vault.Remove(vault.Retrieve(Resource, name));
+            return true;
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {
+            return false;
         }
     }
 }

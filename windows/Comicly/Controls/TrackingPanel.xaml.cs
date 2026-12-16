@@ -18,6 +18,17 @@ public sealed partial class TrackingPanel : UserControl
     /// <summary>Raised after the title was taken off the tracker, so the dialog can close.</summary>
     public event EventHandler? Removed;
 
+    /// <summary>Connect, Track or Edit on another tracker: the dialog closes and opens that step.</summary>
+    public event EventHandler<OtherTrackerRow>? OtherRequested;
+
+    private void OnOtherClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is OtherTrackerRow row)
+        {
+            OtherRequested?.Invoke(this, row);
+        }
+    }
+
     private async void OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
         await ViewModel.SearchAsync(args.QueryText);
 

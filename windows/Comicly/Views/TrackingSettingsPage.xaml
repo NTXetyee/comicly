@@ -101,10 +101,37 @@
                         Style="{StaticResource TertiaryCaptionTextStyle}"
                         Text="{x:Bind UnavailableText, Mode=OneWay}"
                         TextWrapping="Wrap" />
+
+                    <!-- Other trackers: edited by hand on the tracking sheet (3.3). -->
+                    <TextBlock
+                        Margin="1,16,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Other trackers · edited by hand" />
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="MalCard"
+                        Description="{x:Bind ViewModel.MalText, Mode=OneWay}"
+                        Header="MyAnimeList">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectMal"
+                                Click="OnConnectMalClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.MalDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutMal"
+                                Click="OnSignOutMalClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.MalConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="Your sign-in is kept in Windows Credential Manager on this PC. MyAnimeList, MangaUpdates, Kitsu, MangaBaka and MangaDex come later."
+                        Text="Your sign-ins are kept in Windows Credential Manager on this PC. MangaUpdates, Kitsu, MangaBaka and MangaDex come later."
                         TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>

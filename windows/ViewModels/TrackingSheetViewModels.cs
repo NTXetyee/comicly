@@ -68,8 +68,47 @@ public sealed class TrackerResultRow(TrackerSearchResult r)
     public string AutomationName => Detail.Length > 0 ? $"{Title}, {Detail}" : Title;
 }
 
+/// <summary>What a row on the sheet's "other trackers" list does.</summary>
+public enum OtherTrackerAction
+{
+    None,
+    Connect,
+    Track,
+    Edit,
+}
+
 /// <summary>A tracker that isn't the preferred one, on the tracking sheet (M6).</summary>
-public sealed record OtherTrackerRow(string Name, string State, string Action);
+public sealed record OtherTrackerRow(string Name, string State, string ActionText, OtherTrackerAction Action, ManualTracker? Info = null, string Behind = "")
+{
+    public bool CanAct => Action != OtherTrackerAction.None;
+    public bool HasBehind => Behind.Length > 0;
+    public string AutomationName => $"{Name}, {State}{(HasBehind ? ", " + Behind : "")}";
+
+    public static string TrackerName(Tracker t) => t switch
+    {
+        Tracker.AniList => "AniList",
+        Tracker.MyAnimeList => "MyAnimeList",
+        _ => t.ToString(),
+    };
+
+    public static OtherTrackerRow From(ManualTracker t)
+    {
+        var name = TrackerName(t.Tracker);
+        if (t.Entry is { } e)
+        {
+            var behind = t.Behind switch
+            {
+                0 => "",
+                1 => "1 chapter behind your progress",
+                var n => $"{n} chapters behind your progress",
+            };
+            return new(name, $"Manual · {StatusChoice.NameOf(e.Status)} · Ch. {e.Progress}", "Edit", OtherTrackerAction.Edit, t, behind);
+        }
+        return t.Connected
+            ? new(name, "Not tracked", "Track", OtherTrackerAction.Track, t)
+            : new(name, "Not connected", "Connect", OtherTrackerAction.Connect, t);
+    }
+}
 
 /// <summary>
 /// Tracking sheet (M6): the preferred tracker's entry for a library title (status, chapters, score,
@@ -153,15 +192,29 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
             }
             TrackStatus = TrackStatuses[0];
         }, busy: false);
-        Others.Clear();
-        // M3 slice 5 replaces these with the real trackers' state.
-        foreach (var name in new[] { "MyAnimeList", "MangaUpdates", "Kitsu", "MangaBaka", "MangaDex" })
-        {
-            Others.Add(new OtherTrackerRow(name, "Not connected", "Coming soon"));
-        }
+        await LoadOthersAsync();
         if (ShowSearch && Results.Count == 0)
         {
             await SearchAsync(TitleName);
+        }
+    }
+
+    public async Task LoadOthersAsync()
+    {
+        Others.Clear();
+        try
+        {
+            foreach (var t in await Core.GetManualTrackersAsync(TitleId))
+            {
+                Others.Add(OtherTrackerRow.From(t));
+            }
+        }
+        catch (CoreFailure)
+        {
+        }
+        foreach (var name in new[] { "MangaUpdates", "Kitsu", "MangaBaka", "MangaDex" })
+        {
+            Others.Add(new OtherTrackerRow(name, "Coming soon", "", OtherTrackerAction.None));
         }
     }
 

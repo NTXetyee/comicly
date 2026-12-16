@@ -30,6 +30,7 @@ public sealed partial class TrackingSettingsPage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
+        await ViewModel.LoadMalAsync();
         Bindings.Update();
         App.Core.TrackersChanged += OnTrackersChanged;
         Sync.PropertyChanged += OnSyncChanged;
@@ -101,7 +102,7 @@ public sealed partial class TrackingSettingsPage : Page
         {
             return;
         }
-        var callback = await TrackerSignInWindow.ShowAsync(XamlRoot, "AniList", url, App.Core.TrackerRedirectUri(TrackingViewModel.AniList));
+        var callback = await TrackerSignInWindow.ShowAsync(XamlRoot, "AniList", url, u => App.Core.TrackerIsRedirect(TrackingViewModel.AniList, u));
         if (callback is null)
         {
             return;
@@ -131,6 +132,67 @@ public sealed partial class TrackingSettingsPage : Page
         {
             await ViewModel.SignOutAsync();
             TokenStore.Delete("anilist");
+        }
+    }
+
+    private async void OnConnectMalClick(object sender, RoutedEventArgs e)
+    {
+        if (await SignInMalAsync(this))
+        {
+            await ViewModel.LoadMalAsync();
+        }
+    }
+
+    /// <summary>MyAnimeList sign-in (PKCE in the in-app web view); also used by the tracking sheet.</summary>
+    public static async Task<bool> SignInMalAsync(FrameworkElement owner)
+    {
+        string url;
+        try
+        {
+            url = App.Core.TrackerSignInUrl(TrackingViewModel.Mal);
+        }
+        catch (Exception ex) when (ex is Comicly.Core.CoreException)
+        {
+            return false;
+        }
+        var callback = await TrackerSignInWindow.ShowAsync(owner.XamlRoot, "MyAnimeList", url, u => App.Core.TrackerIsRedirect(TrackingViewModel.Mal, u));
+        if (callback is null)
+        {
+            return false;
+        }
+        var vm = new TrackingViewModel(App.Core);
+        if (await vm.CompleteMalSignInAsync(callback) is { } token)
+        {
+            TokenStore.Save(TokenStore.KeyFor(TrackingViewModel.Mal), token);
+            return true;
+        }
+        await new ContentDialog
+        {
+            XamlRoot = owner.XamlRoot,
+            Title = "MyAnimeList sign-in didn't finish",
+            Content = vm.ErrorMessage ?? "Try again.",
+            CloseButtonText = "OK",
+            RequestedTheme = owner.ActualTheme,
+        }.ShowAsync();
+        return false;
+    }
+
+    private async void OnSignOutMalClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Sign out of MyAnimeList?",
+            Content = "Comicly forgets the sign-in on this PC. Your list on MyAnimeList stays as it is.",
+            PrimaryButtonText = "Sign out",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.SignOutMalAsync();
+            TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.Mal));
         }
     }
 

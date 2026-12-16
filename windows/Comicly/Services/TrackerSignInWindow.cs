@@ -14,7 +14,7 @@ namespace Comicly.Services;
 internal static class TrackerSignInWindow
 {
     /// <summary>The redirect URL (with the token), or null when the user cancelled.</summary>
-    public static async Task<string?> ShowAsync(XamlRoot root, string trackerName, string signInUrl, string redirectUri)
+    public static async Task<string?> ShowAsync(XamlRoot root, string trackerName, string signInUrl, Func<string, bool> isRedirect)
     {
         string? result = null;
         var size = App.MainWindow.Bounds;
@@ -75,7 +75,7 @@ internal static class TrackerSignInWindow
                 };
                 core.NavigationStarting += (_, a) =>
                 {
-                    if (a.Uri.StartsWith(redirectUri, StringComparison.OrdinalIgnoreCase))
+                    if (isRedirect(a.Uri))
                     {
                         a.Cancel = true;
                         result = a.Uri;
