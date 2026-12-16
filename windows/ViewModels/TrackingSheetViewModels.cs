@@ -1,0 +1,217 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Comicly.Core;
+using Comicly.ViewModels.Models;
+using Comicly.ViewModels.Services;
+
+namespace Comicly.ViewModels;
+
+/// <summary>A tracker status in a picker.</summary>
+public sealed record StatusChoice(TrackerStatus? Status, string Name)
+{
+    public override string ToString() => Name;
+
+    public static string NameOf(TrackerStatus s) => s switch
+    {
+        TrackerStatus.Reading => "Reading",
+        TrackerStatus.Planning => "Plan to Read",
+        TrackerStatus.Completed => "Completed",
+        TrackerStatus.OnHold => "On Hold",
+        TrackerStatus.Dropped => "Dropped",
+        TrackerStatus.Rereading => "Rereading",
+        _ => s.ToString(),
+    };
+
+    public static IReadOnlyList<StatusChoice> All { get; } =
+        Enum.GetValues<TrackerStatus>().Select(s => new StatusChoice(s, NameOf(s))).ToList();
+}
+
+/// <summary>A title found on the tracker (M8).</summary>
+public sealed class TrackerResultRow(TrackerSearchResult r)
+{
+    public TrackerSearchResult Result { get; } = r;
+    public string Title => Result.Title;
+    public string? CoverUrl => Result.CoverUrl;
+
+    public string Detail
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Result.Format.Length > 0)
+            {
+                parts.Add(Result.Format switch
+                {
+                    "MANGA" => "Manga",
+                    "ONE_SHOT" => "One-shot",
+                    "NOVEL" => "Novel",
+                    var f => f,
+                });
+            }
+            if (Result.Year is { } y)
+            {
+                parts.Add(y.ToString(CultureInfo.InvariantCulture));
+            }
+            if (Result.Chapters > 0)
+            {
+                parts.Add($"{Result.Chapters} ch.");
+            }
+            if (Result.ListStatus is { } s)
+            {
+                parts.Add($"on your list: {StatusChoice.NameOf(s)}, Ch. {Result.ListProgress}");
+            }
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public string AutomationName => Detail.Length > 0 ? $"{Title}, {Detail}" : Title;
+}
+
+/// <summary>A tracker that isn't the preferred one, on the tracking sheet (M6).</summary>
+public sealed record OtherTrackerRow(string Name, string State, string Action);
+
+/// <summary>
+/// Tracking sheet (M6): the preferred tracker's entry for a library title (status, chapters, score,
+/// sent through the core's queue), finding and tracking an untracked title (M8), and the other trackers.
+/// </summary>
+public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, string title) : CoreViewModel(core)
+{
+    public long TitleId { get; } = titleId;
+    public string TitleName { get; } = title;
+
+    public IReadOnlyList<StatusChoice> Statuses { get; } = StatusChoice.All;
+
+    /// <summary>"Automatic" (folder, else reading/planning) and the statuses, for tracking a title.</summary>
+    public IReadOnlyList<StatusChoice> TrackStatuses { get; } =
+        [new StatusChoice(null, "Automatic"), .. StatusChoice.All];
+
+    public ObservableCollection<TrackerResultRow> Results { get; } = [];
+
+    public ObservableCollection<OtherTrackerRow> Others { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSearch), nameof(ShowSignIn))]
+    public partial bool IsSignedIn { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTracked), nameof(ShowSearch), nameof(ChaptersText), nameof(IsRemoved))]
+    public partial TrackedTitle? Entry { get; private set; }
+
+    public bool IsTracked => Entry is not null;
+    public bool IsRemoved => Entry?.Removed == true;
+    public bool ShowSearch => IsSignedIn && Entry is null;
+    public bool ShowSignIn => !IsSignedIn;
+
+    public string ChaptersText => Entry is { Chapters: > 0 } e ? $"of {e.Chapters}" : "";
+
+    [ObservableProperty]
+    public partial string StateText { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChanges))]
+    public partial StatusChoice? Status { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChanges))]
+    public partial double Progress { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChanges))]
+    public partial double Score { get; set; }
+
+    public bool HasChanges => Entry is { } e && !e.Removed
+        && (Status?.Status != e.Status || !Same(Progress, e.Progress) || !Same(Score, e.Score));
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanTrack))]
+    public partial TrackerResultRow? SelectedResult { get; set; }
+
+    [ObservableProperty]
+    public partial StatusChoice? TrackStatus { get; set; }
+
+    public bool CanTrack => SelectedResult is not null;
+
+    [ObservableProperty]
+    public partial string SearchStatus { get; private set; } = "";
+
+    public async Task LoadAsync()
+    {
+        await Attempt(async () =>
+        {
+            IsSignedIn = await Core.GetTrackerAccountAsync(Tracker.AniList) is not null;
+            Entry = await Core.GetTrackedTitleAsync(TitleId);
+            if (Entry is { } e)
+            {
+                Status = Statuses.FirstOrDefault(s => s.Status == e.Status);
+                Progress = e.Progress;
+                Score = e.Score;
+                var waiting = (await Core.GetSyncQueueAsync(Tracker.AniList)).Where(q => q.MediaId == e.MediaId).ToList();
+                StateText = e.Removed ? "Removed on AniList"
+                    : waiting.Count > 0 ? waiting.Any(w => w.Error is not null) ? "Waiting to send" : "Sending…"
+                    : "Synced";
+            }
+            TrackStatus = TrackStatuses[0];
+        }, busy: false);
+        Others.Clear();
+        // M3 slice 5 replaces these with the real trackers' state.
+        foreach (var name in new[] { "MyAnimeList", "MangaUpdates", "Kitsu", "MangaBaka", "MangaDex" })
+        {
+            Others.Add(new OtherTrackerRow(name, "Not connected", "Connect in Settings › Tracking"));
+        }
+        if (ShowSearch && Results.Count == 0)
+        {
+            await SearchAsync(TitleName);
+        }
+    }
+
+    public async Task SearchAsync(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return;
+        }
+        SearchStatus = "Searching AniList…";
+        Results.Clear();
+        SelectedResult = null;
+        try
+        {
+            foreach (var r in await Core.TrackerSearchAsync(Tracker.AniList, query.Trim()))
+            {
+                Results.Add(new TrackerResultRow(r));
+            }
+            SearchStatus = Results.Count == 0 ? "Nothing found on AniList. Try another name." : "";
+        }
+        catch (CoreFailure e)
+        {
+            SearchStatus = e.Message;
+        }
+    }
+
+    /// <summary>Sends what changed. False when nothing could be saved.</summary>
+    public async Task<bool> SaveAsync()
+    {
+        if (Entry is not { } e || !HasChanges)
+        {
+            return true;
+        }
+        TrackerStatus? status = Status?.Status != e.Status ? Status?.Status : null;
+        uint? progress = !Same(Progress, e.Progress) && !double.IsNaN(Progress) ? (uint)Math.Max(0, Math.Round(Progress)) : null;
+        double? score = !Same(Score, e.Score) && !double.IsNaN(Score) ? Math.Max(0, Score) : null;
+        return await Attempt(() => Core.TrackerUpdateAsync(TitleId, status, progress, score), busy: false) is null;
+    }
+
+    public async Task<bool> TrackAsync()
+    {
+        if (SelectedResult is not { } row)
+        {
+            return false;
+        }
+        return await Attempt(() => Core.TrackerTrackAsync(TitleId, row.Result, TrackStatus?.Status), busy: false) is null;
+    }
+
+    public async Task<bool> RemoveAsync() =>
+        await Attempt(() => Core.TrackerRemoveEntryAsync(TitleId), busy: false) is null;
+
+    private static bool Same(double a, double b) => double.IsNaN(a) ? true : Math.Abs(a - b) < 0.001;
+}

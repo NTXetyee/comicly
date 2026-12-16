@@ -138,6 +138,8 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         Ref = title;
         Core.DownloadsChanged += OnDownloadsChanged;
         Core.ChapterDownloaded += OnChapterDownloaded;
+        Core.TrackersChanged += OnTrackersChanged;
+        Core.LibraryChanged += OnTrackersChanged;
     }
 
     public TitleRef Ref { get; }
@@ -146,7 +148,73 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     {
         Core.DownloadsChanged -= OnDownloadsChanged;
         Core.ChapterDownloaded -= OnChapterDownloaded;
+        Core.TrackersChanged -= OnTrackersChanged;
+        Core.LibraryChanged -= OnTrackersChanged;
     }
+
+    // Tracking (M1 tracker chip and tile, M6) ---------------------------------------------------
+
+    private bool _trackingQueued;
+
+    private async void OnTrackersChanged(object? sender, EventArgs e)
+    {
+        // Adding a title puts it on AniList in the background: show it when it lands.
+        if (_trackingQueued)
+        {
+            return;
+        }
+        _trackingQueued = true;
+        await Task.Delay(300);
+        _trackingQueued = false;
+        await LoadTrackingAsync();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TrackerLine), nameof(TrackerTileText), nameof(IsTracked), nameof(FolderTileText), nameof(TrackerTileName))]
+    public partial TrackedTitle? Tracked { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TrackerLine), nameof(TrackerTileText), nameof(TrackerTileName))]
+    public partial bool IsSignedIn { get; private set; }
+
+    public bool IsTracked => Tracked is { Removed: false };
+
+    /// <summary>Under the source name: "AniList · Ch. 97 synced", or why it isn't.</summary>
+    public string TrackerLine => !IsSignedIn || !InLibrary ? ""
+        : Tracked is null ? "Not on AniList"
+        : Tracked.Removed ? "Removed on AniList"
+        : Tracked.Progress > 0 ? $"AniList · Ch. {Tracked.Progress} synced" : "AniList · not started";
+
+    public string TrackerTileText => IsTracked ? "AniList" : "Tracking";
+
+    public string TrackerTileName => IsTracked ? $"Tracking on AniList: {StatusChoice.NameOf(Tracked!.Status)}, chapter {Tracked.Progress}" : "Tracking";
+
+    /// <summary>The library tile: the tracker status folder (Reading…) or "In library".</summary>
+    public string FolderTileText => Tracked is { Removed: false } t ? StatusChoice.NameOf(t.Status) : "In library";
+
+    partial void OnTitleIdChanged(long? value) => _ = LoadTrackingAsync();
+
+    public async Task LoadTrackingAsync()
+    {
+        try
+        {
+            IsSignedIn = await Core.GetTrackerAccountAsync(Tracker.AniList) is not null;
+            Tracked = TitleId is { } id ? await Core.GetTrackedTitleAsync(id) : null;
+            if (TitleId is { } tid && Details?.CoverUrl is not { Length: > 0 } && Ref.CoverUrl is not { Length: > 0 })
+            {
+                FallbackCover = await Core.GetTitleCoverFallbackAsync(tid);
+            }
+        }
+        catch (CoreFailure)
+        {
+            // The chip stays empty.
+        }
+    }
+
+    /// <summary>The tracker's cover when the source has none (CORE_REQUESTS #14).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CoverUrl))]
+    public partial string? FallbackCover { get; private set; }
 
     // Downloads (M3/M4) ----------------------------------------------------------------------
 
@@ -246,7 +314,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText), nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText), nameof(ShowActions), nameof(TrackerLine))]
     public partial long? TitleId { get; private set; }
 
     /// <summary>B11: the source was uninstalled; the page shows what the library knows and a way back to Browse.</summary>
@@ -267,7 +335,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     public string LibraryButtonText => InLibrary ? "In library" : "Add to library";
     public string Title => Details?.Title ?? Ref.Title ?? "";
     // Some sources give details without a cover (or an empty one); keep the one from the list.
-    public string? CoverUrl => Details?.CoverUrl is { Length: > 0 } cover ? cover : Ref.CoverUrl;
+    public string? CoverUrl => Details?.CoverUrl is { Length: > 0 } cover ? cover : Ref.CoverUrl is { Length: > 0 } r ? r : FallbackCover;
     public string? Url => Details?.Url;
     public string? Description => Details?.Description;
     public IReadOnlyList<string> Tags => Details?.Tags ?? [];

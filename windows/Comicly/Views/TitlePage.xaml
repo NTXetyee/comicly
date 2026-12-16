@@ -7,276 +7,389 @@
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="TitlePage">
 
-    <!-- M1/M2 Title details: cover, metadata, add to library (M9 folder picker), description, chapters. -->
+    <Page.Resources>
+        <!-- M1 quick action tile: icon over a short label. -->
+        <Style x:Key="TitleTileStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="4,10" />
+            <Setter Property="MinHeight" Value="64" />
+        </Style>
+    </Page.Resources>
+
+    <!-- M1/M2 Title details (Windows: two columns). Left: cover, metadata, quick action tiles
+         (library, tracking, upscale, browser), description, tags and Continue. Right: chapters. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="LeftColumn" Width="460" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1100" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="Narrow">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="LeftColumn.Width" Value="360" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
         <TextBlock
+            Grid.ColumnSpan="2"
             Margin="{StaticResource PageHeaderMargin}"
             AutomationProperties.HeadingLevel="Level1"
             Style="{StaticResource PageTitleTextStyle}"
-            Text="{x:Bind ViewModel.SourceName, Mode=OneWay}" />
-        <!-- W35 / M4: actions for the selected chapters (click, Ctrl+click, Shift+click, Ctrl+A). -->
-        <CommandBar
-            x:Name="SelectionBar"
-            Margin="0,0,36,0"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Center"
-            AutomationProperties.AutomationId="ChapterSelectionBar"
-            Background="Transparent"
-            DefaultLabelPosition="Right"
-            Visibility="Collapsed">
-            <CommandBar.Content>
-                <TextBlock
-                    x:Name="SelectionCount"
-                    Margin="0,0,12,0"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource BodyStrongTextBlockStyle}" />
-            </CommandBar.Content>
-            <AppBarButton Click="OnDownloadSelectedClick" Label="Download">
-                <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE896;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton Click="OnMarkReadClick" Label="Mark read">
-                <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE73E;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton Click="OnMarkUnreadClick" Label="Mark unread">
-                <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE7A7;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton Click="OnDeleteChapterDownloadClick" Label="Delete download">
-                <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE74D;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton Click="OnClearSelectionClick" Label="Clear selection">
-                <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE711;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
-        </CommandBar>
+            Text="{x:Bind ViewModel.SourceName, Mode=OneWay}"
+            TextTrimming="CharacterEllipsis" />
 
-        <ListView
-            x:Name="ChapterList"
-            Grid.Row="1"
-            Padding="36,0,36,36"
-            AutomationProperties.AutomationId="Chapters"
-            AutomationProperties.Name="Chapters"
-            ItemsSource="{x:Bind ViewModel.Chapters}"
-            KeyDown="OnChapterListKeyDown"
-            SelectionChanged="OnChapterSelectionChanged"
-            SelectionMode="Extended">
-            <ListView.Header>
-                <StackPanel MaxWidth="1100" HorizontalAlignment="Stretch" Spacing="16">
-                    <InfoBar
-                        IsClosable="False"
-                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                        Severity="Error" />
-                    <InfoBar
-                        IsClosable="False"
-                        IsOpen="{x:Bind ViewModel.IsOffline, Mode=OneWay}"
-                        Message="Showing the chapters saved last time. Downloaded chapters read offline."
-                        Severity="Informational" />
-                    <Grid ColumnSpacing="24">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="180" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <controls:CoverCard
-                            VerticalAlignment="Top"
-                            CoverUrl="{x:Bind ViewModel.CoverUrl, Mode=OneWay}"
-                            SourceId="{x:Bind ViewModel.Ref.SourceId}"
-                            Title="{x:Bind ViewModel.Title, Mode=OneWay}"
-                            TitleHidden="True" />
-                        <StackPanel Grid.Column="1" Spacing="6">
-                            <TextBlock
-                                AutomationProperties.AutomationId="TitleName"
-                                AutomationProperties.HeadingLevel="Level2"
-                                IsTextSelectionEnabled="True"
-                                Style="{StaticResource TitleTextBlockStyle}"
-                                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-                                TextWrapping="Wrap" />
-                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.Authors, Mode=OneWay}" TextWrapping="Wrap" />
-                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
-                            <ProgressRing
-                                Width="24"
-                                Height="24"
-                                HorizontalAlignment="Left"
-                                IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-                                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
-                            <StackPanel
-                                Margin="0,10,0,0"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                Visibility="{x:Bind ViewModel.ShowActions, Mode=OneWay}">
-                                <!-- M2: Start / Continue at the core's resume point. -->
-                                <Button
-                                    AutomationProperties.AutomationId="ResumeReading"
-                                    Click="OnResumeClick"
-                                    Style="{StaticResource AccentButtonStyle}"
-                                    Visibility="{x:Bind ViewModel.HasResume, Mode=OneWay}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon FontSize="14" Glyph="&#xE768;" />
-                                        <TextBlock Text="{x:Bind ViewModel.ResumeText, Mode=OneWay}" TextTrimming="CharacterEllipsis" MaxWidth="320" />
-                                    </StackPanel>
-                                </Button>
-                                <Button
-                                    x:Name="AddButton"
-                                    AutomationProperties.AutomationId="AddToLibrary"
-                                    Click="OnAddClick"
-                                    Visibility="{x:Bind NotInLibrary, Mode=OneWay}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon FontSize="14" Glyph="&#xE710;" />
-                                        <TextBlock Text="Add to library" />
-                                    </StackPanel>
-                                </Button>
-                                <DropDownButton
-                                    AutomationProperties.AutomationId="InLibrary"
-                                    AutomationProperties.Name="In library, options"
-                                    Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon FontSize="14" Glyph="&#xE73E;" Style="{StaticResource AccentGlyphStyle}" />
-                                        <TextBlock Text="In library" />
-                                    </StackPanel>
-                                    <DropDownButton.Flyout>
-                                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                            <MenuFlyoutItem Click="OnEditFoldersClick" Text="Edit folders…">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE8B7;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem AutomationProperties.AutomationId="ChangeSource" Click="OnChangeSourceClick" Text="Change source…">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE8AB;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem Click="OnRemoveClick" Text="Remove from library">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE74D;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                        </MenuFlyout>
-                                    </DropDownButton.Flyout>
-                                </DropDownButton>
-                                <!-- M2 downloads (M3/M4): queue chapters; they read offline once done. -->
-                                <DropDownButton
-                                    AutomationProperties.AutomationId="TitleDownload"
-                                    AutomationProperties.Name="Download, options"
-                                    Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon FontSize="14" Glyph="&#xE896;" />
-                                        <TextBlock Text="Download" />
-                                    </StackPanel>
-                                    <DropDownButton.Flyout>
-                                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                            <MenuFlyoutItem
-                                                AutomationProperties.AutomationId="DownloadUnread"
-                                                Click="OnDownloadUnreadClick"
-                                                Text="Download unread chapters" />
-                                            <MenuFlyoutItem Click="OnDownloadAllClick" Text="Download all chapters" />
-                                            <MenuFlyoutSeparator />
-                                            <MenuFlyoutItem Click="OnDeleteAllDownloadsClick" Text="Delete downloaded chapters">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE74D;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                        </MenuFlyout>
-                                    </DropDownButton.Flyout>
-                                </DropDownButton>
-                                <!-- M10: move to the same series on another source (also in the In library menu). -->
-                                <Button
-                                    AutomationProperties.AutomationId="ChangeSourceButton"
-                                    Click="OnChangeSourceClick"
-                                    ToolTipService.ToolTip="Read this title from another source. Read chapters, folders and tracking move with it."
-                                    Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon FontSize="14" Glyph="&#xE8AB;" />
-                                        <TextBlock Text="Change source" />
-                                    </StackPanel>
-                                </Button>
-                                <Button
-                                    AutomationProperties.AutomationId="GoToBrowse"
-                                    Click="OnGoToBrowseClick"
-                                    Content="Go to Browse"
-                                    ToolTipService.ToolTip="Reinstall the source from Browse"
-                                    Visibility="{x:Bind ViewModel.SourceMissing, Mode=OneWay}" />
-                                <Button
-                                    AutomationProperties.Name="Open in browser"
-                                    Click="OnOpenInBrowserClick"
-                                    ToolTipService.ToolTip="Open in browser"
-                                    Visibility="{x:Bind ViewModel.HasDetails, Mode=OneWay}">
-                                    <FontIcon FontSize="14" Glyph="&#xE774;" />
-                                </Button>
-                            </StackPanel>
-                            <!-- W6/W7: description and tags stay clamped; a chevron at the right end expands them. -->
-                            <Grid Margin="0,12,0,0" ColumnSpacing="4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock
-                                    x:Name="DescriptionText"
-                                    IsTextSelectionEnabled="True"
-                                    IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
-                                    MaxLines="6"
-                                    Style="{StaticResource BodyTextBlockStyle}"
-                                    Text="{x:Bind ViewModel.Description, Mode=OneWay}"
-                                    TextTrimming="CharacterEllipsis"
-                                    TextWrapping="Wrap" />
-                                <Button
-                                    x:Name="DescriptionToggle"
-                                    Grid.Column="1"
-                                    AutomationProperties.Name="Show full description"
-                                    Click="OnExpandToggleClick"
-                                    Style="{StaticResource ExpandChevronButtonStyle}"
-                                    Tag="{x:Bind DescriptionText}"
-                                    Visibility="Collapsed">
-                                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
-                                </Button>
-                            </Grid>
-                            <Grid ColumnSpacing="4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock
-                                    x:Name="TagsTextBlock"
-                                    IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
-                                    MaxLines="1"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="{x:Bind TagsText, Mode=OneWay}"
-                                    TextTrimming="CharacterEllipsis"
-                                    TextWrapping="Wrap" />
-                                <Button
-                                    x:Name="TagsToggle"
-                                    Grid.Column="1"
-                                    AutomationProperties.Name="Show all tags"
-                                    Click="OnExpandToggleClick"
-                                    Style="{StaticResource ExpandChevronButtonStyle}"
-                                    Tag="{x:Bind TagsTextBlock}"
-                                    Visibility="Collapsed">
-                                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
-                                </Button>
-                            </Grid>
+        <!-- Left column. -->
+        <ScrollViewer Grid.Row="1" Padding="36,0,20,36">
+            <StackPanel Spacing="16">
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                    Severity="Error" />
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="{x:Bind ViewModel.IsOffline, Mode=OneWay}"
+                    Message="Showing the chapters saved last time. Downloaded chapters read offline."
+                    Severity="Informational" />
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <controls:CoverCard
+                        VerticalAlignment="Top"
+                        CoverUrl="{x:Bind ViewModel.CoverUrl, Mode=OneWay}"
+                        SourceId="{x:Bind ViewModel.Ref.SourceId}"
+                        Title="{x:Bind ViewModel.Title, Mode=OneWay}"
+                        TitleHidden="True" />
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock
+                            AutomationProperties.AutomationId="TitleName"
+                            AutomationProperties.HeadingLevel="Level2"
+                            IsTextSelectionEnabled="True"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.Authors, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
+                        <TextBlock
+                            AutomationProperties.AutomationId="TitleTrackerLine"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            Text="{x:Bind ViewModel.TrackerLine, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                        <ProgressRing
+                            Width="24"
+                            Height="24"
+                            HorizontalAlignment="Left"
+                            IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Quick action tiles. -->
+                <Grid ColumnSpacing="8" Visibility="{x:Bind ViewModel.ShowActions, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                        x:Name="AddButton"
+                        AutomationProperties.AutomationId="AddToLibrary"
+                        AutomationProperties.Name="Add to library"
+                        Click="OnAddClick"
+                        Style="{StaticResource TitleTileStyle}"
+                        ToolTipService.ToolTip="Add to library"
+                        Visibility="{x:Bind NotInLibrary, Mode=OneWay}">
+                        <StackPanel Spacing="4">
+                            <FontIcon FontSize="18" Glyph="&#xE710;" />
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Add" />
                         </StackPanel>
-                    </Grid>
-                    <!-- B16: same left inset as the chapter rows below. -->
+                    </Button>
+                    <Button
+                        AutomationProperties.AutomationId="InLibrary"
+                        AutomationProperties.Name="In library, options"
+                        Style="{StaticResource TitleTileStyle}"
+                        ToolTipService.ToolTip="Folders, change source, remove"
+                        Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
+                        <StackPanel Spacing="4">
+                            <FontIcon FontSize="18" Glyph="&#xE8F1;" Style="{StaticResource AccentGlyphStyle}" />
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind ViewModel.FolderTileText, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Click="OnEditFoldersClick" Text="Edit folders…">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8B7;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem AutomationProperties.AutomationId="ChangeSource" Click="OnChangeSourceClick" Text="Change source…">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8AB;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnRemoveClick" Text="Remove from library">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button
+                        Grid.Column="1"
+                        AutomationProperties.AutomationId="TrackingButton"
+                        AutomationProperties.Name="{x:Bind ViewModel.TrackerTileName, Mode=OneWay}"
+                        Click="OnTrackingClick"
+                        IsEnabled="{x:Bind ViewModel.InLibrary, Mode=OneWay}"
+                        Style="{StaticResource TitleTileStyle}"
+                        ToolTipService.ToolTip="Tracking (add the title to your library first)">
+                        <StackPanel Spacing="4">
+                            <Grid HorizontalAlignment="Center">
+                                <FontIcon FontSize="18" Glyph="&#xE895;" Style="{StaticResource AccentGlyphStyle}" Visibility="{x:Bind ViewModel.IsTracked, Mode=OneWay}" />
+                                <FontIcon FontSize="18" Glyph="&#xE895;" Visibility="{x:Bind NotTracked, Mode=OneWay}" />
+                            </Grid>
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.TrackerTileText, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Grid.Column="2"
+                        AutomationProperties.Name="Upscale (coming in M4)"
+                        IsEnabled="False"
+                        Style="{StaticResource TitleTileStyle}"
+                        ToolTipService.ToolTip="Upscaling a whole title comes with M4">
+                        <StackPanel Spacing="4">
+                            <FontIcon FontSize="18" Glyph="&#xE740;" />
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Upscale" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Grid.Column="3"
+                        AutomationProperties.Name="Open in browser"
+                        Click="OnOpenInBrowserClick"
+                        IsEnabled="{x:Bind ViewModel.HasDetails, Mode=OneWay}"
+                        Style="{StaticResource TitleTileStyle}"
+                        ToolTipService.ToolTip="Open in browser">
+                        <StackPanel Spacing="4">
+                            <FontIcon FontSize="18" Glyph="&#xE774;" />
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Browser" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <!-- W6/W7: description and tags stay clamped; a chevron at the right end expands them. -->
+                <Grid ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock
-                        Margin="{StaticResource ChapterRowInset}"
-                        AutomationProperties.HeadingLevel="Level2"
-                        Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="{x:Bind ViewModel.ChapterCountText, Mode=OneWay}"
-                        Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}" />
+                        x:Name="DescriptionText"
+                        IsTextSelectionEnabled="True"
+                        IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
+                        MaxLines="6"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="{x:Bind ViewModel.Description, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="Wrap" />
+                    <Button
+                        x:Name="DescriptionToggle"
+                        Grid.Column="1"
+                        AutomationProperties.Name="Show full description"
+                        Click="OnExpandToggleClick"
+                        Style="{StaticResource ExpandChevronButtonStyle}"
+                        Tag="{x:Bind DescriptionText}"
+                        Visibility="Collapsed">
+                        <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                    </Button>
+                </Grid>
+                <Grid Margin="0,-8,0,0" ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Name="TagsTextBlock"
+                        IsTextTrimmedChanged="OnClampedTextTrimmedChanged"
+                        MaxLines="1"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind TagsText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="Wrap" />
+                    <Button
+                        x:Name="TagsToggle"
+                        Grid.Column="1"
+                        AutomationProperties.Name="Show all tags"
+                        Click="OnExpandToggleClick"
+                        Style="{StaticResource ExpandChevronButtonStyle}"
+                        Tag="{x:Bind TagsTextBlock}"
+                        Visibility="Collapsed">
+                        <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                    </Button>
+                </Grid>
+
+                <!-- M2: Start / Continue at the core's resume point. -->
+                <Button
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="ResumeReading"
+                    Click="OnResumeClick"
+                    Padding="12,10"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Visibility="{x:Bind ViewModel.HasResume, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE768;" />
+                        <TextBlock Text="{x:Bind ViewModel.ResumeText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
+                <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="{x:Bind ViewModel.ShowActions, Mode=OneWay}">
+                    <!-- M10: move to the same series on another source (also in the library tile's menu). -->
+                    <Button
+                        AutomationProperties.AutomationId="ChangeSourceButton"
+                        Click="OnChangeSourceClick"
+                        ToolTipService.ToolTip="Read this title from another source. Read chapters, folders and tracking move with it."
+                        Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="14" Glyph="&#xE8AB;" />
+                            <TextBlock Text="Change source" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        AutomationProperties.AutomationId="GoToBrowse"
+                        Click="OnGoToBrowseClick"
+                        Content="Go to Browse"
+                        ToolTipService.ToolTip="Reinstall the source from Browse"
+                        Visibility="{x:Bind ViewModel.SourceMissing, Mode=OneWay}" />
                 </StackPanel>
-            </ListView.Header>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Right column: chapters. -->
+        <Grid Grid.Row="1" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="20,0,36,4" ColumnSpacing="8" MinHeight="44">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!-- B16: same left inset as the chapter rows below. -->
+                <TextBlock
+                    Margin="{StaticResource ChapterRowInset}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind ViewModel.ChapterCountText, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}" />
+                <!-- M2 downloads (M3/M4): queue chapters; they read offline once done. -->
+                <DropDownButton
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="TitleDownload"
+                    AutomationProperties.Name="Download, options"
+                    Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE896;" />
+                        <TextBlock Text="Download" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem
+                                AutomationProperties.AutomationId="DownloadUnread"
+                                Click="OnDownloadUnreadClick"
+                                Text="Download unread chapters" />
+                            <MenuFlyoutItem Click="OnDownloadAllClick" Text="Download all chapters" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Click="OnDeleteAllDownloadsClick" Text="Delete downloaded chapters">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE74D;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <!-- W35 / M4: actions for the selected chapters (click, Ctrl+click, Shift+click, Ctrl+A). -->
+                <CommandBar
+                    x:Name="SelectionBar"
+                    Grid.ColumnSpan="2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ChapterSelectionBar"
+                    Background="{ThemeResource ComiclyLayerBrush}"
+                    DefaultLabelPosition="Right"
+                    Visibility="Collapsed">
+                    <CommandBar.Content>
+                        <TextBlock
+                            x:Name="SelectionCount"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    </CommandBar.Content>
+                    <AppBarButton Click="OnDownloadSelectedClick" Label="Download">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE896;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton Click="OnMarkReadClick" Label="Mark read">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE73E;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton Click="OnMarkUnreadClick" Label="Mark unread">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE7A7;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton Click="OnDeleteChapterDownloadClick" Label="Delete download">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE74D;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton Click="OnClearSelectionClick" Label="Clear selection">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE711;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                </CommandBar>
+            </Grid>
+
+            <ListView
+                x:Name="ChapterList"
+                Grid.Row="1"
+                Padding="20,0,36,36"
+                AutomationProperties.AutomationId="Chapters"
+                AutomationProperties.Name="Chapters"
+                ItemsSource="{x:Bind ViewModel.Chapters}"
+                KeyDown="OnChapterListKeyDown"
+                SelectionChanged="OnChapterSelectionChanged"
+                SelectionMode="Extended">
             <ListView.ItemContainerStyle>
                 <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
                     <Setter Property="Padding" Value="12,0" />
@@ -358,5 +471,6 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+        </Grid>
     </Grid>
 </Page>

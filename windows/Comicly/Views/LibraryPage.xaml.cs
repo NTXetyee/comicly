@@ -61,6 +61,10 @@ public sealed partial class LibraryPage : Page
 
     private void OnUpdatesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("updates", keepBack: true);
 
+    public TrackerSync Sync => App.Sync;
+
+    private void OnSyncLineClick(object sender, RoutedEventArgs e) => App.MainWindow.NavigateSub(typeof(SyncCenterPage));
+
     private void OnGridLayoutClick(object sender, RoutedEventArgs e) => ViewModel.IsListLayout = false;
 
     private void OnListLayoutClick(object sender, RoutedEventArgs e) => ViewModel.IsListLayout = true;

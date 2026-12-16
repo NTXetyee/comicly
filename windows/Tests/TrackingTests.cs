@@ -1,0 +1,69 @@
+using Comicly.Core;
+using Comicly.ViewModels;
+using Comicly.ViewModels.Models;
+using Xunit;
+
+namespace Comicly.Tests;
+
+/// <summary>M3 slice 4: Sync center wording, tracker badges, the tracking sheet's pickers.</summary>
+public sealed class TrackingTests
+{
+    private static SyncLogItem Log(SyncLogKind kind, string value, string? previous = null, bool canUndo = true, bool undone = false) =>
+        new(1, DateTimeOffset.Now.AddMinutes(-14).ToUnixTimeSeconds(), Tracker.AniList, 5, 9, "Ashen Crown", kind, value, previous, canUndo, undone);
+
+    [Fact]
+    public void Sync_log_rows_read_like_the_design()
+    {
+        var now = DateTime.Now;
+        var sent = new SyncLogRow(Log(SyncLogKind.ProgressSent, "97", "95"), now);
+        Assert.Equal("Ashen Crown → Ch. 97", sent.Title);
+        Assert.Equal("Sent to AniList · AniList had 95 · 14 min ago", sent.Detail);
+        Assert.True(sent.CanUndo);
+
+        var lowered = new SyncLogRow(Log(SyncLogKind.ProgressSent, "40", "97"), now);
+        Assert.StartsWith("Sent to AniList · lowered from 97", lowered.Detail);
+
+        var status = new SyncLogRow(Log(SyncLogKind.StatusPulled, "PAUSED", "CURRENT"), now);
+        Assert.Equal("Ashen Crown → On Hold", status.Title);
+        Assert.StartsWith("Changed on AniList · was Reading", status.Detail);
+
+        var added = new SyncLogRow(Log(SyncLogKind.Added, "planning", canUndo: false), now);
+        Assert.Equal("Ashen Crown added", added.Title);
+        Assert.StartsWith("From AniList · Plan to Read", added.Detail);
+
+        var undone = new SyncLogRow(Log(SyncLogKind.Created, "PLANNING", canUndo: false, undone: true), now);
+        Assert.Equal("Ashen Crown added to AniList", undone.Title);
+        Assert.EndsWith("undone", undone.Detail);
+        Assert.False(undone.CanUndo);
+    }
+
+    [Fact]
+    public void Tracker_badge_shows_removed_always_and_untracked_only_when_signed_in()
+    {
+        var settings = ShellViewModel.Defaults with { BadgeTrackerStatus = true };
+        LibraryEntry Entry(bool tracked, bool removed) => new(1, "Ashen Crown", null, "s", "k", 0, 0, tracked, removed);
+
+        Assert.Equal(LibraryCard.RemovedFlag, new LibraryCard(Entry(true, true), settings).TrackerFlag);
+        Assert.Null(new LibraryCard(Entry(false, false), settings).TrackerFlag);
+        Assert.Equal(LibraryCard.NotTrackedFlag, new LibraryCard(Entry(false, false), settings, SignedIn: true).TrackerFlag);
+        Assert.Null(new LibraryCard(Entry(true, false), settings, SignedIn: true).TrackerFlag);
+        Assert.Null(new LibraryCard(Entry(false, false), settings with { BadgeTrackerStatus = false }, SignedIn: true).TrackerFlag);
+        Assert.Contains("Not on AniList", new LibraryCard(Entry(false, false), settings, SignedIn: true).AutomationName);
+    }
+
+    [Fact]
+    public void Track_statuses_start_with_automatic()
+    {
+        var vm = new TrackingSheetViewModel(null!, 1, "Ashen Crown");
+        Assert.Equal("Automatic", vm.TrackStatuses[0].Name);
+        Assert.Null(vm.TrackStatuses[0].Status);
+        Assert.Equal(["Reading", "Plan to Read", "Completed", "On Hold", "Dropped", "Rereading"], vm.Statuses.Select(s => s.Name));
+    }
+
+    [Fact]
+    public void Search_results_describe_format_year_chapters_and_list_state()
+    {
+        var r = new TrackerSearchResult(Tracker.AniList, 5, "Ashen Crown", [], null, "MANGA", 112, 2022, "RELEASING", TrackerStatus.Reading, 90, 77);
+        Assert.Equal("Manga · 2022 · 112 ch. · on your list: Reading, Ch. 90", new TrackerResultRow(r).Detail);
+    }
+}

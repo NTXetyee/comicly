@@ -43,8 +43,18 @@ public sealed record LibraryViewOptions(
 }
 
 /// <summary>A cover in the library grid or a row in the list, with the badges the settings ask for.</summary>
-public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, string SourceName = "")
+public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, string SourceName = "", bool SignedIn = false)
 {
+    /// <summary>
+    /// Tracker badge (M3): always for a title removed on AniList (red flag, design 3.2); "not on AniList"
+    /// for an untracked title while signed in and the tracker badge is on. Null hides it.
+    /// </summary>
+    public string? TrackerFlag => Entry.TrackerRemoved ? RemovedFlag
+        : SignedIn && Settings.BadgeTrackerStatus && !Entry.Tracked ? NotTrackedFlag : null;
+
+    public const string RemovedFlag = "Removed on AniList";
+    public const string NotTrackedFlag = "Not on AniList";
+
     public string Name => Entry.Name;
     public string? CoverUrl => Entry.CoverUrl;
     public string SourceId => Entry.SourceId;
@@ -72,6 +82,10 @@ public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, strin
             if (ShowDownloaded)
             {
                 parts.Add($"{Entry.DownloadedCount} downloaded");
+            }
+            if (TrackerFlag is { } flag)
+            {
+                parts.Add(flag);
             }
             return string.Join(", ", parts);
         }
@@ -242,6 +256,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private IReadOnlyList<LibraryEntry> _all = [];
     private IReadOnlyDictionary<long, int> _readRank = new Dictionary<long, int>();
     private Dictionary<string, string> _names = [];
+    private bool _signedIn;
+
+    /// <summary>Signed in to AniList: the library shows the sync line (L8) and tracker badges.</summary>
+    [ObservableProperty]
+    public partial bool IsSignedIn { get; private set; }
 
     /// <summary>Kept for the app's run; the page loads and saves it with the UI prefs.</summary>
     public static LibraryViewOptions Options { get; set; } = new();
@@ -264,7 +283,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Items.Clear();
         foreach (var i in Options.Apply(_all, _readRank))
         {
-            Items.Add(new LibraryCard(i, _settings, _names.GetValueOrDefault(i.SourceId, i.SourceId)));
+            Items.Add(new LibraryCard(i, _settings, _names.GetValueOrDefault(i.SourceId, i.SourceId), _signedIn));
         }
         IsEmpty = _all.Count == 0;
         NothingMatches = !IsEmpty && Items.Count == 0;
@@ -323,6 +342,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Crumbs));
 
             _all = await _core.GetLibraryAsync(folderId);
+            try
+            {
+                _signedIn = await _core.GetTrackerAccountAsync(Tracker.AniList) is not null;
+            }
+            catch (CoreFailure)
+            {
+                _signedIn = false;
+            }
+            IsSignedIn = _signedIn;
             _readRank = await LoadReadRankAsync();
             var names = new Dictionary<string, string>();
             try
@@ -356,7 +384,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         try
         {
             var s = await _core.GetSettingsAsync();
-            var badgesChanged = s.BadgeUnread != _settings.BadgeUnread || s.BadgeDownloaded != _settings.BadgeDownloaded || s.CoverTitle != _settings.CoverTitle;
+            var badgesChanged = s.BadgeUnread != _settings.BadgeUnread || s.BadgeDownloaded != _settings.BadgeDownloaded || s.CoverTitle != _settings.CoverTitle
+                || s.BadgeTrackerStatus != _settings.BadgeTrackerStatus;
             _settings = s;
             _applyingLayout = true;
             IsListLayout = s.LibraryListView;

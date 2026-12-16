@@ -19,6 +19,8 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
 
     public bool NotInLibrary => ViewModel is { HasDetails: true, InLibrary: false };
 
+    public bool NotTracked => ViewModel is null || !ViewModel.IsTracked;
+
     public string TagsText => ViewModel is null || ViewModel.Tags.Count == 0 ? "" : string.Join(" · ", ViewModel.Tags);
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -29,6 +31,10 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         ViewModel = new TitleViewModel(App.Core, e.Parameter as TitleRef ?? new TitleRef("", ""));
         ViewModel.PropertyChanged += (_, args) =>
         {
+            if (args.PropertyName is nameof(TitleViewModel.IsTracked) or nameof(TitleViewModel.Tracked))
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NotTracked)));
+            }
             if (args.PropertyName is nameof(TitleViewModel.InLibrary) or nameof(TitleViewModel.HasDetails) or nameof(TitleViewModel.Details))
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NotInLibrary)));
@@ -111,6 +117,20 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     }
 
     private void OnGoToBrowseClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
+
+    // M6: the tracking sheet (status, chapters, score on AniList, or find the title there).
+    private async void OnTrackingClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.TitleId is not { } id)
+        {
+            return;
+        }
+        if (await Services.TrackingDialogs.TrackingAsync(this, id, ViewModel.Title))
+        {
+            await ViewModel.LoadTrackingAsync();
+            await ViewModel.RefreshProgressAsync();
+        }
+    }
 
     // Add: straight into the default folder when one is set (Settings › Library), otherwise ask (M9).
     private async void OnAddClick(object sender, RoutedEventArgs e)

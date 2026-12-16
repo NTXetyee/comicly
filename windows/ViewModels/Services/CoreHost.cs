@@ -140,6 +140,24 @@ public sealed class CoreHost : IDisposable
 
     public string TrackerBackupFolder() => _core.TrackerBackupFolder();
 
+    // Sync center, tracking sheet, tracking on add (M3 slice 4, core 0.7.0). ----------------------
+
+    public Task<SyncLogItem[]> GetSyncLogAsync(uint limit) => Run(() => _core.SyncLog(limit));
+
+    public Task SyncUndoAsync(long id) => Run(() => { _core.SyncUndo(id); return true; });
+
+    public Task TrackerUpdateAsync(long titleId, TrackerStatus? status, uint? progress, double? score) =>
+        Run(() => { _core.TrackerUpdate(titleId, status, progress, score); return true; });
+
+    public Task<TrackerSearchResult[]> TrackerSearchAsync(Tracker tracker, string query) => Run(() => _core.TrackerSearch(tracker, query));
+
+    public Task TrackerTrackAsync(long titleId, TrackerSearchResult result, TrackerStatus? status) =>
+        Run(() => { _core.TrackerTrack(titleId, result, status); return true; });
+
+    public Task TrackerRemoveEntryAsync(long titleId) => Run(() => { _core.TrackerRemoveEntry(titleId); return true; });
+
+    public Task<string?> GetTitleCoverFallbackAsync(long titleId) => Run(() => _core.TitleCoverFallback(titleId));
+
     public Task RetryDownloadAsync(long id) => Run(() => { _core.RetryDownload(id); return true; });
 
     public Task MoveDownloadAsync(long id, int toIndex) => Run(() => { _core.MoveDownload(id, (uint)Math.Max(0, toIndex)); return true; });
@@ -162,7 +180,7 @@ public sealed class CoreHost : IDisposable
 
     public Task<IReadOnlyList<LibraryEntry>> GetLibraryAsync(long? folderId) =>
         Run<IReadOnlyList<LibraryEntry>>(() => _core.Library(folderId)
-            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount))
+            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount, i.Tracked, i.TrackerRemoved))
             .ToList());
 
     public Task<FolderInfo> CreateFolderAsync(string name) => Run(() => ToFolder(_core.CreateFolder(name)));

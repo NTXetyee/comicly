@@ -4,7 +4,7 @@ namespace Comicly.ViewModels.Models;
 public sealed record FolderInfo(long Id, string Name, bool IsTracker, string? StatusKey, uint TitleCount);
 
 /// <summary>A library title as returned by <c>Core.Library()</c>.</summary>
-public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, string Key, uint UnreadCount, uint DownloadedCount);
+public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, string Key, uint UnreadCount, uint DownloadedCount, bool Tracked = false, bool TrackerRemoved = false);
 
 public enum CoreFailureKind
 {

@@ -162,11 +162,19 @@ public sealed partial class TrackerSync : ObservableObject
     public bool CanSearch => !IsMatching;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LineText))]
     public partial string StatusText { get; private set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSync))]
+    [NotifyPropertyChangedFor(nameof(CanSync), nameof(LineText))]
     public partial bool IsSyncing { get; private set; }
+
+    /// <summary>The library's sync line (L8).</summary>
+    public string LineText => IsSyncing ? "AniList · Syncing…"
+        : StatusText.Length > 0 ? $"AniList · {StatusText}" : "AniList · Sync center";
+
+    /// <summary>When the last sync finished (the Sync center says how long ago).</summary>
+    public DateTime? LastSync { get; private set; }
 
     public bool CanSync => !IsSyncing;
 
@@ -187,6 +195,7 @@ public sealed partial class TrackerSync : ObservableObject
             if (await core.TrackerSyncAsync(Tracker.AniList, force) is { } r)
             {
                 SignInNeeded = null;
+                LastSync = DateTime.Now;
                 StatusText = Describe(r, DateTime.Now);
             }
         }

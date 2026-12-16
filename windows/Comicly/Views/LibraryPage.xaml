@@ -125,13 +125,28 @@
             </CommandBar>
         </Grid>
 
-        <InfoBar
-            Grid.Row="1"
-            Margin="36,0,36,12"
-            IsClosable="False"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Severity="Error" />
+        <StackPanel Grid.Row="1" Margin="36,0,36,0">
+            <!-- L8: the sync line under the header opens the Sync center. -->
+            <HyperlinkButton
+                Margin="-12,-14,0,8"
+                Padding="12,4"
+                AutomationProperties.AutomationId="LibrarySyncLine"
+                AutomationProperties.Name="{x:Bind Sync.LineText, Mode=OneWay}"
+                Click="OnSyncLineClick"
+                ToolTipService.ToolTip="Open the Sync center"
+                Visibility="{x:Bind ViewModel.IsSignedIn, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="12" Glyph="&#xE895;" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Sync.LineText, Mode=OneWay}" />
+                </StackPanel>
+            </HyperlinkButton>
+            <InfoBar
+                Margin="0,0,0,12"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                Severity="Error" />
+        </StackPanel>
 
         <controls:EmptyState
             x:Name="Empty"
@@ -192,6 +207,7 @@
                         Title="{x:Bind Name}"
                         TitleHidden="{x:Bind TitleHidden}"
                         TitleOnCover="{x:Bind TitleOnCover}"
+                        TrackerFlag="{x:Bind TrackerFlag}"
                         Unread="{x:Bind UnreadBadge}">
                         <!-- U6: right-click / Shift+F10 on a title. -->
                         <controls:CoverCard.ContextFlyout>
@@ -289,13 +305,19 @@
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind SourceName}" />
                         </StackPanel>
-                        <Border
+                        <StackPanel
                             Grid.Column="2"
                             VerticalAlignment="Center"
-                            Style="{StaticResource UnreadBadgeStyle}"
-                            Visibility="{x:Bind ShowUnread}">
-                            <TextBlock Style="{StaticResource UnreadBadgeTextStyle}" Text="{x:Bind UnreadText}" />
-                        </Border>
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource TertiaryCaptionTextStyle}"
+                                Text="{x:Bind TrackerFlag}" />
+                            <Border Style="{StaticResource UnreadBadgeStyle}" Visibility="{x:Bind ShowUnread}">
+                                <TextBlock Style="{StaticResource UnreadBadgeTextStyle}" Text="{x:Bind UnreadText}" />
+                            </Border>
+                        </StackPanel>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
