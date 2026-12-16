@@ -13,8 +13,6 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     public TitlePage()
     {
         InitializeComponent();
-        Loaded += (_, _) => App.MainWindow.PointerPressedAnywhere += OnWindowPointerPressed;
-        Unloaded += (_, _) => App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
     }
 
     public TitleViewModel ViewModel { get; private set; } = null!;
@@ -30,6 +28,10 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        // W5.3. Tied to navigation, not Loaded/Unloaded: Loaded can come twice, which left a page
+        // that was gone listening (a press on Library then crashed clearing its list).
+        App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
+        App.MainWindow.PointerPressedAnywhere += OnWindowPointerPressed;
         ViewModel = new TitleViewModel(App.Core, e.Parameter as TitleRef ?? new TitleRef("", ""));
         ViewModel.PropertyChanged += (_, args) =>
         {
@@ -52,6 +54,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
         ViewModel.Dispose();
     }
 
@@ -395,7 +398,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     // selection: the rest of the page, the navigation pane, the title bar, empty space in the list.
     private void OnWindowPointerPressed(object? source)
     {
-        if (ChapterList.SelectedItems.Count == 0)
+        if (!ReferenceEquals(Frame?.Content, this) || XamlRoot is null || ChapterList.SelectedItems.Count == 0)
         {
             return;
         }
@@ -416,7 +419,14 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
                 break;
             }
         }
-        ChapterList.SelectedItems.Clear();
+        // After the press has been routed (the press may be starting a navigation away).
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ReferenceEquals(Frame?.Content, this) && ChapterList.SelectedItems.Count > 0)
+            {
+                ChapterList.SelectedItems.Clear();
+            }
+        });
     }
 
     private async void OnMarkCompletedClick(object sender, RoutedEventArgs e) => await ViewModel.MarkCompletedAsync();
