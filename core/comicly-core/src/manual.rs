@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use std::sync::{Mutex, OnceLock};
 
 /// Secondary trackers Comicly supports, in the order the tracking sheet lists them.
-pub(crate) const MANUAL_TRACKERS: &[Tracker] = &[Tracker::MyAnimeList];
+pub(crate) const MANUAL_TRACKERS: &[Tracker] = &[Tracker::MyAnimeList, Tracker::Kitsu];
 
 /// A tracker that is edited by hand, as one title sees it (M6).
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -118,35 +118,37 @@ pub(crate) fn mal_is_redirect(url: &str) -> bool {
     u.starts_with(MAL_REDIRECT_URI) || u.starts_with(MAL_REDIRECT_FALLBACK)
 }
 
-/// The stored token blob.
+/// The stored token blob (MyAnimeList, Kitsu).
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct MalToken {
+pub(crate) struct OAuthToken {
     pub access: String,
     pub refresh: String,
     pub expires_at: i64,
 }
 
-impl MalToken {
-    fn parse(blob: &str) -> Option<Self> {
+impl OAuthToken {
+    pub(crate) fn parse(blob: &str) -> Option<Self> {
         let v: Value = serde_json::from_str(blob).ok()?;
-        Some(MalToken {
+        Some(OAuthToken {
             access: v["access"].as_str()?.to_string(),
             refresh: v["refresh"].as_str().unwrap_or_default().to_string(),
             expires_at: v["expires_at"].as_i64().unwrap_or(0),
         })
     }
 
-    fn blob(&self) -> String {
+    pub(crate) fn blob(&self) -> String {
         json!({ "access": self.access, "refresh": self.refresh, "expires_at": self.expires_at })
             .to_string()
     }
 
-    fn from_response(v: &Value) -> Result<Self, CoreError> {
+    pub(crate) fn from_response(v: &Value, tracker: Tracker) -> Result<Self, CoreError> {
         let access = v["access_token"]
             .as_str()
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| CoreError::Tracker("MyAnimeList didn't return a token".into()))?;
-        Ok(MalToken {
+            .ok_or_else(|| {
+                CoreError::Tracker(format!("{} didn't return a token", tracker.name()))
+            })?;
+        Ok(OAuthToken {
             access: access.to_string(),
             refresh: v["refresh_token"].as_str().unwrap_or_default().to_string(),
             expires_at: chrono::Utc::now().timestamp() + v["expires_in"].as_i64().unwrap_or(3600),
@@ -230,7 +232,7 @@ fn form(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-fn token_request(pairs: &[(&str, &str)]) -> Result<MalToken, CoreError> {
+fn token_request(pairs: &[(&str, &str)]) -> Result<OAuthToken, CoreError> {
     let refreshing = pairs.contains(&("grant_type", "refresh_token"));
     let (status, v) = mal_call("POST", &format!("{MAL_AUTH}/token"), None, &form(pairs))?;
     if !(200..300).contains(&status) {
@@ -250,7 +252,7 @@ fn token_request(pairs: &[(&str, &str)]) -> Result<MalToken, CoreError> {
             format!("MyAnimeList sign-in failed: {}", why.join(" · "))
         }));
     }
-    MalToken::from_response(&v)
+    OAuthToken::from_response(&v, Tracker::MyAnimeList)
 }
 
 /// Reads `code` and `state` from the redirect (`comicly://auth/mal?code=…&state=…`).
@@ -384,7 +386,7 @@ fn parse_list_status(v: &Value) -> Option<(TrackerStatus, u32, f64)> {
 
 // ---- storage ---------------------------------------------------------------------------------
 
-fn load_entry(
+pub(crate) fn load_entry(
     db: &crate::db::Db,
     tracker: Tracker,
     title_id: i64,
@@ -468,7 +470,7 @@ fn require_manual(tracker: Tracker) -> Result<(), CoreError> {
 
 fn score_max(tracker: Tracker) -> u32 {
     match tracker {
-        Tracker::MyAnimeList => 10,
+        Tracker::MyAnimeList | Tracker::Kitsu => 10,
         Tracker::AniList => 100,
     }
 }
@@ -497,11 +499,12 @@ impl Core {
         let account = mal_me(&token.access)?;
         let blob = token.blob();
         tracker::set_token(Tracker::MyAnimeList, Some(blob.clone()));
-        tracker::save_account(
-            &self.db.lock().unwrap(),
-            Some(&account),
-            Tracker::MyAnimeList,
-        )?;
+        {
+            let db = self.db.lock().unwrap();
+            // Another account than last time: its links don't carry over.
+            crate::sync::switch_account(&db, Tracker::MyAnimeList, account.user_id)?;
+            tracker::save_account(&db, Some(&account), Tracker::MyAnimeList)?;
+        }
         self.emit(CoreEvent::TrackersChanged);
         Ok(TrackerSignIn {
             account,
@@ -514,7 +517,7 @@ impl Core {
         self.signed_in(Tracker::MyAnimeList)?;
         let blob = tracker::token(Tracker::MyAnimeList)
             .ok_or_else(|| CoreError::TrackerSignedOut("MyAnimeList".into()))?;
-        let token = MalToken::parse(&blob)
+        let token = OAuthToken::parse(&blob)
             .ok_or_else(|| CoreError::TrackerSignedOut("MyAnimeList".into()))?;
         let soon = chrono::Utc::now().timestamp() + 3600;
         if !force && token.expires_at > soon {
@@ -524,7 +527,7 @@ impl Core {
         // with the old one would sign the user out.
         static REFRESHING: Mutex<()> = Mutex::new(());
         let _one = REFRESHING.lock().unwrap_or_else(|e| e.into_inner());
-        let current = tracker::token(Tracker::MyAnimeList).and_then(|b| MalToken::parse(&b));
+        let current = tracker::token(Tracker::MyAnimeList).and_then(|b| OAuthToken::parse(&b));
         if let Some(c) = current.filter(|c| c.access != token.access) {
             return Ok(c.access);
         }
@@ -595,6 +598,21 @@ impl Core {
         Ok(())
     }
 
+    /// Writes status, chapters and score to a manual tracker (backs the list up first).
+    fn manual_write(
+        &self,
+        tracker: Tracker,
+        remote_id: &str,
+        status: TrackerStatus,
+        progress: u32,
+        score: f64,
+    ) -> Result<(TrackerStatus, u32, f64), CoreError> {
+        match tracker {
+            Tracker::Kitsu => self.kitsu_save(remote_id, status, progress, score),
+            _ => self.mal_save(remote_id, status, progress, score),
+        }
+    }
+
     fn mal_save(
         &self,
         remote_id: &str,
@@ -659,6 +677,9 @@ impl Core {
         query: String,
     ) -> Result<Vec<ManualSearchResult>, CoreError> {
         require_manual(tracker)?;
+        if tracker == Tracker::Kitsu {
+            return self.kitsu_search(&query);
+        }
         // MyAnimeList takes 3 to 64 characters.
         let q: String = query.trim().chars().take(64).collect();
         if q.chars().count() < 3 {
@@ -699,7 +720,7 @@ impl Core {
                 } else {
                     TrackerStatus::Planning
                 });
-                self.mal_save(&result.remote_id, status, local, 0.0)?
+                self.manual_write(tracker, &result.remote_id, status, local, 0.0)?
             }
         };
         let entry = ManualEntry {
@@ -729,7 +750,7 @@ impl Core {
         require_manual(tracker)?;
         let mut entry = load_entry(&self.db.lock().unwrap(), tracker, title_id)?
             .ok_or_else(|| CoreError::Tracker(format!("not tracked on {}", tracker.name())))?;
-        let (s, p, sc) = self.mal_save(&entry.remote_id, status, progress, score)?;
+        let (s, p, sc) = self.manual_write(tracker, &entry.remote_id, status, progress, score)?;
         entry.status = s;
         entry.progress = p;
         entry.score = sc;
@@ -750,6 +771,28 @@ impl Core {
         let Some(mut entry) = load_entry(&self.db.lock().unwrap(), tracker, title_id)? else {
             return Ok(None);
         };
+        if tracker == Tracker::Kitsu {
+            let found = self.kitsu_entry(&entry.remote_id)?;
+            let db = self.db.lock().unwrap();
+            return match found {
+                Some((_, (s, p, sc), chapters)) => {
+                    entry.status = s;
+                    entry.progress = p;
+                    entry.score = sc;
+                    entry.chapters = chapters;
+                    entry.updated_at = chrono::Utc::now().timestamp();
+                    store_entry(&db, tracker, title_id, &entry)?;
+                    Ok(Some(entry))
+                }
+                None => {
+                    db.conn.execute(
+                        "DELETE FROM manual_track WHERE tracker = ?1 AND title_id = ?2",
+                        params![tracker.key(), title_id],
+                    )?;
+                    Ok(None)
+                }
+            };
+        }
         let v = self.mal(
             "GET",
             &format!(
@@ -790,12 +833,16 @@ impl Core {
         require_manual(tracker)?;
         let entry = load_entry(&self.db.lock().unwrap(), tracker, title_id)?;
         if let (true, Some(e)) = (remove_from_list, &entry) {
-            self.mal_backup()?;
-            self.mal(
-                "DELETE",
-                &format!("{MAL_API}/manga/{}/my_list_status", e.remote_id),
-                &[],
-            )?;
+            if tracker == Tracker::Kitsu {
+                self.kitsu_remove(&e.remote_id)?;
+            } else {
+                self.mal_backup()?;
+                self.mal(
+                    "DELETE",
+                    &format!("{MAL_API}/manga/{}/my_list_status", e.remote_id),
+                    &[],
+                )?;
+            }
         }
         self.db.lock().unwrap().conn.execute(
             "DELETE FROM manual_track WHERE tracker = ?1 AND title_id = ?2",
@@ -813,6 +860,7 @@ impl Core {
                 .to_ascii_lowercase()
                 .starts_with(tracker::ANILIST_REDIRECT_URI),
             Tracker::MyAnimeList => mal_is_redirect(&url),
+            Tracker::Kitsu => false,
         }
     }
 }
@@ -972,7 +1020,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(signed.account.name, "ntx");
-        assert_eq!(MalToken::parse(&signed.token).unwrap().access, "a1");
+        assert_eq!(OAuthToken::parse(&signed.token).unwrap().access, "a1");
         // The preferred tracker's calls stay AniList's.
         assert!(core.tracker_sync(Tracker::MyAnimeList, true).is_err());
 
@@ -1006,7 +1054,7 @@ mod tests {
             (TrackerStatus::Rereading, 3, 9.0)
         );
         assert_eq!(
-            MalToken::parse(&tracker::token(Tracker::MyAnimeList).unwrap())
+            OAuthToken::parse(&tracker::token(Tracker::MyAnimeList).unwrap())
                 .unwrap()
                 .access,
             "a2"

@@ -76,6 +76,16 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.10.0** (M3: Kitsu, tracked by hand). New `Tracker.Kitsu` (key `kitsu`; exhaustive matches need a
+  new arm). It is in `manual_trackers()`, and `manual_search/track/save/refresh/stop` work for it like
+  MyAnimeList. Kitsu takes half points: the 0–10 score maps to its ratingTwenty 2–20 (0 = no score).
+  New `tracker_sign_in_password(tracker, username, password)` signs in with the user's email (or
+  username) and password (OAuth password grant, no client secret). The password is sent once and never
+  stored. It returns `TrackerSignIn` like `tracker_sign_in`, and the token blob goes to the secure store.
+  Refreshed tokens come back through `TrackerTokenChanged`. `tracker_sign_in_url` and `tracker_sign_in`
+  return an error for Kitsu. The list is backed up before the first write each day.
+  Fix: as 0.8.1 promised, signing in to a manual tracker as another account now drops the old account's
+  manual links. Before, nothing cleared them.
 - **0.9.0**. New: `mark_title_completed(title_id)` marks every chapter read, moves a library title to the
   Completed folder and queues progress + Completed for the preferred tracker. New setting
   `reader_ask_mark_completed` (default true): leaving the reader on the last page of the last chapter asks

@@ -19,6 +19,8 @@ pub enum Tracker {
     AniList,
     /// Edited by hand (slice 5, `manual.rs`).
     MyAnimeList,
+    /// Edited by hand; signs in with email/username and password (`kitsu.rs`).
+    Kitsu,
 }
 
 impl Tracker {
@@ -26,6 +28,7 @@ impl Tracker {
         match self {
             Tracker::AniList => "anilist",
             Tracker::MyAnimeList => "myanimelist",
+            Tracker::Kitsu => "kitsu",
         }
     }
 
@@ -33,6 +36,7 @@ impl Tracker {
         match key {
             "anilist" => Some(Tracker::AniList),
             "myanimelist" => Some(Tracker::MyAnimeList),
+            "kitsu" => Some(Tracker::Kitsu),
             _ => None,
         }
     }
@@ -52,6 +56,7 @@ impl Tracker {
         match self {
             Tracker::AniList => "AniList",
             Tracker::MyAnimeList => "MyAnimeList",
+            Tracker::Kitsu => "Kitsu",
         }
     }
 }
@@ -203,6 +208,9 @@ pub(crate) fn sign_in_url(tracker: Tracker) -> Result<String, CoreError> {
             ))
         }
         Tracker::MyAnimeList => crate::manual::mal_sign_in_url(),
+        Tracker::Kitsu => Err(CoreError::Tracker(
+            "Kitsu signs in with your email and password (tracker_sign_in_password)".into(),
+        )),
     }
 }
 
@@ -470,6 +478,7 @@ impl Core {
         match tracker {
             Tracker::AniList => ANILIST_REDIRECT_URI.to_string(),
             Tracker::MyAnimeList => crate::manual::MAL_REDIRECT_URI.to_string(),
+            Tracker::Kitsu => String::new(),
         }
     }
 
@@ -483,6 +492,11 @@ impl Core {
     ) -> Result<TrackerSignIn, CoreError> {
         if tracker == Tracker::MyAnimeList {
             return self.mal_sign_in(&callback_url);
+        }
+        if tracker == Tracker::Kitsu {
+            return Err(CoreError::Tracker(
+                "Kitsu signs in with your email and password".into(),
+            ));
         }
         let (token, expires_at) = token_from_redirect(&callback_url)?;
         let account = viewer(tracker, &token, expires_at)?;

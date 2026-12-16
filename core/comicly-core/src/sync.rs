@@ -872,6 +872,10 @@ pub(crate) fn switch_account(db: &Db, tracker: Tracker, user_id: i64) -> Result<
         )?;
         db.conn
             .execute("DELETE FROM setting WHERE key = ?1", [backup_key(tracker)])?;
+        db.conn.execute(
+            "DELETE FROM manual_track WHERE tracker = ?1",
+            [tracker.key()],
+        )?;
     }
     db.conn.execute(
         "INSERT INTO setting (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",

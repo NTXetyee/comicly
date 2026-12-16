@@ -14,6 +14,7 @@ mod db_m2;
 mod downloads;
 mod error;
 mod http;
+mod kitsu;
 mod manual;
 mod matching;
 mod migration;
