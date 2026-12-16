@@ -872,6 +872,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     // Only a left click (or touch / pen) turns pages: a middle click for autoscroll can also be
     // reported as a tap when it's quick, or arrive while the previous autoscroll is ending.
     private bool _lastPressLeft = true;
+    private DateTimeOffset _lastMiddle;
 
     private void StartHold()
     {
@@ -980,6 +981,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var point = e.GetCurrentPoint(Root);
         _lastPressLeft = e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse
             || point.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.LeftButtonPressed;
+        if (point.Properties.IsMiddleButtonPressed)
+        {
+            _lastMiddle = DateTimeOffset.UtcNow;
+        }
         if (_autoScroll)
         {
             // A click (any button) ends autoscroll started by a click.
@@ -1047,6 +1052,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnRootPointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        if (e.GetCurrentPoint(Root).Properties.PointerUpdateKind == PointerUpdateKind.MiddleButtonReleased)
+        {
+            _lastMiddle = DateTimeOffset.UtcNow;
+        }
         if (_autoScroll && e.GetCurrentPoint(Root).Properties.PointerUpdateKind == PointerUpdateKind.MiddleButtonReleased)
         {
             // Held and moved: stop on release. A quick click keeps scrolling until the next click.
@@ -1098,7 +1107,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        if (!_lastPressLeft || _autoScroll)
+        InputLog.Write($"tapped left={_lastPressLeft} auto={_autoScroll} sinceMiddle={(DateTimeOffset.UtcNow - _lastMiddle).TotalMilliseconds:F0}ms");
+        // Some mice report a middle click with an extra left click: ignore taps right after one.
+        if (!_lastPressLeft || _autoScroll || DateTimeOffset.UtcNow - _lastMiddle < TimeSpan.FromMilliseconds(500))
         {
             _suppressTap = false;
             return;

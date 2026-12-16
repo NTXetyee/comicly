@@ -208,6 +208,14 @@ public sealed partial class MoveTitlesViewModel(CoreHost core, IReadOnlyList<lon
         IsMoving = true;
         ProgressText = "Searching…";
         Progress = 0;
+        // One search first, so a browser check opens now (the batch can't show it) and a source
+        // that's down says so at once.
+        if (await Attempt(() => Core.MigrationSearchAsync(TitleIds[0], target.Id, null)) is not null)
+        {
+            IsMoving = false;
+            ProgressText = "";
+            return null;
+        }
         void OnProgress(object? sender, CoreEvent.Migrating m)
         {
             Progress = m.Total == 0 ? 0 : 100.0 * m.Done / m.Total;

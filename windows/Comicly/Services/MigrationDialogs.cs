@@ -83,6 +83,12 @@ public static class MigrationDialogs
         {
             var deferral = args.GetDeferral();
             result = await vm.MoveAsync();
+            if (result is null && vm.ErrorMessage is { } error)
+            {
+                // The source didn't answer: stay open so another one can be picked.
+                args.Cancel = true;
+                dialog.Title = error;
+            }
             deferral.Complete();
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
