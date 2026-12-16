@@ -82,6 +82,10 @@ design doc's "definition of done"; a green CI run and a matching mockup are not 
 - Then a walk through the screens around it, looking for anything inconvenient, and fixing or logging it.
 - Report each item as **Checked** (seen working in the app) or **Not checked** (built only, with the
   reason). Never "fixed" or "done" for something that wasn't run.
+- **Test builds always go to the same folder** (`C:\comicly-test\`, overwriting the last build), so the
+  exe path never changes and approvals given for it once keep holding. No new folder per build.
+- Drive the app through `windows/UITests` (UI Automation, screenshots) where that reaches; use
+  computer use for what it can't (how things look and feel, drag, hover, wheel).
 - **Windows UI is not built in sessions that can't run the app.** Cloud sessions do core work
   (`cargo test`, clippy) and docs; UI changes wait for a session on a Windows machine.
 - No new feature while items from the last round are Not checked.
