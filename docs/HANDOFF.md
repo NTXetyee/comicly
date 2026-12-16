@@ -1,4 +1,60 @@
-# Comicly handoff (2026-12-15)
+# Comicly handoff
+
+## Update 2026-12-16 evening: local Windows session → cloud session
+The owner is travelling. The local Windows session handed its work to a cloud session. **Read this section first**,
+then `CLAUDE.md`, then `docs/status/windows.md` (M3 plan and feedback W5/W6), then `docs/core-api.md` (changelog).
+The rest of this file (from 2026-12-15) is still right about repos, decisions and how to work.
+
+**Branch:** everything is on `windows/m3`, pushed, CI green (core + windows workflows). It is 86 commits
+ahead of `main` and contains the M2 reader too. **Owner: do not merge `windows/m3` into `main` yet ("wait").**
+Never push to `main`; no merge and no GitHub release without the owner.
+
+**Core is 0.10.1.** What M3 has so far (details in `docs/status/windows.md` › M3 plan):
+- AniList is the preferred tracker: sign-in (built-in client id), two-way sync with backups, automatic
+  matching, Sync center (L8), tracking sheet (M6–M8), library badges, entry created on add, unread lowers
+  AniList. Checked on the owner's real list. Not yet done: a save from the sheet round-tripped to real AniList.
+- MyAnimeList, edited by hand (PKCE, public client id `63b6d105203e84f45a89bf1185dddaf9`, no secret). Checked live.
+- Kitsu, edited by hand (core 0.10.0/0.10.1, `core/comicly-core/src/kitsu.rs`). Password grant **with no
+  client id/secret** (no secret in the repo, ever). The password is never stored; the token blob goes to
+  PasswordVault under `kitsu`. **Not yet working live:** the owner's first try used the username and Kitsu
+  answered `invalid_grant`. Kitsu wants the email, so the field now says Email. The owner hasn't retried yet.
+  If the email also fails, suspects in order: Kitsu may require the public client id/secret (ask the owner;
+  don't commit a secret), the JSON body vs form-encoded body, then the `filter[user_id]` / `filter[manga_id]`
+  names on library-entries. The owner chose to keep the password form over a kitsu.app web-page sign-in.
+  Kitsu's API is behind Cloudflare for plain curl: don't try to get around it.
+- Owner feedback W5 (chapter selection bar, Mark as completed, reader prompt, outside-click, Esc) is fixed.
+- Core 0.8.2 fixed "41 updated" on every sync. Core 0.10.0 makes signing in to a manual tracker as another
+  account drop the old account's manual links.
+
+**Still to do in M3, in this order unless the owner says otherwise:**
+1. Owner feedback W6.1: the Tracking tile's tooltip (`TitlePage.xaml:168`). A disabled button shows no
+   tooltip, so a title outside the library gets no "Add to library first" hint, and a library title gets
+   the wrong one.
+2. MangaUpdates (edited by hand), then MangaDex (personal client), then MangaBaka (needs a client the owner
+   registers: ask, don't block). Model each on `kitsu.rs` / `manual.rs`: a fake HTTP hook for tests, a list
+   backup before the first write each day (decision 25), tokens only in PasswordVault, and no secrets in the repo.
+3. Onboarding tracker step.
+4. After all trackers: let the user change the preferred tracker (W6.2; today `require_preferred` = AniList).
+5. M3 acceptance against the real trackers. The owner tests in the app; a cloud session can't run the
+   Windows app, so rely on `cargo test`/clippy, the Windows CI workflow (build, unit tests, UI smoke), and ask the
+   owner to try builds (CI artifacts) when back.
+
+**Local machine state (owner's PC):** the owner asked to wipe Comicly's data. The old data folder is
+`%LOCALAPPDATA%\Comicly-old-20261216-174516` (it includes the tracker list backups), and an older backup is
+`%LOCALAPPDATA%\Comicly-backup-20261216-m3night`. The Comicly sign-ins were removed from Credential Manager.
+The running test build is `pub-m3-kitsu2` (a local publish of `f3bf476`).
+
+**Working in the cloud:**
+- No Windows here: the C#/WinUI code can't be built or run locally. Keep C# changes small and careful, and
+  push to let `windows.yml` build and test. Core changes: `cd core && cargo fmt --all && cargo test -p comicly-core && cargo clippy -p comicly-core --all-targets -- -D warnings`.
+- Core rules still hold: own commit, version bump in `core/Cargo.toml`, changelog in `docs/core-api.md`.
+  When the API changes, Windows code must match the generated bindings (`windows/Core/Generated` is
+  gitignored and generated in CI).
+- Update `docs/status/windows.md` at the end of each block. Commit trailer:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Known flake: one Windows unit test failed once and passed on reruns (2026-12-16); `download_queue_order` in the core too.
+
+## Earlier handoff (2026-12-15)
 
 Until now the work ran as several cloud sessions at once: an orchestrator plus iOS, Android, Windows,
 core, sources and lab sessions. From here it continues **locally, one session at a time, starting with
