@@ -45,7 +45,9 @@ didn't take, the known hosted-runner flake in `windows.md` › Blockers, seen he
 | MyAnimeList Track / Edit / Stop tracking from the sheet | **Checked** | Track opens "Track on MyAnimeList" (search, pick, status Automatic) → added with Comicly's 4 read chapters; MAL's public list showed Reading, 4. Edit to 6 chapters, score 8 → MAL 6 / 8. Stop tracking… with "Also remove it from my list there" → entry gone on MAL, row back to "Not tracked". |
 | Kitsu sign-in (email + password dialog) | **Checked** | The owner signed in; the row reads "Signed in as … · edit it on a title's tracking sheet". |
 | Kitsu Track / Edit / Stop tracking from the sheet | **Checked** | Kitsu has no entry for the demo title (its own API returns the same two unrelated results), so an unrelated result was tracked on the test account: added with Comicly's 4 read chapters. Edit to 7 chapters, score 9 → Kitsu progress 7, rating 18/20 (read back from Kitsu's public API). Stop tracking… with "Also remove it from my list there" → Kitsu library empty. |
-| MangaUpdates, MangaDex sign-in; preferred switch to another tracker; O5 | **Not checked** | Accounts exist; next round, one tracker at a time. |
+| MangaUpdates sign-in (username + password dialog) | **Checked** | First try with a pasted password was refused (B18); the same password typed by hand signed in. The row reads "Signed in as … · edit it on a title's tracking sheet". |
+| MangaUpdates Track / Edit / Stop tracking | **Not checked** | Not run yet this round. |
+| MangaDex sign-in; preferred switch to another tracker; O5 | **Not checked** | Accounts exist; next round, one tracker at a time. |
 | Downloads: notification when the queue empties | **Checked** | "Downloads finished — 1 chapter of The Silent Blade ready to read offline". |
 | Reader panes (R3 / R4) | **Checked** | Button closes its pane on second press; Esc closes the pane only; a click on the page closes it without turning the page. |
 | Reading with the network off, B6 on a real site | **Not checked** | Not attempted. |
@@ -73,6 +75,7 @@ Severity: **High** = broken or blocks a main flow · **Med** = wrong or confusin
 | B15 | Low | Start after a Windows restart with the app open | "Comicly closed unexpectedly last time" banner; crash.log shows no exception, Windows ended the process. | Don't call a system shutdown a crash (handle session end). |
 | B16 | Med | Tracking sheet for a title not on AniList (search box focused) | The first Esc clears the search box; further Esc presses do nothing, even with the box empty. Only Close closes the sheet. | Breaks "Esc always backs out one step". |
 | B17 | Low | Kitsu / MAL edit dialog | The dialog title is the Comicly title ("Kitsu · The Crimson Blade"); nothing shows which tracker entry it is linked to, which matters when the tracker's match has another name. | Show the linked entry's name. |
+| B18 | Med | Password sign-in dialogs (seen on MangaUpdates) | A password pasted over Remote Desktop was refused ("didn't accept that username or password"); the same password typed by hand worked, and it works on the site. Likely cause, not proven (the pasted value is gone): a stray space or line end came with the paste. The username is trimmed, the password isn't (`TrackingSettingsPage.SignInPasswordAsync`). Also, the core maps every 4xx from MangaUpdates to the same message (`mangaupdates.rs` `mu_sign_in`), so a block or rate limit would read the same. | Owner decision: trim leading/trailing whitespace from pasted passwords (sites such as MangaUpdates' own form may do so), or keep them exact. Show MangaUpdates' reason for non-401 refusals. |
 
 ## Inconvenient or confusing interactions
 
