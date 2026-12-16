@@ -14,6 +14,7 @@ mod db_m2;
 mod downloads;
 mod error;
 mod http;
+mod manual;
 mod matching;
 mod migration;
 mod model;
@@ -29,6 +30,7 @@ use std::sync::{Arc, Mutex};
 
 pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
+pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
 pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
 pub use model::*;
 use source::{demo, package, DynSource};

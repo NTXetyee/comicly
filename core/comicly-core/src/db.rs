@@ -235,6 +235,22 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         undone INTEGER NOT NULL DEFAULT 0
     );
     "#,
+    // 10: titles tracked by hand on trackers other than the preferred one (M3 slice 5).
+    r#"
+    CREATE TABLE manual_track (
+        tracker TEXT NOT NULL,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        remote_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        cover_url TEXT,
+        status TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        score REAL NOT NULL DEFAULT 0,
+        chapters INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tracker, title_id)
+    );
+    "#,
 ];
 
 pub struct Db {

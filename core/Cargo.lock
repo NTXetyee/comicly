@@ -281,11 +281,12 @@ dependencies = [
 
 [[package]]
 name = "comicly-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "chrono",
  "ego-tree",
+ "getrandom 0.2.17",
  "postcard",
  "reqwest",
  "rusqlite",
@@ -2100,7 +2101,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "uniffi",
 ]

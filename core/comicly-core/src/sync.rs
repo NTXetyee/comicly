@@ -886,6 +886,7 @@ impl Core {
         tracker: Tracker,
         force: bool,
     ) -> Result<Option<TrackerSyncResult>, CoreError> {
+        tracker.require_preferred()?;
         {
             let s = self.sync_ctl.state.lock().unwrap();
             if !force && s.last_pull.is_some_and(|t| t.elapsed() < PULL_DEBOUNCE) {
@@ -923,6 +924,7 @@ impl Core {
 
     /// Every title on the tracker list as last pulled, by title.
     pub fn tracker_titles(&self, tracker: Tracker) -> Result<Vec<TrackedTitle>, CoreError> {
+        tracker.require_preferred()?;
         let db = self.db.lock().unwrap();
         let mut st = db.conn.prepare(&format!(
             "SELECT {TRACKED_COLUMNS} FROM tracker_entry WHERE tracker = ?1 ORDER BY title COLLATE NOCASE"
@@ -959,6 +961,7 @@ impl Core {
         source_id: String,
         key: String,
     ) -> Result<i64, CoreError> {
+        tracker.require_preferred()?;
         self.link_entry(tracker, media_id, source_id, key, true)
     }
 
@@ -976,6 +979,7 @@ impl Core {
     /// "Keep (stop tracking)" for a title removed on the tracker: forgets the entry; the library
     /// title stays.
     pub fn tracker_forget(&self, tracker: Tracker, media_id: i64) -> Result<(), CoreError> {
+        tracker.require_preferred()?;
         self.db.lock().unwrap().conn.execute(
             "DELETE FROM tracker_entry WHERE tracker = ?1 AND media_id = ?2 AND removed = 1",
             params![tracker.key(), media_id],
@@ -987,6 +991,7 @@ impl Core {
     /// Searches the sources again for every entry that found nothing ("Search again"). Runs in the
     /// background; progress comes as `TrackerMatching`.
     pub fn tracker_search_again(&self, tracker: Tracker) -> Result<(), CoreError> {
+        tracker.require_preferred()?;
         self.db.lock().unwrap().conn.execute(
             "UPDATE tracker_entry SET match_state = ?2 WHERE tracker = ?1 AND match_state = ?3",
             params![
@@ -1006,6 +1011,7 @@ impl Core {
 
     /// Sends waiting changes now ("Retry"). Returns how many went out. 🌐
     pub fn tracker_send_now(&self, tracker: Tracker) -> Result<u32, CoreError> {
+        tracker.require_preferred()?;
         let (sent, error) = self.send_queue(tracker);
         match error {
             Some(e) if sent == 0 => Err(CoreError::Tracker(e)),
@@ -1015,6 +1021,7 @@ impl Core {
 
     /// The newest backup of the tracker list this device wrote, if any.
     pub fn tracker_backup_path(&self, tracker: Tracker) -> Result<Option<String>, CoreError> {
+        tracker.require_preferred()?;
         self.db.lock().unwrap().get(&backup_key(tracker))
     }
 
@@ -1392,7 +1399,7 @@ impl Core {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -1447,7 +1454,7 @@ mod tests {
     type Found = Arc<Mutex<Vec<(i64, String)>>>;
 
     /// The tracker fake and tokens are global: tests that use them take turns.
-    static TRACKER_TESTS: Mutex<()> = Mutex::new(());
+    pub(crate) static TRACKER_TESTS: Mutex<()> = Mutex::new(());
 
     fn fake_anilist(remote: Remote, calls: Calls) {
         fake_anilist_with(remote, calls, Arc::new(Mutex::new(Vec::new())));

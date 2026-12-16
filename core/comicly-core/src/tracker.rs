@@ -17,22 +17,41 @@ use std::time::Duration;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum Tracker {
     AniList,
+    /// Edited by hand (slice 5, `manual.rs`).
+    MyAnimeList,
 }
 
 impl Tracker {
     pub(crate) fn key(self) -> &'static str {
         match self {
             Tracker::AniList => "anilist",
+            Tracker::MyAnimeList => "myanimelist",
         }
     }
 
     pub(crate) fn from_key(key: &str) -> Option<Self> {
-        (key == "anilist").then_some(Tracker::AniList)
+        match key {
+            "anilist" => Some(Tracker::AniList),
+            "myanimelist" => Some(Tracker::MyAnimeList),
+            _ => None,
+        }
+    }
+
+    /// The preferred tracker's calls (sync, list, backups) are AniList's for now (decision 25).
+    pub(crate) fn require_preferred(self) -> Result<(), CoreError> {
+        match self {
+            Tracker::AniList => Ok(()),
+            _ => Err(CoreError::Tracker(format!(
+                "{} is edited by hand on the title page",
+                self.name()
+            ))),
+        }
     }
 
     pub(crate) fn name(self) -> &'static str {
         match self {
             Tracker::AniList => "AniList",
+            Tracker::MyAnimeList => "MyAnimeList",
         }
     }
 }
@@ -183,6 +202,7 @@ pub(crate) fn sign_in_url(tracker: Tracker) -> Result<String, CoreError> {
                 "https://anilist.co/api/v2/oauth/authorize?client_id={id}&response_type=token"
             ))
         }
+        Tracker::MyAnimeList => crate::manual::mal_sign_in_url(),
     }
 }
 
@@ -449,6 +469,7 @@ impl Core {
     pub fn tracker_redirect_uri(&self, tracker: Tracker) -> String {
         match tracker {
             Tracker::AniList => ANILIST_REDIRECT_URI.to_string(),
+            Tracker::MyAnimeList => crate::manual::MAL_REDIRECT_URI.to_string(),
         }
     }
 
@@ -460,6 +481,9 @@ impl Core {
         tracker: Tracker,
         callback_url: String,
     ) -> Result<TrackerSignIn, CoreError> {
+        if tracker == Tracker::MyAnimeList {
+            return self.mal_sign_in(&callback_url);
+        }
         let (token, expires_at) = token_from_redirect(&callback_url)?;
         let account = viewer(tracker, &token, expires_at)?;
         set_token(tracker, Some(token.clone()));
@@ -494,12 +518,14 @@ impl Core {
 
     /// The user's whole list on the tracker, read only (slice 1). 🌐
     pub fn tracker_list(&self, tracker: Tracker) -> Result<Vec<TrackerEntry>, CoreError> {
+        tracker.require_preferred()?;
         let account = self.signed_in(tracker)?;
         list(&account)
     }
 
     /// The user's list as JSON, for a backup file the app saves where the user picks. 🌐
     pub fn tracker_export(&self, tracker: Tracker) -> Result<String, CoreError> {
+        tracker.require_preferred()?;
         let account = self.signed_in(tracker)?;
         let (_, raw) = list_raw(&account)?;
         Ok(export_json(&account, &raw))

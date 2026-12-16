@@ -401,6 +401,10 @@ impl Core {
                  WHERE title_id = ?1",
                 params![title_id, new_id, crate::matching::MANUAL],
             )?;
+            tx.execute(
+                "UPDATE OR IGNORE manual_track SET title_id = ?2 WHERE title_id = ?1",
+                params![title_id, new_id],
+            )?;
             tx.execute("DELETE FROM download WHERE title_id = ?1", [title_id])?;
             tx.execute("DELETE FROM library_entry WHERE title_id = ?1", [title_id])?;
             tx.execute("DELETE FROM folder_entry WHERE title_id = ?1", [title_id])?;

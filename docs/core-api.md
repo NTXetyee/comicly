@@ -76,6 +76,11 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.8.0** (M3 slice 5: MyAnimeList, tracked by hand). New `Tracker.MyAnimeList` (exhaustive matches
+  need it). New calls: `manual_trackers`, `manual_search`, `manual_track`, `manual_save`, `manual_refresh`,
+  `manual_stop`, `tracker_is_redirect`. New records: `ManualTracker`, `ManualEntry`, `ManualSearchResult`.
+  New event: `CoreEvent.TrackerTokenChanged`. AniList-only calls (sync, list, link, backups, search) refuse
+  other trackers. See "M3 slice 5".
 - **0.7.0** (M3 slice 4: Sync center, tracking sheet, add creates the entry). New: `sync_log`,
   `sync_undo`, `tracker_update`, `tracker_search`, `tracker_track`, `tracker_remove_entry`,
   `title_cover_fallback`; records `SyncLogItem`, `TrackerSearchResult`; enum `SyncLogKind`; `SyncKind.Score`
@@ -415,6 +420,31 @@ tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
 - **Incognito** queues nothing from reading and sends nothing. **Signed out:** the queue waits
   (`queue_error` "Sign in to AniList again").
 - Events: `TrackersChanged` (list, queue or account), plus `LibraryChanged` / `FoldersChanged` after a pull.
+
+### M3 slice 5 (core 0.8.0)
+- **Manual trackers (3.3, M6–M8):** trackers other than the preferred one are edited by hand.
+  `manual_trackers(title_id)` lists them for a title. Each gives connected or not, the account name,
+  the entry, the local chapters read, how far behind the tracker is, and `score_max` (MyAnimeList: 10).
+  It makes no network calls.
+  - `manual_search` finds titles (M8).
+  - `manual_track` links a title. If it's already on the list it is linked as is; otherwise it is added
+    with the status (default Reading when something was read, else Plan to Read) and local progress.
+  - `manual_save` sends status, chapters and score (M7: only on Save).
+  - `manual_refresh` reads the entry back. It returns None and drops the link when the title is no
+    longer on the list.
+  - `manual_stop(remove_from_list)` stops tracking, and optionally removes the title from the list there.
+  - Nothing is queued or retried. Errors come back from the call.
+- **MyAnimeList sign-in:** OAuth2 with PKCE (plain), using the public client
+  `63b6d105203e84f45a89bf1185dddaf9` (override it with COMICLY_MAL_CLIENT_ID at build time).
+  1. `tracker_sign_in_url(MyAnimeList)` gives the page to open. It has no redirect_uri, so MAL uses the
+     one registered with the client.
+  2. The web view stops when `tracker_is_redirect(tracker, url)` is true (`comicly://auth/mal…` or
+     `http://localhost/comicly/auth/mal…`).
+  3. `tracker_sign_in(MyAnimeList, url)` exchanges the code.
+  - The "token" for the secure store is a JSON blob holding the access and refresh tokens.
+  - The core refreshes it about an hour before it expires, and once after a 401. It then emits
+    `TrackerTokenChanged { tracker, token }`; replace the stored token with it.
+- Moving a title to another source moves its manual tracking too.
 
 ### M3 slice 4 (core 0.7.0)
 - **Sync log (L8):** every change sent (progress, status, score, created, removed) and every change a

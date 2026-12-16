@@ -239,6 +239,12 @@ pub enum CoreEvent {
     },
     /// A tracker account was signed in or out, or its list or waiting changes changed (M3).
     TrackersChanged,
+    /// The core refreshed a tracker's token (MyAnimeList): the platform replaces the one in its
+    /// secure store with `token`.
+    TrackerTokenChanged {
+        tracker: crate::Tracker,
+        token: String,
+    },
     /// Finding sources for unlinked tracker titles (3.4): `done` of `total` searched, `linked`
     /// so far. Ends with done == total.
     TrackerMatching {

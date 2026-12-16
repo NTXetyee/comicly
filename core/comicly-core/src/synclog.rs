@@ -565,6 +565,7 @@ impl Core {
         tracker: Tracker,
         query: String,
     ) -> Result<Vec<TrackerSearchResult>, CoreError> {
+        tracker.require_preferred()?;
         search(tracker, query.trim())
     }
 
