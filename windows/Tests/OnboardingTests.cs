@@ -70,6 +70,16 @@ public sealed class OnboardingTests
     }
 
     [Fact]
+    public void Tracker_step_names_anilist_and_the_hand_edited_trackers()
+    {
+        var step = OnboardingStepInfo.For(OnboardingStepKind.Tracker);
+        Assert.Equal(("O2", "Pick your preferred tracker", "Skip"), (step.Id, step.Title, step.SkipText));
+        Assert.Equal("Not connected", OnboardingTracker.Status(null));
+        Assert.Equal("Signed in as ntx", OnboardingTracker.Status("ntx"));
+        Assert.Contains("MangaDex", OnboardingTracker.OthersText);
+    }
+
+    [Fact]
     public async Task Only_new_steps_are_shown_to_an_existing_user()
     {
         var vm = new OnboardingViewModel(new FixedStore([OnboardingStepKind.Tracker]));

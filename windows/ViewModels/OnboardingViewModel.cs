@@ -41,6 +41,19 @@ public sealed class InMemoryOnboardingStore : IOnboardingStore
     }
 }
 
+/// <summary>The O2 tracker step's wording (M3: AniList is the preferred tracker; the rest are edited by hand).</summary>
+public static class OnboardingTracker
+{
+    public const string Preferred = "AniList";
+
+    public const string PreferredText = "Syncs both ways: your lists come in, chapters you read go out.";
+
+    public const string OthersText =
+        "MyAnimeList, Kitsu, MangaUpdates and MangaDex are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.";
+
+    public static string Status(string? account) => account is null ? "Not connected" : $"Signed in as {account}";
+}
+
 /// <summary>Texts and actions of one onboarding step (O1–O6).</summary>
 public sealed record OnboardingStepInfo(
     OnboardingStepKind Kind,
@@ -62,8 +75,8 @@ public sealed record OnboardingStepInfo(
             "Comicly doesn’t include any sources. Add a source list, then install the sources you want.",
             "Continue", null, "Later", "You can add sources any time in Browse or Settings › Source Lists"),
         OnboardingStepKind.Tracker => new(kind, "O2", "Pick your preferred tracker",
-            "Changes you make there show up here. Chapters you read and titles you add go there.",
-            "Continue", null, "Skip", "You can change this later in Settings › Tracking"),
+            "Changes you make there show up here. Chapters you read and titles you add go there. Other trackers can still be edited by hand.",
+            "Continue", null, "Skip", "You can connect or change this later in Settings › Tracking"),
         OnboardingStepKind.FirstSync => new(kind, "O5", "Bringing in your lists",
             "Your lists become library folders. Each title is matched to your preferred source first.",
             "Continue in the background", null, "Later", null),

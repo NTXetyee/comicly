@@ -93,10 +93,13 @@ public sealed class SmokeTests
             Assert.Equal("Comicly", window.Title);
             Resize(window, 1440, 900);
 
-            // O1 → O4 → Library.
+            // O1 → O2 → O4 → Library.
             Find(window, "OnboardingPrimary");
             Shot(window, "O1-desktop");
             Activate(Find(window, "OnboardingPrimary"));
+            Find(window, "OnboardingConnectAniList");
+            Shot(window, "O2-desktop");
+            Activate(Find(window, "OnboardingSkip"));
             Find(window, "OnboardingAddList");
             Shot(window, "O4-desktop");
             Activate(Find(window, "OnboardingSkip"));
@@ -414,6 +417,9 @@ public sealed class SmokeTests
     private static void PassOnboarding(Window window)
     {
         Activate(Find(window, "OnboardingPrimary")); // O1 Get started
+        Find(window, "OnboardingConnectAniList");
+        Activate(Find(window, "OnboardingSkip"));    // O2 Skip
+        Find(window, "OnboardingAddList");
         Activate(Find(window, "OnboardingSkip"));    // O4 Later
     }
 

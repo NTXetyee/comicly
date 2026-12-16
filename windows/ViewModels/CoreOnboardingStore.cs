@@ -13,6 +13,7 @@ public sealed class CoreOnboardingStore(CoreHost core) : IOnboardingStore
     {
         OnboardingStepKind.Welcome => OnboardingStep.Welcome,
         OnboardingStepKind.Sources => OnboardingStep.Sources,
+        OnboardingStepKind.Tracker => OnboardingStep.Tracker,
         _ => throw new NotSupportedException($"The core has no {step} step yet."),
     });
 
@@ -21,6 +22,7 @@ public sealed class CoreOnboardingStore(CoreHost core) : IOnboardingStore
     {
         OnboardingStep.Welcome => OnboardingStepKind.Welcome,
         OnboardingStep.Sources => OnboardingStepKind.Sources,
+        OnboardingStep.Tracker => OnboardingStepKind.Tracker,
         _ => null,
     };
 }

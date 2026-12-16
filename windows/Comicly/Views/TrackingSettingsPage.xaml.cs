@@ -98,6 +98,18 @@ public sealed partial class TrackingSettingsPage : Page
 
     private async void OnConnectClick(object sender, RoutedEventArgs e)
     {
+        if (await SignInAniListAsync(this, ViewModel) is not null)
+        {
+            await ViewModel.RefreshSyncInfoAsync();
+        }
+    }
+
+    /// <summary>
+    /// AniList sign-in in the in-app web view, then the first sync (which backs the list up
+    /// before anything is sent). Returns the account name, or null. Also used by onboarding (O2).
+    /// </summary>
+    public static async Task<string?> SignInAniListAsync(FrameworkElement owner, TrackingViewModel? vm = null)
+    {
         string url;
         try
         {
@@ -105,20 +117,21 @@ public sealed partial class TrackingSettingsPage : Page
         }
         catch (Exception ex) when (ex is Comicly.Core.CoreException)
         {
-            return;
+            return null;
         }
-        var callback = await TrackerSignInWindow.ShowAsync(XamlRoot, "AniList", url, u => App.Core.TrackerIsRedirect(TrackingViewModel.AniList, u));
+        var callback = await TrackerSignInWindow.ShowAsync(owner.XamlRoot, "AniList", url, u => App.Core.TrackerIsRedirect(TrackingViewModel.AniList, u));
         if (callback is null)
         {
-            return;
+            return null;
         }
-        if (await ViewModel.CompleteSignInAsync(callback) is { } token)
+        vm ??= new TrackingViewModel(App.Core);
+        if (await vm.CompleteSignInAsync(callback) is not { } token)
         {
-            TokenStore.Save("anilist", token);
-            // The first sync writes the list backup before anything is sent.
-            await App.Sync.SyncAsync(force: true);
-            await ViewModel.RefreshSyncInfoAsync();
+            return null;
         }
+        TokenStore.Save("anilist", token);
+        await App.Sync.SyncAsync(force: true);
+        return vm.Account?.Name ?? "";
     }
 
     private async void OnSignOutClick(object sender, RoutedEventArgs e)

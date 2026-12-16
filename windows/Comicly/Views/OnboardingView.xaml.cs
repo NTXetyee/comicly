@@ -49,6 +49,7 @@ public sealed partial class OnboardingView : UserControl
         {
             OnboardingStepKind.Welcome => WelcomeBody(),
             OnboardingStepKind.Sources => SourcesBody(),
+            OnboardingStepKind.Tracker => TrackerBody(),
             _ => null,
         };
         RenderDots();
@@ -80,6 +81,56 @@ public sealed partial class OnboardingView : UserControl
         {
             panel.Children.Add(Feature(glyph, title, text));
         }
+        return panel;
+    }
+
+    // O2/O3: AniList is the preferred tracker (decision 25); the sign-in is the in-app web view.
+    // The other trackers are edited by hand, so they are only mentioned here.
+    private StackPanel TrackerBody()
+    {
+        var panel = new StackPanel { Spacing = 12 };
+        var card = new Grid { ColumnSpacing = 14, RowSpacing = 8 };
+        card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        card.ColumnDefinitions.Add(new ColumnDefinition());
+        card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        card.Children.Add(new FontIcon { Glyph = "\uE895", FontSize = 22, Style = StyleOf("AccentGlyphStyle"), VerticalAlignment = VerticalAlignment.Top });
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = OnboardingTracker.Preferred, Style = StyleOf("BodyStrongTextBlockStyle") });
+        text.Children.Add(new TextBlock { Text = OnboardingTracker.PreferredText, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        var status = new TextBlock { Text = OnboardingTracker.Status(null), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        AutomationProperties.SetAutomationId(status, "OnboardingTrackerStatus");
+        text.Children.Add(status);
+        Grid.SetColumn(text, 1);
+        card.Children.Add(text);
+        var connect = new Button { Content = "Connect", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(connect, "OnboardingConnectAniList");
+        AutomationProperties.SetName(connect, "Connect AniList");
+        Grid.SetColumn(connect, 2);
+        card.Children.Add(connect);
+        var vm = new TrackingViewModel(App.Core);
+        void Show()
+        {
+            status.Text = vm.ErrorMessage is { Length: > 0 } error && vm.Account is null
+                ? error
+                : OnboardingTracker.Status(vm.Account?.Name);
+            connect.Visibility = vm.Account is null ? Visibility.Visible : Visibility.Collapsed;
+            if (vm.Account is not null && _vm?.Current?.Kind == OnboardingStepKind.Tracker)
+            {
+                PrimaryButton.Content = "Continue with AniList";
+                AutomationProperties.SetName(PrimaryButton, "Continue with AniList");
+            }
+        }
+        _ = vm.LoadAsync().ContinueWith(_ => Show(), TaskScheduler.FromCurrentSynchronizationContext());
+        connect.Click += async (_, _) =>
+        {
+            connect.IsEnabled = false;
+            await TrackingSettingsPage.SignInAniListAsync(this, vm);
+            connect.IsEnabled = true;
+            Show();
+        };
+        panel.Children.Add(new Border { Style = StyleOf("OptionCardSelectedStyle"), Child = card });
+        panel.Children.Add(new TextBlock { Text = OnboardingTracker.OthersText, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
         return panel;
     }
 
