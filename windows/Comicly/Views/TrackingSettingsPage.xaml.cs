@@ -215,7 +215,8 @@ public sealed partial class TrackingSettingsPage : Page
     {
         var email = new TextBox
         {
-            Header = "Email or username",
+            Header = "Email",
+            PlaceholderText = "The email on your Kitsu account",
             InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } },
         };
         AutomationProperties.SetAutomationId(email, "KitsuEmail");

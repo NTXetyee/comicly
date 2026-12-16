@@ -276,6 +276,10 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
   - The tracking sheet lists Kitsu with Connect / Track / Edit, like MyAnimeList. The score steps by 0.5.
   - Core tests use a fake Kitsu. **Not yet checked against the real Kitsu** (build `pub-m3-kitsu`).
     Unverified API details: JSON token request without a client id/secret, and the library-entry filters.
+  - First live try (owner): the username was refused ("didn't accept that email or password"). Kitsu's
+    password sign-in takes the email, so the field now says Email and the error explains it (core 0.10.1,
+    build `pub-m3-kitsu2`). A sign-in through kitsu.app's own web page is possible by reading the site's
+    session, but Kitsu doesn't document that; the owner chose to keep the email form.
 - **Still to do in M3:**
   - MangaUpdates, MangaBaka (needs an owner-registered client) and MangaDex (personal client).
   - Onboarding tracker step.
