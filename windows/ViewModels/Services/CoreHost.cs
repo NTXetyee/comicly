@@ -295,6 +295,9 @@ public sealed class CoreHost : IDisposable
     public Task MarkReadAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys, bool read) =>
         Run(() => { _core.MarkRead(sourceId, key, chapterKeys.ToArray(), read); return true; });
 
+    /// <summary>W5.4: every chapter read, Completed folder, sent to the preferred tracker.</summary>
+    public Task MarkTitleCompletedAsync(long titleId) => Run(() => { _core.MarkTitleCompleted(titleId); return true; });
+
     public Task<ResumePoint?> GetResumePointAsync(string sourceId, string key) =>
         Run(() => _core.ResumePoint(sourceId, key));
 

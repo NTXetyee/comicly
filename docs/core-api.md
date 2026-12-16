@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.9.0**. New: `mark_title_completed(title_id)` marks every chapter read, moves a library title to the
+  Completed folder and queues progress + Completed for the preferred tracker. New setting
+  `reader_ask_mark_completed` (default true): leaving the reader on the last page of the last chapter asks
+  to mark the title completed.
 - **0.8.2** (no API change). Fix: when the tracker is ahead of the source's chapters, every pull marked
   the same read chapters again, counted the title as updated and wrote a new "changed on AniList" entry to
   the sync log. A pull now marks read only unread chapters, and clears only read ones.

@@ -100,6 +100,9 @@
                     <toolkit:SettingsCard Description="Move the mouse to the top or bottom to bring them back" Header="Hide bars while reading">
                         <ToggleSwitch AutomationProperties.Name="Hide bars while reading" IsOn="{x:Bind ViewModel.HideBars, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Description="When you leave the last page of a series' last chapter" Header="Ask to mark as completed">
+                        <ToggleSwitch AutomationProperties.Name="Ask to mark as completed" IsOn="{x:Bind ViewModel.AskMarkCompleted, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Pages" />
                     <toolkit:SettingsCard Description="Loaded ahead of the page you're on" Header="Pages to preload">

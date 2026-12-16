@@ -12,6 +12,19 @@ public sealed record TitleRef(string SourceId, string Key, string? Title = null,
 
 // Title page (M1/M2, M9) -----------------------------------------------------------------
 
+/// <summary>
+/// W5.6: the chapter actions that apply to some chapters. An action shows when it changes at least
+/// one of them (Download for one not downloaded or queued, Mark unread for one read or started…).
+/// </summary>
+public sealed record ChapterActions(bool Download, bool DeleteDownload, bool MarkRead, bool MarkUnread)
+{
+    public static ChapterActions For(IReadOnlyCollection<ChapterRow> rows) => new(
+        Download: rows.Any(r => !r.IsDownloaded && r.QueueState is null && !r.Chapter.Locked),
+        DeleteDownload: rows.Any(r => r.IsDownloaded),
+        MarkRead: rows.Any(r => !r.IsRead),
+        MarkUnread: rows.Any(r => r.IsRead || r.HasProgressText));
+}
+
 public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = null)
 {
     public bool IsRead => Progress?.Read == true;
@@ -192,7 +205,11 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     /// <summary>The library tile: the tracker status folder (Reading…) or "In library".</summary>
     public string FolderTileText => Tracked is { Removed: false } t ? StatusChoice.NameOf(t.Status) : "In library";
 
-    partial void OnTitleIdChanged(long? value) => _ = LoadTrackingAsync();
+    partial void OnTitleIdChanged(long? value)
+    {
+        _ = LoadTrackingAsync();
+        _ = RefreshCompletedFolderAsync();
+    }
 
     public async Task LoadTrackingAsync()
     {
@@ -424,6 +441,79 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     public bool HasResume => Resume is not null;
 
+    // W5.4 Mark as completed ----------------------------------------------------------------
+
+    /// <summary>The title sits in the Completed folder.</summary>
+    [ObservableProperty]
+    public partial bool InCompletedFolder { get; private set; }
+
+    [ObservableProperty]
+    public partial bool OffersMarkCompleted { get; private set; }
+
+    /// <summary>
+    /// The Mark as completed button shows on a library title when everything is read but it isn't in
+    /// Completed yet, or when the source calls the series completed and Continue is at its last
+    /// chapter. An ongoing series' newest chapter isn't its end, so it doesn't count.
+    /// </summary>
+    public static bool Offers(bool inLibrary, IReadOnlyList<ChapterRow> chapters, string? resumeKey, MangaStatus? status, bool inCompletedFolder)
+    {
+        if (!inLibrary || chapters.Count == 0)
+        {
+            return false;
+        }
+        if (chapters.All(c => c.IsRead))
+        {
+            return !inCompletedFolder;
+        }
+        var last = chapters.MaxBy(c => c.Chapter.Number ?? float.MinValue)!;
+        return status == MangaStatus.Completed && resumeKey == last.Chapter.Key;
+    }
+
+    private void UpdateOffersMarkCompleted() =>
+        OffersMarkCompleted = Offers(InLibrary, Chapters, Resume?.Chapter.Key, Details?.Status, InCompletedFolder);
+
+    /// <summary>Reads whether the title sits in Completed, then updates the button.</summary>
+    public async Task RefreshCompletedFolderAsync()
+    {
+        if (TitleId is not { } id)
+        {
+            InCompletedFolder = false;
+        }
+        else
+        {
+            try
+            {
+                var completed = (await Core.GetFoldersAsync()).FirstOrDefault(f => f.StatusKey == "completed")?.Id;
+                InCompletedFolder = completed is { } c && (await Core.GetTitleFoldersAsync(id)).Contains(c);
+            }
+            catch (CoreFailure)
+            {
+                InCompletedFolder = false;
+            }
+        }
+        UpdateOffersMarkCompleted();
+    }
+
+    /// <summary>Every chapter read, moved to Completed, sent to the preferred tracker (core).</summary>
+    public async Task MarkCompletedAsync()
+    {
+        if (TitleId is not { } id)
+        {
+            return;
+        }
+        await Attempt(() => Core.MarkTitleCompletedAsync(id), busy: false);
+        await RefreshProgressAsync();
+        await RefreshCompletedFolderAsync();
+        await LoadTrackingAsync();
+    }
+
+    /// <summary>This chapter or one before it (in reading order) is unread: "Mark previous as read" applies.</summary>
+    public bool HasUnreadFrom(ChapterRow row)
+    {
+        var index = Chapters.IndexOf(row);
+        return index >= 0 && Chapters.Skip(index).Any(c => !c.IsRead);
+    }
+
     public string ResumeText => Resume switch
     {
         null => "",
@@ -456,15 +546,16 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         {
             // Without progress the chapters still open.
         }
+        UpdateOffersMarkCompleted();
     }
 
     /// <summary>The reader for a chapter of this title (opens on its saved page).</summary>
     public ReaderRef ReaderFor(ChapterRow row) =>
-        new(Ref.SourceId, Ref.Key, Title, Chapters.Select(c => c.Chapter).ToList(), row.Chapter, row.StartPage);
+        new(Ref.SourceId, Ref.Key, Title, Chapters.Select(c => c.Chapter).ToList(), row.Chapter, row.StartPage, Details?.Status);
 
     /// <summary>The reader at the resume point (Start / Continue).</summary>
     public ReaderRef? ReaderForResume() => Resume is { } r
-        ? new(Ref.SourceId, Ref.Key, Title, Chapters.Select(c => c.Chapter).ToList(), r.Chapter, r.Page)
+        ? new(Ref.SourceId, Ref.Key, Title, Chapters.Select(c => c.Chapter).ToList(), r.Chapter, r.Page, Details?.Status)
         : null;
 
     /// <summary>Mark as read / unread (works in incognito: it's an explicit action).</summary>

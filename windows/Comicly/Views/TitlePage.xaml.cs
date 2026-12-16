@@ -13,6 +13,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     public TitlePage()
     {
         InitializeComponent();
+        AddHandler(TappedEvent, new TappedEventHandler(OnPageTapped), true);
     }
 
     public TitleViewModel ViewModel { get; private set; } = null!;
@@ -268,21 +269,13 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         }
     }
 
-    // W35: a click selects (Ctrl / Shift extend it); the play button or a double click opens the
-    // chapter on its saved page.
+    // W35: a click selects (Ctrl / Shift extend it); a double click or Enter opens the chapter on
+    // its saved page.
     private void OpenChapter(ChapterRow row)
     {
         if (!ViewModel.SourceMissing || row.IsDownloaded)
         {
             App.MainWindow.NavigateSub(typeof(ReaderPage), ViewModel.ReaderFor(row));
-        }
-    }
-
-    private void OnPlayChapterClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: ChapterRow row })
-        {
-            OpenChapter(row);
         }
     }
 
@@ -303,18 +296,6 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         {
             e.Handled = true;
             OpenChapter(row);
-        }
-    }
-
-    private void OnChapterPointerEntered(object sender, PointerRoutedEventArgs e) => SetPlayVisible(sender, true);
-
-    private void OnChapterPointerExited(object sender, PointerRoutedEventArgs e) => SetPlayVisible(sender, false);
-
-    private static void SetPlayVisible(object sender, bool hover)
-    {
-        if (sender is Grid { Tag: ChapterRow row } grid && grid.Children.Count > 0 && grid.Children[0] is Button play)
-        {
-            play.Opacity = hover || row.IsResume ? 1 : 0;
         }
     }
 
@@ -359,14 +340,74 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         }
     }
 
+    // W5.1: the selection bar takes the header's place (count and Download hide meanwhile) and
+    // shows only the actions that apply to the selection (W5.6).
     private void UpdateSelectionBar()
     {
-        var count = ChapterList.SelectedItems.Count;
-        SelectionBar.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SelectionCount.Text = count == 1 ? "1 chapter selected" : $"{count} chapters selected";
+        var rows = ChapterList.SelectedItems.OfType<ChapterRow>().ToList();
+        var selecting = rows.Count > 0;
+        SelectionBar.Visibility = selecting ? Visibility.Visible : Visibility.Collapsed;
+        ChapterHeaderText.Opacity = selecting ? 0 : 1;
+        TitleDownloadButton.Opacity = selecting ? 0 : 1;
+        TitleDownloadButton.IsHitTestVisible = !selecting;
+        TitleDownloadButton.IsTabStop = !selecting;
+        if (!selecting)
+        {
+            return;
+        }
+        SelectionCount.Text = rows.Count == 1 ? "1 chapter selected" : $"{rows.Count} chapters selected";
+        var actions = ChapterActions.For(rows);
+        SelDownload.Visibility = Show(actions.Download);
+        SelDeleteDownload.Visibility = Show(actions.DeleteDownload);
+        SelMarkRead.Visibility = Show(actions.MarkRead);
+        SelMarkUnread.Visibility = Show(actions.MarkUnread);
     }
 
-    private void OnClearSelectionClick(object sender, RoutedEventArgs e) => ChapterList.SelectedItems.Clear();
+    private static Visibility Show(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
+
+    // W5.6: the right-click menu offers only what applies to the chapters it acts on.
+    private void OnChapterMenuOpening(object sender, object e)
+    {
+        if (sender is not MenuFlyout { Target: FrameworkElement { Tag: ChapterRow row } } menu)
+        {
+            return;
+        }
+        var rows = Targets(menu.Target);
+        var actions = ChapterActions.For(rows);
+        var previous = rows.Count == 1 && ViewModel.HasUnreadFrom(row);
+        foreach (var item in menu.Items)
+        {
+            item.Visibility = Show(AutomationProperties.GetAutomationId(item) switch
+            {
+                "MenuMarkRead" => actions.MarkRead,
+                "MenuMarkUnread" => actions.MarkUnread,
+                "MenuMarkPrevious" => previous,
+                "MenuDownload" => actions.Download,
+                "MenuDeleteDownload" => actions.DeleteDownload,
+                "MenuSeparator" => (actions.MarkRead || actions.MarkUnread || previous) && (actions.Download || actions.DeleteDownload),
+                _ => true,
+            });
+        }
+    }
+
+    // W5.3: a click anywhere outside the chapter list and the selection bar clears the selection.
+    private void OnPageTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (ChapterList.SelectedItems.Count == 0 || e.OriginalSource is not DependencyObject source)
+        {
+            return;
+        }
+        for (var node = source; node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, ChapterList) || ReferenceEquals(node, SelectionBar))
+            {
+                return;
+            }
+        }
+        ChapterList.SelectedItems.Clear();
+    }
+
+    private async void OnMarkCompletedClick(object sender, RoutedEventArgs e) => await ViewModel.MarkCompletedAsync();
 
     /// <summary>Esc clears a selection before it goes back (MainWindow asks first).</summary>
     public bool HandleEscape()

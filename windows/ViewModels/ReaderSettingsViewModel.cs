@@ -39,6 +39,10 @@ public sealed partial class ReaderSettingsViewModel(CoreHost core) : SettingsEdi
     [ObservableProperty]
     public partial bool HideBars { get; set; } = true;
 
+    /// <summary>W5.5: leaving on the last page of the last chapter asks to mark the series completed.</summary>
+    [ObservableProperty]
+    public partial bool AskMarkCompleted { get; set; } = true;
+
     [ObservableProperty]
     public partial double PreloadPages { get; set; } = 4;
 
@@ -57,6 +61,7 @@ public sealed partial class ReaderSettingsViewModel(CoreHost core) : SettingsEdi
         ZonesIndex = (int)s.ReaderTapZones;
         InvertZones = s.ReaderInvertTapZones;
         HideBars = s.ReaderHideBars;
+        AskMarkCompleted = s.ReaderAskMarkCompleted;
         PreloadPages = s.ReaderPreloadPages;
         StripGaps = s.ReaderStripGaps;
         KeepScreenOn = s.ReaderKeepScreenOn;
@@ -105,6 +110,8 @@ public sealed partial class ReaderSettingsViewModel(CoreHost core) : SettingsEdi
     partial void OnInvertZonesChanged(bool value) => Update(s => s with { ReaderInvertTapZones = value });
 
     partial void OnHideBarsChanged(bool value) => Update(s => s with { ReaderHideBars = value });
+
+    partial void OnAskMarkCompletedChanged(bool value) => Update(s => s with { ReaderAskMarkCompleted = value });
 
     // The core clamps to 0–10; NumberBox gives NaN when cleared.
     partial void OnPreloadPagesChanged(double value)

@@ -212,6 +212,67 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         Focus(FocusState.Programmatic);
     }
 
+    private bool _completionAsked;
+
+    // W5.5: going back from the last page of the last chapter asks first (the back stays on hold).
+    protected override async void OnNavigatingFrom(NavigatingCancelEventArgs e)
+    {
+        base.OnNavigatingFrom(e);
+        if (_completionAsked || e.NavigationMode != NavigationMode.Back || !ViewModel.MayAskCompleted)
+        {
+            return;
+        }
+        e.Cancel = true;
+        _completionAsked = true;
+        if (await ViewModel.CompletableTitleIdAsync() is { } titleId)
+        {
+            await AskMarkCompletedAsync(titleId);
+        }
+        App.MainWindow.GoBack();
+    }
+
+    private async Task AskMarkCompletedAsync(long titleId)
+    {
+        var theme = ((FrameworkElement)App.MainWindow.Content).ActualTheme;
+        var ask = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Mark as completed?",
+            Content = new TextBlock
+            {
+                Text = $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read, move it to Completed and update your tracker?",
+                TextWrapping = TextWrapping.Wrap,
+            },
+            PrimaryButtonText = "Yes",
+            SecondaryButtonText = "Don't ask again",
+            CloseButtonText = "No",
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = theme,
+        };
+        switch (await ask.ShowAsync())
+        {
+            case ContentDialogResult.Primary:
+                await ViewModel.MarkTitleCompletedAsync(titleId);
+                break;
+            case ContentDialogResult.Secondary:
+                await ViewModel.StopAskingCompletedAsync();
+                await new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    Title = "Won't ask again",
+                    Content = new TextBlock
+                    {
+                        Text = "You can turn this back on in Settings › Reader › Ask to mark as completed.",
+                        TextWrapping = TextWrapping.Wrap,
+                    },
+                    CloseButtonText = "OK",
+                    DefaultButton = ContentDialogButton.Close,
+                    RequestedTheme = theme,
+                }.ShowAsync();
+                break;
+        }
+    }
+
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);

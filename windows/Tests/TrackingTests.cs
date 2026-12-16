@@ -61,6 +61,43 @@ public sealed class TrackingTests
         Assert.Equal(("Preferred tracker", "AniList · not connected", (string?)"Connect"), SettingsCatalog.TrackerCard(null, ""));
     }
 
+    private static ChapterRow Row(int n, bool read = false, bool downloaded = false, uint page = 0) =>
+        new(new Chapter($"c{n}", null, n, null, null, [], null, null, null, false),
+            read || page > 0 ? new ChapterProgress($"c{n}", read, page, 10, 0) : null)
+        { IsDownloaded = downloaded };
+
+    [Fact]
+    public void Chapter_actions_show_only_what_changes_something()
+    {
+        // W5.6: unread, not downloaded: no Mark unread, no Delete download.
+        Assert.Equal(new ChapterActions(Download: true, DeleteDownload: false, MarkRead: true, MarkUnread: false),
+            ChapterActions.For([Row(1), Row(2)]));
+        // Read and downloaded: no Download, no Mark read.
+        Assert.Equal(new ChapterActions(Download: false, DeleteDownload: true, MarkRead: false, MarkUnread: true),
+            ChapterActions.For([Row(1, read: true, downloaded: true)]));
+        // Started counts for Mark unread (it clears the page); a mix offers both.
+        Assert.True(ChapterActions.For([Row(1, page: 3)]).MarkUnread);
+        Assert.Equal(new ChapterActions(true, true, true, true),
+            ChapterActions.For([Row(1, read: true, downloaded: true), Row(2)]));
+    }
+
+    [Fact]
+    public void Mark_as_completed_shows_at_a_finished_series_end()
+    {
+        List<ChapterRow> chapters = [Row(3), Row(2, read: true), Row(1, read: true)];
+        // W5.4: completed series, Continue at the last chapter.
+        Assert.True(TitleViewModel.Offers(true, chapters, "c3", MangaStatus.Completed, false));
+        // Ongoing: the newest chapter isn't the end.
+        Assert.False(TitleViewModel.Offers(true, chapters, "c3", MangaStatus.Ongoing, false));
+        // Continue elsewhere, or not in the library: no.
+        Assert.False(TitleViewModel.Offers(true, chapters, "c2", MangaStatus.Completed, false));
+        Assert.False(TitleViewModel.Offers(false, chapters, "c3", MangaStatus.Completed, false));
+        // All read: offered until it's in Completed, whatever the source says.
+        List<ChapterRow> done = [Row(3, read: true), Row(2, read: true)];
+        Assert.True(TitleViewModel.Offers(true, done, "c3", MangaStatus.Ongoing, false));
+        Assert.False(TitleViewModel.Offers(true, done, "c3", MangaStatus.Completed, true));
+    }
+
     [Fact]
     public void Track_statuses_start_with_automatic()
     {

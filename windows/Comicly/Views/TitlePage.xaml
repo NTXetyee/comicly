@@ -264,6 +264,20 @@
                         <TextBlock Text="{x:Bind ViewModel.ResumeText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Button>
+                <!-- W5.4: at the end of a series, one click marks it all read, moves it to Completed
+                     and sends that to the tracker. -->
+                <Button
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="MarkCompleted"
+                    Click="OnMarkCompletedClick"
+                    Padding="12,10"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Visibility="{x:Bind ViewModel.OffersMarkCompleted, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE930;" />
+                        <TextBlock Text="Mark as completed" />
+                    </StackPanel>
+                </Button>
                 <StackPanel
                     Orientation="Horizontal"
                     Spacing="8"
@@ -302,6 +316,7 @@
                 </Grid.ColumnDefinitions>
                 <!-- B16: same left inset as the chapter rows below. -->
                 <TextBlock
+                    x:Name="ChapterHeaderText"
                     Margin="{StaticResource ChapterRowInset}"
                     VerticalAlignment="Center"
                     AutomationProperties.HeadingLevel="Level2"
@@ -310,6 +325,7 @@
                     Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}" />
                 <!-- M2 downloads (M3/M4): queue chapters; they read offline once done. -->
                 <DropDownButton
+                    x:Name="TitleDownloadButton"
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="TitleDownload"
@@ -335,49 +351,56 @@
                         </MenuFlyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
-                <!-- W35 / M4: actions for the selected chapters (click, Ctrl+click, Shift+click, Ctrl+A). -->
-                <CommandBar
+                <!-- W35 / W5.1: with chapters selected the header becomes the selection bar: the count
+                     and only the actions that apply to them (W5.6). A click outside clears it (W5.3). -->
+                <Grid
                     x:Name="SelectionBar"
                     Grid.ColumnSpan="2"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
                     AutomationProperties.AutomationId="ChapterSelectionBar"
-                    Background="{ThemeResource ComiclyLayerBrush}"
-                    DefaultLabelPosition="Right"
+                    ColumnSpacing="8"
                     Visibility="Collapsed">
-                    <CommandBar.Content>
-                        <TextBlock
-                            x:Name="SelectionCount"
-                            Margin="0,0,12,0"
-                            VerticalAlignment="Center"
-                            Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    </CommandBar.Content>
-                    <AppBarButton Click="OnDownloadSelectedClick" Label="Download">
-                        <AppBarButton.Icon>
-                            <FontIcon Glyph="&#xE896;" />
-                        </AppBarButton.Icon>
-                    </AppBarButton>
-                    <AppBarButton Click="OnMarkReadClick" Label="Mark read">
-                        <AppBarButton.Icon>
-                            <FontIcon Glyph="&#xE73E;" />
-                        </AppBarButton.Icon>
-                    </AppBarButton>
-                    <AppBarButton Click="OnMarkUnreadClick" Label="Mark unread">
-                        <AppBarButton.Icon>
-                            <FontIcon Glyph="&#xE7A7;" />
-                        </AppBarButton.Icon>
-                    </AppBarButton>
-                    <AppBarButton Click="OnDeleteChapterDownloadClick" Label="Delete download">
-                        <AppBarButton.Icon>
-                            <FontIcon Glyph="&#xE74D;" />
-                        </AppBarButton.Icon>
-                    </AppBarButton>
-                    <AppBarButton Click="OnClearSelectionClick" Label="Clear selection">
-                        <AppBarButton.Icon>
-                            <FontIcon Glyph="&#xE711;" />
-                        </AppBarButton.Icon>
-                    </AppBarButton>
-                </CommandBar>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Name="SelectionCount"
+                        Margin="{StaticResource ChapterRowInset}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.LiveSetting="Polite"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <Button x:Name="SelDownload" AutomationProperties.AutomationId="SelectionDownload" Click="OnDownloadSelectedClick" Style="{StaticResource SubtleIconButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE896;" />
+                                <TextBlock Text="Download" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SelMarkRead" AutomationProperties.AutomationId="SelectionMarkRead" Click="OnMarkReadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE73E;" />
+                                <TextBlock Text="Mark read" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SelMarkUnread" AutomationProperties.AutomationId="SelectionMarkUnread" Click="OnMarkUnreadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE7A7;" />
+                                <TextBlock Text="Mark unread" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SelDeleteDownload" AutomationProperties.AutomationId="SelectionDeleteDownload" Click="OnDeleteChapterDownloadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                                <TextBlock Text="Delete download" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
             </Grid>
 
             <ListView
@@ -403,55 +426,36 @@
                         Background="Transparent"
                         ColumnSpacing="12"
                         DoubleTapped="OnChapterDoubleTapped"
-                        PointerEntered="OnChapterPointerEntered"
-                        PointerExited="OnChapterPointerExited"
                         Tag="{x:Bind}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <!-- M2: right-click / Shift+F10 marks chapters read or unread. -->
                         <Grid.ContextFlyout>
-                            <MenuFlyout>
-                                <MenuFlyoutItem Click="OnMarkReadClick" Tag="{x:Bind}" Text="Mark as read" />
-                                <MenuFlyoutItem Click="OnMarkUnreadClick" Tag="{x:Bind}" Text="Mark as unread" />
-                                <MenuFlyoutItem Click="OnMarkPreviousReadClick" Tag="{x:Bind}" Text="Mark previous as read" />
-                                <MenuFlyoutSeparator />
-                                <MenuFlyoutItem Click="OnDownloadChapterClick" Tag="{x:Bind}" Text="Download">
+                            <MenuFlyout Opening="OnChapterMenuOpening">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkRead" Click="OnMarkReadClick" Tag="{x:Bind}" Text="Mark as read" />
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkUnread" Click="OnMarkUnreadClick" Tag="{x:Bind}" Text="Mark as unread" />
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkPrevious" Click="OnMarkPreviousReadClick" Tag="{x:Bind}" Text="Mark previous as read" />
+                                <MenuFlyoutSeparator AutomationProperties.AutomationId="MenuSeparator" />
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownload" Click="OnDownloadChapterClick" Tag="{x:Bind}" Text="Download">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE896;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem Click="OnDeleteChapterDownloadClick" Tag="{x:Bind}" Text="Delete download">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDeleteDownload" Click="OnDeleteChapterDownloadClick" Tag="{x:Bind}" Text="Delete download">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE74D;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                             </MenuFlyout>
                         </Grid.ContextFlyout>
-                        <!-- W35: play at the row's start (on hover, and always on the resume chapter). -->
-                        <Button
-                            Width="32"
-                            Height="32"
-                            Padding="0"
-                            VerticalAlignment="Center"
-                            AutomationProperties.Name="Read this chapter"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Click="OnPlayChapterClick"
-                            IsTabStop="False"
-                            Opacity="{x:Bind PlayOpacity}"
-                            Tag="{x:Bind}"
-                            ToolTipService.ToolTip="Read">
-                            <FontIcon FontSize="14" Glyph="&#xE768;" Style="{StaticResource AccentGlyphStyle}" />
-                        </Button>
-                        <StackPanel Grid.Column="1" Opacity="{x:Bind ContentOpacity}">
+                        <StackPanel Opacity="{x:Bind ContentOpacity}">
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Subtitle}" />
                         </StackPanel>
                         <StackPanel
-                            Grid.Column="2"
+                            Grid.Column="1"
                             VerticalAlignment="Center"
                             Orientation="Horizontal"
                             Spacing="12">

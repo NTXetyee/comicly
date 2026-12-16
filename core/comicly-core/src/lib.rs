@@ -614,6 +614,48 @@ impl Core {
         Ok(())
     }
 
+    /// Marks a title completed (W5.4): every chapter read, the title moved to the Completed folder
+    /// (a library title only), and both sent to the preferred tracker when it's tracked there.
+    pub fn mark_title_completed(&self, title_id: i64) -> Result<(), CoreError> {
+        let in_library = {
+            let mut db = self.db.lock().unwrap();
+            let keys: Vec<String> = {
+                let mut st = db
+                    .conn
+                    .prepare("SELECT key FROM chapter WHERE title_id = ?1")?;
+                let rows = st.query_map([title_id], |r| r.get(0))?;
+                rows.collect::<Result<_, _>>()?
+            };
+            let exists = db
+                .conn
+                .query_row("SELECT 1 FROM title WHERE id = ?1", [title_id], |_| Ok(()))
+                .map(Some)
+                .or_else(|e| match e {
+                    rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                    e => Err(e),
+                })?
+                .is_some();
+            if !exists {
+                return Err(CoreError::TitleNotFound);
+            }
+            db.mark_read(title_id, &keys, true)?;
+            let in_library = sync::in_library(&db, title_id)?;
+            if in_library {
+                sync::set_status_folder(&db, title_id, TrackerStatus::Completed)?;
+            }
+            in_library
+        };
+        self.emit(CoreEvent::LibraryChanged);
+        if in_library {
+            self.emit(CoreEvent::FoldersChanged);
+        }
+        self.sync_after_read(title_id);
+        if in_library {
+            self.sync_after_folders(title_id);
+        }
+        Ok(())
+    }
+
     /// Where Resume/Start opens: the chapter in progress most recently, else the first unread
     /// chapter after the last read one, else the first chapter. None without stored chapters.
     pub fn resume_point(
@@ -2305,6 +2347,7 @@ mod tests {
             reader_strip_gaps: true,
             reader_keep_screen_on: false,
             reader_hide_bars: false,
+            reader_ask_mark_completed: false,
             ..d
         };
         core.set_settings(s.clone()).unwrap();

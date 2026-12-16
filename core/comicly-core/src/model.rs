@@ -134,6 +134,9 @@ pub struct AppSettings {
     /// Hide the reader's bars while reading (scrolling or turning pages).
     #[uniffi(default = true)]
     pub reader_hide_bars: bool,
+    /// Leaving the reader on the last page of the last chapter asks to mark the title completed.
+    #[uniffi(default = true)]
+    pub reader_ask_mark_completed: bool,
 }
 
 /// Page layout in the paged modes (T4 "Page layout").
@@ -211,6 +214,7 @@ impl Default for AppSettings {
             reader_strip_gaps: false,
             reader_keep_screen_on: true,
             reader_hide_bars: true,
+            reader_ask_mark_completed: true,
         }
     }
 }

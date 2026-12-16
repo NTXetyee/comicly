@@ -500,6 +500,8 @@ impl Db {
             reader_keep_screen_on: self
                 .get_bool("reader_keep_screen_on", d.reader_keep_screen_on)?,
             reader_hide_bars: self.get_bool("reader_hide_bars", d.reader_hide_bars)?,
+            reader_ask_mark_completed: self
+                .get_bool("reader_ask_mark_completed", d.reader_ask_mark_completed)?,
         })
     }
 
@@ -621,6 +623,7 @@ impl Db {
             ("reader_strip_gaps", b(s.reader_strip_gaps)),
             ("reader_keep_screen_on", b(s.reader_keep_screen_on)),
             ("reader_hide_bars", b(s.reader_hide_bars)),
+            ("reader_ask_mark_completed", b(s.reader_ask_mark_completed)),
         ];
         for (k, v) in pairs {
             self.conn.execute(

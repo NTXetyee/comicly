@@ -21,7 +21,8 @@ public sealed record ReaderRef(
     string MangaTitle,
     IReadOnlyList<Chapter> Chapters,
     Chapter Start,
-    uint StartPage = 0)
+    uint StartPage = 0,
+    MangaStatus? Status = null)
 {
     /// <summary>
     /// Opens where the user left off: the core's resume point, with the chapters it has stored for
@@ -124,6 +125,67 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     private AdjacentChapters Adjacent => CoreHost.Adjacent(Ref.Chapters, Chapter.Key);
 
     public bool HasNext => Adjacent.Next is not null;
+
+    // W5.5: leaving on the last page of the last chapter asks to mark the title completed -------
+
+    public string MangaTitle => reader.MangaTitle;
+
+    /// <summary>On the last page of the last chapter.</summary>
+    public bool AtSeriesEnd => !HasNext && Pages.Count > 0
+        && (IsAtEnd || (IsPaged && CurrentSpread is { } s ? s.Last : CurrentPage) >= Pages.Count - 1);
+
+    /// <summary>
+    /// Whether leaving now asks (the setting is on, the reader is at the series' end, and the source
+    /// doesn't call it ongoing: an ongoing series' newest chapter isn't its end).
+    /// </summary>
+    public bool MayAskCompleted => Settings.ReaderAskMarkCompleted && AtSeriesEnd
+        && reader.Status is not (MangaStatus.Ongoing or MangaStatus.Hiatus);
+
+    /// <summary>The library title to offer it for: null when not in the library or already in Completed.</summary>
+    public async Task<long?> CompletableTitleIdAsync()
+    {
+        try
+        {
+            var entry = (await Core.GetLibraryAsync(null)).FirstOrDefault(e => e.SourceId == reader.SourceId && e.Key == reader.Key);
+            if (entry is null)
+            {
+                return null;
+            }
+            var completed = (await Core.GetFoldersAsync()).FirstOrDefault(f => f.StatusKey == "completed")?.Id;
+            return completed is { } c && (await Core.GetTitleFoldersAsync(entry.TitleId)).Contains(c) ? null : entry.TitleId;
+        }
+        catch (CoreFailure)
+        {
+            return null;
+        }
+    }
+
+    public async Task MarkTitleCompletedAsync(long titleId)
+    {
+        await FlushProgressAsync();
+        try
+        {
+            await Core.MarkTitleCompletedAsync(titleId);
+        }
+        catch (CoreFailure)
+        {
+            // Nothing lost: the chapter read so far is saved; the title page still offers the button.
+        }
+    }
+
+    /// <summary>"Don't ask again" (Settings › Reader turns it back on).</summary>
+    public async Task StopAskingCompletedAsync()
+    {
+        var updated = Settings with { ReaderAskMarkCompleted = false };
+        Settings = updated;
+        try
+        {
+            await Core.SetSettingsAsync(updated);
+        }
+        catch (CoreFailure)
+        {
+        }
+    }
     public bool HasPrevious => Adjacent.Previous is not null;
 
     /// <summary>R5: what comes next ("" at the last chapter).</summary>

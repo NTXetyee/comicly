@@ -1746,6 +1746,66 @@ pub(crate) mod tests {
         assert!(core.sync_queue(None).unwrap().is_empty());
     }
 
+    /// W5.4: every chapter read, Completed folder, and both sent to AniList.
+    #[test]
+    fn mark_title_completed_reads_moves_and_sends() {
+        let _turn = TRACKER_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let remote: Remote = Arc::new(Mutex::new(vec![(1, 11, "CURRENT", 2)]));
+        let calls: Calls = Arc::new(Mutex::new(Vec::new()));
+        let found: Found = Arc::new(Mutex::new(Vec::new()));
+        fake_anilist_with(remote, calls.clone(), found);
+        let core = Core::in_memory().unwrap();
+        let account = crate::TrackerAccount {
+            tracker: Tracker::AniList,
+            user_id: 7,
+            name: "reader".into(),
+            avatar_url: None,
+            expires_at: None,
+        };
+        tracker::save_account(&core.db.lock().unwrap(), Some(&account), Tracker::AniList).unwrap();
+        tracker::set_token(Tracker::AniList, Some("t".into()));
+        core.tracker_sync(Tracker::AniList, true).unwrap();
+        let id = core
+            .tracker_link(
+                Tracker::AniList,
+                1,
+                crate::source::demo::MAIN_ID.into(),
+                "demo-1".into(),
+            )
+            .unwrap();
+        let chapters = core
+            .chapters(crate::source::demo::MAIN_ID.into(), "demo-1".into())
+            .unwrap();
+        let last = chapters
+            .iter()
+            .filter_map(|c| c.number)
+            .fold(0f32, f32::max) as u32;
+
+        core.mark_title_completed(id).unwrap();
+        assert_eq!(read_keys(&core, id).len(), chapters.len());
+        assert_eq!(
+            core.title_folders(id).unwrap(),
+            vec![folder_of(&core, "completed")]
+        );
+        let queue: Vec<String> = core
+            .sync_queue(None)
+            .unwrap()
+            .into_iter()
+            .map(|q| q.value)
+            .collect();
+        assert!(queue.contains(&last.to_string()), "{queue:?}");
+        assert!(queue.contains(&"COMPLETED".to_string()), "{queue:?}");
+        core.tracker_send_now(Tracker::AniList).unwrap();
+        let sent = calls.lock().unwrap();
+        assert!(sent.iter().any(|c| c.1["progress"] == last));
+        assert!(sent.iter().any(|c| c.1["status"] == "COMPLETED"));
+        drop(sent);
+        assert!(matches!(
+            core.mark_title_completed(999_999),
+            Err(CoreError::TitleNotFound)
+        ));
+    }
+
     #[test]
     fn logs_undoes_and_tracks_added_titles() {
         use crate::SyncLogKind as K;
