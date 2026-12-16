@@ -255,15 +255,19 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
     - Edit (M7) re-reads the entry, then prefills status, chapters (Comicly's progress when ahead) and
       score 0–10. It sends only on Save. "Stop tracking", optionally also removing the title from the list.
   - Core tests use a fake MAL. Not checked live yet: it needs the owner to sign in.
-- **Stopped here (2026-12-16 12:40):**
-  - Build `pub-m3-c` was swapped in; the database was backed up to
-    `%LOCALAPPDATA%\Comicly-backup-20261216-mal`. The MyAnimeList sign-in window was open, but sign-in
-    wasn't finished.
-  - Next: the owner signs in to MAL. Then test Track → Edit → Save on one title (restore its MAL state
-    afterwards), and check that MAL is still signed in after a restart.
-  - Bug to look at: the library sync line says "41 updated" on every sync (11:54 and 12:34). The same
+- **MyAnimeList checked live (2026-12-16 13:35, owner's account, build `pub-m3-c`):**
+  - The owner signed in, so the redirect works.
+  - Track on "Bus for Two": search found "Futari Bus", and tracking added it to the MAL list as Reading,
+    Ch. 56. The list was backed up first (`myanimelist-2026-12-16.json`, holding the one entry already
+    there).
+  - Edit read the entry back. Setting score 7 and saving round-tripped. "Stop tracking" with "also remove"
+    took it off the list, and the search confirmed it's gone, so the list is back as it was.
+  - After restarting Comicly, MyAnimeList was still signed in. The token is 1617 characters, stored in two
+    Credential Manager parts.
+- **Open bugs:**
+  - The library sync line says "41 updated" on every sync (11:54 and 12:34). The same
     pulled updates are probably being applied again each time.
-  - Bug: the Settings home page "Preferred tracker" card still says "Connect" while AniList is signed in.
+  - The Settings home page "Preferred tracker" card still says "Connect" while AniList is signed in.
 - **Still to do in M3:**
   - MangaUpdates, Kitsu, MangaBaka (needs an owner-registered client) and MangaDex (personal client).
   - Onboarding tracker step.
