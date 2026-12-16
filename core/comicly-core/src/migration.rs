@@ -58,6 +58,8 @@ pub struct MigrateBatchResult {
 }
 
 const WORKERS: usize = 2;
+/// Source errors in a row that end a batch.
+const GIVE_UP_AFTER: u32 = 3;
 
 struct Old {
     source_id: String,
@@ -151,6 +153,9 @@ impl Core {
         let total = title_ids.len() as u32;
         let next = AtomicUsize::new(0);
         let done = AtomicU32::new(0);
+        // A source that keeps failing (down, browser check) stops the batch instead of timing out
+        // on every title.
+        let errors_in_row = AtomicU32::new(0);
         let result = Mutex::new(MigrateBatchResult {
             moved: 0,
             skipped: 0,
@@ -167,7 +172,22 @@ impl Core {
                 s.spawn(|| loop {
                     let i = next.fetch_add(1, Ordering::SeqCst);
                     let Some(&id) = title_ids.get(i) else { return };
-                    let outcome = self.migrate_best(id, &source_id, options);
+                    let outcome = if errors_in_row.load(Ordering::SeqCst) >= GIVE_UP_AFTER {
+                        Err(CoreError::Source("skipped: the source kept failing".into()))
+                    } else {
+                        let o = self.migrate_best(id, &source_id, options);
+                        match &o {
+                            Err(
+                                CoreError::Network(_)
+                                | CoreError::Challenge(_)
+                                | CoreError::Source(_),
+                            ) => {
+                                errors_in_row.fetch_add(1, Ordering::SeqCst);
+                            }
+                            _ => errors_in_row.store(0, Ordering::SeqCst),
+                        }
+                        o
+                    };
                     let moved = {
                         let mut r = result.lock().unwrap();
                         match outcome {
@@ -377,7 +397,8 @@ impl Core {
             )?;
             // The tracker link moves; it was chosen for this series, so it stays manual.
             tx.execute(
-                "UPDATE tracker_entry SET title_id = ?2, match_state = ?3 WHERE title_id = ?1",
+                "UPDATE tracker_entry SET title_id = ?2, match_state = ?3, last_synced_progress = NULL
+                 WHERE title_id = ?1",
                 params![title_id, new_id, crate::matching::MANUAL],
             )?;
             tx.execute("DELETE FROM download WHERE title_id = ?1", [title_id])?;
@@ -480,6 +501,81 @@ mod tests {
         );
         let history = core.history(10, 0).unwrap();
         assert_eq!(history[0].title_id, r.title_id);
+    }
+
+    #[test]
+    fn a_linked_title_keeps_its_tracker_entry() {
+        use crate::tracker::Tracker;
+        let core = Core::in_memory().unwrap();
+        let demo = MAIN_ID.to_string();
+        let from = core
+            .browse(demo.clone(), None, Some("crimson".into()), Vec::new(), 1)
+            .unwrap()
+            .items[0]
+            .clone();
+        let to = core
+            .browse(demo.clone(), None, Some("golden".into()), Vec::new(), 1)
+            .unwrap()
+            .items[0]
+            .clone();
+        core.db
+            .lock()
+            .unwrap()
+            .conn
+            .execute(
+                "INSERT INTO tracker_entry (tracker, media_id, entry_id, title, remote_status, progress)
+                 VALUES ('anilist', 7, 7, ?1, 'CURRENT', 4)",
+                [&from.title],
+            )
+            .unwrap();
+        let old = core
+            .link_entry(Tracker::AniList, 7, demo.clone(), from.key.clone(), true)
+            .unwrap();
+        let without_read = MigrateOptions {
+            keep_read: false,
+            ..ALL
+        };
+        let r = core
+            .migrate_title(old, demo.clone(), to.key.clone(), without_read)
+            .unwrap();
+        let db = core.db.lock().unwrap();
+        // The entry follows; nothing goes to AniList (no removal, no lower progress).
+        let linked: i64 = db
+            .conn
+            .query_row(
+                "SELECT title_id FROM tracker_entry WHERE media_id = 7",
+                [],
+                |x| x.get(0),
+            )
+            .unwrap();
+        assert_eq!(linked, r.title_id);
+        let queued: i64 = db
+            .conn
+            .query_row("SELECT COUNT(*) FROM sync_queue", [], |x| x.get(0))
+            .unwrap();
+        assert_eq!(queued, 0);
+        // AniList's progress (4) marks chapters 1–4 read on the new source.
+        let read: i64 = db
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM chapter_progress WHERE title_id = ?1 AND read = 1",
+                [r.title_id],
+                |x| x.get(0),
+            )
+            .unwrap();
+        assert_eq!(read, 4);
+        // Still in its AniList status folder.
+        drop(db);
+        let reading = core
+            .folders()
+            .unwrap()
+            .into_iter()
+            .find(|f| f.name == "Reading")
+            .unwrap();
+        assert!(core
+            .title_folders(r.title_id)
+            .unwrap()
+            .contains(&reading.id));
     }
 
     #[test]

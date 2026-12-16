@@ -422,7 +422,9 @@ tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
   Fails with `Tracker` when both titles are linked to different tracker entries.
 - `migrate_titles(title_ids, source_id, options)`: many at once, each to its confident name match
   (≥ 0.90 and 0.08 ahead, as in matching), 2 at a time, reporting `Migrating`. Returns how many moved,
-  were already there, had no clear match (names) or failed. Blocking: call it off the UI thread.
+  were already there, had no clear match (names) or failed. Blocking: call it off the UI thread After 3 source
+  errors in a row the rest are reported as failed ("skipped: the source kept failing"). A linked title
+  takes the tracker's progress again after the move, as with `tracker_link`.
 
 ### M3 matching, slice 3a (core 0.5.0)
 - **When:** after a sync that left entries unlinked, and when a source is installed (entries that found
