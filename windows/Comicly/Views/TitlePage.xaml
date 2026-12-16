@@ -158,14 +158,19 @@
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
-                    <Button
+                    <!-- W6.1: the tooltip sits on a wrapper, because WinUI shows none on a disabled button. -->
+                    <Border
                         Grid.Column="1"
+                        Background="Transparent"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.TrackingTileTip, Mode=OneWay}">
+                    <Button
+                        HorizontalAlignment="Stretch"
                         AutomationProperties.AutomationId="TrackingButton"
+                        AutomationProperties.HelpText="{x:Bind ViewModel.TrackingTileTip, Mode=OneWay}"
                         AutomationProperties.Name="{x:Bind ViewModel.TrackerTileName, Mode=OneWay}"
                         Click="OnTrackingClick"
                         IsEnabled="{x:Bind ViewModel.InLibrary, Mode=OneWay}"
-                        Style="{StaticResource TitleTileStyle}"
-                        ToolTipService.ToolTip="Tracking (add the title to your library first)">
+                        Style="{StaticResource TitleTileStyle}">
                         <StackPanel Spacing="4">
                             <Grid HorizontalAlignment="Center">
                                 <FontIcon FontSize="18" Glyph="&#xE895;" Style="{StaticResource AccentGlyphStyle}" Visibility="{x:Bind ViewModel.IsTracked, Mode=OneWay}" />
@@ -174,6 +179,7 @@
                             <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.TrackerTileText, Mode=OneWay}" />
                         </StackPanel>
                     </Button>
+                    </Border>
                     <Button
                         Grid.Column="2"
                         AutomationProperties.Name="Upscale (coming in M4)"

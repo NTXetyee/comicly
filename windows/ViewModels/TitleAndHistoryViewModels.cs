@@ -200,6 +200,11 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     public string TrackerTileText => IsTracked ? "AniList" : "Tracking";
 
+    /// <summary>W6.1: the Tracking tile's tooltip. A title outside the library can't be tracked yet.</summary>
+    public string TrackingTileTip => TrackingTip(InLibrary);
+
+    public static string TrackingTip(bool inLibrary) => inLibrary ? "Tracking" : "Add to library first";
+
     public string TrackerTileName => IsTracked ? $"Tracking on AniList: {StatusChoice.NameOf(Tracked!.Status)}, chapter {Tracked.Progress}" : "Tracking";
 
     /// <summary>The library tile: the tracker status folder (Reading…) or "In library".</summary>
@@ -331,7 +336,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText), nameof(ShowActions), nameof(TrackerLine))]
+    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText), nameof(ShowActions), nameof(TrackerLine), nameof(TrackingTileTip))]
     public partial long? TitleId { get; private set; }
 
     /// <summary>B11: the source was uninstalled; the page shows what the library knows and a way back to Browse.</summary>

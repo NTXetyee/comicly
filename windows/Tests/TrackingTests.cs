@@ -125,6 +125,13 @@ public sealed class TrackingTests
     }
 
     [Fact]
+    public void Tracking_tile_tip_says_to_add_the_title_first_only_outside_the_library()
+    {
+        Assert.Equal("Add to library first", TitleViewModel.TrackingTip(inLibrary: false));
+        Assert.Equal("Tracking", TitleViewModel.TrackingTip(inLibrary: true));
+    }
+
+    [Fact]
     public void Kitsu_is_a_manual_tracker_with_half_point_scores()
     {
         var info = new ManualTracker(Tracker.Kitsu, false, null, null, 3, 0, 10);
