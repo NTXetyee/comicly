@@ -301,9 +301,21 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
   - **Onboarding O2 (core 0.13.0).** A tracker step between Welcome and Sources: AniList as the preferred
     tracker with Connect (same sign-in and first sync as Settings), and a line saying the other trackers
     are edited by hand. Skipped automatically when AniList is signed in already; existing users who aren't
-    see it once. O5 (first sync screen) isn't built: the sync runs in the background after Connect.
+    see it once. O5 is built now (see below).
   - **MangaBaka:** not built. It needs a client the owner registers (QUESTIONS #28). The sheet still says
     "Coming soon".
+  - **W6.2 / T13: any preferred tracker (core 0.14.0).** Settings › Tracking's preferred card follows the
+    chosen tracker and has **Change**: a picker (AniList, MyAnimeList, Kitsu, MangaUpdates), T13's
+    confirmation, a sign-in when that tracker isn't connected, then the switch. The old tracker's linked
+    titles become entries edited by hand; AniList gets its own card under "Other trackers" when it isn't
+    preferred and can be tracked by hand from the sheet. Sync center, Link titles, the tracking sheet, the
+    title page line and the library badges say the preferred tracker's name. QUESTIONS #30.
+  - **Sync progress screen (O5, also in Settings).** "Bringing in your <tracker>": lists pulled, folders,
+    matching N / total with a bar, Linked · Need a look · Waiting, and a status line; "Continue in the
+    background" (it says "Done" when everything is matched). Counts come from the core's
+    `tracker_overview`, refreshed on every matching step. In onboarding it comes after O4 when a tracker
+    was connected in O2 (O2 now lets the user pick the tracker). In Settings it opens after Connect and
+    after a switch, and from the new "Sync progress" row.
 - **Owner, to test live when back** (newest green CI build of `windows/m3`):
   1. Kitsu: sign in with the **email** (not yet confirmed working). If it fails, see HANDOFF for suspects.
   2. MangaUpdates: Connect with username + password; Track a title, Edit (status, chapters, score), Stop
@@ -311,12 +323,15 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
      appears before the first change.
   3. MangaDex: create a personal API client on mangadex.org first; then Connect with client id/secret,
      username and password; Track, Edit (status, score), Stop tracking. Backup `mangadex-*.json`.
-  4. Onboarding: with a fresh data folder the steps are O1 → O2 → O4; Connect AniList from O2.
+  4. Onboarding: with a fresh data folder the steps are O1 → O2 → O4; pick a tracker and Connect in O2,
+     then O5 shows the first sync after O4 (add a source in O4 so matching has somewhere to look).
+  7. Change the preferred tracker (Settings › Tracking › Change) to MyAnimeList and back: the progress
+     screen, the library folders, AniList under "Other trackers", the sheet. A backup
+     `myanimelist-*.json` appears before anything is sent.
   5. W6.1: hover the Tracking tile on a title outside the library, then inside it.
   6. Still open from before: a sheet save round-trip against real AniList.
 - **Still to do in M3:**
   - MangaBaka once the owner has registered a client (QUESTIONS #28).
-  - W6.2: let the user change the preferred tracker (after all trackers).
   - M3 acceptance against the real trackers (list above).
   - Android and iOS: the core's new `Tracker` cases and `OnboardingStep.Tracker` need arms there when
     they take this core (their tests assert `[Welcome, Sources]`).
@@ -350,7 +365,7 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
 | W5.8 | Library selection: a click outside the covers should end it, like the title page. | Fixed: a press anywhere but a cover, the toolbar or a scroll bar ends selecting (header, title bar, navigation pane checked live). |
 | W6 | Feedback round, 2026-12-16 evening (Kitsu build `pub-m3-kitsu2`). Notes only for now; the fixes come once the round is done. | Collecting |
 | W6.1 | Title page, Tracking tile: for a title not in the library, hovering it should say "Add to library first". It says nothing. The hint only appears once the title *is* in the library, where it's wrong. Cause: the tooltip is fixed text ("Tracking (add the title to your library first)", TitlePage.xaml:168), and WinUI shows no tooltip on a disabled button. Fix: put the tooltip on a wrapper (or keep the tile enabled and explain on click) while not in the library; use a plain "Tracking" tooltip once it is. | Fixed (cloud, 2026-12-16): the tooltip sits on a wrapper bound to the view model: "Add to library first" outside the library, "Tracking" inside. Not tried live. |
-| W6.2 | Later, once every tracker is added: let the user change the preferred tracker. Today it is fixed to AniList (decision 25, `require_preferred`). The owner said "preferred source", read here as the preferred tracker. | Planned (after all trackers) |
+| W6.2 | Later, once every tracker is added: let the user change the preferred tracker. Today it is fixed to AniList (decision 25, `require_preferred`). The owner said "preferred source", read here as the preferred tracker. | Built (core 0.14.0): Settings › Tracking › Change (T13), and a tracker choice in onboarding O2; the sync progress screen opens after the switch. Not tested live. |
 
 ## M1 follow-ups
 - **Several source files at once** (merged to main): “Install source files” in Browse and onboarding O4 uses `PickMultipleFilesAsync`, installs each `.aix` with `install_source_package` and shows one summary, e.g. “Installed 12 sources, 1 failed: broken.aix: …” (success or warning InfoBar in Browse, text in O4).

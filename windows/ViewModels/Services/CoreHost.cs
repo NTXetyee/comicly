@@ -139,6 +139,31 @@ public sealed class CoreHost : IDisposable
 
     public Task<string> TrackerExportAsync(Tracker tracker) => Run(() => _core.TrackerExport(tracker));
 
+    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates. ----
+
+    /// <summary>The tracker that syncs both ways. A quick database read, safe on the UI thread.</summary>
+    public Tracker Preferred => _core.PreferredTracker();
+
+    public string PreferredName => TrackerNames.Name(Preferred);
+
+    public Tracker[] PreferredChoices => _core.PreferredTrackerChoices();
+
+    /// <summary>Raised after <see cref="SetPreferredTrackerAsync"/> switched trackers.</summary>
+    public event EventHandler? PreferredChanged;
+
+    /// <summary>
+    /// Switches the preferred tracker (it must be signed in). Changes waiting for the old one are
+    /// sent first; nothing changes on either tracker. Sync the new one next.
+    /// </summary>
+    public async Task SetPreferredTrackerAsync(Tracker tracker)
+    {
+        await Run(() => { _core.SetPreferredTracker(tracker); return true; });
+        PreferredChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Counts for the sync progress screen (O5 and Settings). No network.</summary>
+    public Task<TrackerOverview> GetTrackerOverviewAsync(Tracker tracker) => Run(() => _core.TrackerOverview(tracker));
+
     // Sync (M3 slice 2, core 0.4.0): the core pulls, applies the rules and sends the queue. ----------
 
     public Task<TrackerSyncResult?> TrackerSyncAsync(Tracker tracker, bool force) => Run(() => _core.TrackerSync(tracker, force));

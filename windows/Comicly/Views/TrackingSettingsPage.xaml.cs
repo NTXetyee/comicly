@@ -24,14 +24,11 @@ public sealed partial class TrackingSettingsPage : Page
 
     public string[] Crumbs { get; } = ["Settings", "Tracking"];
 
-    public string UnavailableText => ViewModel.SignInUnavailable
-        ? "AniList sign-in isn't set up in this build yet (it needs Comicly's AniList client id)."
-        : "";
-
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
+        await ViewModel.LoadAniListAsync();
         await ViewModel.LoadMalAsync();
         await ViewModel.LoadKitsuAsync();
         await ViewModel.LoadMangaUpdatesAsync();
@@ -98,17 +95,129 @@ public sealed partial class TrackingSettingsPage : Page
 
     private async void OnConnectClick(object sender, RoutedEventArgs e)
     {
-        if (await SignInAniListAsync(this, ViewModel) is not null)
+        if (await ConnectAsync(this, ViewModel.Preferred, ViewModel, sync: false))
         {
+            await ReloadAccountsAsync();
+            await SyncProgressDialog.ShowAsync(this, pull: true);
             await ViewModel.RefreshSyncInfoAsync();
         }
     }
 
+    private async Task ReloadAccountsAsync()
+    {
+        await ViewModel.LoadAsync();
+        await ViewModel.LoadMalAsync();
+        await ViewModel.LoadKitsuAsync();
+        await ViewModel.LoadMangaUpdatesAsync();
+        await ViewModel.LoadMangaDexAsync();
+    }
+
+    private async void OnProgressClick(object sender, RoutedEventArgs e)
+    {
+        await SyncProgressDialog.ShowAsync(this, pull: false);
+        await ViewModel.RefreshSyncInfoAsync();
+    }
+
     /// <summary>
-    /// AniList sign-in in the in-app web view, then the first sync (which backs the list up
-    /// before anything is sent). Returns the account name, or null. Also used by onboarding (O2).
+    /// Signs in to any tracker in its own way: AniList and MyAnimeList in the in-app web view, the
+    /// others with a password (MangaDex also with the user's API client). True when signed in.
     /// </summary>
-    public static async Task<string?> SignInAniListAsync(FrameworkElement owner, TrackingViewModel? vm = null)
+    public static async Task<bool> ConnectAsync(FrameworkElement owner, Tracker tracker, TrackingViewModel? vm = null, bool sync = true) => tracker switch
+    {
+        Tracker.AniList => await SignInAniListAsync(owner, vm, sync) is not null,
+        Tracker.MyAnimeList => await SignInMalAsync(owner),
+        _ => await SignInPasswordAsync(owner, tracker),
+    };
+
+    // T13: pick a tracker, confirm, sign in to it when needed, switch, then show the first sync.
+    private async void OnChangeClick(object sender, RoutedEventArgs e)
+    {
+        var choices = await ViewModel.ChoicesAsync();
+        var list = new ListView
+        {
+            SelectionMode = ListViewSelectionMode.Single,
+            ItemsSource = choices,
+            ItemTemplate = (DataTemplate)Resources["PreferredChoiceTemplate"],
+        };
+        AutomationProperties.SetName(list, "Trackers");
+        AutomationProperties.SetAutomationId(list, "PreferredChoices");
+        list.SelectedItem = choices.FirstOrDefault(c => c.Current);
+        var picker = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Preferred tracker",
+            Content = new StackPanel
+            {
+                Spacing = 12,
+                MinWidth = 340,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "The preferred tracker syncs both ways. The others are edited by hand on a title's tracking sheet. MangaDex can't be preferred: it keeps no chapter count.",
+                        TextWrapping = TextWrapping.Wrap,
+                        Style = (Style)Application.Current.Resources["SecondaryBodyTextStyle"],
+                    },
+                    list,
+                },
+            },
+            PrimaryButtonText = "Next",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+            RequestedTheme = ActualTheme,
+        };
+        list.SelectionChanged += (_, _) =>
+            picker.IsPrimaryButtonEnabled = list.SelectedItem is PreferredChoice { Current: false };
+        if (await picker.ShowAsync() != ContentDialogResult.Primary
+            || list.SelectedItem is not PreferredChoice choice)
+        {
+            return;
+        }
+        var (title, text, button) = TrackingViewModel.SwitchText(ViewModel.Preferred, choice.Tracker);
+        var confirm = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = button,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ActualTheme,
+        };
+        if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+        if (!choice.Connected && !await ConnectAsync(this, choice.Tracker, sync: false))
+        {
+            return;
+        }
+        if (!await ViewModel.SwitchAsync(choice.Tracker))
+        {
+            await new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = $"Still on {ViewModel.PreferredName}",
+                Content = new TextBlock { Text = ViewModel.ErrorMessage ?? "The switch didn't finish. Try again.", TextWrapping = TextWrapping.Wrap },
+                CloseButtonText = "OK",
+                RequestedTheme = ActualTheme,
+            }.ShowAsync();
+            return;
+        }
+        await ReloadAccountsAsync();
+        Bindings.Update();
+        await SyncProgressDialog.ShowAsync(this, pull: true);
+        await ViewModel.RefreshSyncInfoAsync();
+        await ViewModel.CountListAsync();
+    }
+
+    /// <summary>
+    /// AniList sign-in in the in-app web view, then (with <paramref name="sync"/>, while AniList is
+    /// the preferred tracker) the first sync, which backs the list up before anything is sent.
+    /// Returns the account name, or null. Also used by onboarding (O2).
+    /// </summary>
+    public static async Task<string?> SignInAniListAsync(FrameworkElement owner, TrackingViewModel? vm = null, bool sync = true)
     {
         string url;
         try
@@ -130,11 +239,43 @@ public sealed partial class TrackingSettingsPage : Page
             return null;
         }
         TokenStore.Save("anilist", token);
-        await App.Sync.SyncAsync(force: true);
-        return vm.Account?.Name ?? "";
+        if (sync && App.Core.Preferred == TrackingViewModel.AniList)
+        {
+            await App.Sync.SyncAsync(force: true);
+        }
+        return vm.AniListAccount?.Name ?? "";
     }
 
     private async void OnSignOutClick(object sender, RoutedEventArgs e)
+    {
+        var name = ViewModel.PreferredName;
+        var tracker = ViewModel.Preferred;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"Sign out of {name}?",
+            Content = $"Comicly forgets the sign-in on this PC. Your list on {name} stays as it is.",
+            PrimaryButtonText = "Sign out",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.SignOutAsync();
+            TokenStore.Delete(TokenStore.KeyFor(tracker));
+        }
+    }
+
+    private async void OnConnectAniListClick(object sender, RoutedEventArgs e)
+    {
+        if (await SignInAniListAsync(this, ViewModel) is not null)
+        {
+            await ViewModel.LoadAniListAsync();
+        }
+    }
+
+    private async void OnSignOutAniListClick(object sender, RoutedEventArgs e)
     {
         var dialog = new ContentDialog
         {
@@ -148,8 +289,8 @@ public sealed partial class TrackingSettingsPage : Page
         };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
-            await ViewModel.SignOutAsync();
-            TokenStore.Delete("anilist");
+            await ViewModel.SignOutAniListAsync();
+            TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.AniList));
         }
     }
 
@@ -394,7 +535,7 @@ public sealed partial class TrackingSettingsPage : Page
     {
         var picker = new Windows.Storage.Pickers.FileSavePicker
         {
-            SuggestedFileName = $"AniList manga list {DateTime.Now:yyyy-MM-dd}",
+            SuggestedFileName = $"{ViewModel.PreferredName} manga list {DateTime.Now:yyyy-MM-dd}",
         };
         picker.FileTypeChoices.Add("JSON", [".json"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));

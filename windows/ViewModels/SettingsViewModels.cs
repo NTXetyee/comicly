@@ -33,7 +33,7 @@ public static class SettingsCatalog
     [
         new(null,
         [
-            new("tracker", "Preferred tracker", "AniList; the other trackers come later", "", SettingsTarget.Tracking),
+            new("tracker", "Preferred tracker", "AniList, MyAnimeList, Kitsu or MangaUpdates", "", SettingsTarget.Tracking),
         ]),
         new("General",
         [
@@ -64,12 +64,12 @@ public static class SettingsCatalog
     /// The preferred tracker card (T1): while signed in, the tracker's name and the account with the
     /// last sync, and no Connect. Otherwise it invites connecting.
     /// </summary>
-    public static (string Title, string Description, string? Action) TrackerCard(Comicly.Core.TrackerAccount? account, string syncStatus) =>
+    public static (string Title, string Description, string? Action) TrackerCard(Comicly.Core.TrackerAccount? account, string syncStatus, string preferred = "AniList") =>
         account is { } a
-            ? ("AniList", string.IsNullOrEmpty(syncStatus)
+            ? (Models.TrackerNames.Name(a.Tracker), string.IsNullOrEmpty(syncStatus)
                 ? $"Preferred tracker · Signed in as {a.Name}"
                 : $"Preferred tracker · Signed in as {a.Name} · {syncStatus}", null)
-            : ("Preferred tracker", "AniList · not connected", "Connect");
+            : ("Preferred tracker", $"{preferred} · not connected", "Connect");
 }
 
 /// <summary>The Incognito switch (W29: in the navigation pane), stored in the core; history and sync honour it.</summary>

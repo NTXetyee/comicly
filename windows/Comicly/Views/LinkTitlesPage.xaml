@@ -17,7 +17,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <!-- L9 Link titles (M3 slice 2): AniList entries without a source, and entries removed on AniList. -->
+    <!-- L9 Link titles (M3 slice 2): the preferred tracker's entries without a source, and entries removed on it. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -39,7 +39,7 @@
                     <TextBlock
                         Margin="1,0,0,8"
                         Style="{StaticResource SecondaryBodyTextStyle}"
-                        Text="After each sync Comicly searches your sources for your AniList titles and links the clear matches by itself. The ones left here had no clear match: link them yourself and they join your library in their AniList folder, with AniList's progress. Installing another source searches again."
+                        Text="{x:Bind ViewModel.IntroText}"
                         TextWrapping="Wrap" />
                     <InfoBar
                         IsClosable="False"
@@ -115,7 +115,7 @@
                         Margin="1,16,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="Removed on AniList"
+                        Text="{x:Bind ViewModel.RemovedHeader}"
                         Visibility="{x:Bind ViewModel.HasRemoved, Mode=OneWay}" />
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Removed}">
                         <ItemsRepeater.Layout>
@@ -123,7 +123,7 @@
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="vm:TrackedRow">
-                                <toolkit:SettingsCard Description="No longer on your AniList. Keep it here, or remove it from your library too." Header="{x:Bind Title}">
+                                <toolkit:SettingsCard Description="{x:Bind RemovedText}" Header="{x:Bind Title}">
                                     <toolkit:SettingsCard.HeaderIcon>
                                         <FontIcon Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE7BA;" />
                                     </toolkit:SettingsCard.HeaderIcon>

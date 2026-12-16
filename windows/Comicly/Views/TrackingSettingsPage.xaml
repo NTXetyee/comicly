@@ -4,9 +4,20 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="TrackingSettingsPage">
 
-    <!-- T7 Settings › Tracking (M3 slice 1): connect AniList, back up the list, sign out. -->
+    <Page.Resources>
+        <!-- T13 picker rows. -->
+        <DataTemplate x:Key="PreferredChoiceTemplate" x:DataType="vm:PreferredChoice">
+            <StackPanel Padding="0,8" AutomationProperties.Name="{x:Bind AutomationName}">
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
+                <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind State}" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
+    <!-- T7 Settings › Tracking: the preferred tracker (T13 changes it), its sync and backups, and the trackers edited by hand. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -28,7 +39,7 @@
                     <InfoBar
                         IsClosable="False"
                         IsOpen="True"
-                        Message="Your AniList list comes in on every sync. Titles join your library once they're linked to a source (Link titles). For linked titles, chapters you read, moves between AniList folders and removing them go back to AniList. Your list is saved to the backup folder before every sync."
+                        Message="{x:Bind ViewModel.PreferredInfo, Mode=OneWay}"
                         Severity="Informational" />
 
                     <TextBlock
@@ -37,27 +48,32 @@
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="Preferred tracker" />
                     <toolkit:SettingsExpander
-                        AutomationProperties.AutomationId="AniListCard"
+                        AutomationProperties.AutomationId="PreferredTrackerCard"
                         Description="{x:Bind ViewModel.AccountText, Mode=OneWay}"
-                        Header="AniList"
+                        Header="{x:Bind ViewModel.PreferredName, Mode=OneWay}"
                         IsExpanded="{x:Bind ViewModel.IsConnected, Mode=OneWay}">
                         <toolkit:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE8D4;" />
                         </toolkit:SettingsExpander.HeaderIcon>
-                        <Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button
-                                AutomationProperties.AutomationId="ConnectAniList"
+                                AutomationProperties.AutomationId="ChangePreferredTracker"
+                                AutomationProperties.Name="Change the preferred tracker"
+                                Click="OnChangeClick"
+                                Content="Change" />
+                            <Button
+                                AutomationProperties.AutomationId="ConnectPreferred"
                                 Click="OnConnectClick"
                                 Content="Connect"
                                 IsEnabled="{x:Bind ViewModel.SignInAvailable, Mode=OneWay}"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Visibility="{x:Bind ViewModel.IsDisconnected, Mode=OneWay}" />
                             <Button
-                                AutomationProperties.AutomationId="SignOutAniList"
+                                AutomationProperties.AutomationId="SignOutPreferred"
                                 Click="OnSignOutClick"
                                 Content="Sign out"
                                 Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
-                        </Grid>
+                        </StackPanel>
                         <toolkit:SettingsExpander.Items>
                             <toolkit:SettingsCard Description="{x:Bind Sync.StatusText, Mode=OneWay}" Header="Sync">
                                 <StackPanel Orientation="Horizontal" Spacing="12">
@@ -66,12 +82,18 @@
                                         Height="20"
                                         IsActive="{x:Bind Sync.IsSyncing, Mode=OneWay}" />
                                     <Button
-                                        AutomationProperties.AutomationId="SyncAniList"
+                                        AutomationProperties.AutomationId="SyncPreferred"
                                         Click="OnSyncClick"
                                         Content="Sync now"
                                         IsEnabled="{x:Bind Sync.CanSync, Mode=OneWay}" />
                                 </StackPanel>
                             </toolkit:SettingsCard>
+                            <toolkit:SettingsCard
+                                AutomationProperties.AutomationId="SyncProgressCard"
+                                Click="OnProgressClick"
+                                Description="The list, its folders and matching each title to a source"
+                                Header="Sync progress"
+                                IsClickEnabled="True" />
                             <toolkit:SettingsCard
                                 AutomationProperties.AutomationId="LinkTitles"
                                 Click="OnLinkTitlesClick"
@@ -88,9 +110,9 @@
                             <toolkit:SettingsCard Description="Comicly saves your list here before every sync. The first one is kept for good." Header="List backups">
                                 <Button Click="OnOpenBackupsClick" Content="Open folder" />
                             </toolkit:SettingsCard>
-                            <toolkit:SettingsCard Description="Saves your whole AniList manga list as a file on this PC. Keep it before syncing starts." Header="Back up my list">
+                            <toolkit:SettingsCard Description="{x:Bind ViewModel.BackUpText, Mode=OneWay}" Header="Back up my list">
                                 <Button
-                                    AutomationProperties.AutomationId="BackUpAniList"
+                                    AutomationProperties.AutomationId="BackUpPreferred"
                                     Click="OnBackUpClick"
                                     Content="Save backup…" />
                             </toolkit:SettingsCard>
@@ -99,7 +121,7 @@
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="{x:Bind UnavailableText, Mode=OneWay}"
+                        Text="{x:Bind ViewModel.SignInUnavailableText, Mode=OneWay}"
                         TextWrapping="Wrap" />
 
                     <!-- Other trackers: edited by hand on the tracking sheet (3.3). -->
@@ -109,9 +131,32 @@
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="Other trackers · edited by hand" />
                     <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="AniListOtherCard"
+                        Description="{x:Bind ViewModel.AniListText, Mode=OneWay}"
+                        Header="AniList"
+                        Visibility="{x:Bind ViewModel.ShowAniListCard, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectAniList"
+                                Click="OnConnectAniListClick"
+                                Content="Connect"
+                                IsEnabled="{x:Bind ViewModel.SignInAvailable, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.AniListDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutAniList"
+                                Click="OnSignOutAniListClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.AniListConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
                         AutomationProperties.AutomationId="MalCard"
                         Description="{x:Bind ViewModel.MalText, Mode=OneWay}"
-                        Header="MyAnimeList">
+                        Header="MyAnimeList"
+                        Visibility="{x:Bind ViewModel.ShowMalCard, Mode=OneWay}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8D4;" />
                         </toolkit:SettingsCard.HeaderIcon>
@@ -131,7 +176,8 @@
                     <toolkit:SettingsCard
                         AutomationProperties.AutomationId="KitsuCard"
                         Description="{x:Bind ViewModel.KitsuText, Mode=OneWay}"
-                        Header="Kitsu">
+                        Header="Kitsu"
+                        Visibility="{x:Bind ViewModel.ShowKitsuCard, Mode=OneWay}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8D4;" />
                         </toolkit:SettingsCard.HeaderIcon>
@@ -151,7 +197,8 @@
                     <toolkit:SettingsCard
                         AutomationProperties.AutomationId="MangaUpdatesCard"
                         Description="{x:Bind ViewModel.MangaUpdatesText, Mode=OneWay}"
-                        Header="MangaUpdates">
+                        Header="MangaUpdates"
+                        Visibility="{x:Bind ViewModel.ShowMangaUpdatesCard, Mode=OneWay}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8D4;" />
                         </toolkit:SettingsCard.HeaderIcon>

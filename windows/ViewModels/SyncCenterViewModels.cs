@@ -12,15 +12,18 @@ public sealed class SyncLogRow(SyncLogItem item, DateTime now)
 {
     public SyncLogItem Item { get; } = item;
 
+    /// <summary>The tracker the change went to or came from.</summary>
+    private string TrackerLabel => TrackerNames.Name(Item.Tracker);
+
     public string Title => Item.Kind switch
     {
         SyncLogKind.ProgressSent or SyncLogKind.ProgressPulled => $"{Name} → Ch. {Item.Value}",
         SyncLogKind.StatusSent or SyncLogKind.StatusPulled => $"{Name} → {StatusName(Item.Value)}",
         SyncLogKind.ScoreSent => $"{Name} → score {Item.Value}",
-        SyncLogKind.Created => $"{Name} added to AniList",
-        SyncLogKind.Removed => $"{Name} removed from AniList",
+        SyncLogKind.Created => $"{Name} added to {TrackerLabel}",
+        SyncLogKind.Removed => $"{Name} removed from {TrackerLabel}",
         SyncLogKind.Added => $"{Name} added",
-        SyncLogKind.RemovedOnTracker => $"{Name} removed on AniList",
+        SyncLogKind.RemovedOnTracker => $"{Name} removed on {TrackerLabel}",
         _ => Name,
     };
 
@@ -31,15 +34,15 @@ public sealed class SyncLogRow(SyncLogItem item, DateTime now)
             var what = Item.Kind switch
             {
                 SyncLogKind.ProgressSent when Item.Previous is { } p && uint.TryParse(p, out var had) && uint.TryParse(Item.Value, out var now) && had > now
-                    => $"Sent to AniList · lowered from {p}",
-                SyncLogKind.ProgressSent when Item.Previous is { } p => $"Sent to AniList · AniList had {p}",
+                    => $"Sent to {TrackerLabel} · lowered from {p}",
+                SyncLogKind.ProgressSent when Item.Previous is { } p => $"Sent to {TrackerLabel} · {TrackerLabel} had {p}",
                 SyncLogKind.ProgressSent or SyncLogKind.StatusSent or SyncLogKind.ScoreSent or SyncLogKind.Created or SyncLogKind.Removed
-                    => "Sent to AniList",
-                SyncLogKind.ProgressPulled when Item.Previous is { } p => $"Changed on AniList · you were at Ch. {p}",
-                SyncLogKind.StatusPulled when Item.Previous is { } p => $"Changed on AniList · was {StatusName(p)}",
-                SyncLogKind.Added => $"From AniList · {FolderName(Item.Value)}",
+                    => $"Sent to {TrackerLabel}",
+                SyncLogKind.ProgressPulled when Item.Previous is { } p => $"Changed on {TrackerLabel} · you were at Ch. {p}",
+                SyncLogKind.StatusPulled when Item.Previous is { } p => $"Changed on {TrackerLabel} · was {StatusName(p)}",
+                SyncLogKind.Added => $"From {TrackerLabel} · {FolderName(Item.Value)}",
                 SyncLogKind.RemovedOnTracker => "Kept in your library and flagged",
-                _ => "Changed on AniList",
+                _ => $"Changed on {TrackerLabel}",
             };
             var parts = new List<string> { what, Ago(DateTimeOffset.FromUnixTimeSeconds(Item.At).LocalDateTime, now) };
             if (Item.Undone)
@@ -128,22 +131,22 @@ public sealed partial class SyncCenterViewModel(CoreHost core) : CoreViewModel(c
 
     public bool HasAttention => UnlinkedCount > 0 || RemovedCount > 0;
 
-    public string UnlinkedText => UnlinkedCount == 1 ? "1 AniList title has no source yet" : $"{UnlinkedCount} AniList titles have no source yet";
+    public string UnlinkedText => UnlinkedCount == 1 ? $"1 {Core.PreferredName} title has no source yet" : $"{UnlinkedCount} {Core.PreferredName} titles have no source yet";
 
-    public string RemovedText => RemovedCount == 1 ? "1 title was removed on AniList" : $"{RemovedCount} titles were removed on AniList";
+    public string RemovedText => RemovedCount == 1 ? $"1 title was removed on {Core.PreferredName}" : $"{RemovedCount} titles were removed on {Core.PreferredName}";
 
     public async Task LoadAsync(TrackerSync sync)
     {
         await Attempt(async () =>
         {
-            var account = await Core.GetTrackerAccountAsync(Tracker.AniList);
+            var account = await Core.GetTrackerAccountAsync(Core.Preferred);
             IsSignedIn = account is not null;
-            var titles = await Core.GetTrackedTitlesAsync(Tracker.AniList);
+            var titles = await Core.GetTrackedTitlesAsync(Core.Preferred);
             UnlinkedCount = titles.Count(t => t.TitleId is null && !t.Removed);
             RemovedCount = titles.Count(t => t.Removed);
             OnPropertyChanged(nameof(UnlinkedText));
             OnPropertyChanged(nameof(RemovedText));
-            var queue = await Core.GetSyncQueueAsync(Tracker.AniList);
+            var queue = await Core.GetSyncQueueAsync(Core.Preferred);
             WaitingCount = queue.Length;
             var log = await Core.GetSyncLogAsync(100);
             var now = DateTime.Now;
@@ -154,10 +157,11 @@ public sealed partial class SyncCenterViewModel(CoreHost core) : CoreViewModel(c
             }
             HasActivity = Activity.Count > 0;
 
-            Headline = account is null ? "AniList · not connected"
-                : sync.SignInNeeded is not null ? "AniList · sign in again"
-                : queue.Any(q => q.Error is not null) ? "AniList · changes waiting"
-                : "AniList · in sync";
+            var name = Core.PreferredName;
+            Headline = account is null ? $"{name} · not connected"
+                : sync.SignInNeeded is not null ? $"{name} · sign in again"
+                : queue.Any(q => q.Error is not null) ? $"{name} · changes waiting"
+                : $"{name} · in sync";
             var parts = new List<string>();
             if (account is not null)
             {

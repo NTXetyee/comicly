@@ -192,20 +192,20 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     public bool IsTracked => Tracked is { Removed: false };
 
-    /// <summary>Under the source name: "AniList · Ch. 97 synced", or why it isn't.</summary>
+    /// <summary>Under the source name: "AniList · Ch. 97 synced" (the preferred tracker), or why it isn't.</summary>
     public string TrackerLine => !IsSignedIn || !InLibrary ? ""
-        : Tracked is null ? "Not on AniList"
-        : Tracked.Removed ? "Removed on AniList"
-        : Tracked.Progress > 0 ? $"AniList · Ch. {Tracked.Progress} synced" : "AniList · not started";
+        : Tracked is null ? $"Not on {Core.PreferredName}"
+        : Tracked.Removed ? $"Removed on {TrackerNames.Name(Tracked.Tracker)}"
+        : Tracked.Progress > 0 ? $"{TrackerNames.Name(Tracked.Tracker)} · Ch. {Tracked.Progress} synced" : $"{TrackerNames.Name(Tracked.Tracker)} · not started";
 
-    public string TrackerTileText => IsTracked ? "AniList" : "Tracking";
+    public string TrackerTileText => IsTracked ? TrackerNames.Name(Tracked!.Tracker) : "Tracking";
 
     /// <summary>W6.1: the Tracking tile's tooltip. A title outside the library can't be tracked yet.</summary>
     public string TrackingTileTip => TrackingTip(InLibrary);
 
     public static string TrackingTip(bool inLibrary) => inLibrary ? "Tracking" : "Add to library first";
 
-    public string TrackerTileName => IsTracked ? $"Tracking on AniList: {StatusChoice.NameOf(Tracked!.Status)}, chapter {Tracked.Progress}" : "Tracking";
+    public string TrackerTileName => IsTracked ? $"Tracking on {TrackerNames.Name(Tracked!.Tracker)}: {StatusChoice.NameOf(Tracked!.Status)}, chapter {Tracked.Progress}" : "Tracking";
 
     /// <summary>The library tile: the tracker status folder (Reading…) or "In library".</summary>
     public string FolderTileText => Tracked is { Removed: false } t ? StatusChoice.NameOf(t.Status) : "In library";
@@ -220,7 +220,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     {
         try
         {
-            IsSignedIn = await Core.GetTrackerAccountAsync(Tracker.AniList) is not null;
+            IsSignedIn = await Core.GetTrackerAccountAsync(Core.Preferred) is not null;
             Tracked = TitleId is { } id ? await Core.GetTrackedTitleAsync(id) : null;
             if (TitleId is { } tid && Details?.CoverUrl is not { Length: > 0 } && Ref.CoverUrl is not { Length: > 0 })
             {

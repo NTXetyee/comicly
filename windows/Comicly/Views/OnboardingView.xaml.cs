@@ -44,12 +44,19 @@ public sealed partial class OnboardingView : UserControl
         NoteText.Text = step.Note ?? "";
         NoteText.Visibility = step.Note is null ? Visibility.Collapsed : Visibility.Visible;
         BackButton.Visibility = _vm.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
+        SkipButton.Visibility = Visibility.Visible;
         ComingInfo.IsOpen = false;
+        if (step.Kind != OnboardingStepKind.FirstSync)
+        {
+            _firstSync?.Dispose();
+            _firstSync = null;
+        }
         StepBody.Content = step.Kind switch
         {
             OnboardingStepKind.Welcome => WelcomeBody(),
             OnboardingStepKind.Sources => SourcesBody(),
             OnboardingStepKind.Tracker => TrackerBody(),
+            OnboardingStepKind.FirstSync => FirstSyncBody(),
             _ => null,
         };
         RenderDots();
@@ -74,7 +81,7 @@ public sealed partial class OnboardingView : UserControl
         var panel = new StackPanel { Spacing = 16 };
         foreach (var (glyph, title, text) in new[]
         {
-            ("", "Your tracker is the hub", "Pick one tracker. Lists come in, progress goes out. AniList works now, in Settings › Tracking."),
+            ("", "Your tracker is the hub", "Pick one tracker: AniList, MyAnimeList, Kitsu or MangaUpdates. Lists come in, progress goes out."),
             ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU. Coming in a later update."),
             ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
         })
@@ -84,18 +91,34 @@ public sealed partial class OnboardingView : UserControl
         return panel;
     }
 
-    // O2/O3: AniList is the preferred tracker (decision 25); the sign-in is the in-app web view.
-    // The other trackers are edited by hand, so they are only mentioned here.
+    // O2/O3: pick the preferred tracker and sign in to it. The ones not picked are edited by hand.
     private StackPanel TrackerBody()
     {
         var panel = new StackPanel { Spacing = 12 };
-        var card = new Grid { ColumnSpacing = 14, RowSpacing = 8 };
+        var choices = new RadioButtons { Header = "Preferred tracker" };
+        AutomationProperties.SetAutomationId(choices, "OnboardingTrackerChoice");
+        foreach (var t in App.Core.PreferredChoices)
+        {
+            var name = ViewModels.Models.TrackerNames.Name(t);
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = name, Style = StyleOf("BodyStrongTextBlockStyle") });
+            content.Children.Add(new TextBlock { Text = OnboardingTracker.ChoiceText(t), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+            var radio = new RadioButton { Content = content, Tag = t };
+            AutomationProperties.SetName(radio, $"{name}. {OnboardingTracker.ChoiceText(t)}");
+            AutomationProperties.SetAutomationId(radio, $"OnboardingTracker_{t}");
+            choices.Items.Add(radio);
+        }
+        choices.SelectedIndex = Math.Max(0, Array.IndexOf(App.Core.PreferredChoices, App.Core.Preferred));
+        panel.Children.Add(choices);
+
+        var card = new Grid { ColumnSpacing = 14 };
         card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         card.ColumnDefinitions.Add(new ColumnDefinition());
         card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         card.Children.Add(new FontIcon { Glyph = "\uE895", FontSize = 22, Style = StyleOf("AccentGlyphStyle"), VerticalAlignment = VerticalAlignment.Top });
         var text = new StackPanel { Spacing = 2 };
-        text.Children.Add(new TextBlock { Text = OnboardingTracker.Preferred, Style = StyleOf("BodyStrongTextBlockStyle") });
+        var chosenName = new TextBlock { Style = StyleOf("BodyStrongTextBlockStyle") };
+        text.Children.Add(chosenName);
         text.Children.Add(new TextBlock { Text = OnboardingTracker.PreferredText, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
         var status = new TextBlock { Text = OnboardingTracker.Status(null), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
@@ -104,34 +127,89 @@ public sealed partial class OnboardingView : UserControl
         Grid.SetColumn(text, 1);
         card.Children.Add(text);
         var connect = new Button { Content = "Connect", VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetAutomationId(connect, "OnboardingConnectAniList");
-        AutomationProperties.SetName(connect, "Connect AniList");
+        AutomationProperties.SetAutomationId(connect, "OnboardingConnectTracker");
         Grid.SetColumn(connect, 2);
         card.Children.Add(connect);
         var vm = new TrackingViewModel(App.Core);
-        void Show()
+        Comicly.Core.Tracker Chosen() => choices.SelectedItem is RadioButton { Tag: Comicly.Core.Tracker t } ? t : App.Core.Preferred;
+        async Task ShowAsync()
         {
-            status.Text = vm.ErrorMessage is { Length: > 0 } error && vm.Account is null
-                ? error
-                : OnboardingTracker.Status(vm.Account?.Name);
-            connect.Visibility = vm.Account is null ? Visibility.Visible : Visibility.Collapsed;
-            if (vm.Account is not null && _vm?.Current?.Kind == OnboardingStepKind.Tracker)
+            var tracker = Chosen();
+            var name = ViewModels.Models.TrackerNames.Name(tracker);
+            chosenName.Text = name;
+            AutomationProperties.SetName(connect, $"Connect {name}");
+            Comicly.Core.TrackerAccount? account = null;
+            try
             {
-                PrimaryButton.Content = "Continue with AniList";
-                AutomationProperties.SetName(PrimaryButton, "Continue with AniList");
+                account = await App.Core.GetTrackerAccountAsync(tracker);
+                // Already signed in to the one picked: it becomes the preferred tracker now.
+                if (account is not null && App.Core.Preferred != tracker)
+                {
+                    await App.Core.SetPreferredTrackerAsync(tracker);
+                }
+            }
+            catch (ViewModels.Models.CoreFailure e)
+            {
+                status.Text = e.Message;
+            }
+            if (account is null || App.Core.Preferred == tracker)
+            {
+                status.Text = vm.ErrorMessage is { Length: > 0 } error && account is null ? error : OnboardingTracker.Status(account?.Name);
+            }
+            connect.Visibility = account is null ? Visibility.Visible : Visibility.Collapsed;
+            if (_vm?.Current?.Kind == OnboardingStepKind.Tracker)
+            {
+                var primary = account is not null && App.Core.Preferred == tracker ? $"Continue with {name}" : _vm.Current.PrimaryText;
+                PrimaryButton.Content = primary;
+                AutomationProperties.SetName(PrimaryButton, primary);
+            }
+            if (account is not null && App.Core.Preferred == tracker)
+            {
+                _vm?.AddFirstSync();
+                RenderDots();
             }
         }
-        _ = vm.LoadAsync().ContinueWith(_ => Show(), TaskScheduler.FromCurrentSynchronizationContext());
+        _ = ShowAsync();
+        choices.SelectionChanged += async (_, _) => await ShowAsync();
         connect.Click += async (_, _) =>
         {
             connect.IsEnabled = false;
-            await TrackingSettingsPage.SignInAniListAsync(this, vm);
+            choices.IsEnabled = false;
+            await TrackingSettingsPage.ConnectAsync(this, Chosen(), vm, sync: false);
             connect.IsEnabled = true;
-            Show();
+            choices.IsEnabled = true;
+            await ShowAsync();
         };
         panel.Children.Add(new Border { Style = StyleOf("OptionCardSelectedStyle"), Child = card });
         panel.Children.Add(new TextBlock { Text = OnboardingTracker.OthersText, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
         return panel;
+    }
+
+    // O5: the first sync, after a tracker was connected in setup. Leaving it keeps the work going.
+    private SyncProgressViewModel? _firstSync;
+
+    private Controls.SyncProgressPanel FirstSyncBody()
+    {
+        _firstSync?.Dispose();
+        var vm = _firstSync = new SyncProgressViewModel(App.Core, App.Sync, App.Core.Preferred);
+        TitleText.Text = vm.Title;
+        BodyText.Text = vm.Intro;
+        SkipButton.Visibility = Visibility.Collapsed;
+        void Primary()
+        {
+            PrimaryButton.Content = vm.CloseText;
+            AutomationProperties.SetName(PrimaryButton, vm.CloseText);
+        }
+        Primary();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SyncProgressViewModel.CloseText) && _vm?.Current?.Kind == OnboardingStepKind.FirstSync)
+            {
+                Primary();
+            }
+        };
+        _ = vm.StartAsync(pull: true);
+        return new Controls.SyncProgressPanel(vm);
     }
 
     // O4 (owner decision 21): Comicly ships with no sources. Two ways in: a list URL or a source file.

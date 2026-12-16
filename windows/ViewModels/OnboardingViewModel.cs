@@ -41,7 +41,7 @@ public sealed class InMemoryOnboardingStore : IOnboardingStore
     }
 }
 
-/// <summary>The O2 tracker step's wording (M3: AniList is the preferred tracker; the rest are edited by hand).</summary>
+/// <summary>The O2 tracker step's wording: one tracker syncs both ways, the rest are edited by hand.</summary>
 public static class OnboardingTracker
 {
     public const string Preferred = "AniList";
@@ -49,7 +49,16 @@ public static class OnboardingTracker
     public const string PreferredText = "Syncs both ways: your lists come in, chapters you read go out.";
 
     public const string OthersText =
-        "MyAnimeList, Kitsu, MangaUpdates and MangaDex are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.";
+        "The trackers you don't pick, and MangaDex, are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.";
+
+    /// <summary>What each choice says under its name.</summary>
+    public static string ChoiceText(Comicly.Core.Tracker t) => t switch
+    {
+        Comicly.Core.Tracker.AniList => "Signs in on AniList's page.",
+        Comicly.Core.Tracker.MyAnimeList => "Signs in on MyAnimeList's page.",
+        Comicly.Core.Tracker.Kitsu => "Signs in with your Kitsu email and password.",
+        _ => "Signs in with your MangaUpdates username and password. Its lists have no covers.",
+    };
 
     public static string Status(string? account) => account is null ? "Not connected" : $"Signed in as {account}";
 }
@@ -117,6 +126,21 @@ public sealed partial class OnboardingViewModel(IOnboardingStore store) : Observ
         OnPropertyChanged(nameof(Current));
         OnPropertyChanged(nameof(ProgressText));
         IsActive = _steps.Count > 0;
+    }
+
+    /// <summary>
+    /// A tracker was connected during setup: O5 (the first sync with its progress) comes last.
+    /// It isn't a core step: it only shows when it follows a sign-in.
+    /// </summary>
+    public void AddFirstSync()
+    {
+        if (_steps.Any(s => s.Kind == OnboardingStepKind.FirstSync))
+        {
+            return;
+        }
+        _steps.Add(OnboardingStepInfo.For(OnboardingStepKind.FirstSync));
+        OnPropertyChanged(nameof(Steps));
+        OnPropertyChanged(nameof(ProgressText));
     }
 
     /// <summary>Primary button: this step is done, go on.</summary>

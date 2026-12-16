@@ -123,7 +123,7 @@
                     <TextBlock
                         Margin="1,0,0,0"
                         Style="{StaticResource SecondaryBodyTextStyle}"
-                        Text="Nothing synced yet. Changes you make here and on AniList show up here, and you can undo them."
+                        Text="Nothing synced yet. Changes you make here and on your tracker show up here, and you can undo them."
                         TextWrapping="Wrap"
                         Visibility="{x:Bind NoActivity, Mode=OneWay}" />
                     <ItemsRepeater AutomationProperties.AutomationId="SyncActivity" ItemsSource="{x:Bind ViewModel.Activity}">

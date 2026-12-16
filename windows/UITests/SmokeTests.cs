@@ -97,7 +97,7 @@ public sealed class SmokeTests
             Find(window, "OnboardingPrimary");
             Shot(window, "O1-desktop");
             Activate(Find(window, "OnboardingPrimary"));
-            Find(window, "OnboardingConnectAniList");
+            Find(window, "OnboardingConnectTracker");
             Shot(window, "O2-desktop");
             Activate(Find(window, "OnboardingSkip"));
             Find(window, "OnboardingAddList");
@@ -417,7 +417,7 @@ public sealed class SmokeTests
     private static void PassOnboarding(Window window)
     {
         Activate(Find(window, "OnboardingPrimary")); // O1 Get started
-        Find(window, "OnboardingConnectAniList");
+        Find(window, "OnboardingConnectTracker");
         Activate(Find(window, "OnboardingSkip"));    // O2 Skip
         Find(window, "OnboardingAddList");
         Activate(Find(window, "OnboardingSkip"));    // O4 Later

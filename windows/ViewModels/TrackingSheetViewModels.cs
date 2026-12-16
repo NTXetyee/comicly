@@ -84,15 +84,7 @@ public sealed record OtherTrackerRow(string Name, string State, string ActionTex
     public bool HasBehind => Behind.Length > 0;
     public string AutomationName => $"{Name}, {State}{(HasBehind ? ", " + Behind : "")}";
 
-    public static string TrackerName(Tracker t) => t switch
-    {
-        Tracker.AniList => "AniList",
-        Tracker.MyAnimeList => "MyAnimeList",
-        Tracker.Kitsu => "Kitsu",
-        Tracker.MangaUpdates => "MangaUpdates",
-        Tracker.MangaDex => "MangaDex",
-        _ => t.ToString(),
-    };
+    public static string TrackerName(Tracker t) => TrackerNames.Name(t);
 
     public static OtherTrackerRow From(ManualTracker t)
     {
@@ -150,6 +142,22 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
 
     public string ChaptersText => Entry is { Chapters: > 0 } e ? $"of {e.Chapters}" : "";
 
+    /// <summary>The preferred tracker, whose entry this sheet edits.</summary>
+    public string PreferredName => Core.PreferredName;
+
+    public string ConnectText => $"Connect {PreferredName} in Settings › Tracking to keep this title's status and chapters in sync.";
+    public string AsOnTracker => $"As on {PreferredName}";
+    public string RemoveText => $"Remove from {PreferredName}";
+    public string RemoveButtonText => $"Remove from {PreferredName}…";
+    public string RemoveQuestion => $"Remove this title from your {PreferredName} list? It stays in your library. You can undo it in the Sync center.";
+    public string NotOnListText => $"This title isn't on your {PreferredName}. Pick it to add it, or to link it when it's on your list already.";
+    public string SearchName => $"Search {PreferredName}";
+    public string ResultsName => $"Results on {PreferredName}";
+    public string StatusHeader => $"Status on {PreferredName}";
+
+    /// <summary>AniList takes the score in the user's own format; the others out of 10.</summary>
+    public double ScoreMax => Core.Preferred == Tracker.AniList ? 100 : 10;
+
     [ObservableProperty]
     public partial string StateText { get; private set; } = "";
 
@@ -184,15 +192,15 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
     {
         await Attempt(async () =>
         {
-            IsSignedIn = await Core.GetTrackerAccountAsync(Tracker.AniList) is not null;
+            IsSignedIn = await Core.GetTrackerAccountAsync(Core.Preferred) is not null;
             Entry = await Core.GetTrackedTitleAsync(TitleId);
             if (Entry is { } e)
             {
                 Status = Statuses.FirstOrDefault(s => s.Status == e.Status);
                 Progress = e.Progress;
                 Score = e.Score;
-                var waiting = (await Core.GetSyncQueueAsync(Tracker.AniList)).Where(q => q.MediaId == e.MediaId).ToList();
-                StateText = e.Removed ? "Removed on AniList"
+                var waiting = (await Core.GetSyncQueueAsync(Core.Preferred)).Where(q => q.MediaId == e.MediaId).ToList();
+                StateText = e.Removed ? $"Removed on {PreferredName}"
                     : waiting.Count > 0 ? waiting.Any(w => w.Error is not null) ? "Waiting to send" : "Sending…"
                     : "Synced";
             }
@@ -230,16 +238,16 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
         {
             return;
         }
-        SearchStatus = "Searching AniList…";
+        SearchStatus = $"Searching {PreferredName}…";
         Results.Clear();
         SelectedResult = null;
         try
         {
-            foreach (var r in await Core.TrackerSearchAsync(Tracker.AniList, query.Trim()))
+            foreach (var r in await Core.TrackerSearchAsync(Core.Preferred, query.Trim()))
             {
                 Results.Add(new TrackerResultRow(r));
             }
-            SearchStatus = Results.Count == 0 ? "Nothing found on AniList. Try another name." : "";
+            SearchStatus = Results.Count == 0 ? $"Nothing found on {PreferredName}. Try another name." : "";
         }
         catch (CoreFailure e)
         {

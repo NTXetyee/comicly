@@ -48,12 +48,12 @@ public sealed partial class SettingsPage : Page
         Comicly.Core.TrackerAccount? account = null;
         try
         {
-            account = await App.Core.GetTrackerAccountAsync(Comicly.Core.Tracker.AniList);
+            account = await App.Core.GetTrackerAccountAsync(App.Core.Preferred);
         }
         catch (Comicly.ViewModels.Models.CoreFailure)
         {
         }
-        var (title, description, action) = SettingsCatalog.TrackerCard(account, App.Sync.StatusText);
+        var (title, description, action) = SettingsCatalog.TrackerCard(account, App.Sync.StatusText, App.Core.PreferredName);
         card.Header = title;
         card.Description = description;
         card.Content = action is null ? null : new TextBlock

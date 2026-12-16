@@ -6,14 +6,28 @@ using Comicly.ViewModels.Services;
 
 namespace Comicly.ViewModels;
 
+/// <summary>A tracker that can be the preferred one, for the T13 picker.</summary>
+public sealed record PreferredChoice(Tracker Tracker, string Name, bool Connected, bool Current)
+{
+    public string State => Current ? "Preferred now" : Connected ? "Connected" : "Not connected · you'll sign in first";
+    public string AutomationName => $"{Name}, {State}";
+    public override string ToString() => AutomationName;
+}
+
 /// <summary>
-/// T7 Settings › Tracking, M3 slice 1: connect AniList, see the account, back up the list,
-/// sign out. Read only towards AniList: nothing is sent to the list yet.
+/// T7 Settings › Tracking: the preferred tracker (any of AniList, MyAnimeList, Kitsu,
+/// MangaUpdates; T13 switches it), its sync, list and backups, and the trackers edited by hand.
 /// </summary>
 public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(core)
 {
     public const Tracker AniList = Tracker.AniList;
 
+    /// <summary>The tracker that syncs both ways.</summary>
+    public Tracker Preferred => Core.Preferred;
+
+    public string PreferredName => TrackerNames.Name(Preferred);
+
+    /// <summary>The preferred tracker's account.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsConnected), nameof(IsDisconnected), nameof(AccountText), nameof(ExpiryText))]
     public partial TrackerAccount? Account { get; private set; }
@@ -21,7 +35,7 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool IsConnected => Account is not null;
     public bool IsDisconnected => Account is null;
 
-    public string AccountText => Account is { } a ? $"Signed in as {a.Name}" : "Not connected";
+    public string AccountText => Account is { } a ? $"Signed in as {a.Name} · syncs both ways" : "Not connected";
 
     public string ExpiryText => Account?.ExpiresAt is { } at
         ? $"Sign-in valid until {DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime.ToString("d", CultureInfo.CurrentCulture)}"
@@ -38,9 +52,20 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
 
     public bool SignInAvailable => !SignInUnavailable;
 
+    /// <summary>The settings' explanation of the preferred tracker.</summary>
+    public string PreferredInfo =>
+        $"Your {PreferredName} list comes in on every sync. Titles join your library once they're linked to a source (Link titles). "
+        + $"For linked titles, chapters you read, moves between tracker folders and removing them go back to {PreferredName}. "
+        + "Your list is saved to the backup folder before every sync. The other trackers are edited by hand on a title's tracking sheet.";
+
     public async Task LoadAsync()
     {
-        await Attempt(async () => Account = await Core.GetTrackerAccountAsync(AniList), busy: false);
+        await Attempt(async () =>
+        {
+            Account = await Core.GetTrackerAccountAsync(Preferred);
+            AniListAccount = await Core.GetTrackerAccountAsync(AniList);
+        }, busy: false);
+        // MyAnimeList's sign-in URL starts a PKCE sign-in, so only AniList's is asked for here.
         try
         {
             Core.TrackerSignInUrl(AniList);
@@ -50,19 +75,37 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         {
             SignInUnavailable = true;
         }
+        NotifyPreferred();
     }
 
-    /// <summary>The page shows the sign-in; this finishes it and returns the token to store.</summary>
+    /// <summary>Everything that depends on which tracker is preferred.</summary>
+    public void NotifyPreferred()
+    {
+        foreach (var name in new[]
+        {
+            nameof(Preferred), nameof(PreferredName), nameof(PreferredInfo), nameof(ShowAniListCard), nameof(ShowMalCard),
+            nameof(ShowKitsuCard), nameof(ShowMangaUpdatesCard), nameof(BackUpText), nameof(SignInUnavailableText),
+        })
+        {
+            OnPropertyChanged(name);
+        }
+    }
+
+    /// <summary>Finishes the AniList sign-in; returns the token to store.</summary>
     public async Task<string?> CompleteSignInAsync(string callbackUrl)
     {
         string? token = null;
         await Attempt(async () =>
         {
             var result = await Core.TrackerSignInAsync(AniList, callbackUrl);
-            Account = result.Account;
+            AniListAccount = result.Account;
+            if (Preferred == AniList)
+            {
+                Account = result.Account;
+            }
             token = result.Token;
         });
-        if (token is not null)
+        if (token is not null && Preferred == AniList)
         {
             await CountListAsync();
         }
@@ -74,12 +117,18 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     {
         await Attempt(async () =>
         {
-            var list = await Core.GetTrackerListAsync(AniList);
-            ListText = list.Length == 1 ? "1 title on your AniList" : $"{list.Length} titles on your AniList";
+            var list = await Core.GetTrackerListAsync(Preferred);
+            ListText = list.Length == 1 ? $"1 title on your {PreferredName}" : $"{list.Length} titles on your {PreferredName}";
         }, busy: false);
     }
 
-    public Task<string> ExportAsync() => Core.TrackerExportAsync(AniList);
+    public Task<string> ExportAsync() => Core.TrackerExportAsync(Preferred);
+
+    public string BackUpText => $"Saves your whole {PreferredName} manga list as a file on this PC.";
+
+    public string SignInUnavailableText => SignInUnavailable && Preferred == AniList
+        ? "AniList sign-in isn't set up in this build yet (it needs Comicly's AniList client id)."
+        : "";
 
     /// <summary>"12 AniList titles need a source" for the Link titles row.</summary>
     [ObservableProperty]
@@ -91,20 +140,22 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
 
     public async Task RefreshSyncInfoAsync()
     {
+        var tracker = Preferred;
+        var name = TrackerNames.Name(tracker);
         await Attempt(async () =>
         {
-            var titles = await Core.GetTrackedTitlesAsync(AniList);
+            var titles = await Core.GetTrackedTitlesAsync(tracker);
             var unlinked = titles.Count(t => t.TitleId is null && !t.Removed);
             var removed = titles.Count(t => t.Removed);
             LinkText = (unlinked, removed) switch
             {
-                (0, 0) when titles.Length == 0 => "Sync to bring your AniList list in",
-                (0, 0) => "Every AniList title has a source",
-                (_, 0) => unlinked == 1 ? "1 AniList title needs a source" : $"{unlinked} AniList titles need a source",
-                (0, _) => removed == 1 ? "1 title was removed on AniList" : $"{removed} titles were removed on AniList",
-                _ => $"{unlinked} need a source · {removed} removed on AniList",
+                (0, 0) when titles.Length == 0 => $"Sync to bring your {name} list in",
+                (0, 0) => $"Every {name} title has a source",
+                (_, 0) => unlinked == 1 ? $"1 {name} title needs a source" : $"{unlinked} {name} titles need a source",
+                (0, _) => removed == 1 ? $"1 title was removed on {name}" : $"{removed} titles were removed on {name}",
+                _ => $"{unlinked} need a source · {removed} removed on {name}",
             };
-            var queue = await Core.GetSyncQueueAsync(AniList);
+            var queue = await Core.GetSyncQueueAsync(tracker);
             QueueText = queue.Length switch
             {
                 0 => "Nothing waiting",
@@ -117,17 +168,107 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public async Task<uint> SendNowAsync()
     {
         uint sent = 0;
-        await Attempt(async () => sent = await Core.TrackerSendNowAsync(AniList));
+        await Attempt(async () => sent = await Core.TrackerSendNowAsync(Preferred));
         await RefreshSyncInfoAsync();
         return sent;
     }
 
+    /// <summary>Signs out of the preferred tracker.</summary>
     public async Task SignOutAsync()
     {
-        await Attempt(() => Core.TrackerSignOutAsync(AniList), busy: false);
+        var tracker = Preferred;
+        await Attempt(() => Core.TrackerSignOutAsync(tracker), busy: false);
         Account = null;
         ListText = "";
+        await ReloadAccountAsync(tracker);
     }
+
+    private async Task ReloadAccountAsync(Tracker tracker)
+    {
+        switch (tracker)
+        {
+            case Tracker.AniList: await LoadAniListAsync(); break;
+            case Tracker.MyAnimeList: await LoadMalAsync(); break;
+            case Tracker.Kitsu: await LoadKitsuAsync(); break;
+            case Tracker.MangaUpdates: await LoadMangaUpdatesAsync(); break;
+            default: await LoadMangaDexAsync(); break;
+        }
+    }
+
+    // T13: changing the preferred tracker. ----------------------------------------------------
+
+    public async Task<IReadOnlyList<PreferredChoice>> ChoicesAsync()
+    {
+        var list = new List<PreferredChoice>();
+        var current = Preferred;
+        foreach (var t in Core.PreferredChoices)
+        {
+            var connected = false;
+            await Attempt(async () => connected = await Core.GetTrackerAccountAsync(t) is not null, busy: false);
+            list.Add(new PreferredChoice(t, TrackerNames.Name(t), connected, t == current));
+        }
+        return list;
+    }
+
+    /// <summary>T13's confirmation: title, text and button.</summary>
+    public static (string Title, string Text, string Button) SwitchText(Tracker from, Tracker to)
+    {
+        var (old, name) = (TrackerNames.Name(from), TrackerNames.Name(to));
+        return ($"Make {name} your preferred tracker?",
+            $"Comicly will pull your {name} lists into your library and send your reading there from now on. "
+            + $"{old} stays connected, but only updates when you edit it by hand. Nothing is deleted on either tracker.",
+            $"Switch to {name}");
+    }
+
+    /// <summary>Switches; true when it did. Then the page runs the first sync with its progress.</summary>
+    public async Task<bool> SwitchAsync(Tracker tracker)
+    {
+        var ok = await Attempt(() => Core.SetPreferredTrackerAsync(tracker)) is null;
+        if (ok)
+        {
+            ListText = "";
+            LinkText = "";
+            QueueText = "";
+            await LoadAsync();
+            await LoadMalAsync();
+            await LoadKitsuAsync();
+            await LoadMangaUpdatesAsync();
+        }
+        return ok;
+    }
+
+    // AniList when it isn't the preferred tracker: edited by hand like the others. ------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AniListConnected), nameof(AniListDisconnected), nameof(AniListText))]
+    public partial TrackerAccount? AniListAccount { get; private set; }
+
+    public bool AniListConnected => AniListAccount is not null;
+    public bool AniListDisconnected => AniListAccount is null;
+
+    public string AniListText => AniListAccount is { } a
+        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
+        : "Not connected · track titles by hand from their tracking sheet";
+
+    public async Task LoadAniListAsync()
+    {
+        await Attempt(async () => AniListAccount = await Core.GetTrackerAccountAsync(AniList), busy: false);
+        if (Preferred == AniList)
+        {
+            Account = AniListAccount;
+        }
+    }
+
+    public async Task SignOutAniListAsync()
+    {
+        await Attempt(() => Core.TrackerSignOutAsync(AniList), busy: false);
+        AniListAccount = null;
+    }
+
+    public bool ShowAniListCard => Preferred != Tracker.AniList;
+    public bool ShowMalCard => Preferred != Tracker.MyAnimeList;
+    public bool ShowKitsuCard => Preferred != Tracker.Kitsu;
+    public bool ShowMangaUpdatesCard => Preferred != Tracker.MangaUpdates;
 
     // MyAnimeList (M3 slice 5): edited by hand on the title page, so only an account here. ------
 
@@ -144,8 +285,14 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
         : "Not connected · track titles by hand from their tracking sheet";
 
-    public async Task LoadMalAsync() =>
+    public async Task LoadMalAsync()
+    {
         await Attempt(async () => MalAccount = await Core.GetTrackerAccountAsync(Mal), busy: false);
+        if (Preferred == Mal)
+        {
+            Account = MalAccount;
+        }
+    }
 
     /// <summary>Finishes the MyAnimeList sign-in; returns the token to store.</summary>
     public async Task<string?> CompleteMalSignInAsync(string callbackUrl)
@@ -155,6 +302,10 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         {
             var result = await Core.TrackerSignInAsync(Mal, callbackUrl);
             MalAccount = result.Account;
+            if (Preferred == Mal)
+            {
+                Account = result.Account;
+            }
             token = result.Token;
         });
         return token;
@@ -181,8 +332,14 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
         : "Not connected · track titles by hand from their tracking sheet";
 
-    public async Task LoadKitsuAsync() =>
+    public async Task LoadKitsuAsync()
+    {
         await Attempt(async () => KitsuAccount = await Core.GetTrackerAccountAsync(Kitsu), busy: false);
+        if (Preferred == Kitsu)
+        {
+            Account = KitsuAccount;
+        }
+    }
 
     public async Task SignOutKitsuAsync()
     {
@@ -205,8 +362,14 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
         : "Not connected · track titles by hand from their tracking sheet";
 
-    public async Task LoadMangaUpdatesAsync() =>
+    public async Task LoadMangaUpdatesAsync()
+    {
         await Attempt(async () => MangaUpdatesAccount = await Core.GetTrackerAccountAsync(MangaUpdates), busy: false);
+        if (Preferred == MangaUpdates)
+        {
+            Account = MangaUpdatesAccount;
+        }
+    }
 
     public async Task SignOutMangaUpdatesAsync()
     {
@@ -262,6 +425,10 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
                 case Tracker.MangaDex: MangaDexAccount = result.Account; break;
                 default: KitsuAccount = result.Account; break;
             }
+            if (tracker == Preferred)
+            {
+                Account = result.Account;
+            }
             token = result.Token;
         });
         return token;
@@ -291,9 +458,17 @@ public sealed partial class TrackerSync : ObservableObject
         core.TrackerMatching += (_, m) =>
         {
             IsMatching = m.Done < m.Total;
+            var name = core.PreferredName;
             MatchingText = IsMatching
-                ? $"Finding sources for your AniList titles: {m.Done} of {m.Total} checked, {m.Linked} linked"
-                : m.Linked == 1 ? "Found a source for 1 AniList title" : $"Found sources for {m.Linked} AniList titles";
+                ? $"Finding sources for your {name} titles: {m.Done} of {m.Total} checked, {m.Linked} linked"
+                : m.Linked == 1 ? $"Found a source for 1 {name} title" : $"Found sources for {m.Linked} {name} titles";
+        };
+        core.PreferredChanged += (_, _) =>
+        {
+            StatusText = "";
+            SignInNeeded = null;
+            LastSync = null;
+            OnPropertyChanged(nameof(LineText));
         };
     }
 
@@ -316,8 +491,8 @@ public sealed partial class TrackerSync : ObservableObject
     public partial bool IsSyncing { get; private set; }
 
     /// <summary>The library's sync line (L8).</summary>
-    public string LineText => IsSyncing ? "AniList · Syncing…"
-        : StatusText.Length > 0 ? $"AniList · {StatusText}" : "AniList · Sync center";
+    public string LineText => IsSyncing ? $"{core.PreferredName} · Syncing…"
+        : StatusText.Length > 0 ? $"{core.PreferredName} · {StatusText}" : $"{core.PreferredName} · Sync center";
 
     /// <summary>When the last sync finished (the Sync center says how long ago).</summary>
     public DateTime? LastSync { get; private set; }
@@ -330,7 +505,8 @@ public sealed partial class TrackerSync : ObservableObject
 
     public async Task SyncAsync(bool force)
     {
-        if (_running || await core.GetTrackerAccountAsync(Tracker.AniList) is null)
+        var tracker = core.Preferred;
+        if (_running || await core.GetTrackerAccountAsync(tracker) is null)
         {
             return;
         }
@@ -338,11 +514,11 @@ public sealed partial class TrackerSync : ObservableObject
         IsSyncing = true;
         try
         {
-            if (await core.TrackerSyncAsync(Tracker.AniList, force) is { } r)
+            if (await core.TrackerSyncAsync(tracker, force) is { } r)
             {
                 SignInNeeded = null;
                 LastSync = DateTime.Now;
-                StatusText = Describe(r, DateTime.Now);
+                StatusText = Describe(r, DateTime.Now, TrackerNames.Name(tracker));
             }
         }
         catch (CoreFailure e)
@@ -357,13 +533,13 @@ public sealed partial class TrackerSync : ObservableObject
         }
     }
 
-    public static string Describe(TrackerSyncResult r, DateTime at)
+    public static string Describe(TrackerSyncResult r, DateTime at, string tracker = "AniList")
     {
         var parts = new List<string>();
         if (r.Added > 0) parts.Add($"{r.Added} new");
         if (r.Updated > 0) parts.Add($"{r.Updated} updated");
         if (r.Sent > 0) parts.Add($"{r.Sent} sent");
-        if (r.Flagged > 0) parts.Add($"{r.Flagged} removed on AniList");
+        if (r.Flagged > 0) parts.Add($"{r.Flagged} removed on {tracker}");
         var head = $"Synced at {at.ToString("t", CultureInfo.CurrentCulture)}";
         var text = parts.Count > 0 ? $"{head}: {string.Join(", ", parts)}" : $"{head}. Everything matches.";
         if (r.Queued > 0)
@@ -386,6 +562,7 @@ public sealed class TrackedRow(TrackedTitle t)
     public string RemoveName => $"Remove {Item.Title} from the library";
     public string ChangeName => $"Change the source of {Item.Title}";
     public string UnlinkName => $"Unlink {Item.Title}";
+    public string RemovedText => $"No longer on your {TrackerNames.Name(Item.Tracker)}. Keep it here, or remove it from your library too.";
     public string Detail
     {
         get
@@ -420,6 +597,13 @@ public sealed class LinkCandidate(MangaSummary m, string sourceName)
 /// </summary>
 public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(core)
 {
+    public string IntroText =>
+        $"After each sync Comicly searches your sources for your {Core.PreferredName} titles and links the clear matches by itself. "
+        + $"The ones left here had no clear match: link them yourself and they join your library in their tracker folder, with {Core.PreferredName}'s progress. "
+        + "Installing another source searches again.";
+
+    public string RemovedHeader => $"Removed on {Core.PreferredName}";
+
     public System.Collections.ObjectModel.ObservableCollection<TrackedRow> Unlinked { get; } = [];
 
     public System.Collections.ObjectModel.ObservableCollection<TrackedRow> Removed { get; } = [];
@@ -445,7 +629,7 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
     {
         await Attempt(async () =>
         {
-            var all = await Core.GetTrackedTitlesAsync(Tracker.AniList);
+            var all = await Core.GetTrackedTitlesAsync(Core.Preferred);
             Unlinked.Clear();
             Removed.Clear();
             Linked.Clear();
@@ -497,7 +681,7 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
         var old = row.Item.TitleId;
         var failed = await Attempt(async () =>
         {
-            var id = await Core.TrackerLinkAsync(Tracker.AniList, row.Item.MediaId, pick.Manga.SourceId, pick.Manga.Key);
+            var id = await Core.TrackerLinkAsync(Core.Preferred, row.Item.MediaId, pick.Manga.SourceId, pick.Manga.Key);
             if (old is { } oldId && oldId != id)
             {
                 await Core.RemoveFromLibraryAsync(oldId);
@@ -508,7 +692,7 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
     }
 
     /// <summary>Searches the sources again for every title that found nothing.</summary>
-    public Task SearchAgainAsync() => Attempt(() => Core.TrackerSearchAgainAsync(Tracker.AniList), busy: false);
+    public Task SearchAgainAsync() => Attempt(() => Core.TrackerSearchAgainAsync(Core.Preferred), busy: false);
 
     /// <summary>Unlinks: the title stays in the library, AniList is untouched.</summary>
     public async Task UnlinkAsync(TrackedRow row)
@@ -523,7 +707,7 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
     /// <summary>Removed on AniList → "Keep (stop tracking)".</summary>
     public async Task KeepAsync(TrackedRow row)
     {
-        await Attempt(() => Core.TrackerForgetAsync(Tracker.AniList, row.Item.MediaId), busy: false);
+        await Attempt(() => Core.TrackerForgetAsync(Core.Preferred, row.Item.MediaId), busy: false);
         Removed.Remove(row);
         HasRemoved = Removed.Count > 0;
         OnPropertyChanged(nameof(HasNothing));
@@ -540,7 +724,7 @@ public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(c
             }
             else
             {
-                await Core.TrackerForgetAsync(Tracker.AniList, row.Item.MediaId);
+                await Core.TrackerForgetAsync(Core.Preferred, row.Item.MediaId);
             }
         }, busy: false);
         Removed.Remove(row);

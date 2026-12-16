@@ -46,14 +46,14 @@ public sealed record LibraryViewOptions(
 public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, string SourceName = "", bool SignedIn = false)
 {
     /// <summary>
-    /// Tracker badge (M3): always for a title removed on AniList (red flag, design 3.2); "not on AniList"
+    /// Tracker badge (M3): always for a title removed on the tracker (red flag, design 3.2); "not on your tracker"
     /// for an untracked title while signed in and the tracker badge is on. Null hides it.
     /// </summary>
     public string? TrackerFlag => Entry.TrackerRemoved ? RemovedFlag
         : SignedIn && Settings.BadgeTrackerStatus && !Entry.Tracked ? NotTrackedFlag : null;
 
-    public const string RemovedFlag = "Removed on AniList";
-    public const string NotTrackedFlag = "Not on AniList";
+    public const string RemovedFlag = "Removed on your tracker";
+    public const string NotTrackedFlag = "Not on your tracker";
 
     public string Name => Entry.Name;
     public string? CoverUrl => Entry.CoverUrl;
@@ -344,7 +344,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             _all = await _core.GetLibraryAsync(folderId);
             try
             {
-                _signedIn = await _core.GetTrackerAccountAsync(Tracker.AniList) is not null;
+                _signedIn = await _core.GetTrackerAccountAsync(_core.Preferred) is not null;
             }
             catch (CoreFailure)
             {

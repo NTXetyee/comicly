@@ -8,8 +8,8 @@ namespace Comicly.Tests;
 /// <summary>M3 slice 4: Sync center wording, tracker badges, the tracking sheet's pickers.</summary>
 public sealed class TrackingTests
 {
-    private static SyncLogItem Log(SyncLogKind kind, string value, string? previous = null, bool canUndo = true, bool undone = false) =>
-        new(1, DateTimeOffset.Now.AddMinutes(-14).ToUnixTimeSeconds(), Tracker.AniList, 5, 9, "Ashen Crown", kind, value, previous, canUndo, undone);
+    private static SyncLogItem Log(SyncLogKind kind, string value, string? previous = null, bool canUndo = true, bool undone = false, Tracker tracker = Tracker.AniList) =>
+        new(1, DateTimeOffset.Now.AddMinutes(-14).ToUnixTimeSeconds(), tracker, 5, 9, "Ashen Crown", kind, value, previous, canUndo, undone);
 
     [Fact]
     public void Sync_log_rows_read_like_the_design()
@@ -48,7 +48,7 @@ public sealed class TrackingTests
         Assert.Equal(LibraryCard.NotTrackedFlag, new LibraryCard(Entry(false, false), settings, SignedIn: true).TrackerFlag);
         Assert.Null(new LibraryCard(Entry(true, false), settings, SignedIn: true).TrackerFlag);
         Assert.Null(new LibraryCard(Entry(false, false), settings with { BadgeTrackerStatus = false }, SignedIn: true).TrackerFlag);
-        Assert.Contains("Not on AniList", new LibraryCard(Entry(false, false), settings, SignedIn: true).AutomationName);
+        Assert.Contains("Not on your tracker", new LibraryCard(Entry(false, false), settings, SignedIn: true).AutomationName);
     }
 
     [Fact]
@@ -183,4 +183,58 @@ public sealed class TrackingTests
         var r = new TrackerSearchResult(Tracker.AniList, 5, "Ashen Crown", [], null, "MANGA", 112, 2022, "RELEASING", TrackerStatus.Reading, 90, 77);
         Assert.Equal("Manga · 2022 · 112 ch. · on your list: Reading, Ch. 90", new TrackerResultRow(r).Detail);
     }
+
+    [Fact]
+    public void Sync_log_rows_name_the_tracker_they_belong_to()
+    {
+        var item = Log(SyncLogKind.ProgressSent, "12", "10", tracker: Tracker.MyAnimeList);
+        Assert.StartsWith("Sent to MyAnimeList · MyAnimeList had 10", new SyncLogRow(item, DateTime.Now).Detail);
+        var created = Log(SyncLogKind.Created, "CURRENT", tracker: Tracker.Kitsu);
+        Assert.Equal("Ashen Crown added to Kitsu", new SyncLogRow(created, DateTime.Now).Title);
+    }
+
+    [Fact]
+    public void Switching_the_preferred_tracker_reads_like_T13()
+    {
+        var (title, text, button) = TrackingViewModel.SwitchText(Tracker.AniList, Tracker.MyAnimeList);
+        Assert.Equal("Make MyAnimeList your preferred tracker?", title);
+        Assert.StartsWith("Comicly will pull your MyAnimeList lists into your library", text);
+        Assert.Contains("AniList stays connected, but only updates when you edit it by hand.", text);
+        Assert.Equal("Switch to MyAnimeList", button);
+        Assert.Equal("Kitsu, Not connected · you'll sign in first", new PreferredChoice(Tracker.Kitsu, "Kitsu", false, false).AutomationName);
+        Assert.Equal("Preferred now", new PreferredChoice(Tracker.AniList, "AniList", true, true).State);
+    }
+
+    [Fact]
+    public void The_preferred_tracker_starts_as_AniList_and_needs_a_sign_in_to_change() => UiThread.Run(async core =>
+    {
+        Assert.Equal(Tracker.AniList, core.Preferred);
+        Assert.Equal(new[] { Tracker.AniList, Tracker.MyAnimeList, Tracker.Kitsu, Tracker.MangaUpdates }, core.PreferredChoices);
+        await Assert.ThrowsAsync<CoreFailure>(() => core.SetPreferredTrackerAsync(Tracker.MyAnimeList));
+        await Assert.ThrowsAsync<CoreFailure>(() => core.SetPreferredTrackerAsync(Tracker.MangaDex));
+        Assert.Equal(Tracker.AniList, core.Preferred);
+        // AniList isn't among the trackers edited by hand while it's preferred.
+        var vm = new TrackingViewModel(core);
+        await vm.LoadAsync();
+        Assert.Equal("AniList", vm.PreferredName);
+        Assert.False(vm.ShowAniListCard);
+        Assert.True(vm.ShowMalCard);
+        Assert.Contains("Your AniList list comes in on every sync", vm.PreferredInfo);
+    });
+
+    [Fact]
+    public void Sync_progress_counts_come_from_the_core() => UiThread.Run(async core =>
+    {
+        using var vm = new SyncProgressViewModel(core, new TrackerSync(core), core.Preferred);
+        Assert.Equal("Bringing in your AniList", vm.Title);
+        await vm.StartAsync(pull: false);
+        var o = vm.Overview!;
+        Assert.Equal((0u, 0u, false), (o.Total, o.Linked, o.Pulled));
+        Assert.Equal(6u, o.Folders);
+        Assert.Equal("6", vm.FoldersText);
+        Assert.Equal(0, vm.Fraction);
+        Assert.False(vm.IsFinished);
+        Assert.Equal("Continue in the background", vm.CloseText);
+        Assert.Contains("0 linked", vm.MatchAutomationName);
+    });
 }

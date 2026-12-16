@@ -64,7 +64,7 @@
         <CheckBox Content="Delete the old source's downloads" IsChecked="{x:Bind ViewModel.DeleteOldDownloads, Mode=TwoWay}" />
         <TextBlock
             Style="{StaticResource SecondaryBodyTextStyle}"
-            Text="Tracking moves with the title. Nothing changes on AniList."
+            Text="Tracking moves with the title. Nothing changes on your trackers."
             TextWrapping="Wrap" />
     </StackPanel>
 </UserControl>

@@ -16,7 +16,7 @@
 
         <TextBlock
             Style="{StaticResource SecondaryBodyTextStyle}"
-            Text="Connect AniList in Settings › Tracking to keep this title's status and chapters in sync."
+            Text="{x:Bind ViewModel.ConnectText}"
             TextWrapping="Wrap"
             Visibility="{x:Bind ViewModel.ShowSignIn, Mode=OneWay}" />
 
@@ -44,7 +44,7 @@
                     <FontIcon FontSize="16" Glyph="&#xE895;" Style="{StaticResource AccentGlyphStyle}" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource BodyStrongTextBlockStyle}" Text="AniList" />
+                    <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.PreferredName}" />
                     <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="Preferred · syncs automatically" />
                 </StackPanel>
                 <TextBlock
@@ -80,21 +80,21 @@
                 <NumberBox
                     Grid.Column="2"
                     AutomationProperties.AutomationId="TrackingScore"
-                    Description="As on AniList"
+                    Description="{x:Bind ViewModel.AsOnTracker}"
                     Header="Score"
-                    Maximum="100"
+                    Maximum="{x:Bind ViewModel.ScoreMax}"
                     Minimum="0"
                     SmallChange="1"
                     SpinButtonPlacementMode="Compact"
                     Value="{x:Bind ViewModel.Score, Mode=TwoWay}" />
             </Grid>
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
-                <Button AutomationProperties.AutomationId="TrackingRemove" Content="Remove from AniList…">
+                <Button AutomationProperties.AutomationId="TrackingRemove" Content="{x:Bind ViewModel.RemoveButtonText}">
                     <Button.Flyout>
                         <Flyout x:Name="RemoveFlyout">
                             <StackPanel MaxWidth="300" Spacing="10">
-                                <TextBlock Text="Remove this title from your AniList list? It stays in your library. You can undo it in the Sync center." TextWrapping="Wrap" />
-                                <Button Click="OnRemoveConfirmClick" Content="Remove from AniList" Style="{StaticResource AccentButtonStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.RemoveQuestion}" TextWrapping="Wrap" />
+                                <Button Click="OnRemoveConfirmClick" Content="{x:Bind ViewModel.RemoveText}" Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>
@@ -102,14 +102,14 @@
             </StackPanel>
         </Grid>
 
-        <!-- Not on AniList yet: find it (M8). -->
+        <!-- Not on the preferred tracker yet: find it (M8). -->
         <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.ShowSearch, Mode=OneWay}">
-            <TextBlock Text="This title isn't on your AniList. Pick it to add it, or to link it when it's on your list already." TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind ViewModel.NotOnListText}" TextWrapping="Wrap" />
             <AutoSuggestBox
                 x:Name="Search"
                 AutomationProperties.AutomationId="TrackingSearch"
-                AutomationProperties.Name="Search AniList"
-                PlaceholderText="Search AniList"
+                AutomationProperties.Name="{x:Bind ViewModel.SearchName}"
+                PlaceholderText="{x:Bind ViewModel.SearchName}"
                 QueryIcon="Find"
                 QuerySubmitted="OnQuerySubmitted"
                 Text="{x:Bind ViewModel.TitleName}" />
@@ -117,7 +117,7 @@
             <ListView
                 Height="260"
                 AutomationProperties.AutomationId="TrackingResults"
-                AutomationProperties.Name="Results on AniList"
+                AutomationProperties.Name="{x:Bind ViewModel.ResultsName}"
                 ItemsSource="{x:Bind ViewModel.Results}"
                 SelectedItem="{x:Bind ViewModel.SelectedResult, Mode=TwoWay}"
                 SelectionMode="Single">
@@ -141,7 +141,7 @@
             </ListView>
             <ComboBox
                 AutomationProperties.AutomationId="TrackingNewStatus"
-                Header="Status on AniList"
+                Header="{x:Bind ViewModel.StatusHeader}"
                 ItemsSource="{x:Bind ViewModel.TrackStatuses}"
                 SelectedItem="{x:Bind ViewModel.TrackStatus, Mode=TwoWay}" />
         </StackPanel>

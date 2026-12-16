@@ -24,14 +24,8 @@ public static class TrackingDialogs
             switch (request.Action)
             {
                 case OtherTrackerAction.Connect:
-                    if (info.Tracker == Tracker.MyAnimeList)
-                    {
-                        await Views.TrackingSettingsPage.SignInMalAsync(owner);
-                    }
-                    else if (info.Tracker is Tracker.Kitsu or Tracker.MangaUpdates or Tracker.MangaDex)
-                    {
-                        await Views.TrackingSettingsPage.SignInPasswordAsync(owner, info.Tracker);
-                    }
+                    // AniList too, when it isn't the preferred tracker.
+                    await Views.TrackingSettingsPage.ConnectAsync(owner, info.Tracker);
                     break;
                 case OtherTrackerAction.Track:
                 case OtherTrackerAction.Edit:
