@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.10.1** (no API change). Kitsu: when a sign-in is refused and a username was entered, the error
+  says Kitsu signs in with the account's email address.
 - **0.10.0** (M3: Kitsu, tracked by hand). New `Tracker.Kitsu` (key `kitsu`; exhaustive matches need a
   new arm). It is in `manual_trackers()`, and `manual_search/track/save/refresh/stop` work for it like
   MyAnimeList. Kitsu takes half points: the 0–10 score maps to its ratingTwenty 2–20 (0 = no score).

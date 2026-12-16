@@ -100,9 +100,13 @@ fn token_request(body: Value) -> Result<OAuthToken, CoreError> {
             return Err(CoreError::TrackerSignedOut("Kitsu".into()));
         }
         if v["error"] == "invalid_grant" {
-            return Err(CoreError::Tracker(
-                "Kitsu didn't accept that email or password".into(),
-            ));
+            // Kitsu's password sign-in takes the account's email, not the username.
+            let by_name = body["username"].as_str().is_some_and(|u| !u.contains('@'));
+            return Err(CoreError::Tracker(if by_name {
+                "Kitsu didn't accept that. Kitsu signs in with your account's email address, not the username.".into()
+            } else {
+                "Kitsu didn't accept that email or password".into()
+            }));
         }
         let why = v["error_description"]
             .as_str()
@@ -665,6 +669,11 @@ mod tests {
         assert!(core
             .tracker_sign_in_password(Tracker::Kitsu, "me@example.com".into(), "wrong".into())
             .is_err());
+        let by_name = core
+            .tracker_sign_in_password(Tracker::Kitsu, "ntx".into(), "wrong".into())
+            .unwrap_err()
+            .to_string();
+        assert!(by_name.contains("email address"), "{by_name}");
         let signed = core
             .tracker_sign_in_password(Tracker::Kitsu, "me@example.com".into(), "right".into())
             .unwrap();
