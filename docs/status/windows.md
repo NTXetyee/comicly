@@ -267,7 +267,8 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
 - **Open bugs:**
   - Fixed in core 0.8.2: the sync line said "41 updated" on every sync, because titles where AniList was
     ahead of the source's chapters were marked again each pull. Checked live: "Everything matches".
-  - The Settings home page "Preferred tracker" card still says "Connect" while AniList is signed in.
+  - Fixed: the Settings home page "Preferred tracker" card said "Connect" even while signed in. It now
+    shows "AniList · Preferred tracker · Signed in as … · <last sync>" (checked live).
 - **Still to do in M3:**
   - MangaUpdates, Kitsu, MangaBaka (needs an owner-registered client) and MangaDex (personal client).
   - Onboarding tracker step.

@@ -59,6 +59,17 @@ public static class SettingsCatalog
     public static IEnumerable<SettingsRow> AllRows => Groups.SelectMany(g => g.Rows);
 
     public static SettingsRow? Find(string key) => AllRows.FirstOrDefault(r => r.Key == key);
+
+    /// <summary>
+    /// The preferred tracker card (T1): while signed in, the tracker's name and the account with the
+    /// last sync, and no Connect. Otherwise it invites connecting.
+    /// </summary>
+    public static (string Title, string Description, string? Action) TrackerCard(Comicly.Core.TrackerAccount? account, string syncStatus) =>
+        account is { } a
+            ? ("AniList", string.IsNullOrEmpty(syncStatus)
+                ? $"Preferred tracker · Signed in as {a.Name}"
+                : $"Preferred tracker · Signed in as {a.Name} · {syncStatus}", null)
+            : ("Preferred tracker", "AniList · not connected", "Connect");
 }
 
 /// <summary>The Incognito switch (W29: in the navigation pane), stored in the core; history and sync honour it.</summary>

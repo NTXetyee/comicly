@@ -52,6 +52,16 @@ public sealed class TrackingTests
     }
 
     [Fact]
+    public void Settings_tracker_card_shows_the_account_when_signed_in()
+    {
+        var account = new TrackerAccount(Tracker.AniList, 1, "NTXetyee", null, null);
+        Assert.Equal(("AniList", "Preferred tracker · Signed in as NTXetyee · Synced at 13:45. Everything matches.", (string?)null),
+            SettingsCatalog.TrackerCard(account, "Synced at 13:45. Everything matches."));
+        Assert.Equal("Preferred tracker · Signed in as NTXetyee", SettingsCatalog.TrackerCard(account, "").Description);
+        Assert.Equal(("Preferred tracker", "AniList · not connected", (string?)"Connect"), SettingsCatalog.TrackerCard(null, ""));
+    }
+
+    [Fact]
     public void Track_statuses_start_with_automatic()
     {
         var vm = new TrackingSheetViewModel(null!, 1, "Ashen Crown");

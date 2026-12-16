@@ -12,6 +12,57 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         BuildRows();
+        // Subscribed while shown (a cached page loads again and again).
+        Loaded += async (_, _) =>
+        {
+            App.Core.TrackersChanged += OnTrackersChanged;
+            App.Sync.PropertyChanged += OnSyncChanged;
+            await UpdateTrackerCardAsync();
+        };
+        Unloaded += (_, _) =>
+        {
+            App.Core.TrackersChanged -= OnTrackersChanged;
+            App.Sync.PropertyChanged -= OnSyncChanged;
+        };
+    }
+
+    private SettingsCard? _trackerCard;
+
+    private async void OnTrackersChanged(object? sender, EventArgs e) => await UpdateTrackerCardAsync();
+
+    private async void OnSyncChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TrackerSync.StatusText))
+        {
+            await UpdateTrackerCardAsync();
+        }
+    }
+
+    /// <summary>Shows the signed-in account on the preferred tracker card (it said Connect regardless).</summary>
+    private async Task UpdateTrackerCardAsync()
+    {
+        if (_trackerCard is not { } card)
+        {
+            return;
+        }
+        Comicly.Core.TrackerAccount? account = null;
+        try
+        {
+            account = await App.Core.GetTrackerAccountAsync(Comicly.Core.Tracker.AniList);
+        }
+        catch (Comicly.ViewModels.Models.CoreFailure)
+        {
+        }
+        var (title, description, action) = SettingsCatalog.TrackerCard(account, App.Sync.StatusText);
+        card.Header = title;
+        card.Description = description;
+        card.Content = action is null ? null : new TextBlock
+        {
+            Text = action,
+            Style = (Style)Application.Current.Resources["AccentBodyTextStyle"],
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(card, action is null ? $"{title}, {description}" : $"{title}, {description}, {action}");
     }
 
     private void BuildRows()
@@ -54,7 +105,8 @@ public sealed partial class SettingsPage : Page
         };
         if (row.Key == "tracker")
         {
-            // Preferred tracker card (design T1): larger, at the top.
+            // Preferred tracker card (design T1): larger, at the top. Filled in once the account is read.
+            _trackerCard = card;
             card.MinHeight = 76;
             card.Content = new TextBlock
             {
