@@ -41,7 +41,9 @@ didn't take, the known hosted-runner flake in `windows.md` › Blockers, seen he
 | AniList sign-in (Settings › Tracking) and first sync | **Checked** (second round, test account) | The owner signed in with the AniList test account in the web dialog. Sync progress: 0 titles pulled (empty test list), 6 folders, done. The card then reads "Signed in as … · syncs both ways", "Synced at … Everything matches", sign-in valid one year. Token in PasswordVault (two entries; no secret in files). |
 | AniList list backups | **Checked** | `tracker-backups/` holds a dated backup and a first backup kept for good. "Save backup…" not run this round. |
 | AniList Track / Edit / Stop tracking, sheet round-trip | **Checked** | Demo title tracked from the sheet (search by name, pick, Track). Chapters 1–3 marked read → AniList Reading, progress 3 (read back from AniList's public API). Sheet edit to 5 chapters, score 7 → AniList 5 / 7, Comicly marks chapters 1–5 read. Chapter 5 marked unread → AniList 4. Remove from AniList… (one confirmation) → entry gone on AniList, title stays in the library as "Not on AniList". The title line ("AniList · Ch. N synced") followed each change. |
-| MAL, Kitsu, MangaUpdates, MangaDex sign-in; preferred switch to another tracker; O5 | **Not checked** | Accounts exist; next round, one tracker at a time. |
+| MyAnimeList sign-in (Settings › Tracking, AniList preferred) | **Checked** | The owner signed in in the web dialog; the row reads "Signed in as … · edit it on a title's tracking sheet". |
+| MyAnimeList Track / Edit / Stop tracking from the sheet | **Checked** | Track opens "Track on MyAnimeList" (search, pick, status Automatic) → added with Comicly's 4 read chapters; MAL's public list showed Reading, 4. Edit to 6 chapters, score 8 → MAL 6 / 8. Stop tracking… with "Also remove it from my list there" → entry gone on MAL, row back to "Not tracked". |
+| Kitsu, MangaUpdates, MangaDex sign-in; preferred switch to another tracker; O5 | **Not checked** | Accounts exist; next round, one tracker at a time. |
 | Downloads: notification when the queue empties | **Checked** | "Downloads finished — 1 chapter of The Silent Blade ready to read offline". |
 | Reader panes (R3 / R4) | **Checked** | Button closes its pane on second press; Esc closes the pane only; a click on the page closes it without turning the page. |
 | Reading with the network off, B6 on a real site | **Not checked** | Not attempted. |
@@ -90,6 +92,7 @@ Severity: **High** = broken or blocks a main flow · **Med** = wrong or confusin
 | U16 | Chapter selection | Each selected row is its own rounded block with a lime bar, with gaps between rows. | One highlight block. |
 | U17 | Settings › Reader | "Keep screen on" sits under a "Progress" heading. Accent color is a one-item list (Lime). | Remove before adding. |
 | U18 | Settings › Appearance | The True black row appears when Dark is picked and pushes the rest down. | Layout doesn't jump on click (minor; W2 wants it hidden in light). |
+| U19 | Tracking sheet, AniList vs MyAnimeList | The same act has two names and two shapes: AniList "Remove from AniList…" (removes there), MAL "Stop tracking…" with an "Also remove it from my list there" box. AniList's sheet Save stays disabled until something changes; MAL's edit dialog has Save enabled at once. MAL's Track and Edit open a second dialog in place of the sheet. | One way to do each thing; disabled looks disabled. |
 
 ## Can't judge on this VM (no GPU, WARP)
 - Scrolling smoothness in the long strip and the chapter list, Ctrl+wheel zoom latency, and pane open/close animation
