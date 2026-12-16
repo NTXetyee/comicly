@@ -231,14 +231,24 @@ fn form(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 fn token_request(pairs: &[(&str, &str)]) -> Result<MalToken, CoreError> {
+    let refreshing = pairs.contains(&("grant_type", "refresh_token"));
     let (status, v) = mal_call("POST", &format!("{MAL_AUTH}/token"), None, &form(pairs))?;
     if !(200..300).contains(&status) {
-        // A dead refresh token or code comes back as 400/401 invalid_grant.
-        return Err(if status == 400 || status == 401 {
-            CoreError::TrackerSignedOut("MyAnimeList".into())
+        // A dead refresh token means signing in again. A failed code exchange says why
+        // (redirect or PKCE mismatch), which is what a first sign-in needs to show.
+        if refreshing && (status == 400 || status == 401) {
+            return Err(CoreError::TrackerSignedOut("MyAnimeList".into()));
+        }
+        let why: Vec<&str> = ["error", "message", "hint"]
+            .iter()
+            .filter_map(|k| v[*k].as_str())
+            .filter(|s| !s.is_empty())
+            .collect();
+        return Err(CoreError::Tracker(if why.is_empty() {
+            format!("MyAnimeList sign-in failed (HTTP {status})")
         } else {
-            mal_error(status, &v)
-        });
+            format!("MyAnimeList sign-in failed: {}", why.join(" · "))
+        }));
     }
     MalToken::from_response(&v)
 }
@@ -473,7 +483,7 @@ impl Core {
             .unwrap()
             .take()
             .ok_or_else(|| CoreError::Tracker("start the sign-in again".into()))?;
-        if state.is_some_and(|s| s != expected) {
+        if state.as_deref() != Some(expected.as_str()) {
             return Err(CoreError::Tracker(
                 "the sign-in didn't match; start it again".into(),
             ));
@@ -509,6 +519,14 @@ impl Core {
         let soon = chrono::Utc::now().timestamp() + 3600;
         if !force && token.expires_at > soon {
             return Ok(token.access);
+        }
+        // One refresh at a time: MyAnimeList may rotate the refresh token, so a second refresh
+        // with the old one would sign the user out.
+        static REFRESHING: Mutex<()> = Mutex::new(());
+        let _one = REFRESHING.lock().unwrap_or_else(|e| e.into_inner());
+        let current = tracker::token(Tracker::MyAnimeList).and_then(|b| MalToken::parse(&b));
+        if let Some(c) = current.filter(|c| c.access != token.access) {
+            return Ok(c.access);
         }
         if token.refresh.is_empty() {
             return Err(CoreError::TrackerSignedOut("MyAnimeList".into()));
@@ -550,6 +568,33 @@ impl Core {
         Err(CoreError::TrackerSignedOut("MyAnimeList".into()))
     }
 
+    /// Decision 25: the list is saved before the first change of the day is sent. Nothing is
+    /// sent when the backup fails.
+    fn mal_backup(&self) -> Result<(), CoreError> {
+        static DONE: Mutex<Option<String>> = Mutex::new(None);
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let account = self.signed_in(Tracker::MyAnimeList)?;
+        let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
+        if done.as_deref() == Some(&format!("{}:{today}", account.user_id)) {
+            return Ok(());
+        }
+        let mut entries = Vec::new();
+        let mut url = format!(
+            "{MAL_API}/users/@me/mangalist?fields=list_status,num_chapters,alternative_titles&limit=1000&nsfw=true"
+        );
+        for _ in 0..50 {
+            let v = self.mal("GET", &url, &[])?;
+            entries.extend(v["data"].as_array().cloned().unwrap_or_default());
+            match v["paging"]["next"].as_str() {
+                Some(next) if !next.is_empty() => url = next.to_string(),
+                _ => break,
+            }
+        }
+        crate::sync::write_backup(self, &account, &json!({ "data": entries }))?;
+        *done = Some(format!("{}:{today}", account.user_id));
+        Ok(())
+    }
+
     fn mal_save(
         &self,
         remote_id: &str,
@@ -557,6 +602,7 @@ impl Core {
         progress: u32,
         score: f64,
     ) -> Result<(TrackerStatus, u32, f64), CoreError> {
+        self.mal_backup()?;
         let (s, rereading) = to_mal(status);
         let v = self.mal(
             "PATCH",
@@ -744,6 +790,7 @@ impl Core {
         require_manual(tracker)?;
         let entry = load_entry(&self.db.lock().unwrap(), tracker, title_id)?;
         if let (true, Some(e)) = (remove_from_list, &entry) {
+            self.mal_backup()?;
             self.mal(
                 "DELETE",
                 &format!("{MAL_API}/manga/{}/my_list_status", e.remote_id),
@@ -791,6 +838,9 @@ mod tests {
 
     #[test]
     fn sign_in_url_uses_plain_pkce() {
+        let _guard = crate::sync::tests::TRACKER_TESTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let url = mal_sign_in_url().unwrap();
         let (verifier, state) = pending().lock().unwrap().clone().unwrap();
         assert_eq!(verifier.len(), 64);
@@ -884,6 +934,12 @@ mod tests {
                 if *expired.lock().unwrap() {
                     return (401, json!({ "error": "invalid_token" }));
                 }
+                if url.contains("/users/@me/mangalist") {
+                    return (
+                        200,
+                        json!({ "data": [{ "node": { "id": 9 } }], "paging": {} }),
+                    );
+                }
                 if url.contains("/users/@me") {
                     return (200, json!({ "id": 7, "name": "ntx" }));
                 }
@@ -961,6 +1017,12 @@ mod tests {
         assert!(core.manual_trackers(title_id).unwrap()[0].entry.is_none());
         let calls = calls.lock().unwrap().clone();
         assert!(calls.contains(&"DELETE /manga/2/my_list_status".to_string()));
+        // The list was backed up once, before the first change.
+        assert_eq!(calls.iter().filter(|c| c.contains("mangalist")).count(), 1);
+        assert!(
+            calls.iter().position(|c| c.contains("mangalist"))
+                < calls.iter().position(|c| c.starts_with("PATCH"))
+        );
         assert_eq!(calls.iter().filter(|c| c.ends_with("/token")).count(), 2);
 
         core.tracker_sign_out(Tracker::MyAnimeList).unwrap();

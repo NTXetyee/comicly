@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.8.1** (no API change). MyAnimeList: the list is backed up to `tracker-backups/myanimelist-*.json`
+  before the first change each day; nothing is sent if that fails (decision 25). A failed code
+  exchange shows MyAnimeList's reason. The state must match. Only one token refresh runs at a time.
+  Signing in as another account clears the old account's manual tracking.
 - **0.8.0** (M3 slice 5: MyAnimeList, tracked by hand). New `Tracker.MyAnimeList` (exhaustive matches
   need it). New calls: `manual_trackers`, `manual_search`, `manual_track`, `manual_save`, `manual_refresh`,
   `manual_stop`, `tracker_is_redirect`. New records: `ManualTracker`, `ManualEntry`, `ManualSearchResult`.

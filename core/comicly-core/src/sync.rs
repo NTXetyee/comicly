@@ -805,7 +805,7 @@ fn backup_dir(core: &Core) -> std::path::PathBuf {
 
 /// Writes the pulled list to `tracker-backups/`: the first backup ever is kept for good, then one
 /// file a day (the newest `BACKUPS_KEPT`).
-fn write_backup(
+pub(crate) fn write_backup(
     core: &Core,
     account: &crate::TrackerAccount,
     raw: &Value,
