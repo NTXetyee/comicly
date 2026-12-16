@@ -467,11 +467,8 @@ impl Core {
     /// Decision 25: every status and rating is saved before the first change of the day is
     /// sent. Nothing is sent when the backup fails.
     fn md_backup(&self) -> Result<(), CoreError> {
-        static DONE: Mutex<Option<String>> = Mutex::new(None);
-        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         let account = self.signed_in(Tracker::MangaDex)?;
-        let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
-        if done.as_deref() == Some(&format!("{}:{today}", account.user_id)) {
+        if crate::sync::backed_up_today(Tracker::MangaDex, account.user_id) {
             return Ok(());
         }
         let statuses = self.md("GET", &format!("{API}/manga/status"), None)?["statuses"].clone();
@@ -492,7 +489,7 @@ impl Core {
             &account,
             &json!({ "statuses": statuses, "ratings": ratings }),
         )?;
-        *done = Some(format!("{}:{today}", account.user_id));
+        crate::sync::note_backup(Tracker::MangaDex, account.user_id);
         Ok(())
     }
 

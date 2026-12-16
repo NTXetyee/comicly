@@ -76,6 +76,27 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.14.0** (M3: any preferred tracker, T7/T13/O5). The preferred tracker can now be AniList,
+  MyAnimeList, Kitsu or MangaUpdates (`preferred_tracker_choices()`; MangaDex can't: it keeps no
+  chapter count and its ids are UUIDs). New `preferred_tracker()` (default AniList) and
+  `set_preferred_tracker(tracker)`: the new one must be signed in; changes still waiting for the old
+  one are sent first, and if they can't be, nothing switches and the error says why. Switching changes
+  nothing on either tracker: the old tracker's linked titles become `manual_track` entries ("the old one
+  becomes manual-only"), the new tracker's manual entries become linked titles. Then call
+  `tracker_sync(new, true)`: it pulls the whole new list (with a backup first), files titles in tracker
+  folders and starts matching. All sync calls (`tracker_sync`, `tracker_titles`, `tracker_link`,
+  `tracker_search`, `tracker_send_now`, `tracker_backup_path`, `tracker_list`, `tracker_export`…) take the
+  preferred tracker and refuse the others; the worker, matching and "put added titles on the list" follow
+  it. `manual_trackers()` lists every tracker but the preferred one, so **AniList shows up there** when
+  it isn't preferred (search, track, save, refresh, stop all work for it; its score is the raw 0–100,
+  `score_max` 100). For MyAnimeList, Kitsu and MangaUpdates as preferred, each queued change goes out as
+  the entry's whole state (status, chapters, score in 0–10). `TrackedTitle.score` is in the tracker's
+  own scale. MangaUpdates' list pull has no covers or other names (its list search doesn't send them),
+  so matching uses the main name only. `TrackerEntry.remote_status` is now always in AniList's words.
+  New `tracker_overview(tracker)` → `TrackerOverview {total, linked, need_a_look, waiting, removed,
+  folders, pulled}` for the sync progress screen (O5 and Settings), read without the network; refresh it
+  on `TrackerMatching` and `TrackersChanged`. `onboarding_state()` skips the Tracker step when the
+  preferred tracker is signed in.
 - **0.13.0** (M3 onboarding). New `OnboardingStep.Tracker` (O2/O3 "Pick your preferred tracker";
   exhaustive matches need a new arm). `onboarding_state()` now lists Welcome, Tracker, Sources in the
   design's order. The Tracker step is left out while AniList (the preferred tracker) is signed in, so

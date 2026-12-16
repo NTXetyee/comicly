@@ -9,19 +9,11 @@
 //! token is a JSON blob {access, refresh, expires_at} that the platform keeps in its secure
 //! store. A refreshed blob comes back through `CoreEvent::TrackerTokenChanged`.
 
-use crate::tracker::{self, Tracker, TrackerAccount, TrackerSignIn, TrackerStatus};
+use crate::tracker::{self, Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 use crate::{http, Core, CoreError, CoreEvent};
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::sync::{Mutex, OnceLock};
-
-/// Secondary trackers Comicly supports, in the order the tracking sheet lists them.
-pub(crate) const MANUAL_TRACKERS: &[Tracker] = &[
-    Tracker::MyAnimeList,
-    Tracker::Kitsu,
-    Tracker::MangaUpdates,
-    Tracker::MangaDex,
-];
 
 /// A tracker that is edited by hand, as one title sees it (M6).
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -391,6 +383,33 @@ fn parse_list_status(v: &Value) -> Option<(TrackerStatus, u32, f64)> {
     ))
 }
 
+/// A title on a list, as the preferred tracker's sync keeps it. The status is stored in
+/// AniList's words (`remote_status`), whichever tracker it came from.
+pub(crate) fn list_entry(
+    r: ManualSearchResult,
+    entry_id: i64,
+    status: TrackerStatus,
+    progress: u32,
+    score: f64,
+    updated_at: i64,
+) -> Option<TrackerEntry> {
+    Some(TrackerEntry {
+        media_id: r.remote_id.parse().ok()?,
+        entry_id,
+        title: r.title,
+        alt_titles: r.alt_titles,
+        cover_url: r.cover_url,
+        status,
+        remote_status: status.to_anilist().to_string(),
+        progress,
+        progress_volumes: 0,
+        score,
+        chapters: r.chapters,
+        format: r.format,
+        updated_at,
+    })
+}
+
 // ---- storage ---------------------------------------------------------------------------------
 
 pub(crate) fn load_entry(
@@ -464,20 +483,10 @@ fn store_entry(
     Ok(())
 }
 
-fn require_manual(tracker: Tracker) -> Result<(), CoreError> {
-    if MANUAL_TRACKERS.contains(&tracker) {
-        Ok(())
-    } else {
-        Err(CoreError::Tracker(format!(
-            "{} isn't edited by hand",
-            tracker.name()
-        )))
-    }
-}
-
 fn score_max(tracker: Tracker) -> u32 {
     match tracker {
         Tracker::MyAnimeList | Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex => 10,
+        // Edited by hand, AniList takes the raw 0–100 score (whatever format the user shows).
         Tracker::AniList => 100,
     }
 }
@@ -581,16 +590,21 @@ impl Core {
     /// Decision 25: the list is saved before the first change of the day is sent. Nothing is
     /// sent when the backup fails.
     fn mal_backup(&self) -> Result<(), CoreError> {
-        static DONE: Mutex<Option<String>> = Mutex::new(None);
-        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         let account = self.signed_in(Tracker::MyAnimeList)?;
-        let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
-        if done.as_deref() == Some(&format!("{}:{today}", account.user_id)) {
+        if crate::sync::backed_up_today(Tracker::MyAnimeList, account.user_id) {
             return Ok(());
         }
+        let (_, raw) = self.mal_list_raw()?;
+        crate::sync::write_backup(self, &account, &raw)?;
+        crate::sync::note_backup(Tracker::MyAnimeList, account.user_id);
+        Ok(())
+    }
+
+    /// The user's whole manga list, parsed, and the raw answer (for backups). 🌐
+    pub(crate) fn mal_list_raw(&self) -> Result<(Vec<TrackerEntry>, Value), CoreError> {
         let mut entries = Vec::new();
         let mut url = format!(
-            "{MAL_API}/users/@me/mangalist?fields=list_status,num_chapters,alternative_titles&limit=1000&nsfw=true"
+            "{MAL_API}/users/@me/mangalist?fields=list_status,num_chapters,alternative_titles,media_type,main_picture,start_date,status&limit=1000&nsfw=true"
         );
         for _ in 0..50 {
             let v = self.mal("GET", &url, &[])?;
@@ -600,13 +614,89 @@ impl Core {
                 _ => break,
             }
         }
-        crate::sync::write_backup(self, &account, &json!({ "data": entries }))?;
-        *done = Some(format!("{}:{today}", account.user_id));
-        Ok(())
+        let parsed = entries
+            .iter()
+            .filter_map(|d| {
+                let r = parse_mal_node(&d["node"])?;
+                let ls = &d["list_status"];
+                let (status, progress, score) = parse_list_status(ls)?;
+                let updated = ls["updated_at"]
+                    .as_str()
+                    .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+                    .map(|t| t.timestamp())
+                    .unwrap_or(0);
+                list_entry(r, 0, status, progress, score, updated)
+            })
+            .collect();
+        Ok((parsed, json!({ "data": entries })))
+    }
+
+    fn require_manual(&self, tracker: Tracker) -> Result<(), CoreError> {
+        if tracker != self.preferred() {
+            Ok(())
+        } else {
+            Err(CoreError::Tracker(format!(
+                "{} is your preferred tracker: it syncs by itself",
+                tracker.name()
+            )))
+        }
+    }
+
+    /// Searches any tracker's titles, with the list state of each (manual search, and the
+    /// preferred tracker's search when it isn't AniList). 🌐
+    pub(crate) fn manual_search_any(
+        &self,
+        tracker: Tracker,
+        query: &str,
+    ) -> Result<Vec<ManualSearchResult>, CoreError> {
+        match tracker {
+            Tracker::AniList => return self.anilist_search_by_hand(query),
+            Tracker::Kitsu => return self.kitsu_search(query),
+            Tracker::MangaUpdates => return self.mu_search(query),
+            Tracker::MangaDex => return self.md_search(query),
+            Tracker::MyAnimeList => {}
+        }
+        // MyAnimeList takes 3 to 64 characters.
+        let q: String = query.trim().chars().take(64).collect();
+        if q.chars().count() < 3 {
+            return Ok(Vec::new());
+        }
+        let mut url = url::Url::parse(&format!("{MAL_API}/manga")).unwrap();
+        url.query_pairs_mut()
+            .append_pair("q", &q)
+            .append_pair("limit", "15")
+            .append_pair("fields", MAL_FIELDS)
+            .append_pair("nsfw", "true");
+        let v = self.mal("GET", url.as_str(), &[])?;
+        Ok(v["data"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|d| parse_mal_node(&d["node"]))
+            .collect())
+    }
+
+    /// Takes a title off a tracker's list (backs the list up first). 🌐
+    pub(crate) fn manual_remove(&self, tracker: Tracker, remote_id: &str) -> Result<(), CoreError> {
+        match tracker {
+            Tracker::AniList => self.anilist_remove(remote_id),
+            Tracker::Kitsu => self.kitsu_remove(remote_id),
+            Tracker::MangaUpdates => self.mu_remove(remote_id),
+            Tracker::MangaDex => self.md_remove(remote_id),
+            Tracker::MyAnimeList => {
+                self.mal_backup()?;
+                self.mal(
+                    "DELETE",
+                    &format!("{MAL_API}/manga/{remote_id}/my_list_status"),
+                    &[],
+                )?;
+                Ok(())
+            }
+        }
     }
 
     /// Writes status, chapters and score to a manual tracker (backs the list up first).
-    fn manual_write(
+    pub(crate) fn manual_write(
         &self,
         tracker: Tracker,
         remote_id: &str,
@@ -618,7 +708,8 @@ impl Core {
             Tracker::Kitsu => self.kitsu_save(remote_id, status, progress, score),
             Tracker::MangaUpdates => self.mu_save(remote_id, status, progress, score),
             Tracker::MangaDex => self.md_save(remote_id, status, score),
-            _ => self.mal_save(remote_id, status, progress, score),
+            Tracker::AniList => self.anilist_save(remote_id, status, progress, score),
+            Tracker::MyAnimeList => self.mal_save(remote_id, status, progress, score),
         }
     }
 
@@ -658,7 +749,7 @@ impl Core {
         let db = self.db.lock().unwrap();
         let local = crate::sync::local_progress(&db, title_id)?.unwrap_or(0);
         let mut out = Vec::new();
-        for &t in MANUAL_TRACKERS {
+        for t in crate::preferred::manual_trackers(crate::preferred::preferred(&db)) {
             let account = tracker::load_account(&db, t)?;
             let connected = account.is_some() && tracker::token(t).is_some();
             let entry = load_entry(&db, t, title_id)?;
@@ -688,31 +779,8 @@ impl Core {
         tracker: Tracker,
         query: String,
     ) -> Result<Vec<ManualSearchResult>, CoreError> {
-        require_manual(tracker)?;
-        match tracker {
-            Tracker::Kitsu => return self.kitsu_search(&query),
-            Tracker::MangaUpdates => return self.mu_search(&query),
-            Tracker::MangaDex => return self.md_search(&query),
-            _ => {}
-        }
-        // MyAnimeList takes 3 to 64 characters.
-        let q: String = query.trim().chars().take(64).collect();
-        if q.chars().count() < 3 {
-            return Ok(Vec::new());
-        }
-        let mut url = url::Url::parse(&format!("{MAL_API}/manga")).unwrap();
-        url.query_pairs_mut()
-            .append_pair("q", &q)
-            .append_pair("limit", "15")
-            .append_pair("fields", MAL_FIELDS)
-            .append_pair("nsfw", "true");
-        let v = self.mal("GET", url.as_str(), &[])?;
-        Ok(v["data"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|d| parse_mal_node(&d["node"]))
-            .collect())
+        self.require_manual(tracker)?;
+        self.manual_search_any(tracker, &query)
     }
 
     /// Tracks a title on a manual tracker. When it is on the list already, it is linked as it
@@ -725,7 +793,7 @@ impl Core {
         result: ManualSearchResult,
         status: Option<TrackerStatus>,
     ) -> Result<ManualEntry, CoreError> {
-        require_manual(tracker)?;
+        self.require_manual(tracker)?;
         let local = crate::sync::local_progress(&self.db.lock().unwrap(), title_id)?.unwrap_or(0);
         let (status, progress, score) = match result.list_status {
             Some(s) => (s, result.list_progress, result.list_score),
@@ -762,7 +830,7 @@ impl Core {
         progress: u32,
         score: f64,
     ) -> Result<ManualEntry, CoreError> {
-        require_manual(tracker)?;
+        self.require_manual(tracker)?;
         let mut entry = load_entry(&self.db.lock().unwrap(), tracker, title_id)?
             .ok_or_else(|| CoreError::Tracker(format!("not tracked on {}", tracker.name())))?;
         let (s, p, sc) = self.manual_write(tracker, &entry.remote_id, status, progress, score)?;
@@ -782,7 +850,7 @@ impl Core {
         title_id: i64,
         tracker: Tracker,
     ) -> Result<Option<ManualEntry>, CoreError> {
-        require_manual(tracker)?;
+        self.require_manual(tracker)?;
         let Some(mut entry) = load_entry(&self.db.lock().unwrap(), tracker, title_id)? else {
             return Ok(None);
         };
@@ -802,6 +870,28 @@ impl Core {
                     if chapters > 0 {
                         entry.chapters = chapters;
                     }
+                    entry.updated_at = chrono::Utc::now().timestamp();
+                    store_entry(&db, tracker, title_id, &entry)?;
+                    Ok(Some(entry))
+                }
+                None => {
+                    db.conn.execute(
+                        "DELETE FROM manual_track WHERE tracker = ?1 AND title_id = ?2",
+                        params![tracker.key(), title_id],
+                    )?;
+                    Ok(None)
+                }
+            };
+        }
+        if tracker == Tracker::AniList {
+            let found = self.anilist_entry(&entry.remote_id)?;
+            let db = self.db.lock().unwrap();
+            return match found {
+                Some(((s, p, sc), chapters, _)) => {
+                    entry.status = s;
+                    entry.progress = p;
+                    entry.score = sc;
+                    entry.chapters = chapters;
                     entry.updated_at = chrono::Utc::now().timestamp();
                     store_entry(&db, tracker, title_id, &entry)?;
                     Ok(Some(entry))
@@ -896,23 +986,10 @@ impl Core {
         tracker: Tracker,
         remove_from_list: bool,
     ) -> Result<(), CoreError> {
-        require_manual(tracker)?;
+        self.require_manual(tracker)?;
         let entry = load_entry(&self.db.lock().unwrap(), tracker, title_id)?;
         if let (true, Some(e)) = (remove_from_list, &entry) {
-            if tracker == Tracker::Kitsu {
-                self.kitsu_remove(&e.remote_id)?;
-            } else if tracker == Tracker::MangaUpdates {
-                self.mu_remove(&e.remote_id)?;
-            } else if tracker == Tracker::MangaDex {
-                self.md_remove(&e.remote_id)?;
-            } else {
-                self.mal_backup()?;
-                self.mal(
-                    "DELETE",
-                    &format!("{MAL_API}/manga/{}/my_list_status", e.remote_id),
-                    &[],
-                )?;
-            }
+            self.manual_remove(tracker, &e.remote_id)?;
         }
         self.db.lock().unwrap().conn.execute(
             "DELETE FROM manual_track WHERE tracker = ?1 AND title_id = ?2",

@@ -565,8 +565,8 @@ impl Core {
         tracker: Tracker,
         query: String,
     ) -> Result<Vec<TrackerSearchResult>, CoreError> {
-        tracker.require_preferred()?;
-        search(tracker, query.trim())
+        self.require_preferred(tracker)?;
+        self.preferred_search(tracker, query.trim())
     }
 
     /// Tracks a library title as this search result: links it when it's on the list already,
@@ -723,7 +723,7 @@ impl Core {
     /// A title was added to the library and no entry on the list matched it (M2): find it on the
     /// preferred tracker and put it on the list, only when the match is confident. 🌐
     pub(crate) fn track_added_now(&self, title_id: i64) -> Result<bool, CoreError> {
-        let tracker = Tracker::AniList;
+        let tracker = self.preferred();
         if self.signed_in(tracker).is_err() {
             return Ok(false);
         }
@@ -743,11 +743,11 @@ impl Core {
         if name.trim().is_empty() {
             return Ok(false);
         }
-        let results = search(tracker, &name)?;
+        let results = self.preferred_search(tracker, &name)?;
         let names = vec![normalize(&name)];
         let flat: Vec<(String, String)> = results
             .iter()
-            .filter(|r| r.format != "NOVEL")
+            .filter(|r| !r.format.contains("NOVEL"))
             .flat_map(|r| {
                 std::iter::once(&r.title)
                     .chain(&r.alt_titles)

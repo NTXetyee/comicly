@@ -77,7 +77,7 @@ pub enum SyncKind {
 }
 
 impl SyncKind {
-    fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             SyncKind::Progress => "progress",
             SyncKind::Status => "status",
@@ -154,7 +154,7 @@ pub(crate) struct Ctl {
     matching: std::sync::atomic::AtomicBool,
     /// Held while pulling or sending, so a pull never reads AniList while a change is half sent
     /// (it would look like a re-read) and the worker and "Send now" never send twice.
-    busy: Mutex<()>,
+    pub(crate) busy: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -186,6 +186,11 @@ impl Ctl {
 
     fn stopped(&self) -> bool {
         self.state.lock().unwrap().stop
+    }
+
+    /// The next sync pulls even within 5 minutes of the last one (a new preferred tracker).
+    pub(crate) fn forget_pull(&self) {
+        self.state.lock().unwrap().last_pull = None;
     }
 
     pub(crate) fn schedule(&self) {
@@ -257,7 +262,7 @@ fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
         let Some(core) = weak.upgrade() else { return };
         match job {
             Job::Send => {
-                let _ = core.send_queue(Tracker::AniList);
+                let _ = core.send_queue(core.preferred());
             }
             Job::Track(ids) => {
                 for id in ids {
@@ -280,7 +285,7 @@ fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
                     .spawn(move || {
                         if let Some(core) = weak.upgrade() {
                             let stop = || ctl.stopped();
-                            core.auto_link(Tracker::AniList, &stop);
+                            core.auto_link(core.preferred(), &stop);
                         }
                         ctl.matching.store(false, Ordering::SeqCst);
                     })
@@ -302,6 +307,8 @@ pub(crate) struct Row {
     pub(crate) title_id: Option<i64>,
     /// Created here, not on the tracker yet.
     pub(crate) local_only: bool,
+    /// In the tracker's own scale (AniList: the user's format; the others 0–10).
+    pub(crate) score: f64,
 }
 
 pub(crate) fn row_by_title(db: &Db, title_id: i64) -> Result<Option<(Tracker, Row)>, CoreError> {
@@ -329,7 +336,7 @@ pub(crate) fn rows_where(
 ) -> Result<Vec<(Tracker, Row)>, CoreError> {
     let mut st = db.conn.prepare(&format!(
         "SELECT tracker, media_id, entry_id, remote_status, progress, last_synced_progress,
-                removed, title_id, local_only
+                removed, title_id, local_only, score
          FROM tracker_entry WHERE {filter}"
     ))?;
     let rows = st.query_map(args, |r| {
@@ -344,6 +351,7 @@ pub(crate) fn rows_where(
                 removed: r.get::<_, i64>(6)? != 0,
                 title_id: r.get(7)?,
                 local_only: r.get::<_, i64>(8)? != 0,
+                score: r.get(9)?,
             },
         ))
     })?;
@@ -854,7 +862,29 @@ pub(crate) fn write_backup(
     Ok(path.to_string_lossy().into_owned())
 }
 
-fn backup_key(tracker: Tracker) -> String {
+fn backups_today() -> &'static Mutex<std::collections::HashMap<Tracker, String>> {
+    static B: std::sync::OnceLock<Mutex<std::collections::HashMap<Tracker, String>>> =
+        std::sync::OnceLock::new();
+    B.get_or_init(Default::default)
+}
+
+fn today_key(user_id: i64) -> String {
+    format!("{user_id}:{}", chrono::Local::now().format("%Y-%m-%d"))
+}
+
+/// The list of this account was backed up today already (by a sync or a first write).
+pub(crate) fn backed_up_today(tracker: Tracker, user_id: i64) -> bool {
+    backups_today().lock().unwrap().get(&tracker) == Some(&today_key(user_id))
+}
+
+pub(crate) fn note_backup(tracker: Tracker, user_id: i64) {
+    backups_today()
+        .lock()
+        .unwrap()
+        .insert(tracker, today_key(user_id));
+}
+
+pub(crate) fn backup_key(tracker: Tracker) -> String {
     format!("tracker_backup_{}", tracker.key())
 }
 
@@ -897,7 +927,7 @@ impl Core {
         tracker: Tracker,
         force: bool,
     ) -> Result<Option<TrackerSyncResult>, CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         {
             let s = self.sync_ctl.state.lock().unwrap();
             if !force && s.last_pull.is_some_and(|t| t.elapsed() < PULL_DEBOUNCE) {
@@ -906,9 +936,10 @@ impl Core {
         }
         let _busy = self.sync_ctl.busy.lock().unwrap();
         let account = self.signed_in(tracker)?;
-        let (entries, raw) = tracker::list_raw(&account)?;
+        let (entries, raw) = self.pull_list(&account)?;
         self.sync_ctl.state.lock().unwrap().last_pull = Some(Instant::now());
         let backup = write_backup(self, &account, &raw)?;
+        note_backup(tracker, account.user_id);
         let mut result = {
             let mut db = self.db.lock().unwrap();
             db.conn.execute(
@@ -935,7 +966,7 @@ impl Core {
 
     /// Every title on the tracker list as last pulled, by title.
     pub fn tracker_titles(&self, tracker: Tracker) -> Result<Vec<TrackedTitle>, CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         let db = self.db.lock().unwrap();
         let mut st = db.conn.prepare(&format!(
             "SELECT {TRACKED_COLUMNS} FROM tracker_entry WHERE tracker = ?1 ORDER BY title COLLATE NOCASE"
@@ -972,7 +1003,7 @@ impl Core {
         source_id: String,
         key: String,
     ) -> Result<i64, CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         self.link_entry(tracker, media_id, source_id, key, true)
     }
 
@@ -990,7 +1021,7 @@ impl Core {
     /// "Keep (stop tracking)" for a title removed on the tracker: forgets the entry; the library
     /// title stays.
     pub fn tracker_forget(&self, tracker: Tracker, media_id: i64) -> Result<(), CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         self.db.lock().unwrap().conn.execute(
             "DELETE FROM tracker_entry WHERE tracker = ?1 AND media_id = ?2 AND removed = 1",
             params![tracker.key(), media_id],
@@ -1002,7 +1033,7 @@ impl Core {
     /// Searches the sources again for every entry that found nothing ("Search again"). Runs in the
     /// background; progress comes as `TrackerMatching`.
     pub fn tracker_search_again(&self, tracker: Tracker) -> Result<(), CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         self.db.lock().unwrap().conn.execute(
             "UPDATE tracker_entry SET match_state = ?2 WHERE tracker = ?1 AND match_state = ?3",
             params![
@@ -1022,7 +1053,7 @@ impl Core {
 
     /// Sends waiting changes now ("Retry"). Returns how many went out. 🌐
     pub fn tracker_send_now(&self, tracker: Tracker) -> Result<u32, CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         let (sent, error) = self.send_queue(tracker);
         match error {
             Some(e) if sent == 0 => Err(CoreError::Tracker(e)),
@@ -1032,7 +1063,7 @@ impl Core {
 
     /// The newest backup of the tracker list this device wrote, if any.
     pub fn tracker_backup_path(&self, tracker: Tracker) -> Result<Option<String>, CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         self.db.lock().unwrap().get(&backup_key(tracker))
     }
 
@@ -1273,7 +1304,7 @@ impl Core {
         self.send_queue_locked(tracker)
     }
 
-    fn send_queue_locked(&self, tracker: Tracker) -> (u32, Option<String>) {
+    pub(crate) fn send_queue_locked(&self, tracker: Tracker) -> (u32, Option<String>) {
         let items = {
             let db = self.db.lock().unwrap();
             if db.settings().map(|s| s.incognito).unwrap_or(false) {
@@ -1333,7 +1364,12 @@ impl Core {
                 row_by_media(&db, tracker, item.media_id).ok().flatten()
             };
             let entry_id = before.as_ref().and_then(|r| r.entry_id);
-            match send_one(&token, item, entry_id) {
+            let result = if tracker == Tracker::AniList {
+                send_one(&token, item, entry_id)
+            } else {
+                self.send_by_hand(tracker, item, before.as_ref())
+            };
+            match result {
                 Ok(data) => {
                     let db = self.db.lock().unwrap();
                     let saved = &data["SaveMediaListEntry"];

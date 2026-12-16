@@ -21,6 +21,7 @@ mod manual;
 mod matching;
 mod migration;
 mod model;
+mod preferred;
 mod reader;
 mod runtime;
 mod source;
@@ -36,6 +37,7 @@ pub use error::CoreError;
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
 pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
 pub use model::*;
+pub use preferred::TrackerOverview;
 use source::{demo, package, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
@@ -192,13 +194,13 @@ impl Core {
     // ---- onboarding ------------------------------------------------------------------------
 
     /// Welcome-setup steps still to show. Drive the flow from this list. The tracker step is
-    /// left out while the preferred tracker (AniList) is signed in.
+    /// left out while the preferred tracker is signed in.
     pub fn onboarding_state(&self) -> Result<OnboardingState, CoreError> {
         let db = self.db.lock().unwrap();
         let mut pending_steps = Vec::new();
         for s in ONBOARDING_STEPS {
             if s == OnboardingStep::Tracker
-                && tracker::load_account(&db, tracker::Tracker::AniList)?.is_some()
+                && tracker::load_account(&db, preferred::preferred(&db))?.is_some()
             {
                 continue;
             }

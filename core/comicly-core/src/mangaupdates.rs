@@ -10,12 +10,11 @@
 //! The score is the user's own rating of the series (1–10), a separate call.
 
 use crate::manual::{ManualSearchResult, OAuthToken};
-use crate::tracker::{self, Tracker, TrackerAccount, TrackerSignIn, TrackerStatus};
+use crate::tracker::{self, Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 use crate::{http, Core, CoreError, CoreEvent};
 use serde_json::{json, Value};
-use std::sync::Mutex;
 #[cfg(test)]
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 const API: &str = "https://api.mangaupdates.com/v1";
 
@@ -180,6 +179,42 @@ pub(crate) fn parse_list_entry(v: &Value) -> Option<(TrackerStatus, u32)> {
     ))
 }
 
+/// One result of a list search: `{record: {series, list_id, status}, metadata: {series,
+/// user_rating}}` (the record alone is accepted too).
+pub(crate) fn parse_list_item(v: &Value, list_id: i64) -> Option<TrackerEntry> {
+    let record = if v["record"].is_object() {
+        &v["record"]
+    } else {
+        v
+    };
+    let series = &record["series"];
+    let id = id_of(&series["id"]).or_else(|| id_of(&v["metadata"]["series"]["series_id"]))?;
+    let title = series["title"]
+        .as_str()
+        .or_else(|| v["metadata"]["series"]["title"].as_str())
+        .unwrap_or_default()
+        .to_string();
+    let status = mu_status(record["list_id"].as_i64().unwrap_or(list_id));
+    let progress = record["status"]["chapter"].as_u64().unwrap_or(0) as u32;
+    let score = v["metadata"]["user_rating"].as_f64().unwrap_or(0.0);
+    let r = ManualSearchResult {
+        tracker: Tracker::MangaUpdates,
+        remote_id: id,
+        title,
+        alt_titles: Vec::new(),
+        cover_url: None,
+        format: String::new(),
+        chapters: 0,
+        year: None,
+        publishing_status: String::new(),
+        list_status: None,
+        list_progress: 0,
+        list_score: 0.0,
+    };
+    let updated = record["time_added"]["timestamp"].as_i64().unwrap_or(0);
+    crate::manual::list_entry(r, 0, status, progress, score, updated)
+}
+
 impl Core {
     /// Signs in to MangaUpdates with username and password. The password is sent to
     /// MangaUpdates and forgotten; the session token comes back for the secure store. 🌐
@@ -329,13 +364,19 @@ impl Core {
     /// Decision 25: every list is saved before the first change of the day is sent. Nothing is
     /// sent when the backup fails.
     fn mu_backup(&self) -> Result<(), CoreError> {
-        static DONE: Mutex<Option<String>> = Mutex::new(None);
-        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         let account = self.signed_in(Tracker::MangaUpdates)?;
-        let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
-        if done.as_deref() == Some(&format!("{}:{today}", account.user_id)) {
+        if crate::sync::backed_up_today(Tracker::MangaUpdates, account.user_id) {
             return Ok(());
         }
+        let (_, raw) = self.mu_list_raw()?;
+        crate::sync::write_backup(self, &account, &raw)?;
+        crate::sync::note_backup(Tracker::MangaUpdates, account.user_id);
+        Ok(())
+    }
+
+    /// Every list's series, parsed, and the raw answer (for backups). The list search gives the
+    /// series id and name, the list, the chapter and (in `metadata`) the user's rating. 🌐
+    pub(crate) fn mu_list_raw(&self) -> Result<(Vec<TrackerEntry>, Value), CoreError> {
         let lists = self.mu_ok("GET", &format!("{API}/lists"), None)?;
         let mut ids: Vec<i64> = lists
             .as_array()
@@ -349,6 +390,8 @@ impl Core {
             }
         }
         let mut saved = Vec::new();
+        let mut parsed = Vec::new();
+        let mut seen = std::collections::HashSet::new();
         for id in ids {
             let mut entries = Vec::new();
             for page in 1..=200 {
@@ -365,11 +408,16 @@ impl Core {
                     break;
                 }
             }
+            for e in &entries {
+                if let Some(t) = parse_list_item(e, id) {
+                    if seen.insert(t.media_id) {
+                        parsed.push(t);
+                    }
+                }
+            }
             saved.push(json!({ "list_id": id, "entries": entries }));
         }
-        crate::sync::write_backup(self, &account, &json!({ "lists": lists, "series": saved }))?;
-        *done = Some(format!("{}:{today}", account.user_id));
-        Ok(())
+        Ok((parsed, json!({ "lists": lists, "series": saved })))
     }
 
     /// Puts the series on the status's list with the progress, and sets the rating. 🌐

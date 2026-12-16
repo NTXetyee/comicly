@@ -9,7 +9,7 @@
 //! by user and manga each time (only the manga id is stored as `remote_id`).
 
 use crate::manual::{ManualSearchResult, OAuthToken};
-use crate::tracker::{self, Tracker, TrackerAccount, TrackerSignIn, TrackerStatus};
+use crate::tracker::{self, Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 use crate::{http, Core, CoreError, CoreEvent};
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -418,18 +418,23 @@ impl Core {
     /// Decision 25: the list is saved before the first change of the day is sent. Nothing is
     /// sent when the backup fails.
     fn kitsu_backup(&self) -> Result<(), CoreError> {
-        static DONE: Mutex<Option<String>> = Mutex::new(None);
-        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         let account = self.signed_in(Tracker::Kitsu)?;
-        let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
-        if done.as_deref() == Some(&format!("{}:{today}", account.user_id)) {
+        if crate::sync::backed_up_today(Tracker::Kitsu, account.user_id) {
             return Ok(());
         }
+        let (_, raw) = self.kitsu_list_raw()?;
+        crate::sync::write_backup(self, &account, &raw)?;
+        crate::sync::note_backup(Tracker::Kitsu, account.user_id);
+        Ok(())
+    }
+
+    /// The user's whole manga library, parsed, and the raw answer (for backups). 🌐
+    pub(crate) fn kitsu_list_raw(&self) -> Result<(Vec<TrackerEntry>, Value), CoreError> {
+        let user = self.kitsu_user()?;
         let mut entries = Vec::new();
         let mut included = Vec::new();
         let mut url = format!(
-            "{API}/library-entries?filter[user_id]={}&filter[kind]=manga&include=manga&fields[manga]=canonicalTitle,chapterCount&page[limit]=500",
-            account.user_id
+            "{API}/library-entries?filter[user_id]={user}&filter[kind]=manga&include=manga&fields[manga]=canonicalTitle,titles,abbreviatedTitles,posterImage,chapterCount,subtype,startDate,status&page[limit]=500"
         );
         for _ in 0..200 {
             let v = self.kitsu("GET", &url, None)?;
@@ -440,13 +445,26 @@ impl Core {
                 _ => break,
             }
         }
-        crate::sync::write_backup(
-            self,
-            &account,
-            &json!({ "data": entries, "included": included }),
-        )?;
-        *done = Some(format!("{}:{today}", account.user_id));
-        Ok(())
+        let parsed = entries
+            .iter()
+            .filter_map(|e| {
+                let manga_id = e["relationships"]["manga"]["data"]["id"].as_str()?;
+                let manga = included
+                    .iter()
+                    .find(|m| m["id"].as_str() == Some(manga_id) && m["type"] != "users")?;
+                let r = parse_manga(manga)?;
+                let a = &e["attributes"];
+                let (status, progress, score) = parse_entry(a)?;
+                let updated = a["updatedAt"]
+                    .as_str()
+                    .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+                    .map(|t| t.timestamp())
+                    .unwrap_or(0);
+                let entry_id = e["id"].as_str().and_then(|i| i.parse().ok()).unwrap_or(0);
+                crate::manual::list_entry(r, entry_id, status, progress, score, updated)
+            })
+            .collect();
+        Ok((parsed, json!({ "data": entries, "included": included })))
     }
 
     /// Adds or updates the title's library entry. 🌐

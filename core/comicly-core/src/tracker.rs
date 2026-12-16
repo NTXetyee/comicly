@@ -49,17 +49,6 @@ impl Tracker {
         }
     }
 
-    /// The preferred tracker's calls (sync, list, backups) are AniList's for now (decision 25).
-    pub(crate) fn require_preferred(self) -> Result<(), CoreError> {
-        match self {
-            Tracker::AniList => Ok(()),
-            _ => Err(CoreError::Tracker(format!(
-                "{} is edited by hand on the title page",
-                self.name()
-            ))),
-        }
-    }
-
     /// Signs in with a password in a Comicly dialog (`tracker_sign_in_password`), not a web page.
     pub(crate) fn signs_in_with_password(self) -> bool {
         matches!(
@@ -169,7 +158,7 @@ pub struct TrackerEntry {
     pub alt_titles: Vec<String>,
     pub cover_url: Option<String>,
     pub status: TrackerStatus,
-    /// The tracker's own status string, kept as is (3.3: "original status is kept").
+    /// The status in AniList's words (CURRENT, PLANNING…), whichever tracker the list is on.
     pub remote_status: String,
     pub progress: u32,
     pub progress_volumes: u32,
@@ -407,10 +396,6 @@ pub(crate) fn list_raw(account: &TrackerAccount) -> Result<(Vec<TrackerEntry>, V
     Ok((parse_list(&data), data))
 }
 
-pub(crate) fn list(account: &TrackerAccount) -> Result<Vec<TrackerEntry>, CoreError> {
-    Ok(list_raw(account)?.0)
-}
-
 fn parse_list(data: &Value) -> Vec<TrackerEntry> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -554,16 +539,16 @@ impl Core {
 
     /// The user's whole list on the tracker, read only (slice 1). 🌐
     pub fn tracker_list(&self, tracker: Tracker) -> Result<Vec<TrackerEntry>, CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         let account = self.signed_in(tracker)?;
-        list(&account)
+        Ok(self.pull_list(&account)?.0)
     }
 
     /// The user's list as JSON, for a backup file the app saves where the user picks. 🌐
     pub fn tracker_export(&self, tracker: Tracker) -> Result<String, CoreError> {
-        tracker.require_preferred()?;
+        self.require_preferred(tracker)?;
         let account = self.signed_in(tracker)?;
-        let (_, raw) = list_raw(&account)?;
+        let (_, raw) = self.pull_list(&account)?;
         Ok(export_json(&account, &raw))
     }
 }
