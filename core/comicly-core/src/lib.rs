@@ -88,8 +88,12 @@ pub struct MangaWithChapters {
     pub chapters: Vec<Chapter>,
 }
 
-/// Steps of the welcome setup in M1, in order.
-const ONBOARDING_STEPS: [OnboardingStep; 2] = [OnboardingStep::Welcome, OnboardingStep::Sources];
+/// Steps of the welcome setup, in the design's order (O1, O2, O4).
+const ONBOARDING_STEPS: [OnboardingStep; 3] = [
+    OnboardingStep::Welcome,
+    OnboardingStep::Tracker,
+    OnboardingStep::Sources,
+];
 
 #[derive(uniffi::Object)]
 pub struct Core {
@@ -187,11 +191,17 @@ impl Core {
 
     // ---- onboarding ------------------------------------------------------------------------
 
-    /// Welcome-setup steps still to show. Drive the flow from this list.
+    /// Welcome-setup steps still to show. Drive the flow from this list. The tracker step is
+    /// left out while the preferred tracker (AniList) is signed in.
     pub fn onboarding_state(&self) -> Result<OnboardingState, CoreError> {
         let db = self.db.lock().unwrap();
         let mut pending_steps = Vec::new();
         for s in ONBOARDING_STEPS {
+            if s == OnboardingStep::Tracker
+                && tracker::load_account(&db, tracker::Tracker::AniList)?.is_some()
+            {
+                continue;
+            }
             if !db.step_done(s)? {
                 pending_steps.push(s);
             }
@@ -1251,9 +1261,33 @@ mod tests {
         let core = demo();
         assert_eq!(
             core.onboarding_state().unwrap().pending_steps,
-            [OnboardingStep::Welcome, OnboardingStep::Sources]
+            [
+                OnboardingStep::Welcome,
+                OnboardingStep::Tracker,
+                OnboardingStep::Sources
+            ]
         );
         core.complete_onboarding_step(OnboardingStep::Welcome)
+            .unwrap();
+        // Signed in to AniList already: the tracker step isn't shown.
+        let account = tracker::TrackerAccount {
+            tracker: tracker::Tracker::AniList,
+            user_id: 1,
+            name: "ntx".into(),
+            avatar_url: None,
+            expires_at: None,
+        };
+        tracker::save_account(&core.db.lock().unwrap(), Some(&account), account.tracker).unwrap();
+        assert_eq!(
+            core.onboarding_state().unwrap().pending_steps,
+            [OnboardingStep::Sources]
+        );
+        tracker::save_account(&core.db.lock().unwrap(), None, tracker::Tracker::AniList).unwrap();
+        assert_eq!(
+            core.onboarding_state().unwrap().pending_steps,
+            [OnboardingStep::Tracker, OnboardingStep::Sources]
+        );
+        core.complete_onboarding_step(OnboardingStep::Tracker)
             .unwrap();
         assert_eq!(
             core.onboarding_state().unwrap().pending_steps,

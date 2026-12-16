@@ -665,6 +665,7 @@ fn step_key(step: OnboardingStep) -> String {
     let k = match step {
         OnboardingStep::Welcome => "welcome",
         OnboardingStep::Sources => "sources",
+        OnboardingStep::Tracker => "tracker",
     };
     format!("onboarding.{k}")
 }

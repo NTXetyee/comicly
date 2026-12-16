@@ -76,6 +76,12 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.13.0** (M3 onboarding). New `OnboardingStep.Tracker` (O2/O3 "Pick your preferred tracker";
+  exhaustive matches need a new arm). `onboarding_state()` now lists Welcome, Tracker, Sources in the
+  design's order. The Tracker step is left out while AniList (the preferred tracker) is signed in, so
+  existing users who are connected never see it; others see it once, then mark it done with
+  `complete_onboarding_step(Tracker)` whether they connected or skipped. Android and iOS still assert
+  `[Welcome, Sources]` in their tests and need the new case when they take this core.
 - **0.12.0** (M3: MangaDex, tracked by hand). New `Tracker.MangaDex` (key `mangadex`; exhaustive
   matches need a new arm), last in `manual_trackers()`. New field `ManualTracker.has_progress`: false for
   MangaDex, which keeps only a reading status and a 1–10 rating per title (no chapter count), so hide the

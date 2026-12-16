@@ -277,6 +277,9 @@ pub enum OnboardingStep {
     Welcome,
     /// O4 "Add where to read from" (source lists and sources).
     Sources,
+    /// O2/O3 "Pick your preferred tracker" (M3). Not shown while the preferred tracker is
+    /// signed in already.
+    Tracker,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
