@@ -622,9 +622,10 @@ public sealed class SourcesTests
         var store = new CoreOnboardingStore(core);
         var vm = new OnboardingViewModel(store);
         await vm.LoadAsync();
-        Assert.Equal(["O1", "O4"], vm.Steps.Select(s => s.Id));
+        // M3: the tracker step (O2) sits between Welcome and Sources.
+        Assert.Equal(["O1", "O2", "O4"], vm.Steps.Select(s => s.Id));
 
-        await vm.SkipAsync(); // Skip setup on Welcome
+        await vm.SkipAsync(); // Skip setup on Welcome, the tracker step included
 
         var again = new OnboardingViewModel(new CoreOnboardingStore(core));
         await again.LoadAsync();
