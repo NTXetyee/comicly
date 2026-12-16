@@ -435,6 +435,8 @@ impl Core {
         .ok()
         .flatten();
         let Some((tracker, media_id)) = found else {
+            // Not on the list: put it there when the tracker has a confident match (M2).
+            self.request_track(title_id);
             return;
         };
         let ids = self

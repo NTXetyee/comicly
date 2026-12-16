@@ -28,6 +28,11 @@ pub struct LibraryItem {
     pub key: String,
     pub unread_count: u32,
     pub downloaded_count: u32,
+    /// Linked to an entry on the preferred tracker list (badge "not on AniList" when false and
+    /// signed in).
+    pub tracked: bool,
+    /// Its tracker entry was removed on the tracker (red flag badge, Sync center).
+    pub tracker_removed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

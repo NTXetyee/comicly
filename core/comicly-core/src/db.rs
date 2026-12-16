@@ -203,6 +203,38 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     ALTER TABLE tracker_entry ADD COLUMN match_state INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE tracker_entry ADD COLUMN format TEXT;
     "#,
+    // 9: M3 slice 4: score changes in the queue, entries created here and not on the tracker yet
+    // (local_only), and the sync log behind the Sync center (L8), each row with its undo.
+    r#"
+    CREATE TABLE sync_queue_new (
+        id INTEGER PRIMARY KEY,
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('progress', 'status', 'delete', 'score')),
+        value TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        UNIQUE (tracker, media_id, kind)
+    );
+    INSERT INTO sync_queue_new SELECT id, tracker, media_id, kind, value, attempts, error, added_at FROM sync_queue;
+    DROP TABLE sync_queue;
+    ALTER TABLE sync_queue_new RENAME TO sync_queue;
+    ALTER TABLE tracker_entry ADD COLUMN local_only INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE sync_log (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        title_id INTEGER,
+        title TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        value TEXT NOT NULL,
+        previous TEXT,
+        undo TEXT,
+        undone INTEGER NOT NULL DEFAULT 0
+    );
+    "#,
 ];
 
 pub struct Db {
@@ -319,11 +351,14 @@ impl Db {
 
     pub fn library(&self, folder_id: Option<i64>) -> Result<Vec<LibraryItem>, CoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.id, t.name, t.cover_url, t.source_id,
+            "SELECT t.id, t.name,
+                    COALESCE(NULLIF(t.cover_url, ''), (SELECT e.cover_url FROM tracker_entry e WHERE e.title_id = t.id)),
+                    t.source_id,
                     (SELECT COUNT(*) FROM chapter c WHERE c.title_id = t.id AND NOT EXISTS
                         (SELECT 1 FROM chapter_progress p WHERE p.title_id = t.id
                             AND p.chapter_key = c.key AND p.read = 1)),
-                    (SELECT COUNT(*) FROM downloaded d WHERE d.title_id = t.id), t.source_key
+                    (SELECT COUNT(*) FROM downloaded d WHERE d.title_id = t.id), t.source_key,
+                    (SELECT e.removed FROM tracker_entry e WHERE e.title_id = t.id)
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",
@@ -337,6 +372,8 @@ impl Db {
                 unread_count: r.get(4)?,
                 downloaded_count: r.get(5)?,
                 key: r.get(6)?,
+                tracked: r.get::<_, Option<i64>>(7)?.is_some(),
+                tracker_removed: r.get::<_, Option<i64>>(7)? == Some(1),
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

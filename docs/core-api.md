@@ -76,6 +76,12 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.7.0** (M3 slice 4: Sync center, tracking sheet, add creates the entry). New: `sync_log`,
+  `sync_undo`, `tracker_update`, `tracker_search`, `tracker_track`, `tracker_remove_entry`,
+  `title_cover_fallback`; records `SyncLogItem`, `TrackerSearchResult`; enum `SyncLogKind`; `SyncKind.Score`
+  (exhaustive matches need it). `LibraryItem` gains `tracked` and `tracker_removed`, and its `cover_url`
+  falls back to the tracker's cover. **Behaviour change (decision 27):** marking chapters unread lowers
+  the tracker when the highest chapter read goes down. See "M3 slice 4".
 - **0.6.0** (change source, M10). `migration_search`, `migrate_title`, `migrate_titles` and the records
   `MigrationCandidate`, `MigrateOptions`, `MigrateResult`, `MigrateBatchResult`; new event
   `CoreEvent.Migrating { done, total, moved }` (exhaustive matches need it). See "Change source".
@@ -409,6 +415,36 @@ tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
 - **Incognito** queues nothing from reading and sends nothing. **Signed out:** the queue waits
   (`queue_error` "Sign in to AniList again").
 - Events: `TrackersChanged` (list, queue or account), plus `LibraryChanged` / `FoldersChanged` after a pull.
+
+### M3 slice 4 (core 0.7.0)
+- **Sync log (L8):** every change sent (progress, status, score, created, removed) and every change a
+  pull made (progress applied, status → folder, new entry, removed on the tracker) writes a row.
+  `sync_log(limit)` returns them newest first (500 kept). `value`/`previous` are raw: chapter numbers,
+  AniList statuses (CURRENT…), scores, or a folder key for `Added`; the app words them. The first pull
+  isn't logged entry by entry.
+- **Undo:** `sync_undo(id)` for rows with `can_undo`. It makes the opposite change the normal way (queued,
+  sent 3 s later), so the next pull doesn't fight it: progress back (read marks follow), status back
+  (folder follows), score back, a created entry removed from the list (the title stays, untracked), a
+  removed entry put back with its status, progress and score (unlinked). A progress applied by a fresh link
+  has no undo. The undo itself shows up as a new row; the old row reports `undone`.
+- **Unread lowers the tracker (decision 27):** `mark_read(…, false)` queues the new highest chapter read
+  when it's below the tracker's progress. Only that explicit action lowers it: a source with fewer
+  chapters, a link, a move or a pull never does. While a progress waits to be sent, pulls and opening the
+  title leave the read marks alone. The queue keeps the newest value of each kind.
+- **Tracking sheet (M6):** `tracker_title(title_id)` for the card; `tracker_update(title_id, status?,
+  progress?, score?)` changes the preferred tracker's entry (status moves the folder, progress sets read
+  marks up to it and clears them above; the score is in the user's own AniList format).
+- **Track / search (M8, M2):** `tracker_search(tracker, query)` 🌐 (15 results; `list_status` when the
+  user has it already). `tracker_track(title_id, result, status?)` links a library title to it, or puts it
+  on the list with `status` (default: its tracker folder, else Reading when a chapter was read, else
+  Plan to Read) plus the progress read here. `tracker_remove_entry(title_id)` takes it off the list and
+  keeps the title.
+- **Adding a title from a source (M2)** that matches no entry on the list searches AniList in the
+  background and puts it on the list when one result is confident (same rule as matching: ≥ 0.90 and 0.08
+  ahead; novels skipped). Not done in incognito, nor for titles added by matching, links or moves.
+- **Cover fallback (CORE_REQUESTS #14):** `LibraryItem.cover_url` is the tracker's cover when the source
+  has none; `title_cover_fallback(title_id)` gives it for an image that didn't load. MangaBaka for
+  titles without a tracker comes with the MangaBaka tracker.
 
 ### Change source (M10, core 0.6.0)
 - `migration_search(title_id, source_id, query?)`: one source's results for a library title, scored

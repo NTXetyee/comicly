@@ -21,6 +21,7 @@ mod reader;
 mod runtime;
 mod source;
 mod sync;
+mod synclog;
 mod tracker;
 
 use std::collections::HashMap;
@@ -32,6 +33,7 @@ pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, Migration
 pub use model::*;
 use source::{demo, package, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
+pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 
 uniffi::setup_scaffolding!();
@@ -601,9 +603,11 @@ impl Core {
             id
         };
         self.emit(CoreEvent::LibraryChanged);
-        // Marking unread never lowers the tracker (3.2: the higher chapter wins).
+        // Unread lowers the tracker when the highest chapter read goes down (decision 27).
         if read {
             self.sync_after_read(id);
+        } else {
+            self.sync_after_unread(id);
         }
         Ok(())
     }
