@@ -13,7 +13,8 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     public TitlePage()
     {
         InitializeComponent();
-        AddHandler(TappedEvent, new TappedEventHandler(OnPageTapped), true);
+        Loaded += (_, _) => App.MainWindow.PointerPressedAnywhere += OnWindowPointerPressed;
+        Unloaded += (_, _) => App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
     }
 
     public TitleViewModel ViewModel { get; private set; } = null!;
@@ -390,18 +391,29 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         }
     }
 
-    // W5.3: a click anywhere outside the chapter list and the selection bar clears the selection.
-    private void OnPageTapped(object sender, TappedRoutedEventArgs e)
+    // W5.3: a press anywhere but a chapter, the selection bar or the list's scroll bar clears the
+    // selection: the rest of the page, the navigation pane, the title bar, empty space in the list.
+    private void OnWindowPointerPressed(object? source)
     {
-        if (ChapterList.SelectedItems.Count == 0 || e.OriginalSource is not DependencyObject source)
+        if (ChapterList.SelectedItems.Count == 0)
         {
             return;
         }
-        for (var node = source; node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+        var onRow = false;
+        for (var node = source as DependencyObject; node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
         {
-            if (ReferenceEquals(node, ChapterList) || ReferenceEquals(node, SelectionBar))
+            if (ReferenceEquals(node, SelectionBar) || node is Microsoft.UI.Xaml.Controls.Primitives.ScrollBar)
             {
                 return;
+            }
+            onRow |= node is ListViewItem;
+            if (ReferenceEquals(node, ChapterList))
+            {
+                if (onRow)
+                {
+                    return;
+                }
+                break;
             }
         }
         ChapterList.SelectedItems.Clear();

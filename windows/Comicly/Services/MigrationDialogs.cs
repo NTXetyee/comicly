@@ -41,6 +41,15 @@ public static class MigrationDialogs
             }
             deferral.Complete();
         };
+        // Esc cancels, even from the search box or the list (they'd keep it for themselves).
+        dialog.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Escape && !vm.IsBusy)
+            {
+                e.Handled = true;
+                dialog.Hide();
+            }
+        };
         _ = vm.SearchAsync();
         if (await dialog.ShowAsync() == ContentDialogResult.Primary && vm.Selected is { } pick)
         {

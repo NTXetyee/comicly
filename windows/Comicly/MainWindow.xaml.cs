@@ -50,6 +50,12 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        // W5.3: pages can react to a press anywhere in the window, the title bar's empty (caption)
+        // area included, which XAML never sees.
+        RootGrid.AddHandler(UIElement.PointerPressedEvent,
+            new PointerEventHandler((_, e) => PointerPressedAnywhere?.Invoke(e.OriginalSource)), true);
+        Microsoft.UI.Input.InputNonClientPointerSource.GetForWindowId(AppWindow.Id).PointerPressed +=
+            (_, _) => DispatcherQueue.TryEnqueue(() => PointerPressedAnywhere?.Invoke(null));
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Comicly.ico"));
         AppWindow.Title = "Comicly";
         SizeAndCenter(1280, 800);
@@ -326,6 +332,9 @@ public sealed partial class MainWindow : Window
         AppTitleBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>A press anywhere in the window: what was pressed, or null for the title bar's caption.</summary>
+    public event Action<object?>? PointerPressedAnywhere;
+
     public bool GoBack()
     {
         if (!ContentFrame.CanGoBack)
@@ -595,8 +604,10 @@ public sealed partial class MainWindow : Window
     // W31: Esc = Back, unless typing (a text box keeps Esc for itself) or onboarding is showing.
     private void OnEscapeAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        // The reader handles Esc itself (closing its pane, compare view or full screen first).
-        if (OnboardingVisible || ContentFrame.Content is ReaderPage || FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox)
+        // The reader handles Esc itself (closing its pane, compare view or full screen first). A dialog
+        // or menu that's open gets Esc for itself (it closes), never the page behind it.
+        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Count > 0
+            || OnboardingVisible || ContentFrame.Content is ReaderPage || FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox)
         {
             return;
         }
