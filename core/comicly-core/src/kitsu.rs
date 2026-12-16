@@ -507,7 +507,7 @@ impl Core {
 
 #[uniffi::export]
 impl Core {
-    /// Signs in to a tracker that takes an email (or username) and password (Kitsu). The
+    /// Signs in to a tracker that takes a password: Kitsu (email) or MangaUpdates (username). The
     /// password is sent to the tracker once and never stored. Returns the token for the
     /// platform's secure store, like `tracker_sign_in`. 🌐
     pub fn tracker_sign_in_password(
@@ -518,6 +518,7 @@ impl Core {
     ) -> Result<TrackerSignIn, CoreError> {
         match tracker {
             Tracker::Kitsu => self.kitsu_sign_in(&username, &password),
+            Tracker::MangaUpdates => self.mu_sign_in(&username, &password),
             other => Err(CoreError::Tracker(format!(
                 "{} signs in on its own page",
                 other.name()

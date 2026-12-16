@@ -21,6 +21,8 @@ pub enum Tracker {
     MyAnimeList,
     /// Edited by hand; signs in with email/username and password (`kitsu.rs`).
     Kitsu,
+    /// Edited by hand; signs in with username and password (`mangaupdates.rs`).
+    MangaUpdates,
 }
 
 impl Tracker {
@@ -29,6 +31,7 @@ impl Tracker {
             Tracker::AniList => "anilist",
             Tracker::MyAnimeList => "myanimelist",
             Tracker::Kitsu => "kitsu",
+            Tracker::MangaUpdates => "mangaupdates",
         }
     }
 
@@ -37,6 +40,7 @@ impl Tracker {
             "anilist" => Some(Tracker::AniList),
             "myanimelist" => Some(Tracker::MyAnimeList),
             "kitsu" => Some(Tracker::Kitsu),
+            "mangaupdates" => Some(Tracker::MangaUpdates),
             _ => None,
         }
     }
@@ -52,11 +56,17 @@ impl Tracker {
         }
     }
 
+    /// Signs in with a password in a Comicly dialog (`tracker_sign_in_password`), not a web page.
+    pub(crate) fn signs_in_with_password(self) -> bool {
+        matches!(self, Tracker::Kitsu | Tracker::MangaUpdates)
+    }
+
     pub(crate) fn name(self) -> &'static str {
         match self {
             Tracker::AniList => "AniList",
             Tracker::MyAnimeList => "MyAnimeList",
             Tracker::Kitsu => "Kitsu",
+            Tracker::MangaUpdates => "MangaUpdates",
         }
     }
 }
@@ -208,9 +218,10 @@ pub(crate) fn sign_in_url(tracker: Tracker) -> Result<String, CoreError> {
             ))
         }
         Tracker::MyAnimeList => crate::manual::mal_sign_in_url(),
-        Tracker::Kitsu => Err(CoreError::Tracker(
-            "Kitsu signs in with your email and password (tracker_sign_in_password)".into(),
-        )),
+        Tracker::Kitsu | Tracker::MangaUpdates => Err(CoreError::Tracker(format!(
+            "{} signs in with a password (tracker_sign_in_password)",
+            tracker.name()
+        ))),
     }
 }
 
@@ -478,7 +489,7 @@ impl Core {
         match tracker {
             Tracker::AniList => ANILIST_REDIRECT_URI.to_string(),
             Tracker::MyAnimeList => crate::manual::MAL_REDIRECT_URI.to_string(),
-            Tracker::Kitsu => String::new(),
+            Tracker::Kitsu | Tracker::MangaUpdates => String::new(),
         }
     }
 
@@ -493,10 +504,11 @@ impl Core {
         if tracker == Tracker::MyAnimeList {
             return self.mal_sign_in(&callback_url);
         }
-        if tracker == Tracker::Kitsu {
-            return Err(CoreError::Tracker(
-                "Kitsu signs in with your email and password".into(),
-            ));
+        if tracker.signs_in_with_password() {
+            return Err(CoreError::Tracker(format!(
+                "{} signs in with a password",
+                tracker.name()
+            )));
         }
         let (token, expires_at) = token_from_redirect(&callback_url)?;
         let account = viewer(tracker, &token, expires_at)?;

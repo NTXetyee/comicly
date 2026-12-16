@@ -16,7 +16,8 @@ use serde_json::{json, Value};
 use std::sync::{Mutex, OnceLock};
 
 /// Secondary trackers Comicly supports, in the order the tracking sheet lists them.
-pub(crate) const MANUAL_TRACKERS: &[Tracker] = &[Tracker::MyAnimeList, Tracker::Kitsu];
+pub(crate) const MANUAL_TRACKERS: &[Tracker] =
+    &[Tracker::MyAnimeList, Tracker::Kitsu, Tracker::MangaUpdates];
 
 /// A tracker that is edited by hand, as one title sees it (M6).
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -470,7 +471,7 @@ fn require_manual(tracker: Tracker) -> Result<(), CoreError> {
 
 fn score_max(tracker: Tracker) -> u32 {
     match tracker {
-        Tracker::MyAnimeList | Tracker::Kitsu => 10,
+        Tracker::MyAnimeList | Tracker::Kitsu | Tracker::MangaUpdates => 10,
         Tracker::AniList => 100,
     }
 }
@@ -609,6 +610,7 @@ impl Core {
     ) -> Result<(TrackerStatus, u32, f64), CoreError> {
         match tracker {
             Tracker::Kitsu => self.kitsu_save(remote_id, status, progress, score),
+            Tracker::MangaUpdates => self.mu_save(remote_id, status, progress, score),
             _ => self.mal_save(remote_id, status, progress, score),
         }
     }
@@ -677,8 +679,10 @@ impl Core {
         query: String,
     ) -> Result<Vec<ManualSearchResult>, CoreError> {
         require_manual(tracker)?;
-        if tracker == Tracker::Kitsu {
-            return self.kitsu_search(&query);
+        match tracker {
+            Tracker::Kitsu => return self.kitsu_search(&query),
+            Tracker::MangaUpdates => return self.mu_search(&query),
+            _ => {}
         }
         // MyAnimeList takes 3 to 64 characters.
         let q: String = query.trim().chars().take(64).collect();
@@ -771,6 +775,35 @@ impl Core {
         let Some(mut entry) = load_entry(&self.db.lock().unwrap(), tracker, title_id)? else {
             return Ok(None);
         };
+        if tracker == Tracker::MangaUpdates {
+            let found = self.mu_entry(&entry.remote_id)?;
+            let chapters = if found.is_some() {
+                self.mu_chapters(&entry.remote_id)
+            } else {
+                0
+            };
+            let db = self.db.lock().unwrap();
+            return match found {
+                Some((s, p, sc)) => {
+                    entry.status = s;
+                    entry.progress = p;
+                    entry.score = sc;
+                    if chapters > 0 {
+                        entry.chapters = chapters;
+                    }
+                    entry.updated_at = chrono::Utc::now().timestamp();
+                    store_entry(&db, tracker, title_id, &entry)?;
+                    Ok(Some(entry))
+                }
+                None => {
+                    db.conn.execute(
+                        "DELETE FROM manual_track WHERE tracker = ?1 AND title_id = ?2",
+                        params![tracker.key(), title_id],
+                    )?;
+                    Ok(None)
+                }
+            };
+        }
         if tracker == Tracker::Kitsu {
             let found = self.kitsu_entry(&entry.remote_id)?;
             let db = self.db.lock().unwrap();
@@ -835,6 +868,8 @@ impl Core {
         if let (true, Some(e)) = (remove_from_list, &entry) {
             if tracker == Tracker::Kitsu {
                 self.kitsu_remove(&e.remote_id)?;
+            } else if tracker == Tracker::MangaUpdates {
+                self.mu_remove(&e.remote_id)?;
             } else {
                 self.mal_backup()?;
                 self.mal(
@@ -860,7 +895,7 @@ impl Core {
                 .to_ascii_lowercase()
                 .starts_with(tracker::ANILIST_REDIRECT_URI),
             Tracker::MyAnimeList => mal_is_redirect(&url),
-            Tracker::Kitsu => false,
+            Tracker::Kitsu | Tracker::MangaUpdates => false,
         }
     }
 }

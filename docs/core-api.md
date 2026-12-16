@@ -76,6 +76,17 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.11.0** (M3: MangaUpdates, tracked by hand). New `Tracker.MangaUpdates` (key `mangaupdates`;
+  exhaustive matches need a new arm). It is in `manual_trackers()` after Kitsu, and
+  `manual_search/track/save/refresh/stop` work for it like Kitsu. Sign in with
+  `tracker_sign_in_password(MangaUpdates, username, password)`: the username, not the email. The password
+  goes to MangaUpdates once and is never stored; the token blob (a session token, no refresh) goes to the
+  secure store. A dead session comes back as `TrackerSignedOut`. No client id or secret.
+  Statuses are MangaUpdates' lists: Reading (Re-reading goes here too; there is no re-reading list), Wish
+  = Plan to Read, Complete, Unfinished = Dropped, On Hold; a custom list reads as Reading. The score is the
+  user's own rating, whole points 1–10 (0 clears it). `chapters` is known only for a finished series.
+  Before the first write each day every list (the five default ones and the user's own) is saved to
+  `tracker-backups/mangaupdates-*.json`; nothing is sent if that fails.
 - **0.10.1** (no API change). Kitsu: when a sign-in is refused and a username was entered, the error
   says Kitsu signs in with the account's email address.
 - **0.10.0** (M3: Kitsu, tracked by hand). New `Tracker.Kitsu` (key `kitsu`; exhaustive matches need a
