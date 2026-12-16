@@ -90,6 +90,7 @@ public sealed record OtherTrackerRow(string Name, string State, string ActionTex
         Tracker.MyAnimeList => "MyAnimeList",
         Tracker.Kitsu => "Kitsu",
         Tracker.MangaUpdates => "MangaUpdates",
+        Tracker.MangaDex => "MangaDex",
         _ => t.ToString(),
     };
 
@@ -104,7 +105,10 @@ public sealed record OtherTrackerRow(string Name, string State, string ActionTex
                 1 => "1 chapter behind your progress",
                 var n => $"{n} chapters behind your progress",
             };
-            return new(name, $"Manual · {StatusChoice.NameOf(e.Status)} · Ch. {e.Progress}", "Edit", OtherTrackerAction.Edit, t, behind);
+            var state = t.HasProgress
+                ? $"Manual · {StatusChoice.NameOf(e.Status)} · Ch. {e.Progress}"
+                : $"Manual · {StatusChoice.NameOf(e.Status)}";
+            return new(name, state, "Edit", OtherTrackerAction.Edit, t, behind);
         }
         return t.Connected
             ? new(name, "Not tracked", "Track", OtherTrackerAction.Track, t)
@@ -214,7 +218,7 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
         catch (CoreFailure)
         {
         }
-        foreach (var name in new[] { "MangaBaka", "MangaDex" })
+        foreach (var name in new[] { "MangaBaka" })
         {
             Others.Add(new OtherTrackerRow(name, "Coming soon", "", OtherTrackerAction.None));
         }

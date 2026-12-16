@@ -125,6 +125,10 @@ public sealed class CoreHost : IDisposable
     public Task<TrackerSignIn> TrackerSignInPasswordAsync(Tracker tracker, string username, string password) =>
         Run(() => _core.TrackerSignInPassword(tracker, username, password));
 
+    /// <summary>MangaDex: the user's own API client; the password goes to the core once and is never kept.</summary>
+    public Task<TrackerSignIn> TrackerSignInClientAsync(Tracker tracker, string clientId, string clientSecret, string username, string password) =>
+        Run(() => _core.TrackerSignInClient(tracker, clientId, clientSecret, username, password));
+
     public void TrackerUseToken(Tracker tracker, string token) => _core.TrackerUseToken(tracker, token);
 
     public Task TrackerSignOutAsync(Tracker tracker) => Run(() => { _core.TrackerSignOut(tracker); return true; });

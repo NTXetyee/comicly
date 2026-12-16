@@ -39,7 +39,8 @@
                     Minimum="0"
                     SmallChange="1"
                     SpinButtonPlacementMode="Compact"
-                    Value="{x:Bind ViewModel.Progress, Mode=TwoWay}" />
+                    Value="{x:Bind ViewModel.Progress, Mode=TwoWay}"
+                    Visibility="{x:Bind ViewModel.HasProgress}" />
                 <NumberBox
                     Grid.Column="1"
                     AutomationProperties.AutomationId="ManualScore"
@@ -50,7 +51,7 @@
                     SpinButtonPlacementMode="Compact"
                     Value="{x:Bind ViewModel.Score, Mode=TwoWay}" />
             </Grid>
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.HasProgress}">
                 <TextBlock VerticalAlignment="Center" Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind ViewModel.LocalText}" />
                 <HyperlinkButton
                     Padding="4,2"

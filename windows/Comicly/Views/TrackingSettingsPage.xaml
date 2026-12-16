@@ -168,10 +168,30 @@
                                 Visibility="{x:Bind ViewModel.MangaUpdatesConnected, Mode=OneWay}" />
                         </Grid>
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="MangaDexCard"
+                        Description="{x:Bind ViewModel.MangaDexText, Mode=OneWay}"
+                        Header="MangaDex">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectMangaDex"
+                                Click="OnConnectMangaDexClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.MangaDexDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutMangaDex"
+                                Click="OnSignOutMangaDexClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.MangaDexConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="Your sign-ins are kept in Windows Credential Manager on this PC; passwords are never kept. MangaBaka and MangaDex come later."
+                        Text="Your sign-ins are kept in Windows Credential Manager on this PC; passwords are never kept. MangaBaka comes later."
                         TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>

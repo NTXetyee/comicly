@@ -111,7 +111,7 @@ public sealed class TrackingTests
     public void Other_tracker_rows_offer_connect_track_or_edit()
     {
         ManualTracker Info(bool connected, ManualEntry? entry, uint behind) =>
-            new(Tracker.MyAnimeList, connected, connected ? "ntx" : null, entry, 97, behind, 10);
+            new(Tracker.MyAnimeList, connected, connected ? "ntx" : null, entry, 97, behind, 10, true);
         var entry = new ManualEntry("2", "Ashen Crown", null, TrackerStatus.Reading, 90, 8, 0, 0);
 
         var off = OtherTrackerRow.From(Info(false, null, 0));
@@ -134,7 +134,7 @@ public sealed class TrackingTests
     [Fact]
     public void Kitsu_is_a_manual_tracker_with_half_point_scores()
     {
-        var info = new ManualTracker(Tracker.Kitsu, false, null, null, 3, 0, 10);
+        var info = new ManualTracker(Tracker.Kitsu, false, null, null, 3, 0, 10, true);
         var row = OtherTrackerRow.From(info);
         Assert.Equal(("Kitsu", OtherTrackerAction.Connect), (row.Name, row.Action));
         Assert.Equal(0.5, new ManualTrackerViewModel(null!, 1, "Ashen Crown", info).ScoreStep);
@@ -144,7 +144,7 @@ public sealed class TrackingTests
     [Fact]
     public void MangaUpdates_signs_in_with_a_username_and_offers_no_rereading()
     {
-        var info = new ManualTracker(Tracker.MangaUpdates, true, "ntx", null, 3, 0, 10);
+        var info = new ManualTracker(Tracker.MangaUpdates, true, "ntx", null, 3, 0, 10, true);
         var row = OtherTrackerRow.From(info);
         Assert.Equal(("MangaUpdates", OtherTrackerAction.Track), (row.Name, row.Action));
         Assert.Equal(("MangaUpdates", "Username"), (TrackingViewModel.PasswordSignIn(Tracker.MangaUpdates).Name, TrackingViewModel.PasswordSignIn(Tracker.MangaUpdates).UserHeader));
@@ -153,6 +153,21 @@ public sealed class TrackingTests
         Assert.DoesNotContain(vm.Statuses, c => c.Status == TrackerStatus.Rereading);
         Assert.Equal(1, vm.ScoreStep);
         Assert.Contains(ManualTrackerViewModel.StatusesFor(Tracker.Kitsu), c => c.Status == TrackerStatus.Rereading);
+    }
+
+    [Fact]
+    public void MangaDex_keeps_status_and_score_but_no_chapters()
+    {
+        var entry = new ManualEntry("a1c7", "Ashen Crown", null, TrackerStatus.Reading, 0, 8, 0, 0);
+        var info = new ManualTracker(Tracker.MangaDex, true, "ntx", entry, 12, 0, 10, false);
+        var row = OtherTrackerRow.From(info);
+        Assert.Equal(("MangaDex", "Manual · Reading", OtherTrackerAction.Edit), (row.Name, row.State, row.Action));
+        var vm = new ManualTrackerViewModel(null!, 1, "Ashen Crown", info);
+        Assert.False(vm.HasProgress);
+        Assert.False(vm.UseLocalVisible);
+        Assert.Equal(("MangaDex", "Client ID"), (TrackingViewModel.PasswordSignIn(Tracker.MangaDex).Name, TrackingViewModel.ClientSignIn.IdHeader));
+        var found = new ManualSearchResult(Tracker.MangaDex, "a1c7", "Ashen Crown", [], null, "MANHWA", 0, 2020, "", TrackerStatus.Reading, 0, 8);
+        Assert.Equal("Manhwa · 2020 · on your list: Reading", new ManualResultRow(found).Detail);
     }
 
     [Fact]
