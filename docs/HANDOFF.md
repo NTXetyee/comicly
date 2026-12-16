@@ -1,5 +1,11 @@
 # Comicly handoff
 
+## Update 2026-12-16 late: cloud session
+Done on `windows/m3` (core **0.13.0**): W6.1 tooltip, MangaUpdates and MangaDex (edited by hand), and the
+onboarding tracker step (O2). MangaBaka waits for an owner-registered client (QUESTIONS #28). Nothing was
+tried live; the owner's test list is in `docs/status/windows.md` › M3 plan › "Owner, to test live". Next:
+MangaBaka, then W6.2 (change the preferred tracker), then M3 acceptance. Still no merge to `main`.
+
 ## Update 2026-12-16 evening: local Windows session → cloud session
 The owner is travelling. The local Windows session handed its work to a cloud session. **Read this section first**,
 then `CLAUDE.md`, then `docs/status/windows.md` (M3 plan and feedback W5/W6), then `docs/core-api.md` (changelog).

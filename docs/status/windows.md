@@ -280,11 +280,46 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
     password sign-in takes the email, so the field now says Email and the error explains it (core 0.10.1,
     build `pub-m3-kitsu2`). A sign-in through kitsu.app's own web page is possible by reading the site's
     session, but Kitsu doesn't document that; the owner chose to keep the email form.
+- **Cloud session, 2026-12-16 evening (owner travelling).** Built and pushed on `windows/m3`; nothing was
+  tried against the real trackers (no Windows or tracker access in the cloud). CI: core tests + clippy,
+  Windows build, unit tests and UI smoke.
+  - **W6.1 fixed:** the Tracking tile's tooltip sits on a wrapper, since WinUI shows none on a disabled
+    button: "Add to library first" outside the library, "Tracking" inside it.
+  - **MangaUpdates (core 0.11.0), edited by hand.** Settings › Tracking › MangaUpdates: Connect opens the
+    password dialog (username, not email; the password is sent once and never kept), Sign out. The session
+    token goes to Credential Manager under `mangaupdates`; there is no refresh, so a dead session shows as
+    signed out. The sheet lists it with Connect / Track / Edit. Statuses are its five lists (Re-reading
+    isn't offered: MangaUpdates has no such list), the score is the user's own 1–10 rating. Every list
+    (default and custom) is backed up before the first write each day. API shapes were checked against an
+    open-source reader's MangaUpdates client, since mangaupdates.com isn't reachable from the cloud.
+  - **MangaDex (core 0.12.0), edited by hand with a personal client.** MangaDex has no app sign-in; each
+    user creates a personal API client on mangadex.org (Settings › API clients) and waits for approval.
+    The dialog asks for client id, client secret, username and password; the client stays in Credential
+    Manager with the token (`mangadex`), never in the repo. MangaDex keeps a status and a 1–10 rating but
+    no chapter count, so the edit form hides chapters and the sheet shows only the status. Statuses and
+    ratings are backed up before the first write each day. Shapes checked against MangaDex's OpenAPI spec.
+  - **Onboarding O2 (core 0.13.0).** A tracker step between Welcome and Sources: AniList as the preferred
+    tracker with Connect (same sign-in and first sync as Settings), and a line saying the other trackers
+    are edited by hand. Skipped automatically when AniList is signed in already; existing users who aren't
+    see it once. O5 (first sync screen) isn't built: the sync runs in the background after Connect.
+  - **MangaBaka:** not built. It needs a client the owner registers (QUESTIONS #28). The sheet still says
+    "Coming soon".
+- **Owner, to test live when back** (newest green CI build of `windows/m3`):
+  1. Kitsu: sign in with the **email** (not yet confirmed working). If it fails, see HANDOFF for suspects.
+  2. MangaUpdates: Connect with username + password; Track a title, Edit (status, chapters, score), Stop
+     tracking with "also remove". Check `%LOCALAPPDATA%\Comicly\tracker-backups\mangaupdates-*.json`
+     appears before the first change.
+  3. MangaDex: create a personal API client on mangadex.org first; then Connect with client id/secret,
+     username and password; Track, Edit (status, score), Stop tracking. Backup `mangadex-*.json`.
+  4. Onboarding: with a fresh data folder the steps are O1 → O2 → O4; Connect AniList from O2.
+  5. W6.1: hover the Tracking tile on a title outside the library, then inside it.
+  6. Still open from before: a sheet save round-trip against real AniList.
 - **Still to do in M3:**
-  - MangaUpdates, MangaBaka (needs an owner-registered client) and MangaDex (personal client).
-  - Onboarding tracker step.
-  - M3 acceptance against real AniList and MAL.
-  - API notes for these are in the session's research. The sheet lists the remaining trackers as "Coming soon".
+  - MangaBaka once the owner has registered a client (QUESTIONS #28).
+  - W6.2: let the user change the preferred tracker (after all trackers).
+  - M3 acceptance against the real trackers (list above).
+  - Android and iOS: the core's new `Tracker` cases and `OnboardingStep.Tracker` need arms there when
+    they take this core (their tests assert `[Welcome, Sources]`).
 
 ## App size (branch `windows/size`)
 | | x64 before | x64 after | ARM64 before | ARM64 after |
@@ -314,7 +349,7 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
 | W5.7 | In the Change source dialog, Esc should work like Cancel. | Fixed: Esc closes it from the search box and the list too, and never reaches the page behind an open dialog or menu. |
 | W5.8 | Library selection: a click outside the covers should end it, like the title page. | Fixed: a press anywhere but a cover, the toolbar or a scroll bar ends selecting (header, title bar, navigation pane checked live). |
 | W6 | Feedback round, 2026-12-16 evening (Kitsu build `pub-m3-kitsu2`). Notes only for now; the fixes come once the round is done. | Collecting |
-| W6.1 | Title page, Tracking tile: for a title not in the library, hovering it should say "Add to library first". It says nothing. The hint only appears once the title *is* in the library, where it's wrong. Cause: the tooltip is fixed text ("Tracking (add the title to your library first)", TitlePage.xaml:168), and WinUI shows no tooltip on a disabled button. Fix: put the tooltip on a wrapper (or keep the tile enabled and explain on click) while not in the library; use a plain "Tracking" tooltip once it is. | Open |
+| W6.1 | Title page, Tracking tile: for a title not in the library, hovering it should say "Add to library first". It says nothing. The hint only appears once the title *is* in the library, where it's wrong. Cause: the tooltip is fixed text ("Tracking (add the title to your library first)", TitlePage.xaml:168), and WinUI shows no tooltip on a disabled button. Fix: put the tooltip on a wrapper (or keep the tile enabled and explain on click) while not in the library; use a plain "Tracking" tooltip once it is. | Fixed (cloud, 2026-12-16): the tooltip sits on a wrapper bound to the view model: "Add to library first" outside the library, "Tracking" inside. Not tried live. |
 | W6.2 | Later, once every tracker is added: let the user change the preferred tracker. Today it is fixed to AniList (decision 25, `require_preferred`). The owner said "preferred source", read here as the preferred tracker. | Planned (after all trackers) |
 
 ## M1 follow-ups
