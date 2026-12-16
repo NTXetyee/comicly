@@ -232,7 +232,27 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
   searched for in the installed sources and clear matches link by themselves. Progress shows in Settings ›
   Tracking and on Link titles. Adding a title from a source links it to the AniList entry with its name. The
   score is the name alone (no authors or years in the list query), with a strict threshold.
-- **Slice 3b:** Sync center, the tracker chip on the title page, and a library badge for unlinked titles.
+- **Slice 4 (core 0.7.0 + Windows, done 2026-12-16):**
+  - Sync center (L8) from the library's sync line, with AniList state, Sync now, Needs your attention, and
+    recent activity with Undo.
+  - Tracking sheet (M6/M8) from the title page's AniList tile, for status, chapters and score; it can also
+    find and track an untracked title, or remove it.
+  - Title page rebuilt as the M1 mockup in two columns.
+  - Library tracker badge.
+  - Unread lowers AniList (QUESTIONS #27).
+  - Adding a title creates the AniList entry when the match is confident.
+  - Cover fallback (CORE_REQUESTS #14).
+  - Checked on the owner's real list (2026-12-16 morning): the Sync center showed 41 real pulled updates
+    with Undo; the title page and sheet show "Ch. 56 synced".
+  - Not yet done: a sheet save round-trip against real AniList (backup in
+    `%LOCALAPPDATA%\Comicly-backup-20261216-m3night`).
+- **Still to do in M3:**
+  - The other five trackers. MAL client id 63b6d105203e84f45a89bf1185dddaf9 is registered, with PKCE plain.
+    MangaBaka needs an owner-registered client. MangaDex needs a personal client.
+  - Manual trackers (M7/M8 for the others).
+  - Onboarding tracker step.
+  - M3 acceptance against real AniList and MAL.
+  - API notes for these are in the session's research. The sheet lists the other trackers as "Coming soon".
 
 ## App size (branch `windows/size`)
 | | x64 before | x64 after | ARM64 before | ARM64 after |

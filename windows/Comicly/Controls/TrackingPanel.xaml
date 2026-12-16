@@ -7,7 +7,7 @@
     xmlns:vm="using:Comicly.ViewModels">
 
     <!-- M6 Tracking sheet: the preferred tracker's card (or finding the title on it, M8), then the others. -->
-    <StackPanel Width="540" Spacing="12">
+    <StackPanel Width="480" Spacing="12">
         <InfoBar
             IsClosable="False"
             IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
@@ -80,7 +80,7 @@
                 <NumberBox
                     Grid.Column="2"
                     AutomationProperties.AutomationId="TrackingScore"
-                    Description="Your AniList score format"
+                    Description="As on AniList"
                     Header="Score"
                     Maximum="100"
                     Minimum="0"
@@ -158,13 +158,17 @@
             </ItemsRepeater.Layout>
             <ItemsRepeater.ItemTemplate>
                 <DataTemplate x:DataType="vm:OtherTrackerRow">
-                    <Grid Padding="12,8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="6">
+                    <Grid Padding="12,8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="6" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="{x:Bind Name}" />
                             <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind State}" />
                         </StackPanel>
                         <TextBlock
-                            HorizontalAlignment="Right"
+                            Grid.Column="1"
                             VerticalAlignment="Center"
                             Style="{StaticResource TertiaryCaptionTextStyle}"
                             Text="{x:Bind Action}" />

@@ -157,7 +157,7 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
         // M3 slice 5 replaces these with the real trackers' state.
         foreach (var name in new[] { "MyAnimeList", "MangaUpdates", "Kitsu", "MangaBaka", "MangaDex" })
         {
-            Others.Add(new OtherTrackerRow(name, "Not connected", "Connect in Settings › Tracking"));
+            Others.Add(new OtherTrackerRow(name, "Not connected", "Coming soon"));
         }
         if (ShowSearch && Results.Count == 0)
         {
