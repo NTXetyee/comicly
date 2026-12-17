@@ -95,10 +95,11 @@ pub struct MangaWithChapters {
 }
 
 /// Steps of the welcome setup, in the design's order (O1, O2, O4).
-const ONBOARDING_STEPS: [OnboardingStep; 3] = [
+const ONBOARDING_STEPS: [OnboardingStep; 4] = [
     OnboardingStep::Welcome,
     OnboardingStep::Tracker,
     OnboardingStep::Sources,
+    OnboardingStep::Upscaling,
 ];
 
 #[derive(uniffi::Object)]
@@ -1271,7 +1272,8 @@ mod tests {
             [
                 OnboardingStep::Welcome,
                 OnboardingStep::Tracker,
-                OnboardingStep::Sources
+                OnboardingStep::Sources,
+                OnboardingStep::Upscaling
             ]
         );
         core.complete_onboarding_step(OnboardingStep::Welcome)
@@ -1287,20 +1289,26 @@ mod tests {
         tracker::save_account(&core.db.lock().unwrap(), Some(&account), account.tracker).unwrap();
         assert_eq!(
             core.onboarding_state().unwrap().pending_steps,
-            [OnboardingStep::Sources]
+            [OnboardingStep::Sources, OnboardingStep::Upscaling]
         );
         tracker::save_account(&core.db.lock().unwrap(), None, tracker::Tracker::AniList).unwrap();
         assert_eq!(
             core.onboarding_state().unwrap().pending_steps,
-            [OnboardingStep::Tracker, OnboardingStep::Sources]
+            [
+                OnboardingStep::Tracker,
+                OnboardingStep::Sources,
+                OnboardingStep::Upscaling
+            ]
         );
         core.complete_onboarding_step(OnboardingStep::Tracker)
             .unwrap();
+        core.complete_onboarding_step(OnboardingStep::Sources)
+            .unwrap();
         assert_eq!(
             core.onboarding_state().unwrap().pending_steps,
-            [OnboardingStep::Sources]
+            [OnboardingStep::Upscaling]
         );
-        core.complete_onboarding_step(OnboardingStep::Sources)
+        core.complete_onboarding_step(OnboardingStep::Upscaling)
             .unwrap();
         assert!(core.onboarding_state().unwrap().pending_steps.is_empty());
     }

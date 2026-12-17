@@ -666,6 +666,7 @@ fn step_key(step: OnboardingStep) -> String {
         OnboardingStep::Welcome => "welcome",
         OnboardingStep::Sources => "sources",
         OnboardingStep::Tracker => "tracker",
+        OnboardingStep::Upscaling => "upscaling",
     };
     format!("onboarding.{k}")
 }

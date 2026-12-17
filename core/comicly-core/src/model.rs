@@ -280,6 +280,8 @@ pub enum OnboardingStep {
     /// O2/O3 "Pick your preferred tracker" (M3). Not shown while the preferred tracker is
     /// signed in already.
     Tracker,
+    /// O6 "Sharper pages, if you want them" (M4). Existing users see it once after updating.
+    Upscaling,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

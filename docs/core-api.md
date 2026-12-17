@@ -85,7 +85,9 @@ mutating call; hop to the UI thread yourself.
   forward)`: the page on screen, then the look-ahead in reading direction. Disk cache in
   `<data>/upscale-cache`: `upscale_cached(UpscaleKey) -> Option<path>`, `upscale_store(UpscaleKey, png)
   -> path` (drops least recently used pages past the limit), `upscale_cache_size()`,
-  `clear_upscale_cache()`. Inference stays native. Schema 12: `title_upscale`, `upscale_cache`. Additive.
+  `clear_upscale_cache()`. Inference stays native. Schema 12: `title_upscale`, `upscale_cache`. `OnboardingStep::Upscaling` (O6)
+  comes last in `onboarding_state()`; people who finished onboarding see that one step once. Additive
+  except for exhaustive matches on `OnboardingStep`.
 - **0.16.0** (L10 Updates feed, CORE_REQUESTS #12). `refresh_library() -> LibraryRefreshResult` fetches the
   chapters of every library title from its source (sources side by side, one title at a time per
   source), skipping what the settings say: `refresh_ongoing_only` (source status Completed or
