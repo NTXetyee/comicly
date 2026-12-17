@@ -620,6 +620,54 @@ pub(crate) fn upsert_entry(db: &Db, tracker: Tracker, e: &TrackerEntry) -> Resul
     Ok(!existed)
 }
 
+pub(crate) enum Linked {
+    /// The entry has no library title yet.
+    Unlinked,
+    /// Linked to a title that isn't in the library anymore.
+    NotInLibrary,
+    /// Applied; true when the title's folder or read marks changed.
+    Applied(bool),
+}
+
+/// Applies a stored entry's status and progress to its library title (3.2): the full pull and
+/// the title page's pull of one entry share it.
+fn apply_linked(
+    db: &mut Db,
+    tracker: Tracker,
+    media_id: i64,
+    status: TrackerStatus,
+    remote_status: &str,
+) -> Result<Linked, CoreError> {
+    let Some(row) = row_by_media(db, tracker, media_id)? else {
+        return Ok(Linked::Unlinked);
+    };
+    let Some(title_id) = row.title_id else {
+        return Ok(Linked::Unlinked);
+    };
+    if !in_library(db, title_id)? {
+        return Ok(Linked::NotInLibrary);
+    }
+    let mut changed = false;
+    // A folder move made here and not sent yet wins over the tracker's older status.
+    if !pending(db, tracker, media_id, SyncKind::Status)? {
+        let before = folder_status(db, title_id)?;
+        if set_status_folder(db, title_id, status)? {
+            changed = true;
+            crate::synclog::log(
+                db,
+                tracker,
+                media_id,
+                crate::SyncLogKind::StatusPulled,
+                remote_status,
+                before.map(|b| b.to_anilist().to_string()),
+                before.map(|b| json!({ "status": b.to_anilist() })),
+            )?;
+        }
+    }
+    changed |= apply_progress(db, tracker, &row, title_id)?.0;
+    Ok(Linked::Applied(changed))
+}
+
 /// Mirrors a pulled list into the database and applies it to linked library titles.
 fn apply_pull(
     db: &mut Db,
@@ -659,36 +707,10 @@ fn apply_pull(
                 )?;
             }
         }
-        let row = row_by_media(db, tracker, e.media_id)?.expect("just stored");
-        let Some(title_id) = row
-            .title_id
-            .filter(|id| in_library(db, *id).unwrap_or(false))
-        else {
-            if row.title_id.is_none() {
-                result.unlinked += 1;
-            }
-            continue;
-        };
-        let mut changed = false;
-        // A folder move made here and not sent yet wins over the tracker's older status.
-        if !pending(db, tracker, e.media_id, SyncKind::Status)? {
-            let before = folder_status(db, title_id)?;
-            if set_status_folder(db, title_id, e.status)? {
-                changed = true;
-                crate::synclog::log(
-                    db,
-                    tracker,
-                    e.media_id,
-                    crate::SyncLogKind::StatusPulled,
-                    &e.remote_status,
-                    before.map(|b| b.to_anilist().to_string()),
-                    before.map(|b| json!({ "status": b.to_anilist() })),
-                )?;
-            }
-        }
-        changed |= apply_progress(db, tracker, &row, title_id)?.0;
-        if changed {
-            result.updated += 1;
+        match apply_linked(db, tracker, e.media_id, e.status, &e.remote_status)? {
+            Linked::Unlinked => result.unlinked += 1,
+            Linked::Applied(true) => result.updated += 1,
+            Linked::Applied(false) | Linked::NotInLibrary => {}
         }
     }
     let known: Vec<(Tracker, Row)> =
@@ -962,6 +984,69 @@ impl Core {
             self.sync_ctl.request_match();
         }
         Ok(Some(result))
+    }
+
+    /// Title page opens (design, sync triggers): fetches just this title's entry from the
+    /// preferred tracker and applies it with the same rules as a full pull (3.2). Returns whether
+    /// the library title changed (folder or read marks). Does nothing for a title that isn't
+    /// linked, while signed out, or when the preferred tracker isn't the one it is linked on. An
+    /// entry gone from the list is flagged as a full pull would flag it. 🌐
+    pub fn tracker_pull_title(&self, title_id: i64) -> Result<bool, CoreError> {
+        let tracker = self.preferred();
+        let row = {
+            let db = self.db.lock().unwrap();
+            match row_by_title(&db, title_id)? {
+                Some((t, r)) if t == tracker && !r.removed && !r.local_only => r,
+                _ => return Ok(false),
+            }
+        };
+        if self.signed_in(tracker).is_err() {
+            return Ok(false);
+        }
+        let _busy = self.sync_ctl.busy.lock().unwrap();
+        let state = self.preferred_state(tracker, row.media_id)?;
+        let changed = {
+            let mut db = self.db.lock().unwrap();
+            match state {
+                Some((status, progress, score)) => {
+                    let remote_status = status.to_anilist();
+                    db.conn.execute(
+                        "UPDATE tracker_entry SET remote_status = ?3, progress = ?4, score = ?5,
+                            removed = 0
+                         WHERE tracker = ?1 AND media_id = ?2",
+                        params![tracker.key(), row.media_id, remote_status, progress, score],
+                    )?;
+                    matches!(
+                        apply_linked(&mut db, tracker, row.media_id, status, remote_status)?,
+                        Linked::Applied(true)
+                    )
+                }
+                // Removed on the tracker, and not by a change of ours still on its way.
+                None if !pending_any(&db, tracker, row.media_id)? => {
+                    db.conn.execute(
+                        "UPDATE tracker_entry SET removed = 1 WHERE tracker = ?1 AND media_id = ?2",
+                        params![tracker.key(), row.media_id],
+                    )?;
+                    crate::synclog::log(
+                        &db,
+                        tracker,
+                        row.media_id,
+                        crate::SyncLogKind::RemovedOnTracker,
+                        "",
+                        None,
+                        None,
+                    )?;
+                    true
+                }
+                None => false,
+            }
+        };
+        self.emit(CoreEvent::TrackersChanged);
+        if changed {
+            self.emit(CoreEvent::LibraryChanged);
+            self.emit(CoreEvent::FoldersChanged);
+        }
+        Ok(changed)
     }
 
     /// Every title on the tracker list as last pulled, by title.
@@ -1522,6 +1607,17 @@ pub(crate) mod tests {
                 })).collect();
                 return json!({ "data": { "MediaListCollection": { "lists": [ { "entries": entries } ] } } });
             }
+            if query.contains("MediaList(") {
+                let media = vars["mediaId"].as_i64();
+                return match remote.lock().unwrap().iter().find(|e| Some(e.0) == media) {
+                    Some((_, _, st, p)) => {
+                        json!({ "data": { "MediaList": { "status": st, "progress": p, "score": 7 } } })
+                    }
+                    None => {
+                        json!({ "data": { "MediaList": null }, "errors": [ { "message": "Not Found.", "status": 404 } ] })
+                    }
+                };
+            }
             let kind = if query.contains("DeleteMediaListEntry") {
                 "delete"
             } else if query.contains("$progress") {
@@ -1784,6 +1880,76 @@ pub(crate) mod tests {
         assert_eq!(core.sync_log(500).unwrap().len(), logged);
         assert_eq!(read_keys(&core, id).len(), all_read);
         assert!(core.sync_queue(None).unwrap().is_empty());
+    }
+
+    /// Title page opens: one entry is fetched and applied like a full pull (raised, lowered,
+    /// status moved, removed on the tracker), and nothing else is touched.
+    #[test]
+    fn pull_title_applies_one_entry() {
+        let _turn = TRACKER_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let remote: Remote = Arc::new(Mutex::new(vec![(1, 11, "CURRENT", 3)]));
+        let calls: Calls = Arc::new(Mutex::new(Vec::new()));
+        let found: Found = Arc::new(Mutex::new(Vec::new()));
+        fake_anilist_with(remote.clone(), calls.clone(), found);
+        let core = Core::in_memory().unwrap();
+        let account = crate::TrackerAccount {
+            tracker: Tracker::AniList,
+            user_id: 7,
+            name: "reader".into(),
+            avatar_url: None,
+            expires_at: None,
+        };
+        tracker::save_account(&core.db.lock().unwrap(), Some(&account), Tracker::AniList).unwrap();
+        tracker::set_token(Tracker::AniList, Some("t".into()));
+        core.tracker_sync(Tracker::AniList, true).unwrap();
+        let id = core
+            .tracker_link(
+                Tracker::AniList,
+                1,
+                crate::source::demo::MAIN_ID.into(),
+                "demo-1".into(),
+            )
+            .unwrap();
+        assert_eq!(read_keys(&core, id).len(), 3);
+        // Nothing changed on the tracker: nothing changes here.
+        assert!(!core.tracker_pull_title(id).unwrap());
+
+        // Raised on the tracker.
+        remote.lock().unwrap()[0].3 = 6;
+        assert!(core.tracker_pull_title(id).unwrap());
+        assert_eq!(read_keys(&core, id).len(), 6);
+        // Lowered on the tracker (a re-read): the chapters above it are unread again.
+        remote.lock().unwrap()[0].3 = 2;
+        assert!(core.tracker_pull_title(id).unwrap());
+        assert_eq!(read_keys(&core, id).len(), 2);
+        // Status changed on the tracker: the title moves folder.
+        remote.lock().unwrap()[0].2 = "PAUSED";
+        assert!(core.tracker_pull_title(id).unwrap());
+        assert_eq!(
+            folder_status(&core.db.lock().unwrap(), id).unwrap(),
+            Some(TrackerStatus::OnHold)
+        );
+        let score: f64 = core
+            .db
+            .lock()
+            .unwrap()
+            .conn
+            .query_row(
+                "SELECT score FROM tracker_entry WHERE media_id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(score, 7.0);
+        // The pulls sent nothing.
+        assert!(calls.lock().unwrap().is_empty());
+        // Removed on the tracker: flagged and kept, like a full pull.
+        remote.lock().unwrap().clear();
+        assert!(core.tracker_pull_title(id).unwrap());
+        assert!(core.tracker_title(id).unwrap().unwrap().removed);
+        assert!(in_library(&core.db.lock().unwrap(), id).unwrap());
+        // A title that isn't linked asks nothing.
+        assert!(!core.tracker_pull_title(id + 1000).unwrap());
     }
 
     /// W5.4: every chapter read, Completed folder, and both sent to AniList.

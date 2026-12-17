@@ -76,6 +76,11 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.15.0** (M3 sync triggers). `tracker_pull_title(title_id) -> bool`: the design's "Title page opens"
+  pull. Fetches just that title's entry from the preferred tracker and applies it with the full
+  pull's rules (3.2: progress raised or lowered, status folder, score stored; gone from the list =
+  flagged, kept). Returns whether the library title changed; does nothing when the title isn't
+  linked or the user is signed out. Additive.
 - **0.14.0** (M3: any preferred tracker, T7/T13/O5). The preferred tracker can now be AniList,
   MyAnimeList, Kitsu or MangaUpdates (`preferred_tracker_choices()`; MangaDex can't: it keeps no
   chapter count and its ids are UUIDs). New `preferred_tracker()` (default AniList) and

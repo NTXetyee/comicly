@@ -587,6 +587,19 @@ impl Core {
         Err(CoreError::TrackerSignedOut("MyAnimeList".into()))
     }
 
+    /// The user's list state for one manga, in the same scale the list pull uses; None when it
+    /// isn't on the list. 🌐
+    pub(crate) fn mal_state(
+        &self,
+        manga_id: i64,
+    ) -> Result<Option<(TrackerStatus, u32, f64)>, CoreError> {
+        let v = self.mal(
+            "GET",
+            &format!("{MAL_API}/manga/{manga_id}?fields=my_list_status"),
+            &[],
+        )?;
+        Ok(parse_list_status(&v["my_list_status"]))
+    }
     /// Decision 25: the list is saved before the first change of the day is sent. Nothing is
     /// sent when the backup fails.
     fn mal_backup(&self) -> Result<(), CoreError> {

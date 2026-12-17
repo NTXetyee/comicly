@@ -79,6 +79,9 @@ pub struct TrackerOverview {
 const ANILIST_ENTRY: &str = r#"query ($userId: Int, $mediaId: Int) {
   MediaList(userId: $userId, mediaId: $mediaId, type: MANGA) {
     id status progress score(format: POINT_100) media { chapters } } }"#;
+// The score in the user's own format, as the list pull reads it.
+const ANILIST_STATE: &str = r#"query ($userId: Int, $mediaId: Int) {
+  MediaList(userId: $userId, mediaId: $mediaId, type: MANGA) { status progress score } }"#;
 const ANILIST_SAVE: &str =
     "mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int, $scoreRaw: Int) {
   SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, scoreRaw: $scoreRaw) {
@@ -284,6 +287,37 @@ impl Core {
                 m["id"].as_i64().unwrap_or(0),
             )
         }))
+    }
+
+    /// One title's state on the preferred tracker, in the scale its list pull stores (AniList:
+    /// the user's score format). None when it isn't on the list. 🌐
+    pub(crate) fn preferred_state(
+        &self,
+        tracker: Tracker,
+        media_id: i64,
+    ) -> Result<Option<(TrackerStatus, u32, f64)>, CoreError> {
+        match tracker {
+            Tracker::AniList => {
+                let (account, token) = self.anilist_token()?;
+                match tracker::graphql(
+                    Some(&token),
+                    ANILIST_STATE,
+                    json!({ "userId": account.user_id, "mediaId": media_id }),
+                ) {
+                    Ok(d) => Ok(anilist_state(&d["MediaList"])),
+                    Err(e) if not_found(&e) => Ok(None),
+                    Err(e) => Err(e),
+                }
+            }
+            Tracker::MyAnimeList => self.mal_state(media_id),
+            Tracker::Kitsu => Ok(self
+                .kitsu_entry(&media_id.to_string())?
+                .map(|(_, state, _)| state)),
+            Tracker::MangaUpdates => self.mu_entry(&media_id.to_string()),
+            Tracker::MangaDex => Err(CoreError::Tracker(
+                "MangaDex can't be the preferred tracker".into(),
+            )),
+        }
     }
 
     /// Saves status, chapters and score (0–100) to AniList. 🌐
