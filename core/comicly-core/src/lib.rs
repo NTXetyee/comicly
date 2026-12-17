@@ -8,6 +8,7 @@
 //! All calls are synchronous. Calls that touch a source may block on the network: call them off
 //! the UI thread.
 
+mod bake;
 mod db;
 mod db_m1;
 mod db_m2;
@@ -34,6 +35,7 @@ mod upscale;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
 pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
@@ -45,7 +47,7 @@ pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 pub use updates::{ChapterUpdate, LibraryRefreshResult};
-pub use upscale::{TitleUpscale, UpscaleKey, UpscaleModel, UpscaleSettings};
+pub use upscale::{BakeFormat, TitleUpscale, UpscaleKey, UpscaleModel, UpscaleSettings};
 
 uniffi::setup_scaffolding!();
 
@@ -113,6 +115,8 @@ pub struct Core {
     data_dir: std::path::PathBuf,
     downloads_ctl: Arc<downloads::Ctl>,
     sync_ctl: Arc<sync::Ctl>,
+    /// The platform's upscaler for "Download upscaled" (`set_page_upscaler`).
+    page_upscaler: Mutex<Option<Arc<dyn bake::PageUpscaler>>>,
 }
 
 #[uniffi::export]
@@ -843,6 +847,7 @@ impl Core {
             data_dir,
             downloads_ctl: Arc::new(downloads::Ctl::default()),
             sync_ctl: Arc::new(sync::Ctl::default()),
+            page_upscaler: Mutex::new(None),
         };
         if demo {
             core.seed_demo()?;
@@ -861,6 +866,7 @@ impl Core {
         }
         let core = Arc::new(core);
         Self::start_download_worker(&core);
+        bake::start_worker(&core);
         sync::start_worker(&core);
         Ok(core)
     }
@@ -2468,6 +2474,185 @@ mod tests {
             .downloaded_chapters(sid, key)
             .unwrap()
             .contains(&bad.key));
+    }
+
+    struct FakeUpscaler(bool);
+    impl PageUpscaler for FakeUpscaler {
+        fn upscale(&self, image: Vec<u8>, scale: u32, _skip: u32) -> BakeOutcome {
+            if !self.0 {
+                return BakeOutcome::Failed {
+                    reason: "test".into(),
+                };
+            }
+            if image.ends_with(b"-1.png") {
+                return BakeOutcome::Skipped;
+            }
+            let mut png = Vec::new();
+            {
+                let mut e = png::Encoder::new(&mut png, 4 * scale, 4 * scale);
+                e.set_color(png::ColorType::Rgb);
+                let mut w = e.write_header().unwrap();
+                w.write_image_data(&vec![200u8; (4 * scale * 4 * scale * 3) as usize])
+                    .unwrap();
+            }
+            BakeOutcome::Done { png }
+        }
+    }
+
+    #[test]
+    fn download_upscaled_bakes_after_download() {
+        let base = serve_images();
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        let sid = "test.dl".to_string();
+        core.loaded.lock().unwrap().insert(
+            sid.clone(),
+            Arc::new(DlSource {
+                m: source::SourceManifest {
+                    id: sid.clone(),
+                    name: "DL".into(),
+                    version: 1,
+                    languages: vec!["en".into()],
+                    content_rating: SourceContentRating::Safe,
+                    base_url: None,
+                },
+                base,
+            }),
+        );
+        let key = "m1".to_string();
+        let full = core.manga_with_chapters(sid.clone(), key.clone()).unwrap();
+        core.add_to_library(sid.clone(), key.clone(), vec![])
+            .unwrap();
+        let (c2, c1) = (full.chapters[0].clone(), full.chapters[1].clone());
+        let defaults = core.upscale_settings().unwrap();
+        assert_eq!(defaults.bake_format, BakeFormat::WebpLossless);
+        assert!(defaults.pause_in_battery_saver);
+
+        // No upscaler yet: the chapter downloads and waits, readable offline.
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        wait_for("c1 downloaded", || {
+            !core
+                .downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .is_empty()
+        });
+        wait_for("waiting to upscale", || {
+            core.downloads()
+                .unwrap()
+                .first()
+                .is_some_and(|d| d.state == DownloadState::WaitingToUpscale && d.upscale == 2)
+        });
+
+        // Only while charging, on battery: still waiting.
+        core.set_upscale_settings(UpscaleSettings {
+            only_while_charging: true,
+            ..defaults.clone()
+        })
+        .unwrap();
+        core.set_power_state(true, false);
+        core.set_page_upscaler(Arc::new(FakeUpscaler(true)));
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        assert_eq!(
+            core.downloads().unwrap()[0].state,
+            DownloadState::WaitingToUpscale
+        );
+        core.set_power_state(false, false);
+        wait_for("c1 baked", || core.downloads().unwrap().is_empty());
+        assert_eq!(
+            core.upscaled_chapters(sid.clone(), key.clone()).unwrap(),
+            vec![ChapterUpscaled {
+                chapter_key: c1.key.clone(),
+                scale: 2
+            }]
+        );
+        let pages = core.pages(sid.clone(), key.clone(), c1.clone()).unwrap();
+        assert_eq!(pages.len(), 5);
+        let p0 = url::Url::parse(pages[0].url.as_deref().unwrap())
+            .unwrap()
+            .to_file_path()
+            .unwrap();
+        assert!(p0.to_string_lossy().ends_with("0001.x2.webp"));
+        assert_eq!(&std::fs::read(&p0).unwrap()[..4], b"RIFF");
+        assert!(!p0.with_file_name("0001.png").exists());
+        // The skipped page keeps its original.
+        assert!(pages[1].url.as_deref().unwrap().ends_with("0002.png"));
+        assert_eq!(pages[4].text.as_deref(), Some("the end"));
+
+        // Already saved upscaled: nothing to do.
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        assert!(core.downloads().unwrap().is_empty());
+
+        // A plain download upscaled later only bakes; a failure can be retried.
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![c2.clone()])
+            .unwrap();
+        wait_for("c2 downloaded", || {
+            core.downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .len()
+                == 2
+                && core.downloads().unwrap().is_empty()
+        });
+        core.set_page_upscaler(Arc::new(FakeUpscaler(false)));
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c2.clone()])
+            .unwrap();
+        wait_for("bake failed", || {
+            core.downloads().unwrap().first().is_some_and(|d| {
+                d.state == DownloadState::Failed
+                    && d.error.as_deref() == Some("Couldn't upscale page 1")
+            })
+        });
+        core.set_page_upscaler(Arc::new(FakeUpscaler(true)));
+        let id = core.downloads().unwrap()[0].id;
+        core.retry_download(id).unwrap();
+        wait_for("c2 baked", || {
+            core.upscaled_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .len()
+                == 2
+        });
+        assert!(core.downloads().unwrap().is_empty());
+
+        // Battery saver pauses; deleting a waiting chapter takes it off the queue.
+        core.delete_downloads(sid.clone(), key.clone(), vec![c2.key.clone()])
+            .unwrap();
+        core.set_power_state(false, true);
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c2.clone()])
+            .unwrap();
+        wait_for("c2 downloaded again", || {
+            core.downloads()
+                .unwrap()
+                .first()
+                .is_some_and(|d| d.state == DownloadState::WaitingToUpscale)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(
+            core.downloads().unwrap()[0].state,
+            DownloadState::WaitingToUpscale
+        );
+        core.delete_downloads(sid.clone(), key.clone(), vec![c2.key.clone()])
+            .unwrap();
+        assert!(core.downloads().unwrap().is_empty());
+    }
+
+    #[test]
+    fn webp_lossless_from_png() {
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 3, 2);
+            e.set_color(png::ColorType::Grayscale);
+            let mut w = e.write_header().unwrap();
+            w.write_image_data(&[0, 128, 255, 10, 20, 30]).unwrap();
+        }
+        let webp = bake::webp_lossless(&png).unwrap();
+        assert_eq!(&webp[..4], b"RIFF");
+        assert_eq!(&webp[8..12], b"WEBP");
+        assert!(bake::webp_lossless(b"nope").is_err());
     }
 
     #[test]

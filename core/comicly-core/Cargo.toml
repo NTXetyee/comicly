@@ -27,6 +27,9 @@ postcard = { version = "1.1", default-features = false, features = ["alloc"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 anyhow = "1"
 getrandom = "0.2"
+# Download upscaled (M4): the platform hands back PNG, the core saves WebP lossless (libwebp, C).
+png = "0.17"
+libwebp-sys = "0.9"
 
 [dev-dependencies]
 tempfile = "3"

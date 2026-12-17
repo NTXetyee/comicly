@@ -278,6 +278,27 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         last_used INTEGER NOT NULL
     );
     "#,
+    // 13: Download upscaled (M4): a queued chapter can carry a scale to bake, a downloaded chapter
+    // knows the scale it was baked at. `bake` = downloaded, waiting to be upscaled.
+    r#"
+    CREATE TABLE download_new (
+        id INTEGER PRIMARY KEY,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('queued', 'bake', 'failed')),
+        sort INTEGER NOT NULL,
+        page_count INTEGER,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        upscale INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (title_id, chapter_key)
+    );
+    INSERT INTO download_new (id, title_id, chapter_key, state, sort, page_count, error, added_at)
+        SELECT id, title_id, chapter_key, state, sort, page_count, error, added_at FROM download;
+    DROP TABLE download;
+    ALTER TABLE download_new RENAME TO download;
+    ALTER TABLE downloaded ADD COLUMN upscaled INTEGER NOT NULL DEFAULT 0;
+    "#,
 ];
 
 pub struct Db {

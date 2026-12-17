@@ -76,6 +76,24 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.18.0** (M4 upscaling, part 2: Download upscaled). `enqueue_upscaled_downloads(source_id, manga_key,
+  chapters)` queues chapters to download and then upscale at the settings' scale (already downloaded:
+  upscale only; already upscaled: skipped; already queued: upscaled too). After the download the chapter is
+  readable offline and waits as `DownloadState::WaitingToUpscale`, then `Upscaling` (`pages_done` counts
+  upscaled pages, `DownloadProgress` as for downloads); `DownloadItem.upscale` is the scale (0 = plain).
+  The core calls the platform's upscaler through the new foreign trait `PageUpscaler::upscale(image,
+  scale, skip_taller_than) -> BakeOutcome { Done { png } | Skipped | Unavailable | Failed { reason } }`;
+  register it with `set_page_upscaler(…)` / `clear_page_upscaler()`. Pages are saved next to the
+  originals (`0001.x2.webp`) and the manifest switches over when the chapter is done, then the originals go;
+  skipped pages keep the original. `Unavailable` keeps the chapter waiting (retried after a minute); a
+  failure marks it failed and `retry_download` puts it back to waiting. Baking waits while downloads are
+  paused, with no upscaler, and by the power rules: `set_power_state(on_battery, battery_saver)` from the
+  platform plus the new settings `pause_in_battery_saver` (on) and `bake_format` (`BakeFormat::WebpLossless`
+  (libwebp, about a third smaller than PNG) / `Png`). `upscaled_chapters(source_id, manga_key) ->
+  [ChapterUpscaled { chapter_key, scale }]` for the "Upscaled 2×" badge. `delete_downloads` also takes a
+  waiting chapter off the queue. Schema 13: `download.upscale`, state `bake`, `downloaded.upscaled`. New
+  dependencies: `png`, `libwebp-sys` (C, built with `cc` like SQLite). Breaking for exhaustive matches on
+  `DownloadState` and for code that constructs `UpscaleSettings` or `DownloadItem`.
 - **0.17.0** (M4 upscaling, part 1). The core side of design chapter 5 except baking. `upscale_settings()` /
   `set_upscale_settings(UpscaleSettings)` for T5: `while_reading` (off), `model` (`UpscaleModel::AnimeVideoV3`
   / `Anime4K`), `scale` 2–4, `pages_ahead` 0–10 (3), `skip_taller_than` px (4000, 0 = none),

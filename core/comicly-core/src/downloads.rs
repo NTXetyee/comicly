@@ -20,6 +20,10 @@ pub enum DownloadState {
     Downloading,
     Paused,
     Failed,
+    /// Downloaded, readable offline, waiting for its turn (or for the device) to be upscaled.
+    WaitingToUpscale,
+    /// Being upscaled now; `pages_done` counts upscaled pages.
+    Upscaling,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -34,39 +38,48 @@ pub struct DownloadItem {
     pub pages_done: u32,
     pub page_count: Option<u32>,
     pub error: Option<String>,
+    /// Scale "Download upscaled" bakes this chapter at; 0 for a plain download.
+    pub upscale: u32,
 }
 
 /// Worker coordination: wake-ups, pause, and what is downloading right now.
 #[derive(Default)]
 pub struct Ctl {
-    state: Mutex<CtlState>,
-    wake: Condvar,
+    pub(crate) state: Mutex<CtlState>,
+    pub(crate) wake: Condvar,
 }
 
 #[derive(Default)]
-struct CtlState {
-    paused: bool,
+pub(crate) struct CtlState {
+    pub(crate) paused: bool,
     /// (download id, pages done, page count) of the item being downloaded.
     current: Option<(i64, u32, Option<u32>)>,
     /// Set by cancel_download for the current item.
     cancel: bool,
-    stop: bool,
+    pub(crate) stop: bool,
+    /// (download id, pages upscaled, page count) of the chapter being baked.
+    pub(crate) baking: Option<(i64, u32, Option<u32>)>,
+    /// Set by cancel_download / delete_downloads for the chapter being baked.
+    pub(crate) bake_cancel: bool,
+    /// From the platform (`set_power_state`).
+    pub(crate) on_battery: bool,
+    pub(crate) battery_saver: bool,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Manifest {
-    pages: Vec<ManifestPage>,
+pub(crate) struct Manifest {
+    pub(crate) pages: Vec<ManifestPage>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct ManifestPage {
-    file: Option<String>,
-    text: Option<String>,
-    description: Option<String>,
+pub(crate) struct ManifestPage {
+    pub(crate) file: Option<String>,
+    pub(crate) text: Option<String>,
+    pub(crate) description: Option<String>,
 }
 
 /// FNV-1a 64: a stable, short folder name for arbitrary keys.
-fn fnv(s: &str) -> String {
+pub(crate) fn fnv(s: &str) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in s.as_bytes() {
         h ^= *b as u64;
@@ -104,13 +117,13 @@ fn ext_for(content_type: Option<&str>, url: &str) -> &'static str {
     }
 }
 
-fn file_url(path: &Path) -> String {
+pub(crate) fn file_url(path: &Path) -> String {
     url::Url::from_file_path(path)
         .map(|u| u.to_string())
         .unwrap_or_else(|_| format!("file://{}", path.display()))
 }
 
-fn dir_size(p: &Path) -> u64 {
+pub(crate) fn dir_size(p: &Path) -> u64 {
     std::fs::read_dir(p)
         .map(|rd| {
             rd.flatten()
@@ -124,14 +137,14 @@ fn dir_size(p: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-/// (id, title_id, chapter_key, state, page_count, error)
-type QueueRow = (i64, i64, String, String, Option<u32>, Option<String>);
+/// (id, title_id, chapter_key, state, page_count, error, upscale)
+pub(crate) type QueueRow = (i64, i64, String, String, Option<u32>, Option<String>, u32);
 
 // ---- storage ------------------------------------------------------------------------------------
 
 impl Db {
     /// Makes sure the chapter row exists (enqueueing a chapter that was never stored).
-    fn ensure_chapter(&self, title_id: i64, c: &Chapter) -> Result<(), CoreError> {
+    pub(crate) fn ensure_chapter(&self, title_id: i64, c: &Chapter) -> Result<(), CoreError> {
         self.conn.execute(
             "INSERT OR IGNORE INTO chapter (title_id, key, sort, name, number, volume, date_uploaded,
                  scanlators, lang, url, thumbnail, locked)
@@ -153,7 +166,11 @@ impl Db {
         Ok(())
     }
 
-    fn chapter_row(&self, title_id: i64, key: &str) -> Result<Option<Chapter>, CoreError> {
+    pub(crate) fn chapter_row(
+        &self,
+        title_id: i64,
+        key: &str,
+    ) -> Result<Option<Chapter>, CoreError> {
         Ok(self
             .stored_chapters(title_id)?
             .into_iter()
@@ -176,9 +193,9 @@ impl Db {
             .map(PathBuf::from))
     }
 
-    fn queue_rows(&self) -> Result<Vec<QueueRow>, CoreError> {
+    pub(crate) fn queue_rows(&self) -> Result<Vec<QueueRow>, CoreError> {
         let mut st = self.conn.prepare(
-            "SELECT id, title_id, chapter_key, state, page_count, error FROM download
+            "SELECT id, title_id, chapter_key, state, page_count, error, upscale FROM download
              ORDER BY state = 'failed', sort, id",
         )?;
         let rows = st.query_map([], |r| {
@@ -189,12 +206,13 @@ impl Db {
                 r.get(3)?,
                 r.get(4)?,
                 r.get(5)?,
+                r.get(6)?,
             ))
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    fn title_keys(&self, title_id: i64) -> Result<(String, String, String), CoreError> {
+    pub(crate) fn title_keys(&self, title_id: i64) -> Result<(String, String, String), CoreError> {
         Ok(self.conn.query_row(
             "SELECT source_id, source_key, name FROM title WHERE id = ?1",
             [title_id],
@@ -261,20 +279,30 @@ impl Core {
 
     /// The queue in order (the item downloading first), then failed items.
     pub fn downloads(&self) -> Result<Vec<DownloadItem>, CoreError> {
-        let (paused, current) = {
+        let (paused, current, baking) = {
             let s = self.downloads_ctl.state.lock().unwrap();
-            (s.paused, s.current)
+            (s.paused, s.current, s.baking)
         };
         let db = self.db.lock().unwrap();
         let mut out = Vec::new();
-        for (id, title_id, key, state, page_count, error) in db.queue_rows()? {
+        for (id, title_id, key, state, page_count, error, upscale) in db.queue_rows()? {
             let (source_id, manga_key, title) = db.title_keys(title_id)?;
             let Some(chapter) = db.chapter_row(title_id, &key)? else {
                 continue;
             };
-            let cur = current.filter(|c| c.0 == id);
+            let cur = current
+                .filter(|c| c.0 == id)
+                .or(baking.filter(|c| c.0 == id));
             let state = if state == "failed" {
                 DownloadState::Failed
+            } else if state == "bake" {
+                if cur.is_some() {
+                    DownloadState::Upscaling
+                } else if paused {
+                    DownloadState::Paused
+                } else {
+                    DownloadState::WaitingToUpscale
+                }
             } else if cur.is_some() {
                 DownloadState::Downloading
             } else if paused {
@@ -292,9 +320,15 @@ impl Core {
                 pages_done: cur.map(|c| c.1).unwrap_or(0),
                 page_count: cur.and_then(|c| c.2).or(page_count),
                 error,
+                upscale,
             });
         }
-        out.sort_by_key(|i| i.state != DownloadState::Downloading);
+        out.sort_by_key(|i| {
+            !matches!(
+                i.state,
+                DownloadState::Downloading | DownloadState::Upscaling
+            )
+        });
         Ok(out)
     }
 
@@ -314,6 +348,9 @@ impl Core {
             if s.current.is_some_and(|c| c.0 == id) {
                 s.cancel = true;
             }
+            if s.baking.is_some_and(|c| c.0 == id) {
+                s.bake_cancel = true;
+            }
         }
         self.db
             .lock()
@@ -332,6 +369,9 @@ impl Core {
             if s.current.is_some() {
                 s.cancel = true;
             }
+            if s.baking.is_some() {
+                s.bake_cancel = true;
+            }
         }
         self.db
             .lock()
@@ -342,10 +382,15 @@ impl Core {
         Ok(())
     }
 
-    /// Puts a failed item back in the queue.
+    /// Puts a failed item back in the queue (an upscaled download that's already downloaded goes
+    /// back to waiting to be upscaled).
     pub fn retry_download(&self, id: i64) -> Result<(), CoreError> {
         self.db.lock().unwrap().conn.execute(
-            "UPDATE download SET state = 'queued', error = NULL WHERE id = ?1",
+            "UPDATE download SET error = NULL,
+                 state = CASE WHEN upscale > 0 AND EXISTS (SELECT 1 FROM downloaded d
+                     WHERE d.title_id = download.title_id AND d.chapter_key = download.chapter_key)
+                 THEN 'bake' ELSE 'queued' END
+             WHERE id = ?1",
             [id],
         )?;
         self.emit(CoreEvent::DownloadsChanged);
@@ -411,6 +456,24 @@ impl Core {
                 .title_id(&source_id, &manga_key)?
                 .ok_or(CoreError::TitleNotFound)?;
             for k in &chapter_keys {
+                // A chapter waiting to be (or being) upscaled leaves the queue with its files.
+                let bake: Option<i64> = db
+                    .conn
+                    .query_row(
+                        "SELECT id FROM download WHERE title_id = ?1 AND chapter_key = ?2
+                         AND state <> 'queued'",
+                        params![id, k],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(b) = bake {
+                    let mut s = self.downloads_ctl.state.lock().unwrap();
+                    if s.baking.is_some_and(|c| c.0 == b) {
+                        s.bake_cancel = true;
+                    }
+                    drop(s);
+                    db.conn.execute("DELETE FROM download WHERE id = ?1", [b])?;
+                }
                 if let Some(p) = db.downloaded_path(id, k)? {
                     let _ = std::fs::remove_dir_all(&p);
                 }
@@ -421,6 +484,7 @@ impl Core {
             }
         }
         self.emit(CoreEvent::LibraryChanged);
+        self.emit(CoreEvent::DownloadsChanged);
         Ok(())
     }
 
@@ -560,7 +624,7 @@ fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
                 .ok()
                 .and_then(|rows| rows.into_iter().find(|r| r.3 == "queued"))
         };
-        let Some((id, title_id, key, ..)) = next else {
+        let Some((id, title_id, key, _, _, _, upscale)) = next else {
             drop(core);
             let s = ctl.state.lock().unwrap();
             if s.stop {
@@ -575,7 +639,7 @@ fn worker(weak: Weak<Core>, ctl: Arc<Ctl>) {
             s.cancel = false;
         }
         core.emit(CoreEvent::DownloadsChanged);
-        let outcome = download_chapter(&core, &ctl, id, title_id, &key);
+        let outcome = download_chapter(&core, &ctl, id, title_id, &key, upscale);
         ctl.state.lock().unwrap().current = None;
         match outcome {
             Outcome::Done => {}
@@ -599,7 +663,14 @@ fn stopped(ctl: &Ctl) -> bool {
     s.cancel || s.paused || s.stop
 }
 
-fn download_chapter(core: &Arc<Core>, ctl: &Ctl, id: i64, title_id: i64, key: &str) -> Outcome {
+fn download_chapter(
+    core: &Arc<Core>,
+    ctl: &Ctl,
+    id: i64,
+    title_id: i64,
+    key: &str,
+    upscale: u32,
+) -> Outcome {
     let info = {
         let db = core.db.lock().unwrap();
         db.title_keys(title_id)
@@ -736,7 +807,18 @@ fn download_chapter(core: &Arc<Core>, ctl: &Ctl, id: i64, title_id: i64, key: &s
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![title_id, key, dir.to_string_lossy(), total, bytes as i64, now()],
         );
-        let _ = db.conn.execute("DELETE FROM download WHERE id = ?1", [id]);
+        if upscale > 0 {
+            // Readable offline now; the bake worker upscales it next (design 5.2).
+            let _ = db.conn.execute(
+                "UPDATE download SET state = 'bake', page_count = ?2 WHERE id = ?1",
+                params![id, total],
+            );
+        } else {
+            let _ = db.conn.execute("DELETE FROM download WHERE id = ?1", [id]);
+        }
+    }
+    if upscale > 0 {
+        ctl.wake.notify_all();
     }
     core.emit(CoreEvent::ChapterDownloaded {
         source_id,

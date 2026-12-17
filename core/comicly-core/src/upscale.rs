@@ -33,6 +33,14 @@ impl UpscaleModel {
     }
 }
 
+/// How "Download upscaled" saves pages (T5 › Download upscaled › Saved format).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum BakeFormat {
+    /// About a third smaller than PNG, same pixels.
+    WebpLossless,
+    Png,
+}
+
 /// Settings › Upscaling (T5).
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct UpscaleSettings {
@@ -49,6 +57,9 @@ pub struct UpscaleSettings {
     pub cache_limit_mb: u32,
     /// "Download upscaled" bakes only while the device is charging.
     pub only_while_charging: bool,
+    /// "Download upscaled" waits while battery saver (Low Power Mode, Energy saver) is on.
+    pub pause_in_battery_saver: bool,
+    pub bake_format: BakeFormat,
     /// Holding a page shows the original (R3).
     pub show_original_while_held: bool,
 }
@@ -63,6 +74,8 @@ impl Default for UpscaleSettings {
             skip_taller_than: 4000,
             cache_limit_mb: 500,
             only_while_charging: false,
+            pause_in_battery_saver: true,
+            bake_format: BakeFormat::WebpLossless,
             show_original_while_held: true,
         }
     }
@@ -151,6 +164,12 @@ impl Db {
             skip_taller_than: num("upscale_skip_taller_than", d.skip_taller_than)?,
             cache_limit_mb: num("upscale_cache_limit_mb", d.cache_limit_mb)?,
             only_while_charging: flag("upscale_only_while_charging", d.only_while_charging)?,
+            pause_in_battery_saver: flag("upscale_pause_in_saver", d.pause_in_battery_saver)?,
+            bake_format: match self.get("upscale_bake_format")?.as_deref() {
+                Some("png") => BakeFormat::Png,
+                Some("webp") => BakeFormat::WebpLossless,
+                _ => d.bake_format,
+            },
             show_original_while_held: flag(
                 "upscale_show_original_while_held",
                 d.show_original_while_held,
@@ -171,6 +190,15 @@ impl Db {
                 s.cache_limit_mb.max(50).to_string(),
             ),
             ("upscale_only_while_charging", b(s.only_while_charging)),
+            ("upscale_pause_in_saver", b(s.pause_in_battery_saver)),
+            (
+                "upscale_bake_format",
+                match s.bake_format {
+                    BakeFormat::WebpLossless => "webp",
+                    BakeFormat::Png => "png",
+                }
+                .to_string(),
+            ),
             (
                 "upscale_show_original_while_held",
                 b(s.show_original_while_held),
