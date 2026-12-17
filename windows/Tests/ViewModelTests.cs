@@ -318,8 +318,8 @@ public sealed class ViewModelTests
     {
         var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
         Assert.Equal(
-            ["Preferred tracker", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
-             "Tracking", "Source Lists", "Backups & Import", "Advanced", "About"],
+            ["Preferred tracker", "Appearance", "Library", "Reader", "Downloads",
+             "Tracking", "Source Lists", "Advanced", "About"],
             titles);
         Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());
         Assert.All(SettingsCatalog.AllRows.Where(r => r.Target == SettingsTarget.ComingSoon), r => Assert.StartsWith("M", r.Milestone));
@@ -344,7 +344,8 @@ public sealed class ViewModelTests
     [Fact]
     public void ComingSoon_names_the_milestone()
     {
-        var info = ComingSoonInfo.From(SettingsCatalog.Find("upscale")!);
+        // No row is unbuilt now (no placeholder UI); the page stays for rows that will be.
+        var info = new ComingSoonInfo("Upscaling", "M4");
         Assert.Equal("Coming in M4", info.Heading);
         Assert.Equal("Upscaling", info.Title);
     }

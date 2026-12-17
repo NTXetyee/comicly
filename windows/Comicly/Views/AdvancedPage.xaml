@@ -50,7 +50,6 @@
                     Text="Their cookies and the browser's user agent let Comicly load those sites. Clearing them means the next visit asks for a check again."
                     TextWrapping="Wrap" />
 
-                <TextBlock Margin="0,12,0,0" Style="{StaticResource SecondaryBodyTextStyle}" Text="Caches, logs and resets arrive in a later update." TextWrapping="Wrap" />
 
                 <StackPanel x:Name="DeveloperSection" Spacing="{StaticResource SettingsCardSpacing}" Visibility="Collapsed">
                     <TextBlock

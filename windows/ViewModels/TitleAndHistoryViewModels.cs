@@ -190,12 +190,18 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     [NotifyPropertyChangedFor(nameof(TrackerLine), nameof(TrackerTileText), nameof(TrackerTileName))]
     public partial bool IsSignedIn { get; private set; }
 
+    /// <summary>A change to this title waits in the sync queue.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TrackerLine))]
+    public partial bool Sending { get; private set; }
+
     public bool IsTracked => Tracked is { Removed: false };
 
     /// <summary>Under the source name: "AniList · Ch. 97 synced" (the preferred tracker), or why it isn't.</summary>
     public string TrackerLine => !IsSignedIn || !InLibrary ? ""
         : Tracked is null ? $"Not on {Core.PreferredName}"
         : Tracked.Removed ? $"Removed on {TrackerNames.Name(Tracked.Tracker)}"
+        : Sending ? $"{TrackerNames.Name(Tracked.Tracker)} · waiting to send"
         : Tracked.Progress > 0 ? $"{TrackerNames.Name(Tracked.Tracker)} · Ch. {Tracked.Progress} synced" : $"{TrackerNames.Name(Tracked.Tracker)} · not started";
 
     public string TrackerTileText => IsTracked ? TrackerNames.Name(Tracked!.Tracker) : "Tracking";
@@ -246,7 +252,10 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         try
         {
             IsSignedIn = await Core.GetTrackerAccountAsync(Core.Preferred) is not null;
-            Tracked = TitleId is { } id ? await Core.GetTrackedTitleAsync(id) : null;
+            var tracked = TitleId is { } id ? await Core.GetTrackedTitleAsync(id) : null;
+            // B20: a change still on its way shows as waiting, not as the tracker's older state.
+            Sending = tracked is { Removed: false } t && (await Core.GetSyncQueueAsync(t.Tracker)).Any(q => q.MediaId == t.MediaId);
+            Tracked = tracked;
             if (TitleId is { } tid && Details?.CoverUrl is not { Length: > 0 } && Ref.CoverUrl is not { Length: > 0 })
             {
                 FallbackCover = await Core.GetTitleCoverFallbackAsync(tid);

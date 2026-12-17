@@ -37,15 +37,12 @@ public sealed partial class OnboardingView : UserControl
         BodyText.Text = step.Text;
         PrimaryButton.Content = step.PrimaryText;
         AutomationProperties.SetName(PrimaryButton, step.PrimaryText);
-        SecondaryButton.Content = step.SecondaryText;
-        SecondaryButton.Visibility = step.SecondaryText is null ? Visibility.Collapsed : Visibility.Visible;
         SkipButton.Content = step.SkipText;
         AutomationProperties.SetName(SkipButton, step.SkipText);
         NoteText.Text = step.Note ?? "";
         NoteText.Visibility = step.Note is null ? Visibility.Collapsed : Visibility.Visible;
         BackButton.Visibility = _vm.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
         SkipButton.Visibility = Visibility.Visible;
-        ComingInfo.IsOpen = false;
         if (step.Kind != OnboardingStepKind.FirstSync)
         {
             _firstSync?.Dispose();
@@ -82,7 +79,6 @@ public sealed partial class OnboardingView : UserControl
         foreach (var (glyph, title, text) in new[]
         {
             ("", "Your tracker is the hub", "Pick one tracker: AniList, MyAnimeList, Kitsu or MangaUpdates. Lists come in, progress goes out."),
-            ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU. Coming in a later update."),
             ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
         })
         {
@@ -403,6 +399,4 @@ public sealed partial class OnboardingView : UserControl
 
     private void OnBackClick(object sender, RoutedEventArgs e) => _vm?.Back();
 
-    // "Import a backup" on Welcome: arrives in M5.
-    private void OnSecondaryClick(object sender, RoutedEventArgs e) => ComingInfo.IsOpen = true;
 }

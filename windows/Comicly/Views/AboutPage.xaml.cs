@@ -59,12 +59,4 @@ public sealed partial class AboutPage : Page
             await Windows.System.Launcher.LaunchUriAsync(uri);
         }
     }
-
-    private void OnComingSoonClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string title })
-        {
-            App.MainWindow.NavigateSub(typeof(ComingSoonPage), new ComingSoonInfo(title, "a later version", "Settings › About"));
-        }
-    }
 }

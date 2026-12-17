@@ -78,16 +78,6 @@
                         <FontIcon Glyph="&#xE774;" />
                     </toolkit:SettingsCard.HeaderIcon>
                 </toolkit:SettingsCard>
-                <toolkit:SettingsCard
-                    Click="OnComingSoonClick"
-                    Description="From GitHub Releases"
-                    Header="Check for updates"
-                    IsClickEnabled="True"
-                    Tag="Check for updates">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE72C;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                </toolkit:SettingsCard>
 
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"

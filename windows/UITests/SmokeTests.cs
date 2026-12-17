@@ -152,13 +152,6 @@ public sealed class SmokeTests
             // F1: invoking Settings again on a sub page pops back to the Settings root.
             Activate(Find(window, "Nav_settings"));
             Find(window, "Settings_appearance");
-
-            // T1 → "Coming in M4" for a row that isn't built yet.
-            Activate(Find(window, "Nav_settings"));
-            Activate(Find(window, "Settings_upscale"));
-            Find(window, "ComingSoonState");
-            Shot(window, "coming-soon-dark-desktop");
-
             // T6: Settings › Downloads.
             Activate(Find(window, "Nav_settings"));
             Activate(Find(window, "Settings_downloads"));

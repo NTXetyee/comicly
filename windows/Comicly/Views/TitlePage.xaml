@@ -109,7 +109,6 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Button
                         x:Name="AddButton"
@@ -182,17 +181,6 @@
                     </Border>
                     <Button
                         Grid.Column="2"
-                        AutomationProperties.Name="Upscale (coming in M4)"
-                        IsEnabled="False"
-                        Style="{StaticResource TitleTileStyle}"
-                        ToolTipService.ToolTip="Upscaling a whole title comes with M4">
-                        <StackPanel Spacing="4">
-                            <FontIcon FontSize="18" Glyph="&#xE740;" />
-                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Upscale" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        Grid.Column="3"
                         AutomationProperties.Name="Open in browser"
                         Click="OnOpenInBrowserClick"
                         IsEnabled="{x:Bind ViewModel.HasDetails, Mode=OneWay}"

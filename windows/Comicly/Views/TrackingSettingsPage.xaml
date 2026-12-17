@@ -238,7 +238,7 @@
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="Your sign-ins are kept in Windows Credential Manager on this PC; passwords are never kept. MangaBaka comes later."
+                        Text="Your sign-ins are kept in Windows Credential Manager on this PC; passwords are never kept."
                         TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>

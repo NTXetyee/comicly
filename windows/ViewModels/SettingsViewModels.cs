@@ -40,14 +40,12 @@ public static class SettingsCatalog
             new("appearance", "Appearance", "Theme, true black, accent color", "", SettingsTarget.Appearance),
             new("library", "Library", "Folders, badges, library refresh", "", SettingsTarget.Library),
             new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.Reader),
-            new("upscale", "Upscaling", "On-device upscaling with the NPU or GPU", "", SettingsTarget.ComingSoon, "M4"),
             new("downloads", "Downloads", "Storage location and space used", "", SettingsTarget.Downloads),
         ]),
         new("Sync & data",
         [
             new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.Tracking),
             new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.SourceLists),
-            new("backups", "Backups & Import", "Comicly backups, Mihon, Aidoku, Paperback", "", SettingsTarget.ComingSoon, "M5"),
         ]),
         new("Other",
         [

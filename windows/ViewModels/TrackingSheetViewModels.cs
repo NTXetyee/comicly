@@ -226,10 +226,6 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
         catch (CoreFailure)
         {
         }
-        foreach (var name in new[] { "MangaBaka" })
-        {
-            Others.Add(new OtherTrackerRow(name, "Coming soon", "", OtherTrackerAction.None));
-        }
     }
 
     public async Task SearchAsync(string query)

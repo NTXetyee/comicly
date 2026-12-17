@@ -78,8 +78,7 @@ public sealed record OnboardingStepInfo(
     {
         OnboardingStepKind.Welcome => new(kind, "O1", "Welcome to Comicly",
             "A fast reader for manga, manhwa, manhua and webtoons that keeps your tracker up to date — and doesn’t mind you using other apps too.",
-            "Get started", "Import a backup", "Skip setup",
-            "Mihon, Tachiyomi, Aidoku, Paperback or Comicly backups"),
+            "Get started", null, "Skip setup", null),
         OnboardingStepKind.Sources => new(kind, "O4", "Add where to read from",
             "Comicly doesn’t include any sources. Add a source list, then install the sources you want.",
             "Continue", null, "Later", "You can add sources any time in Browse or Settings › Source Lists"),
