@@ -55,8 +55,8 @@
             TextTrimming="CharacterEllipsis" />
 
         <!-- Left column. -->
-        <ScrollViewer Grid.Row="1" Padding="36,0,20,36">
-            <StackPanel Spacing="16">
+        <ScrollViewer x:Name="DetailsScroller" Grid.Row="1" Padding="36,0,20,36">
+            <StackPanel x:Name="DetailsPanel" Spacing="16">
                 <InfoBar
                     IsClosable="False"
                     IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
@@ -298,12 +298,12 @@
         </ScrollViewer>
 
         <!-- Right column: chapters. -->
-        <Grid Grid.Row="1" Grid.Column="1">
+        <Grid x:Name="ChapterArea" Grid.Row="1" Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid Margin="20,0,36,4" ColumnSpacing="8" MinHeight="44">
+            <Grid x:Name="ChapterHeaderRow" Margin="20,0,36,4" ColumnSpacing="8" MinHeight="44">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />

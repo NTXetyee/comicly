@@ -11,7 +11,9 @@ namespace Comicly.Views;
 
 public sealed partial class SourcePage : Page
 {
+    // Covers per row: 6, or 3 when the page is taller than it is wide (design: compact window).
     private const int Columns = 6;
+    private const int PortraitColumns = 3;
 
     public SourcePage()
     {
@@ -266,7 +268,8 @@ public sealed partial class SourcePage : Page
     {
         if (ResultsGrid.ItemsPanelRoot is ItemsWrapGrid panel && ResultsGrid.ActualWidth > 0)
         {
-            var width = Math.Max(110, Math.Floor((ResultsGrid.ActualWidth - 72) / Columns) - 4);
+            var columns = ActualHeight > ActualWidth ? PortraitColumns : Columns;
+            var width = Math.Max(110, Math.Floor((ResultsGrid.ActualWidth - 72) / columns) - 4);
             panel.ItemWidth = width;
             panel.ItemHeight = width * 1.5 + 64;
         }

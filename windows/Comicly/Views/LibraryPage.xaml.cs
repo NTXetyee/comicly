@@ -19,7 +19,7 @@ public sealed partial class LibraryPage : Page
                 GridLayoutItem.IsChecked = !ViewModel.IsListLayout;
                 ListLayoutItem.IsChecked = ViewModel.IsListLayout;
             }
-            if (e.PropertyName is nameof(LibraryViewModel.Columns) or nameof(LibraryViewModel.CoverTitle) or nameof(LibraryViewModel.ShowGridLayout))
+            if (e.PropertyName is nameof(LibraryViewModel.Columns) or nameof(LibraryViewModel.ColumnsPortrait) or nameof(LibraryViewModel.CoverTitle) or nameof(LibraryViewModel.ShowGridLayout))
             {
                 LayoutGrid();
             }
@@ -47,7 +47,8 @@ public sealed partial class LibraryPage : Page
         ViewModel.Dispose();
     }
 
-    // Cover size follows "Covers per row" (2–10): the row is split evenly, covers keep 2:3.
+    // Cover size follows "Covers per row": the landscape count (2–10), or the portrait one (2–5) when
+    // the page is taller than it is wide. The row is split evenly, covers keep 2:3.
     private void OnGridSizeChanged(object sender, SizeChangedEventArgs e) => LayoutGrid();
 
     private void LayoutGrid()
@@ -56,7 +57,8 @@ public sealed partial class LibraryPage : Page
         {
             return;
         }
-        var columns = Math.Max(2, ViewModel.Columns);
+        var portrait = ActualHeight > ActualWidth;
+        var columns = Math.Max(2, portrait ? ViewModel.ColumnsPortrait : ViewModel.Columns);
         var width = Math.Floor((Grid.ActualWidth - Grid.Padding.Left - Grid.Padding.Right) / columns) - 4;
         panel.ItemWidth = Math.Max(80, width);
         panel.ItemHeight = Math.Max(80, width) * 1.5 + (ViewModel.TitleBelowCover ? 64 : 16); // cover (+ two title lines)

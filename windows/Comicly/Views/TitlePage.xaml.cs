@@ -15,6 +15,50 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     {
         InitializeComponent();
         SelectionBar.SizeChanged += (_, _) => FitSelectionBar();
+        SizeChanged += (_, e) => ApplyLayout(e.NewSize.Width < StackedBelow);
+    }
+
+    // Portrait and narrow windows (design: compact window, 600 epx): details on top, chapters
+    // below, in one scroll. The details move into the chapter list's header so the list stays
+    // virtualized however many chapters there are.
+    private const double StackedBelow = 760;
+    private bool _stacked;
+    private StackPanel? _stackedHeader;
+
+    private void ApplyLayout(bool stacked)
+    {
+        if (stacked == _stacked)
+        {
+            return;
+        }
+        _stacked = stacked;
+        if (stacked)
+        {
+            DetailsScroller.Content = null;
+            ChapterArea.Children.Remove(ChapterHeaderRow);
+            DetailsPanel.Margin = new Thickness(12, 0, 12, 20);
+            ChapterHeaderRow.Margin = new Thickness(0, 0, 0, 4);
+            _stackedHeader = new StackPanel { Children = { DetailsPanel, ChapterHeaderRow } };
+            ChapterList.Header = _stackedHeader;
+            ChapterList.Padding = new Thickness(24, 0, 24, 36);
+            DetailsScroller.Visibility = Visibility.Collapsed;
+            Grid.SetColumn(ChapterArea, 0);
+            Grid.SetColumnSpan(ChapterArea, 2);
+        }
+        else
+        {
+            ChapterList.Header = null;
+            _stackedHeader?.Children.Clear();
+            _stackedHeader = null;
+            DetailsPanel.Margin = new Thickness(0);
+            ChapterHeaderRow.Margin = new Thickness(20, 0, 36, 4);
+            DetailsScroller.Content = DetailsPanel;
+            ChapterArea.Children.Insert(0, ChapterHeaderRow);
+            ChapterList.Padding = new Thickness(20, 0, 36, 36);
+            DetailsScroller.Visibility = Visibility.Visible;
+            Grid.SetColumn(ChapterArea, 1);
+            Grid.SetColumnSpan(ChapterArea, 1);
+        }
     }
 
     public TitleViewModel ViewModel { get; private set; } = null!;

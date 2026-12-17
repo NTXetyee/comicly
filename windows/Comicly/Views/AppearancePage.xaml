@@ -62,19 +62,33 @@
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Library grid" />
-                <toolkit:SettingsCard Description="Covers per row in the library grid (2–10)" Header="Covers per row">
+                <toolkit:SettingsCard Description="When the window is wider than it is tall (2–10)" Header="Covers per row (landscape)">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xF0E2;" />
                     </toolkit:SettingsCard.HeaderIcon>
                     <NumberBox
                         MinWidth="120"
                         AutomationProperties.AutomationId="GridColumns"
-                        AutomationProperties.Name="Covers per row"
+                        AutomationProperties.Name="Covers per row, landscape"
                         Maximum="10"
                         Minimum="2"
                         SmallChange="1"
                         SpinButtonPlacementMode="Inline"
                         Value="{x:Bind ViewModel.GridColumns, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard Description="When the window is taller than it is wide (2–5)" Header="Covers per row (portrait)">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xF0E2;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <NumberBox
+                        MinWidth="120"
+                        AutomationProperties.AutomationId="GridColumnsPortrait"
+                        AutomationProperties.Name="Covers per row, portrait"
+                        Maximum="5"
+                        Minimum="2"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Inline"
+                        Value="{x:Bind ViewModel.GridColumnsPortrait, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard Header="Title">
                     <toolkit:SettingsCard.HeaderIcon>

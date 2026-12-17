@@ -21,6 +21,9 @@ public sealed class UiPrefs
     /// </summary>
     public bool UpscaleOnCpu { get; set; }
 
+    /// <summary>UI zoom of the pages (1 = 100%), like a browser's; this device only.</summary>
+    public double UiZoom { get; set; } = 1;
+
     /// <summary>Library sort and filter (L3). STUB until the core keeps them (CORE_REQUESTS #19).</summary>
     public Comicly.ViewModels.LibraryViewOptions? LibraryView { get; set; }
 

@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window
             new PointerEventHandler((_, e) => PointerPressedAnywhere?.Invoke(e.OriginalSource)), true);
         Microsoft.UI.Input.InputNonClientPointerSource.GetForWindowId(AppWindow.Id).PointerPressed +=
             (_, _) => DispatcherQueue.TryEnqueue(() => PointerPressedAnywhere?.Invoke(null));
+        InitZoom();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Comicly.ico"));
         AppWindow.Title = "Comicly";
         SizeAndCenter(1280, 800);
@@ -532,6 +533,7 @@ public sealed partial class MainWindow : Window
         Services.CrashLog.Step($"Open {e.SourcePageType.Name}{(e.Parameter is null or string { Length: 0 } ? "" : " (" + e.Parameter.GetType().Name + ")")}");
         UpdateBackButton();
         SyncSelection();
+        ApplyZoom();
         // A finished export's result belongs to the page it was started from; don't let it sit
         // over the next page (the reader's slider). A running export keeps its bar.
         if (!IsExporting)

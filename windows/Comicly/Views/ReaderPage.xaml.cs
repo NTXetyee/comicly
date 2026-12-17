@@ -1065,6 +1065,19 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         viewer.ChangeView(newX, newY, (float)target, disableAnimation: true);
     }
 
+    /// <summary>Ctrl+plus / Ctrl+minus / Ctrl+0 (from the window): zoom the page around the middle of the view.</summary>
+    public void ZoomPage(int step)
+    {
+        var viewer = ViewModel.IsPaged ? Paged : Strip;
+        if (step == 0)
+        {
+            _zoom.Remove(viewer);
+            viewer.ChangeView(null, null, 1, disableAnimation: true);
+            return;
+        }
+        ZoomAt(viewer, new Point(viewer.ViewportWidth / 2, viewer.ViewportHeight / 2), step * 120);
+    }
+
     private void ResetZoom()
     {
         _zoom.Clear();

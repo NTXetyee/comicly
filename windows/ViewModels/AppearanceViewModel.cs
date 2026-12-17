@@ -9,6 +9,7 @@ public sealed partial class AppearanceViewModel(CoreHost core) : SettingsEditor(
 {
     public const int MinColumns = 2;
     public const int MaxColumns = 10;
+    public const int MaxPortraitColumns = 5;
 
     /// <summary>0 = System, 1 = Light, 2 = Dark (the segmented control's order = Theme's order).</summary>
     [ObservableProperty]
@@ -30,6 +31,10 @@ public sealed partial class AppearanceViewModel(CoreHost core) : SettingsEditor(
     [ObservableProperty]
     public partial double GridColumns { get; set; } = 5;
 
+    /// <summary>Covers per row when the window is taller than wide: the core's portrait columns (2–5).</summary>
+    [ObservableProperty]
+    public partial double GridColumnsPortrait { get; set; } = 3;
+
     /// <summary>0 = On cover, 1 = Below, 2 = Hidden (CoverTitle's order).</summary>
     [ObservableProperty]
     public partial int CoverTitleIndex { get; set; }
@@ -47,6 +52,14 @@ public sealed partial class AppearanceViewModel(CoreHost core) : SettingsEditor(
         }
     }
 
+    partial void OnGridColumnsPortraitChanged(double value)
+    {
+        if (!double.IsNaN(value))
+        {
+            Update(s => s with { GridColumnsPortrait = (byte)Math.Clamp((int)Math.Round(value), MinColumns, MaxPortraitColumns) });
+        }
+    }
+
     partial void OnCoverTitleIndexChanged(int value) =>
         Update(s => s with { CoverTitle = (CoverTitle)Math.Clamp(value, 0, 2) });
 
@@ -55,6 +68,7 @@ public sealed partial class AppearanceViewModel(CoreHost core) : SettingsEditor(
         ThemeIndex = (int)s.Theme;
         TrueBlack = s.TrueBlack;
         GridColumns = s.GridColumnsLandscape;
+        GridColumnsPortrait = s.GridColumnsPortrait;
         CoverTitleIndex = (int)s.CoverTitle;
     }
 }

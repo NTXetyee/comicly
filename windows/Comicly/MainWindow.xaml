@@ -68,6 +68,53 @@
             </TitleBar.Content>
             <TitleBar.RightHeader>
                 <StackPanel Orientation="Horizontal">
+                <!-- Shown only while the zoom isn't 100%; the mouse way to change or reset it. -->
+                <Button
+                    x:Name="ZoomButton"
+                    Height="32"
+                    MinWidth="56"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ZoomLevel"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="Zoom (Ctrl+plus, Ctrl+minus, Ctrl+0)"
+                    Visibility="Collapsed">
+                    <TextBlock x:Name="ZoomText" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button
+                                    AutomationProperties.AutomationId="ZoomOut"
+                                    AutomationProperties.Name="Zoom out"
+                                    Click="OnZoomOutClick"
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    ToolTipService.ToolTip="Zoom out (Ctrl+minus)">
+                                    <FontIcon FontSize="14" Glyph="&#xE738;" />
+                                </Button>
+                                <TextBlock
+                                    x:Name="ZoomFlyoutText"
+                                    MinWidth="44"
+                                    VerticalAlignment="Center"
+                                    TextAlignment="Center" />
+                                <Button
+                                    AutomationProperties.AutomationId="ZoomIn"
+                                    AutomationProperties.Name="Zoom in"
+                                    Click="OnZoomInClick"
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    ToolTipService.ToolTip="Zoom in (Ctrl+plus)">
+                                    <FontIcon FontSize="14" Glyph="&#xE710;" />
+                                </Button>
+                                <Button
+                                    Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="ZoomReset"
+                                    Click="OnZoomResetClick"
+                                    Content="Reset"
+                                    ToolTipService.ToolTip="Back to 100% (Ctrl+0)" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <Button
                     x:Name="CompactSearchButton"
                     Width="40"
@@ -205,7 +252,15 @@
                         <Button Click="OnOpenCrashFolderClick" Content="Open the log folder" />
                     </InfoBar.ActionButton>
                 </InfoBar>
-                <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnFrameNavigated" />
+                <!--
+                    UI zoom (Ctrl+wheel, Ctrl+plus/minus/0): the page is laid out at window size ÷ zoom
+                    and scaled back up, like a browser. The Canvas keeps the layout from clipping it.
+                -->
+                <Grid x:Name="ZoomHost" Grid.Row="1" SizeChanged="OnZoomHostSizeChanged">
+                    <Canvas>
+                        <Frame x:Name="ContentFrame" Navigated="OnFrameNavigated" />
+                    </Canvas>
+                </Grid>
             </Grid>
         </NavigationView>
 

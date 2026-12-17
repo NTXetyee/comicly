@@ -180,6 +180,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial int Columns { get; private set; } = 5;
 
+    /// <summary>Covers per row when the window is taller than it is wide (portrait).</summary>
+    [ObservableProperty]
+    public partial int ColumnsPortrait { get; private set; } = 3;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TitleBelowCover), nameof(TitleOnCover))]
     public partial CoverTitle CoverTitle { get; private set; } = CoverTitle.OnCover;
@@ -407,6 +411,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             IsListLayout = s.LibraryListView;
             _applyingLayout = false;
             Columns = s.GridColumnsLandscape;
+            ColumnsPortrait = s.GridColumnsPortrait;
             CoverTitle = s.CoverTitle;
             if (badgesChanged)
             {
