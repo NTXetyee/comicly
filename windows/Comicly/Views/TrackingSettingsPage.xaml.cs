@@ -174,7 +174,7 @@ public sealed partial class TrackingSettingsPage : Page
         {
             return;
         }
-        var (title, text, button) = TrackingViewModel.SwitchText(ViewModel.Preferred, choice.Tracker);
+        var (title, text, button) = TrackingViewModel.SwitchText(ViewModel.Preferred, choice.Tracker, ViewModel.IsConnected);
         var confirm = new ContentDialog
         {
             XamlRoot = XamlRoot,

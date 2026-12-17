@@ -825,9 +825,11 @@ public sealed class SourcesTests
         Assert.Null(await vm.CompleteSignInAsync("comicly://auth/anilist#error=access_denied"));
         Assert.Contains("refused", vm.ErrorMessage);
         Assert.Equal("comicly://auth/anilist", core.TrackerRedirectUri(TrackingViewModel.AniList));
-        // Without a sign-in, reading the list asks to sign in.
+        // The count reads the list the last sync stored (2026-12-17): signed out, nothing to report
+        // and no error (the card is hidden then).
         await vm.CountListAsync();
-        Assert.Equal("Sign in to AniList again", vm.ErrorMessage);
+        Assert.Null(vm.ErrorMessage);
+        Assert.Equal("Nothing on your AniList list yet", vm.LinkText);
     });
 
     [Fact]

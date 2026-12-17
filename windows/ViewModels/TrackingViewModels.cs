@@ -112,15 +112,11 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         return token;
     }
 
-    /// <summary>Reads the list (read only) to show it's reachable.</summary>
-    public async Task CountListAsync()
-    {
-        await Attempt(async () =>
-        {
-            var list = await Core.GetTrackerListAsync(Preferred);
-            ListText = list.Length == 1 ? $"1 title on your {PreferredName}" : $"{list.Length} titles on your {PreferredName}";
-        }, busy: false);
-    }
+    /// <summary>
+    /// The list as the last sync stored it, so this count and the link counts never disagree
+    /// (they did: one read the live list, the other the last sync).
+    /// </summary>
+    public Task CountListAsync() => RefreshSyncInfoAsync();
 
     public Task<string> ExportAsync() => Core.TrackerExportAsync(Preferred);
 
@@ -147,9 +143,11 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
             var titles = await Core.GetTrackedTitlesAsync(tracker);
             var unlinked = titles.Count(t => t.TitleId is null && !t.Removed);
             var removed = titles.Count(t => t.Removed);
+            var listed = titles.Length - removed;
+            ListText = listed == 1 ? $"1 title on your {name}" : $"{listed} titles on your {name}";
             LinkText = (unlinked, removed) switch
             {
-                (0, 0) when titles.Length == 0 => $"Sync to bring your {name} list in",
+                (0, 0) when titles.Length == 0 => $"Nothing on your {name} list yet",
                 (0, 0) => $"Every {name} title has a source",
                 (_, 0) => unlinked == 1 ? $"1 {name} title needs a source" : $"{unlinked} {name} titles need a source",
                 (0, _) => removed == 1 ? $"1 title was removed on {name}" : $"{removed} titles were removed on {name}",
@@ -211,12 +209,14 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     }
 
     /// <summary>T13's confirmation: title, text and button.</summary>
-    public static (string Title, string Text, string Button) SwitchText(Tracker from, Tracker to)
+    public static (string Title, string Text, string Button) SwitchText(Tracker from, Tracker to, bool fromConnected = true)
     {
         var (old, name) = (TrackerNames.Name(from), TrackerNames.Name(to));
         return ($"Make {name} your preferred tracker?",
             $"Comicly will pull your {name} lists into your library and send your reading there from now on. "
-            + $"{old} stays connected, but only updates when you edit it by hand. Nothing is deleted on either tracker.",
+            + (fromConnected
+                ? $"{old} stays connected, but only updates when you edit it by hand. Nothing is deleted on either tracker."
+                : "Nothing is deleted on either tracker."),
             $"Switch to {name}");
     }
 

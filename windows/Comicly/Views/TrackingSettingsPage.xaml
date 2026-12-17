@@ -75,7 +75,7 @@
                                 Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
                         </StackPanel>
                         <toolkit:SettingsExpander.Items>
-                            <toolkit:SettingsCard Description="{x:Bind Sync.StatusText, Mode=OneWay}" Header="Sync">
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="{x:Bind Sync.StatusText, Mode=OneWay}" Header="Sync">
                                 <StackPanel Orientation="Horizontal" Spacing="12">
                                     <ProgressRing
                                         Width="20"
@@ -88,29 +88,29 @@
                                         IsEnabled="{x:Bind Sync.CanSync, Mode=OneWay}" />
                                 </StackPanel>
                             </toolkit:SettingsCard>
-                            <toolkit:SettingsCard
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}"
                                 AutomationProperties.AutomationId="SyncProgressCard"
                                 Click="OnProgressClick"
                                 Description="The list, its folders and matching each title to a source"
                                 Header="Sync progress"
                                 IsClickEnabled="True" />
-                            <toolkit:SettingsCard
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}"
                                 AutomationProperties.AutomationId="LinkTitles"
                                 Click="OnLinkTitlesClick"
                                 Description="{x:Bind LinkDescription, Mode=OneWay}"
                                 Header="Link titles"
                                 IsClickEnabled="True" />
-                            <toolkit:SettingsCard Description="{x:Bind ViewModel.QueueText, Mode=OneWay}" Header="Waiting to send">
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="{x:Bind ViewModel.QueueText, Mode=OneWay}" Header="Waiting to send">
                                 <Button Click="OnSendNowClick" Content="Send now" />
                             </toolkit:SettingsCard>
                             <toolkit:SettingsCard
                                 Description="{x:Bind ViewModel.ExpiryText, Mode=OneWay}"
                                 Header="{x:Bind ViewModel.ListText, Mode=OneWay}"
                                 Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
-                            <toolkit:SettingsCard Description="Comicly saves your list here before every sync. The first one is kept for good." Header="List backups">
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="Comicly saves your list here before every sync. The first one is kept for good." Header="List backups">
                                 <Button Click="OnOpenBackupsClick" Content="Open folder" />
                             </toolkit:SettingsCard>
-                            <toolkit:SettingsCard Description="{x:Bind ViewModel.BackUpText, Mode=OneWay}" Header="Back up my list">
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="{x:Bind ViewModel.BackUpText, Mode=OneWay}" Header="Back up my list">
                                 <Button
                                     AutomationProperties.AutomationId="BackUpPreferred"
                                     Click="OnBackUpClick"

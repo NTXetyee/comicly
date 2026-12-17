@@ -234,13 +234,27 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private async Task AskMarkCompletedAsync(long titleId)
     {
         var theme = ((FrameworkElement)App.MainWindow.Content).ActualTheme;
+        // B8: name the tracker only when one is signed in.
+        string? tracker = null;
+        try
+        {
+            if (await App.Core.GetTrackerAccountAsync(App.Core.Preferred) is not null)
+            {
+                tracker = App.Core.PreferredName;
+            }
+        }
+        catch (Comicly.ViewModels.Models.CoreFailure)
+        {
+        }
         var ask = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = "Mark as completed?",
             Content = new TextBlock
             {
-                Text = $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read, move it to Completed and update your tracker?",
+                Text = tracker is null
+                    ? $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read and move it to Completed?"
+                    : $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read, move it to Completed and update {tracker}?",
                 TextWrapping = TextWrapping.Wrap,
             },
             PrimaryButtonText = "Yes",
