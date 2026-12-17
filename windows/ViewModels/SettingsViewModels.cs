@@ -49,7 +49,7 @@ public static class SettingsCatalog
         ]),
         new("Other",
         [
-            new("advanced", "Advanced", "Caches, logs, resets, developer options", "", SettingsTarget.Advanced),
+            new("advanced", "Advanced", "Browser checks, developer options", "", SettingsTarget.Advanced),
             new("about", "About", "Version, licenses, credits", "", SettingsTarget.About),
         ]),
     ];

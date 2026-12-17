@@ -21,7 +21,7 @@ public sealed partial class LinkTitlesPage : Page
 
     public string UnlinkedHeader => ViewModel.UnlinkedCount switch
     {
-        0 => "Every AniList title has a source",
+        0 => $"Every {App.Core.PreferredName} title has a source",
         1 => "1 title to link",
         var n => $"{n} titles to link",
     };
@@ -117,7 +117,7 @@ public sealed partial class LinkTitlesPage : Page
         var body = new StackPanel { Spacing = 10, Width = 480 };
         body.Children.Add(new TextBlock
         {
-            Text = $"Pick the title to read “{row.Title}” from. It's added to your library with your AniList progress.",
+            Text = $"Pick the title to read “{row.Title}” from. It's added to your library with your {App.Core.PreferredName} progress.",
             TextWrapping = TextWrapping.Wrap,
         });
         body.Children.Add(top);
