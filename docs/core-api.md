@@ -76,6 +76,20 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.16.0** (L10 Updates feed, CORE_REQUESTS #12). `refresh_library() -> LibraryRefreshResult` fetches the
+  chapters of every library title from its source (sources side by side, one title at a time per
+  source), skipping what the settings say: `refresh_ongoing_only` (source status Completed or
+  Cancelled; the status is now kept per title whenever details are fetched) and
+  `refresh_skip_unstarted` (nothing read or opened). Titles whose source fails count in `failed`;
+  nothing else stops the run. `LibraryRefreshResult { checked, skipped, failed, new_chapters,
+  updated_titles }`, the names sorted by most new chapters, for the notification. It does not pull
+  the tracker: a library refresh (F5, Refresh, app open) calls `tracker_sync` too.
+  `chapter_updates(limit, offset) -> [ChapterUpdate]`: chapters a library title gained, newest
+  first (`title_id, title, source_id, manga_key, cover_url, chapter, found_at, read, downloaded`).
+  Any chapter fetch counts, not only a refresh: opening a title page that shows a new chapter adds
+  it too. The first fetch of a title, and a fetch where every key changed (a source update), add
+  nothing. Removed titles and chapters the source dropped leave the list. Emits LibraryChanged.
+  Schema 11: `title.status`, `chapter_update`. Additive.
 - **0.15.1** MangaDex sign-in: when MangaDex hands out a token that names no account ("Invalid
   token sub format"), the error says so in plain words and suggests trying later or a new personal
   client (B19 of the 2026-12-17 Windows test).

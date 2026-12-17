@@ -28,6 +28,7 @@ mod source;
 mod sync;
 mod synclog;
 mod tracker;
+mod updates;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -42,6 +43,7 @@ use source::{demo, package, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
+pub use updates::{ChapterUpdate, LibraryRefreshResult};
 
 uniffi::setup_scaffolding!();
 
@@ -994,6 +996,7 @@ impl Core {
                     d.url.as_deref(),
                 )?;
                 db.set_viewer(id, d.viewer, &d.tags)?;
+                db.set_status(id, d.status)?;
             }
             // Keep chapters of known titles for progress, unread counts and offline use.
             if chapters_requested {
@@ -1932,6 +1935,67 @@ mod tests {
         core.clear_web_sessions(None).unwrap();
         assert!(core.web_sessions().unwrap().is_empty());
         assert!(matches!(browse(&core), Err(CoreError::Challenge(_))));
+    }
+
+    #[test]
+    fn library_refresh_finds_new_chapters() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let key = "demo-4".to_string(); // ongoing
+        let t = core
+            .add_to_library(id.clone(), key.clone(), vec![])
+            .unwrap();
+        core.add_to_library(id.clone(), "demo-3".into(), vec![])
+            .unwrap(); // completed
+
+        // The first fetch stores the list without calling it new; the completed title is skipped.
+        let r = core.refresh_library().unwrap();
+        assert_eq!(
+            (r.checked, r.skipped, r.failed, r.new_chapters),
+            (1, 1, 0, 0)
+        );
+        assert!(core.chapter_updates(50, 0).unwrap().is_empty());
+
+        // The two newest chapters weren't there at the last refresh.
+        let all = core.stored_chapters(id.clone(), key.clone()).unwrap();
+        {
+            let db = core.db.lock().unwrap();
+            for c in &all[..2] {
+                db.conn
+                    .execute(
+                        "DELETE FROM chapter WHERE title_id = ?1 AND key = ?2",
+                        rusqlite::params![t, c.key],
+                    )
+                    .unwrap();
+            }
+        }
+        let r = core.refresh_library().unwrap();
+        assert_eq!(r.new_chapters, 2);
+        assert_eq!(r.updated_titles.len(), 1);
+        let u = core.chapter_updates(50, 0).unwrap();
+        assert_eq!(u.len(), 2);
+        assert_eq!(u[0].chapter.key, all[0].key);
+        assert_eq!(
+            (u[0].title_id, u[0].read, u[0].downloaded),
+            (t, false, false)
+        );
+        core.mark_read(id.clone(), key.clone(), vec![all[0].key.clone()], true)
+            .unwrap();
+        assert!(core.chapter_updates(50, 0).unwrap()[0].read);
+        // Nothing new the second time.
+        assert_eq!(core.refresh_library().unwrap().new_chapters, 0);
+
+        // "Skip titles not started" leaves out titles with nothing read.
+        let mut s = core.settings().unwrap();
+        s.refresh_skip_unstarted = true;
+        s.refresh_ongoing_only = false;
+        core.set_settings(s).unwrap();
+        let r = core.refresh_library().unwrap();
+        assert_eq!((r.checked, r.skipped), (1, 1));
+
+        // A title removed from the library drops out of Updates.
+        core.remove_from_library(t).unwrap();
+        assert!(core.chapter_updates(50, 0).unwrap().is_empty());
     }
 
     #[test]

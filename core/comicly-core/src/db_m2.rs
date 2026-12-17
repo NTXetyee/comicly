@@ -95,8 +95,38 @@ impl Db {
     }
 
     /// Replaces a title's stored chapters (source order, newest first). Progress is kept.
-    pub fn store_chapters(&mut self, title_id: i64, chapters: &[Chapter]) -> Result<(), CoreError> {
+    /// For a library title that had chapters stored already, chapters not seen before are noted
+    /// for the Updates feed (L10); returns how many.
+    pub fn store_chapters(
+        &mut self,
+        title_id: i64,
+        chapters: &[Chapter],
+    ) -> Result<u32, CoreError> {
         let tx = self.conn.transaction()?;
+        let before: std::collections::HashSet<String> = {
+            let mut st = tx.prepare("SELECT key FROM chapter WHERE title_id = ?1")?;
+            let keys = st.query_map([title_id], |r| r.get(0))?;
+            keys.collect::<Result<_, _>>()?
+        };
+        let in_library = tx
+            .query_row(
+                "SELECT 1 FROM library_entry WHERE title_id = ?1",
+                [title_id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some();
+        let mut found = 0;
+        // Every key new means the source changed its keys (an update), not a batch of new chapters.
+        if in_library && chapters.iter().any(|c| before.contains(&c.key)) {
+            let now = crate::db_m1::now();
+            let mut st = tx.prepare(
+                "INSERT OR IGNORE INTO chapter_update (title_id, chapter_key, found_at) VALUES (?1, ?2, ?3)",
+            )?;
+            for c in chapters.iter().filter(|c| !before.contains(&c.key)) {
+                found += st.execute(params![title_id, c.key, now])? as u32;
+            }
+        }
         tx.execute("DELETE FROM chapter WHERE title_id = ?1", [title_id])?;
         {
             let mut st = tx.prepare(
@@ -122,7 +152,7 @@ impl Db {
             }
         }
         tx.commit()?;
-        Ok(())
+        Ok(found)
     }
 
     pub fn stored_chapters(&self, title_id: i64) -> Result<Vec<Chapter>, CoreError> {

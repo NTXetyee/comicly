@@ -251,6 +251,18 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (tracker, title_id)
     );
     "#,
+    // 11: library refresh and the Updates feed (L10): when a library title gained a chapter, and the
+    // source status, for "Skip completed titles".
+    r#"
+    ALTER TABLE title ADD COLUMN status INTEGER;
+    CREATE TABLE chapter_update (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        found_at INTEGER NOT NULL,
+        PRIMARY KEY (title_id, chapter_key)
+    );
+    CREATE INDEX chapter_update_found ON chapter_update (found_at);
+    "#,
 ];
 
 pub struct Db {
