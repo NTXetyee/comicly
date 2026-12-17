@@ -61,31 +61,6 @@
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                    Text="Accent color" />
-                <toolkit:SettingsCard Description="Pantone 14-0452 TCX · #9FC131" Header="Lime">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Foreground="{ThemeResource AccentFillColorDefaultBrush}" Glyph="&#xEA3B;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                    <FontIcon
-                        AutomationProperties.Name="Selected"
-                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                        Glyph="&#xE73E;" />
-                </toolkit:SettingsCard>
-                <!-- U17: hidden until built (decision #13 prefers hiding to disabled rows). -->
-                <toolkit:SettingsCard
-                    Description="Coming in a later version"
-                    Header="Custom accent"
-                    IsEnabled="False"
-                    Visibility="Collapsed">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xEA3A;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                    <TextBlock Text="Later" />
-                </toolkit:SettingsCard>
-
-                <TextBlock
-                    AutomationProperties.HeadingLevel="Level2"
-                    Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Library grid" />
                 <toolkit:SettingsCard Description="Covers per row in the library grid (2–10)" Header="Covers per row">
                     <toolkit:SettingsCard.HeaderIcon>

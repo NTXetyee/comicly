@@ -37,7 +37,7 @@ public static class SettingsCatalog
         ]),
         new("General",
         [
-            new("appearance", "Appearance", "Theme, true black, accent color", "", SettingsTarget.Appearance),
+            new("appearance", "Appearance", "Theme, true black, library grid", "", SettingsTarget.Appearance),
             new("library", "Library", "Folders, badges, library refresh", "", SettingsTarget.Library),
             new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.Reader),
             new("downloads", "Downloads", "Storage location and space used", "", SettingsTarget.Downloads),
