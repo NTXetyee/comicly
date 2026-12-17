@@ -101,6 +101,10 @@ jobs:
           workspaces: core
           key: ios
       - name: Build for iOS
+        # Same target as core/scripts/build-apple.sh (the app is iOS 17+). Rust's default (iOS 10)
+        # lacks ___chkstk_darwin, which libwebp's encoder needs (core 0.18.0).
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         run: |
           cargo build -p comicly-core --release --target aarch64-apple-ios
           cargo build -p comicly-core --release --target aarch64-apple-ios-sim
