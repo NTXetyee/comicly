@@ -36,7 +36,7 @@ public sealed class UpdatesTests
         Assert.True(vm.IsEmpty);
         await refresher.RefreshAsync();
         Assert.False(refresher.IsRefreshing);
-        Assert.EndsWith(": no new chapters.", refresher.StatusText);
+        Assert.Equal("", refresher.StatusText);
         vm.Dispose();
     });
 }

@@ -47,14 +47,15 @@
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="Preferred tracker" />
-                    <toolkit:SettingsExpander
+                    <!-- Signed out there is nothing to expand: a plain card (B3-B6 follow-up). -->
+                    <toolkit:SettingsCard
                         AutomationProperties.AutomationId="PreferredTrackerCard"
                         Description="{x:Bind ViewModel.AccountText, Mode=OneWay}"
                         Header="{x:Bind ViewModel.PreferredName, Mode=OneWay}"
-                        IsExpanded="{x:Bind ViewModel.IsConnected, Mode=OneWay}">
-                        <toolkit:SettingsExpander.HeaderIcon>
+                        Visibility="{x:Bind ViewModel.IsDisconnected, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8D4;" />
-                        </toolkit:SettingsExpander.HeaderIcon>
+                        </toolkit:SettingsCard.HeaderIcon>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button
                                 AutomationProperties.AutomationId="ChangePreferredTracker"
@@ -66,8 +67,24 @@
                                 Click="OnConnectClick"
                                 Content="Connect"
                                 IsEnabled="{x:Bind ViewModel.SignInAvailable, Mode=OneWay}"
-                                Style="{StaticResource AccentButtonStyle}"
-                                Visibility="{x:Bind ViewModel.IsDisconnected, Mode=OneWay}" />
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsExpander
+                        AutomationProperties.AutomationId="PreferredTrackerCard"
+                        Description="{x:Bind ViewModel.AccountText, Mode=OneWay}"
+                        Header="{x:Bind ViewModel.PreferredName, Mode=OneWay}"
+                        IsExpanded="True"
+                        Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}">
+                        <toolkit:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsExpander.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                AutomationProperties.AutomationId="ChangePreferredTracker"
+                                AutomationProperties.Name="Change the preferred tracker"
+                                Click="OnChangeClick"
+                                Content="Change" />
                             <Button
                                 AutomationProperties.AutomationId="SignOutPreferred"
                                 Click="OnSignOutClick"

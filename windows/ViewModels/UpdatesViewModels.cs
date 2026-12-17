@@ -93,6 +93,11 @@ public sealed partial class LibraryRefresher : ObservableObject
     public static string Describe(LibraryRefreshResult r, DateTime at)
     {
         var time = at.ToString("t", CultureInfo.CurrentCulture);
+        if (r.Checked == 0 && r.Failed == 0)
+        {
+            // An empty library says so itself; a skipped one is the settings' doing.
+            return r.Skipped == 0 ? "" : $"Nothing checked at {time}: Settings › Library skips every title.";
+        }
         var titles = r.Checked == 1 ? "1 title" : $"{r.Checked} titles";
         var found = r.NewChapters switch
         {
