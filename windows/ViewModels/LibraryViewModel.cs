@@ -254,6 +254,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     // Sort and filter (L3) -------------------------------------------------------------------
 
     private IReadOnlyList<LibraryEntry> _all = [];
+    private bool _libraryHasTitles;
     private IReadOnlyDictionary<long, int> _readRank = new Dictionary<long, int>();
     private Dictionary<string, string> _names = [];
     private bool _signedIn;
@@ -266,6 +267,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public static LibraryViewOptions Options { get; set; } = new();
 
     public LibraryViewOptions CurrentOptions => Options;
+
+    /// <summary>The library has titles, but this folder has none (B2).</summary>
+    [ObservableProperty]
+    public partial bool FolderEmpty { get; private set; }
 
     /// <summary>The library has titles, but none pass the filters.</summary>
     [ObservableProperty]
@@ -285,8 +290,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             Items.Add(new LibraryCard(i, _settings, _names.GetValueOrDefault(i.SourceId, i.SourceId), _signedIn));
         }
-        IsEmpty = _all.Count == 0;
-        NothingMatches = !IsEmpty && Items.Count == 0;
+        IsEmpty = !_libraryHasTitles;
+        FolderEmpty = _libraryHasTitles && _all.Count == 0;
+        NothingMatches = _all.Count > 0 && Items.Count == 0;
     }
 
     // Position of each title in history (0 = read most recently).
@@ -342,6 +348,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(Crumbs));
 
             _all = await _core.GetLibraryAsync(folderId);
+            // B2 (2026-12-17): an empty folder is not an empty library.
+            _libraryHasTitles = folderId is null ? _all.Count > 0 : (await _core.GetLibraryAsync(null)).Count > 0;
             try
             {
                 _signedIn = await _core.GetTrackerAccountAsync(_core.Preferred) is not null;

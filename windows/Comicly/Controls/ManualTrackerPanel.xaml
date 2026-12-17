@@ -75,6 +75,7 @@
         <!-- M8 -->
         <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsSearching, Mode=OneWay}">
             <AutoSuggestBox
+                x:Name="SearchBox"
                 AutomationProperties.AutomationId="ManualSearch"
                 AutomationProperties.Name="Search"
                 PlaceholderText="Search"

@@ -336,14 +336,6 @@ public sealed partial class LibraryPage : Page
 
     private void OnBrowseSourcesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
 
-    private void OnImportBackupClick(object sender, RoutedEventArgs e) => OpenSetting("backups");
-
-    private static void OpenSetting(string id)
-    {
-        App.MainWindow.Navigate("settings");
-        App.MainWindow.NavigateSub(typeof(ComingSoonPage), ComingSoonInfo.From(SettingsCatalog.Find(id)!));
-    }
-
     // "Library" in "Library › On Hold" goes to All.
     private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
     {

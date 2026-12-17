@@ -10,6 +10,7 @@ public sealed partial class ChangeSourcePanel : UserControl
     {
         ViewModel = viewModel;
         InitializeComponent();
+        Services.DialogEscape.Attach(Query);
     }
 
     public ChangeSourceViewModel ViewModel { get; }

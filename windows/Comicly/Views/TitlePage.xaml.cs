@@ -359,7 +359,9 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         {
             return;
         }
-        SelectionCount.Text = rows.Count == 1 ? "1 chapter selected" : $"{rows.Count} chapters selected";
+        // B1 (2026-12-17): short and on one line, so the four actions never squeeze it letter by letter.
+        SelectionCount.Text = $"{rows.Count} selected";
+        AutomationProperties.SetName(SelectionCount, rows.Count == 1 ? "1 chapter selected" : $"{rows.Count} chapters selected");
         var actions = ChapterActions.For(rows);
         SelDownload.Visibility = Show(actions.Download);
         SelDeleteDownload.Visibility = Show(actions.DeleteDownload);

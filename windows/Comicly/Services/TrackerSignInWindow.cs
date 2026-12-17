@@ -82,6 +82,17 @@ internal static class TrackerSignInWindow
                         dialog.Hide();
                     }
                 };
+                // B9 (2026-12-17): the web page keeps Esc from the dialog. Pass it back unless the page
+                // used it itself (closing its own pop-up, say).
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                    "window.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) chrome.webview.postMessage('comicly-escape'); });");
+                core.WebMessageReceived += (_, a) =>
+                {
+                    if (a.TryGetWebMessageAsString() == "comicly-escape")
+                    {
+                        dialog.Hide();
+                    }
+                };
                 core.Navigate(signInUrl);
             }
             catch (Exception e)

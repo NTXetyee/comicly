@@ -374,8 +374,10 @@
                         Margin="{StaticResource ChapterRowInset}"
                         VerticalAlignment="Center"
                         AutomationProperties.LiveSetting="Polite"
+                        MinWidth="72"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        TextTrimming="CharacterEllipsis" />
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap" />
                     <StackPanel
                         Grid.Column="1"
                         VerticalAlignment="Center"

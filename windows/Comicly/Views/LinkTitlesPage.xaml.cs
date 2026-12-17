@@ -91,6 +91,7 @@ public sealed partial class LinkTitlesPage : Page
             return;
         }
         var query = new TextBox { Text = row.Title, PlaceholderText = "Search your sources" };
+        Services.DialogEscape.Attach(query);
         AutomationProperties.SetName(query, "Search your sources");
         var search = new Button { Content = "Search" };
         var results = new ListView
@@ -112,7 +113,8 @@ public sealed partial class LinkTitlesPage : Page
         top.Children.Add(query);
         Grid.SetColumn(search, 1);
         top.Children.Add(search);
-        var body = new StackPanel { Spacing = 10, Width = 520 };
+        // ContentDialog content is at most ~500 px wide; a wider body was cut off on the right.
+        var body = new StackPanel { Spacing = 10, Width = 480 };
         body.Children.Add(new TextBlock
         {
             Text = $"Pick the title to read “{row.Title}” from. It's added to your library with your AniList progress.",

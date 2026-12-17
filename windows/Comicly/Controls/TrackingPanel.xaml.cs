@@ -11,6 +11,7 @@ public sealed partial class TrackingPanel : UserControl
     {
         ViewModel = viewModel;
         InitializeComponent();
+        Services.DialogEscape.Attach(Search);
     }
 
     public TrackingSheetViewModel ViewModel { get; }

@@ -154,8 +154,6 @@
             Grid.Row="2"
             AutomationProperties.AutomationId="LibraryEmptyState"
             Glyph="&#xE8F1;"
-            LinkClick="OnImportBackupClick"
-            LinkText="Import a backup"
             PrimaryClick="OnBrowseSourcesClick"
             PrimaryText="Browse sources"
             SecondaryClick="OnConnectTrackerClick"
@@ -163,6 +161,15 @@
             Text="Browse your sources and add titles, or connect a tracker and link your list to your sources."
             Title="Your library is empty"
             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
+
+        <!-- B2: a folder can be empty while the library isn't. -->
+        <controls:EmptyState
+            Grid.Row="2"
+            AutomationProperties.AutomationId="LibraryFolderEmpty"
+            Glyph="&#xE8B7;"
+            Text="Titles you move to this folder show up here."
+            Title="This folder is empty"
+            Visibility="{x:Bind ViewModel.FolderEmpty, Mode=OneWay}" />
 
         <controls:EmptyState
             Grid.Row="2"

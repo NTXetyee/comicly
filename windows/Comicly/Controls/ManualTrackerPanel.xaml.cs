@@ -11,6 +11,7 @@ public sealed partial class ManualTrackerPanel : UserControl
     {
         ViewModel = viewModel;
         InitializeComponent();
+        Services.DialogEscape.Attach(SearchBox);
     }
 
     public ManualTrackerViewModel ViewModel { get; }
