@@ -836,6 +836,18 @@ fn fetch_page(
     dir: &Path,
     index: u32,
 ) -> Result<String, CoreError> {
+    let (bytes, ext) = fetch_image(url, headers)?;
+    let name = format!("{:04}.{ext}", index + 1);
+    std::fs::write(dir.join(&name), &bytes)
+        .map_err(|e| CoreError::Database(format!("write {name}: {e}")))?;
+    Ok(name)
+}
+
+/// One image from the source (3 tries with backoff): its bytes and file extension.
+pub(crate) fn fetch_image(
+    url: &str,
+    headers: &std::collections::HashMap<String, String>,
+) -> Result<(Vec<u8>, &'static str), CoreError> {
     let mut last = String::new();
     for attempt in 0..3 {
         if attempt > 0 {
@@ -853,10 +865,7 @@ fn fetch_page(
                     .and_then(|v| v.to_str().ok())
                     .map(String::from);
                 let bytes = resp.bytes().map_err(http::net_err)?;
-                let name = format!("{:04}.{}", index + 1, ext_for(ct.as_deref(), url));
-                std::fs::write(dir.join(&name), &bytes)
-                    .map_err(|e| CoreError::Database(format!("write {name}: {e}")))?;
-                return Ok(name);
+                return Ok((bytes.to_vec(), ext_for(ct.as_deref(), url)));
             }
             Ok(resp) => {
                 let status = resp.status().as_u16();

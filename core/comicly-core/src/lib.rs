@@ -14,6 +14,7 @@ mod db_m1;
 mod db_m2;
 mod downloads;
 mod error;
+mod export;
 mod http;
 mod kitsu;
 mod mangadex;
@@ -38,6 +39,7 @@ use std::sync::{Arc, Mutex};
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
 pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
+pub use export::ExportProgress;
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
 pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
 pub use model::*;
@@ -2659,6 +2661,137 @@ mod tests {
         assert_eq!(&webp[..4], b"RIFF");
         assert_eq!(&webp[8..12], b"WEBP");
         assert!(bake::webp_lossless(b"nope").is_err());
+    }
+
+    struct Stop(u32);
+    impl ExportProgress for Stop {
+        fn progress(&self, done: u32, _total: u32) -> bool {
+            done < self.0
+        }
+    }
+
+    #[test]
+    fn export_cbz_one_and_many() {
+        use std::io::Read;
+        let base = serve_images();
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        let sid = "test.dl".to_string();
+        core.loaded.lock().unwrap().insert(
+            sid.clone(),
+            Arc::new(DlSource {
+                m: source::SourceManifest {
+                    id: sid.clone(),
+                    name: "DL".into(),
+                    version: 1,
+                    languages: vec!["en".into()],
+                    content_rating: SourceContentRating::Safe,
+                    base_url: None,
+                },
+                base,
+            }),
+        );
+        let key = "m1".to_string();
+        let full = core.manga_with_chapters(sid.clone(), key.clone()).unwrap();
+        let (c2, c1) = (full.chapters[0].clone(), full.chapters[1].clone());
+        let all = Arc::new(Stop(u32::MAX));
+
+        // One chapter, not downloaded: a CBZ of its 4 images (the text page has none) + ComicInfo.
+        assert_eq!(
+            core.export_file_name(sid.clone(), key.clone(), vec![c1.key.clone()])
+                .unwrap(),
+            "Downloadable - Chapter.cbz"
+        );
+        let one = dir.path().join("one.cbz");
+        assert!(core
+            .export_cbz(
+                sid.clone(),
+                key.clone(),
+                vec![c1.key.clone()],
+                one.to_string_lossy().into(),
+                all.clone()
+            )
+            .unwrap());
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&one).unwrap()).unwrap();
+        let names: Vec<String> = z.file_names().map(String::from).collect();
+        assert_eq!(
+            names,
+            ["001.png", "002.png", "003.png", "004.png", "ComicInfo.xml"]
+        );
+        let mut info = String::new();
+        z.by_name("ComicInfo.xml")
+            .unwrap()
+            .read_to_string(&mut info)
+            .unwrap();
+        assert!(
+            info.contains("<Series>Downloadable</Series>")
+                && info.contains("<PageCount>4</PageCount>")
+        );
+
+        // Two chapters, one downloaded: a ZIP with a CBZ each, in reading order.
+        core.add_to_library(sid.clone(), key.clone(), vec![])
+            .unwrap();
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        wait_for("c1 downloaded", || {
+            !core
+                .downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .is_empty()
+        });
+        assert_eq!(
+            core.export_file_name(
+                sid.clone(),
+                key.clone(),
+                vec![c2.key.clone(), c1.key.clone()]
+            )
+            .unwrap(),
+            "Downloadable - 2 chapters.zip"
+        );
+        let many = dir.path().join("many.zip");
+        assert!(core
+            .export_cbz(
+                sid.clone(),
+                key.clone(),
+                vec![c2.key.clone(), c1.key.clone()],
+                many.to_string_lossy().into(),
+                all
+            )
+            .unwrap());
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&many).unwrap()).unwrap();
+        let names: Vec<String> = z.file_names().map(String::from).collect();
+        assert_eq!(
+            names,
+            [
+                "Downloadable - Chapter.cbz",
+                "Downloadable - Chapter (2).cbz"
+            ]
+        );
+        let mut inner = Vec::new();
+        z.by_index(1).unwrap().read_to_end(&mut inner).unwrap();
+        assert_eq!(
+            zip::ZipArchive::new(std::io::Cursor::new(inner))
+                .unwrap()
+                .len(),
+            5
+        );
+
+        // Stopped half way: no file, no leftovers.
+        let stopped = dir.path().join("stopped.zip");
+        assert!(!core
+            .export_cbz(
+                sid.clone(),
+                key.clone(),
+                vec![c2.key.clone(), c1.key.clone()],
+                stopped.to_string_lossy().into(),
+                Arc::new(Stop(3))
+            )
+            .unwrap());
+        assert!(!stopped.exists() && !stopped.with_extension("part").exists());
     }
 
     #[test]

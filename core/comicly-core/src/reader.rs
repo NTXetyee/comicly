@@ -100,7 +100,7 @@ pub fn resume(chapters: &[Chapter], progress: &[ChapterProgress]) -> Option<Resu
     }
 }
 
-fn num(f: f32) -> String {
+pub(crate) fn num(f: f32) -> String {
     if f.fract() == 0.0 {
         format!("{}", f as i64)
     } else {

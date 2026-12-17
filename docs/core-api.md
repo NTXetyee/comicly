@@ -76,6 +76,13 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.20.0** (Export as CBZ, owner request 2026-12-17). `export_file_name(source_id, manga_key,
+  chapter_keys)` suggests "Title - Vol. 1 Ch. 5.cbz" for one chapter, "Title - 3 chapters.zip" for
+  several. `export_cbz(source_id, manga_key, chapter_keys, dest, progress)` writes a CBZ (one
+  chapter) or a ZIP of CBZs (several) in reading order: downloaded chapters from disk (upscaled
+  pages included), the others fetched from the source; images stored as they are, plus
+  ComicInfo.xml. Blocking; `ExportProgress::progress(done, total)` returning false stops it and
+  removes the partial file (returns false).
 - **0.19.0** (M4 upscaling, part 3: Anime4K). `PageUpscaler::upscale` takes the model too:
   `upscale(image, model, scale, skip_taller_than)`. "Download upscaled" bakes with the model in
   Settings › Upscaling; the platform may fall back to the other model where the chosen one can't run.
