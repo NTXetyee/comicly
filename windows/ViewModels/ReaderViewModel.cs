@@ -249,44 +249,66 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     }
 
     // Upscaling (R1 chip, R3, R7, R8) ------------------------------------------------------------
-    // STUB: the core has no upscale settings yet (docs/CORE_REQUESTS.md). The choices live in
-    // memory for this run of the app, per title, so the UI can be tried with the preview upscaler.
+    // The core keeps the title's own choice and Settings › Upscaling; the page runs the upscaler.
 
-    public static readonly string[] UpscaleModels = ["animevideov3", "Anime4K"];
+    private TitleUpscale _upscale = new(false, Comicly.Core.UpscaleModel.AnimeVideoV3, 2);
+    private UpscaleSettings? _upscaleSettings;
 
-    private sealed record UpscaleChoice(bool On, string Model, int Scale);
+    public bool UpscaleOn => _upscale.On;
+    public int UpscaleScale => (int)_upscale.Scale;
 
-    private static readonly Dictionary<string, UpscaleChoice> UpscaleChoices = [];
-    private static bool _showOriginalWhileHeld = true;
+    /// <summary>The model's name as R3, R7 and R8 show it.</summary>
+    public string UpscaleModel => _upscale.Model == Comicly.Core.UpscaleModel.Anime4K ? "Anime4K" : "animevideov3";
 
-    private UpscaleChoice Upscale =>
-        UpscaleChoices.GetValueOrDefault($"{Ref.SourceId}|{Ref.Key}") ?? new UpscaleChoice(false, UpscaleModels[0], 2);
+    public Comicly.Core.UpscaleModel UpscaleModelValue => _upscale.Model;
+    public bool ShowOriginalWhileHeld => _upscaleSettings?.ShowOriginalWhileHeld ?? true;
+    public uint UpscalePagesAhead => _upscaleSettings?.PagesAhead ?? 3;
+    public int UpscaleSkipTallerThan => (int)(_upscaleSettings?.SkipTallerThan ?? 4000);
 
-    public bool UpscaleOn => Upscale.On;
-    public string UpscaleModel => Upscale.Model;
-    public int UpscaleScale => Upscale.Scale;
-    public bool ShowOriginalWhileHeld => _showOriginalWhileHeld;
-
-    /// <summary>The model R7 offers to "upscale again with".</summary>
-    public string OtherUpscaleModel => UpscaleModels.First(m => m != UpscaleModel);
-
-    /// <summary>R1 / R2 chip: "2× · preview" while upscaling is on.</summary>
-    public string UpscaleChipText => $"{UpscaleScale}× · preview";
-
-    public void SetUpscale(bool? on = null, string? model = null, int? scale = null)
+    /// <summary>Reads the title's choice and the settings (when the reader opens or settings change).</summary>
+    public async Task LoadUpscaleAsync()
     {
-        var now = Upscale;
-        UpscaleChoices[$"{Ref.SourceId}|{Ref.Key}"] = new UpscaleChoice(on ?? now.On, model ?? now.Model, Math.Clamp(scale ?? now.Scale, 2, 4));
-        OnPropertyChanged(nameof(UpscaleOn));
-        OnPropertyChanged(nameof(UpscaleModel));
-        OnPropertyChanged(nameof(UpscaleScale));
-        OnPropertyChanged(nameof(OtherUpscaleModel));
-        OnPropertyChanged(nameof(UpscaleChipText));
+        try
+        {
+            _upscaleSettings = await Core.GetUpscaleSettingsAsync();
+            _upscale = await Core.GetTitleUpscaleAsync(Ref.SourceId, Ref.Key);
+        }
+        catch (Exception)
+        {
+            // Unknown title (not opened before): settings' defaults.
+            if (_upscaleSettings is { } s)
+            {
+                _upscale = new TitleUpscale(s.WhileReading, s.Model, s.Scale);
+            }
+        }
+        RaiseUpscale();
+    }
+
+    public void SetUpscale(bool? on = null, Comicly.Core.UpscaleModel? model = null, int? scale = null)
+    {
+        _upscale = new TitleUpscale(on ?? _upscale.On, model ?? _upscale.Model, (uint)Math.Clamp(scale ?? (int)_upscale.Scale, 2, 4));
+        RaiseUpscale();
+        var choice = _upscale;
+        _ = Attempt(() => Core.SetTitleUpscaleAsync(Ref.SourceId, Ref.Key, choice), busy: false);
     }
 
     public void SetShowOriginalWhileHeld(bool on)
     {
-        _showOriginalWhileHeld = on;
+        if (_upscaleSettings is not { } s)
+        {
+            return;
+        }
+        _upscaleSettings = s with { ShowOriginalWhileHeld = on };
+        OnPropertyChanged(nameof(ShowOriginalWhileHeld));
+        var saved = _upscaleSettings;
+        _ = Attempt(() => Core.SetUpscaleSettingsAsync(saved), busy: false);
+    }
+
+    private void RaiseUpscale()
+    {
+        OnPropertyChanged(nameof(UpscaleOn));
+        OnPropertyChanged(nameof(UpscaleModel));
+        OnPropertyChanged(nameof(UpscaleScale));
         OnPropertyChanged(nameof(ShowOriginalWhileHeld));
     }
 

@@ -131,7 +131,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             }
             cell.Tag = image;
             // The loader decodes before it sets the source, so ImageOpened doesn't fire: watch the source.
-            image.RegisterPropertyChangedCallback(Image.SourceProperty, (_, _) => SizeStripCell(cell, PageList.GetElementIndex(cell)));
+            image.RegisterPropertyChangedCallback(Image.SourceProperty, (_, _) =>
+            {
+                SizeStripCell(cell, PageList.GetElementIndex(cell));
+                SwapInUpscaled(image);
+            });
         }
         SizeStripCell(cell, e.Index);
     }
@@ -205,6 +209,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         Bindings.Update();
         App.MainWindow.SetReaderMode(true);
         await ViewModel.LoadAsync();
+        await ViewModel.LoadUpscaleAsync();
+        _pageUpscaler.PageReady += OnUpscaledPageReady;
+        Upscaler.Changed += OnUpscalerChanged;
+        OnUpscaleChanged();
         ApplySettings();
         KeepScreenOn(ViewModel.Settings.ReaderKeepScreenOn);
         AfterChapterLoaded();
@@ -293,6 +301,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         StopWheelScroll();
         _ = ViewModel.FlushProgressAsync();
         _hideTimer.Stop();
+        _pageUpscaler.Dispose();
+        Upscaler.Changed -= OnUpscalerChanged;
         KeepScreenOn(false);
         App.MainWindow.SetReaderMode(false);
     }
@@ -315,8 +325,14 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 break;
             case nameof(ReaderViewModel.CurrentPage):
                 SyncSlider();
+                if (!ViewModel.IsPaged)
+                {
+                    ScheduleUpscale();
+                }
                 break;
-            case nameof(ReaderViewModel.UpscaleChipText):
+            case nameof(ReaderViewModel.UpscaleOn):
+            case nameof(ReaderViewModel.UpscaleScale):
+            case nameof(ReaderViewModel.UpscaleModel):
                 OnUpscaleChanged();
                 break;
             case nameof(ReaderViewModel.IsLoading) when !ViewModel.IsLoading:
@@ -483,33 +499,136 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 return; // The spreads were rebuilt; CurrentSpread changes and this runs again.
             }
         }
-        if (ViewModel.UpscaleOn && !_showingOriginal)
+        if (UpscaleActive && !_showingOriginal)
         {
-            var upLeft = await UpscaledAsync(leftRow);
-            var upRight = rightRow is null ? null : await UpscaledAsync(rightRow);
-            if (generation != _spreadGeneration)
-            {
-                return;
-            }
-            left = upLeft ?? left;
-            right = upRight ?? right;
+            left = UpscaledFor(leftRow) ?? left;
+            right = rightRow is null ? null : UpscaledFor(rightRow) ?? right;
         }
+        _shownLeft = leftRow;
+        _shownRight = rightRow;
         LeftImage.Source = left;
         RightImage.Source = right;
         RightImage.Visibility = right is null ? Visibility.Collapsed : Visibility.Visible;
         LayoutSpread();
         Preload();
+        ScheduleUpscale();
     }
 
-    /// <summary>The page through the upscaler (the preview stand-in for now).</summary>
-    private async Task<BitmapImage?> UpscaledAsync(ReaderPageRow row)
+    // Live upscaling (design 5): the original shows at once; the page on screen is upscaled first,
+    // then the pages ahead; each replaces its original when it's ready. ---------------------------
+
+    private readonly PageUpscaler _pageUpscaler = new();
+    private readonly Dictionary<string, BitmapImage> _upscaled = [];
+    private readonly Queue<string> _upscaledOrder = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapImage, object> _upscaleFactor = [];
+    private string _upscaleSignature = "";
+    private ReaderPageRow? _shownLeft, _shownRight;
+
+    private bool UpscaleActive => ViewModel is not null && ViewModel.UpscaleOn && Upscaler.Available;
+
+    private UpscaleKey KeyFor(ReaderPageRow row) => new(
+        ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Chapter.Key, (uint)row.Index,
+        ViewModel.UpscaleModelValue, (uint)ViewModel.UpscaleScale);
+
+    private BitmapImage? UpscaledFor(ReaderPageRow row) =>
+        row.ImageUrl is { } url && _upscaled.TryGetValue(url, out var bitmap) ? bitmap : null;
+
+    /// <summary>A page's height before upscaling (the "Original" scaling shows pages at their own size).</summary>
+    private int SourceHeight(BitmapImage bitmap) =>
+        _upscaleFactor.TryGetValue(bitmap, out var f) ? bitmap.PixelHeight / (int)f : bitmap.PixelHeight;
+
+    private void ScheduleUpscale()
     {
-        if (row.ImageUrl is not { } url || await ImageLoader.GetPageBytesAsync(url, row.Headers) is not { } bytes)
+        if (!UpscaleActive || ViewModel.Pages.Count == 0)
         {
-            return null;
+            _pageUpscaler.Clear();
+            return;
         }
-        return await UpscalePreview.UpscaleAsync(bytes, url, ViewModel.UpscaleModel, ViewModel.UpscaleScale);
+        var current = ViewModel.IsPaged && ViewModel.CurrentSpread is { } spread ? spread.First : ViewModel.CurrentPage;
+        if (current < 0 || current >= ViewModel.Pages.Count)
+        {
+            return;
+        }
+        // A spread shows two pages: count the second one as on screen.
+        var ahead = ViewModel.UpscalePagesAhead + (ViewModel.IsPaged && ViewModel.CurrentSpread?.Second is not null ? 1u : 0u);
+        var order = App.Core.UpscaleOrder((uint)current, (uint)ViewModel.Pages.Count, ahead, true);
+        var skip = ViewModel.UpscaleSkipTallerThan;
+        _pageUpscaler.Schedule(order
+            .Select(i => ViewModel.Pages[(int)i])
+            .Where(r => r.ImageUrl is { } u && !_upscaled.ContainsKey(u))
+            .Select(r => new PageUpscaler.Job(r.ImageUrl!, r.Headers, KeyFor(r), skip)));
     }
+
+    private async void OnUpscaledPageReady(string url, string path)
+    {
+        var signature = _upscaleSignature;
+        BitmapImage bitmap;
+        try
+        {
+            bitmap = await ImageLoader.DecodeAsync(await File.ReadAllBytesAsync(path), 0);
+        }
+        catch (Exception)
+        {
+            return;
+        }
+        if (signature != _upscaleSignature || !UpscaleActive)
+        {
+            return;
+        }
+        _upscaleFactor.AddOrUpdate(bitmap, ViewModel.UpscaleScale);
+        if (_upscaled.TryAdd(url, bitmap))
+        {
+            _upscaledOrder.Enqueue(url);
+            while (_upscaledOrder.Count > 8 && _upscaledOrder.TryDequeue(out var old))
+            {
+                _upscaled.Remove(old);
+            }
+        }
+        if (ViewModel.IsPaged)
+        {
+            if (_showingOriginal)
+            {
+                return;
+            }
+            if (_shownLeft?.ImageUrl == url)
+            {
+                LeftImage.Source = bitmap;
+            }
+            if (_shownRight?.ImageUrl == url)
+            {
+                RightImage.Source = bitmap;
+            }
+            LayoutSpread();
+        }
+        else
+        {
+            foreach (var row in ViewModel.Pages.Where(r => r.ImageUrl == url))
+            {
+                if (PageList.TryGetElement(row.Index) is Panel cell && cell.Children.OfType<Image>().FirstOrDefault() is { } image)
+                {
+                    SwapInUpscaled(image);
+                }
+            }
+        }
+        UpdateUpscaleStatus();
+    }
+
+    /// <summary>Strip: the loader just set (or recycled) a page; show its upscaled version if there is one.</summary>
+    private void SwapInUpscaled(Image image)
+    {
+        if (!UpscaleActive || ViewModel.IsPaged || ImageLoader.GetUrl(image) is not { } url
+            || !_upscaled.TryGetValue(url, out var bitmap) || ReferenceEquals(image.Source, bitmap))
+        {
+            return;
+        }
+        if (image.Source is BitmapImage current && _upscaleFactor.TryGetValue(current, out _))
+        {
+            return;
+        }
+        image.Source = bitmap;
+    }
+
+    private void OnUpscalerChanged() => DispatcherQueue.TryEnqueue(OnUpscaleChanged);
 
     /// <summary>Sizes the spread to the viewport (Settings › Scaling) and lets it scroll when bigger.</summary>
     private void LayoutSpread()
@@ -533,7 +652,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             PageScaling.FitWidth => width / sum,
             PageScaling.FitHeight => height,
-            PageScaling.Original => images.Max(i => ((BitmapImage)i.Source).PixelHeight) / scale,
+            PageScaling.Original => images.Max(i => SourceHeight((BitmapImage)i.Source)) / scale,
             _ => Math.Min(height, width / sum),
         };
         for (var i = 0; i < images.Count; i++)
@@ -951,7 +1070,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void StartHold()
     {
-        if (!ViewModel.IsPaged || !ViewModel.UpscaleOn || !ViewModel.ShowOriginalWhileHeld)
+        if (!ViewModel.IsPaged || !UpscaleActive || !ViewModel.ShowOriginalWhileHeld)
         {
             return;
         }
@@ -1405,9 +1524,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         BackgroundBox.SelectedIndex = s.ReaderBackground switch { ReaderBackground.Gray => 1, ReaderBackground.White => 2, _ => 0 };
         ZonesBox.SelectedIndex = s.ReaderTapZones switch { TapZones.Edges => 1, TapZones.Off => 2, _ => 0 };
         UpscaleSwitch.IsOn = ViewModel.UpscaleOn;
-        ModelA.IsChecked = ViewModel.UpscaleModel == (string)ModelA.Tag;
-        ModelB.IsChecked = ViewModel.UpscaleModel == (string)ModelB.Tag;
         ScaleBox.SelectedIndex = ViewModel.UpscaleScale - 2;
+        UpdateUpscaleStatus();
         HoldSwitch.IsOn = ViewModel.ShowOriginalWhileHeld;
         GapsSwitch.IsOn = s.ReaderStripGaps;
         InvertSwitch.IsOn = s.ReaderInvertTapZones;
@@ -1458,15 +1576,6 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
-    private void OnModelClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string model })
-        {
-            ViewModel.SetUpscale(model: model);
-            SyncPane();
-        }
-    }
-
     private void OnScaleChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_syncingPane && ScaleBox.SelectedIndex >= 0)
@@ -1483,16 +1592,57 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
-    /// <summary>Upscaling changed: the chip, and the pages on screen.</summary>
+    /// <summary>Upscaling changed (the title's choice, or the probe): chip, R3 and the pages on screen.</summary>
     private void OnUpscaleChanged()
     {
-        var on = ViewModel.UpscaleOn ? Visibility.Visible : Visibility.Collapsed;
-        UpscaleChip.Visibility = on;
-        MiniUpscale.Visibility = on;
-        if (ViewModel.IsPaged)
+        if (ViewModel is null)
         {
-            _ = ShowSpreadAsync();
+            return;
         }
+        var signature = $"{UpscaleActive}|{ViewModel.UpscaleModel}|{ViewModel.UpscaleScale}";
+        if (signature != _upscaleSignature)
+        {
+            _upscaleSignature = signature;
+            _upscaled.Clear();
+            _upscaledOrder.Clear();
+            _pageUpscaler.Clear();
+            if (ViewModel.IsPaged)
+            {
+                _ = ShowSpreadAsync();
+            }
+            else
+            {
+                // Put the originals back; the upscaled pages come in again.
+                for (var i = 0; i < ViewModel.Pages.Count; i++)
+                {
+                    if (PageList.TryGetElement(i) is Panel cell && cell.Children.OfType<Image>().FirstOrDefault() is { Source: BitmapImage b } image && _upscaleFactor.TryGetValue(b, out _))
+                    {
+                        ImageLoader.Reload(image);
+                    }
+                }
+                ScheduleUpscale();
+            }
+        }
+        UpdateUpscaleStatus();
+    }
+
+    /// <summary>The chip (R1, R2) and the R3 rows say where upscaling runs, or why it can't.</summary>
+    private void UpdateUpscaleStatus()
+    {
+        var stopped = ViewModel.UpscaleOn && Upscaler.Stopped;
+        var show = UpscaleActive || stopped ? Visibility.Visible : Visibility.Collapsed;
+        UpscaleChip.Visibility = show;
+        MiniUpscale.Visibility = show;
+        UpscaleChipLabel.Text = stopped ? "Upscaling stopped" : $"{ViewModel.UpscaleScale}× · {Upscaler.DeviceLabel}";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpscaleChip, stopped ? "Upscaling stopped" : $"Upscaling {ViewModel.UpscaleScale}× on the {Upscaler.DeviceLabel}");
+        var available = Upscaler.Available;
+        UpscaleSwitch.IsEnabled = available;
+        ScaleBox.IsEnabled = available && ViewModel.UpscaleOn;
+        HoldSwitch.IsEnabled = available && ViewModel.UpscaleOn;
+        UpscaleStatusText.Text = available
+            ? ViewModel.UpscaleOn ? $"Running on the {Upscaler.DeviceLabel} · {Upscaler.DeviceName}" : $"Runs on the {Upscaler.DeviceLabel} · {Upscaler.DeviceName}"
+            : Upscaler.UnavailableReason;
+        ToolTipService.SetToolTip(UpscaleRow, available ? null : Upscaler.UnavailableReason);
     }
 
     private bool PaneOpen => SidePane.Visibility == Visibility.Visible;
@@ -1629,14 +1779,12 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         menu.Items.Add(share);
         menu.Items.Add(copy);
         menu.Items.Add(new MenuFlyoutSeparator());
-        if (ViewModel.UpscaleOn)
+        if (UpscaleActive)
         {
             var compare = new MenuFlyoutItem { Text = "Compare with original", Icon = new FontIcon { Glyph = "\uE7B3" } };
             compare.Click += async (_, _) => await OpenCompareAsync(row);
-            var again = new MenuFlyoutItem { Text = $"Upscale again with {ViewModel.OtherUpscaleModel}", Icon = new FontIcon { Glyph = "\uE945" } };
-            again.Click += (_, _) => ViewModel.SetUpscale(model: ViewModel.OtherUpscaleModel);
+            // "Upscale again with" the other model (R7) returns when Anime4K is built.
             menu.Items.Add(compare);
-            menu.Items.Add(again);
         }
         menu.Items.Add(reload);
         menu.ShowAt(Root, at);
@@ -1717,7 +1865,6 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void ReloadPage(ReaderPageRow row, string url)
     {
-        UpscalePreview.Forget(url);
         ImageLoader.EvictPage(url);
         _decoded.Remove(url);
         if (ViewModel.IsPaged)
@@ -1742,15 +1889,30 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             return;
         }
         var original = await ImageLoader.DecodeAsync(bytes, 0);
-        var upscaled = await UpscalePreview.UpscaleAsync(bytes, url, ViewModel.UpscaleModel, ViewModel.UpscaleScale);
-        if (upscaled is null)
+        var key = KeyFor(row);
+        var path = await PageUpscaler.CachedAsync(key);
+        if (path is null)
         {
-            return;
+            SpreadRing.IsActive = true;
+            try
+            {
+                var (outcome, png) = await Upscaler.UpscalePageAsync(bytes, ViewModel.UpscaleScale, 0, CancellationToken.None);
+                if (outcome != Upscaler.Outcome.Done || png is null)
+                {
+                    return;
+                }
+                path = await App.Core.UpscaleStoreAsync(key, png);
+            }
+            finally
+            {
+                SpreadRing.IsActive = false;
+            }
         }
+        var upscaled = await ImageLoader.DecodeAsync(await File.ReadAllBytesAsync(path), 0);
         CompareOriginal.Source = original;
         CompareUpscaled.Source = upscaled;
         CompareLeftText.Text = $"Original · {original.PixelWidth} px";
-        CompareRightText.Text = $"{ViewModel.UpscaleModel} {ViewModel.UpscaleScale}× (preview) · {upscaled.PixelWidth} px";
+        CompareRightText.Text = $"{ViewModel.UpscaleModel} {ViewModel.UpscaleScale}× · {upscaled.PixelWidth} px";
         _compareSplit = 0.5;
         CompareView.Visibility = Visibility.Visible;
         HideBars();

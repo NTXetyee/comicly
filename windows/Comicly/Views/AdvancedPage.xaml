@@ -68,6 +68,18 @@
                             AutomationProperties.Name="Demo sources"
                             Toggled="OnDemoToggled" />
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        Description="Upscales on the processor when this device has no NPU or GPU that can. Much slower; for testing only."
+                        Header="Upscale on the CPU">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE945;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <ToggleSwitch
+                            x:Name="CpuUpscaleToggle"
+                            AutomationProperties.AutomationId="CpuUpscaleToggle"
+                            AutomationProperties.Name="Upscale on the CPU"
+                            Toggled="OnCpuUpscaleToggled" />
+                    </toolkit:SettingsCard>
                     <toolkit:SettingsCard Header="Hide developer options">
                         <Button Click="OnHideDeveloperClick" Content="Hide" />
                     </toolkit:SettingsCard>

@@ -19,6 +19,7 @@ public sealed partial class AdvancedPage : Page
         base.OnNavigatedTo(e);
         DeveloperSection.Visibility = App.Prefs.DeveloperMode ? Visibility.Visible : Visibility.Collapsed;
         DemoToggle.IsOn = App.Prefs.DemoSources;
+        CpuUpscaleToggle.IsOn = App.Prefs.UpscaleOnCpu;
         await LoadSessionsAsync();
     }
 
@@ -60,6 +61,16 @@ public sealed partial class AdvancedPage : Page
         {
             App.Prefs.DemoSources = DemoToggle.IsOn;
             App.Prefs.Save();
+        }
+    }
+
+    private void OnCpuUpscaleToggled(object sender, RoutedEventArgs e)
+    {
+        if (App.Prefs.UpscaleOnCpu != CpuUpscaleToggle.IsOn)
+        {
+            App.Prefs.UpscaleOnCpu = CpuUpscaleToggle.IsOn;
+            App.Prefs.Save();
+            _ = Comicly.Services.Upscaler.EnsureProbedAsync(App.Prefs.UpscaleOnCpu);
         }
     }
 

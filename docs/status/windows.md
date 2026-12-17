@@ -2,6 +2,39 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## M4 upscaling, part 1 (2026-12-17, after the overnight session)
+
+Owner asked to move on to upscaling. Built: core 0.17.0 (upscale settings, per-title choice,
+look-ahead order, LRU disk cache, O6 step) and on Windows the real upscaler replacing the preview
+stub: Real-ESRGAN AnimeVideo v3 as ONNX (converted from the official weights with
+`windows/tools/export_animevideov3.py`, 2.5 MB, BSD-3 notice next to it) through Windows ML
+(`Microsoft.WindowsAppSDK.ML`, ONNX Runtime 1.28 + DirectML, about +43 MB). Capability probe in child
+processes (`Comicly.exe --probe-upscaler npu|gpu|cpu …`) so a driver that fails hard can't take the
+app down; result cached in `upscale-probe.json` until the app changes. 256 px tiles, 16 px overlap,
+fixed tile shape for NPUs, 4× model output averaged down to 2× / 3×. Reader: original first, then the
+page on screen and N ahead, swapped in as they finish (paged and strip); chip shows `2× · GPU`;
+hold for original; R8 compare uses the real result; R3 switch disabled with the reason when the
+device can't. New T5 Settings › Upscaling, O6 onboarding step, developer switch "Upscale on the CPU".
+
+Checked (in the app on this VM, light theme, normal window):
+- O6 on a fresh data folder: 4 steps, "No NPU or GPU that can upscale" (true here: no NPU; the
+  WARP DirectML adapter makes the probe child crash, which the app reports as "The driver stopped
+  while testing" and survives).
+- T5 unavailable state: rows disabled, reason shown on hover; with the CPU switch: "Ready · CPU,
+  about 11.1 s a page", rows enabled.
+- Reader with the CPU switch: R3 switch on → chip `2× · CPU`; the page on screen and 3 ahead were
+  upscaled 800×1200 → 1600×2400 (about 5–6 s each) into the core's cache; R8 compare shows
+  "Original · 800 px | animevideov3 2× · 1600 px"; Esc closes compare and the pane; turning it off
+  removes the chip; right to left spread; the choice is still there after leaving and reopening.
+- 98 Windows tests, 74 core tests (+ clippy) pass.
+
+Not checked:
+- Real NPU / GPU speed and image quality (no accelerator on this VM). QUESTIONS #33.
+- Dark theme and a maximized window on T5 / O6; hold-for-original and "Original" scaling with an
+  upscaled page; the 10-failed-tiles stop (no way to make tiles fail here).
+- 150 ms cross-fade when the upscaled page arrives: not built (the page swaps at once).
+- Download upscaled, Anime4K: not built, not shown. QUESTIONS #32.
+
 ## Where things stand (2026-12-18, overnight session on `windows/m3`)
 - **M3:** sync test plan run on AniList (S1–S9 Checked, S10 needs the owner) and MyAnimeList (S1, S3, S5, S6, S9 Checked). Title-page and F5 pulls added (core 0.15.0). Details and the owner list in `docs/status/windows-test-2026-12-17.md`.
 - **L10 Updates feed (M2 gap) built:** core 0.16.0 `refresh_library` / `chapter_updates`; F5 on Library or Updates and the Refresh button pull the tracker and check sources; app-open refresh, metered-network skip and the new-chapters notification follow Settings › Library. Updates groups new chapters by day; click reads, the row button downloads, right-click marks read/unread. Not done: L10's "Mark all read".

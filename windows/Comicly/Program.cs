@@ -13,6 +13,11 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Upscaler capability probe (Services/Upscaler.cs): a child process per device, no UI.
+        if (args is ["--probe-upscaler", var kind, var model, var output])
+        {
+            return Upscaler.RunProbeChild(kind, model, output);
+        }
         CrashLog.StartSession();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {

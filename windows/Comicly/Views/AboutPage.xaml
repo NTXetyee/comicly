@@ -97,13 +97,7 @@
                     Tag="https://github.com/xinntao/Real-ESRGAN" />
                 <toolkit:SettingsCard
                     Click="OnLinkClick"
-                    Description="MIT"
-                    Header="Anime4K"
-                    IsClickEnabled="True"
-                    Tag="https://github.com/bloc97/Anime4K" />
-                <toolkit:SettingsCard
-                    Click="OnLinkClick"
-                    Description="GPL-3.0 for Comicly; MIT for the Windows App SDK and Community Toolkit"
+                    Description="GPL-3.0 for Comicly; MIT for the Windows App SDK, Community Toolkit and ONNX Runtime"
                     Header="Open source licenses"
                     IsClickEnabled="True"
                     Tag="https://www.gnu.org/licenses/gpl-3.0.html" />

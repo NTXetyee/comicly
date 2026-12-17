@@ -1,0 +1,548 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.ML.OnnxRuntime;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
+
+namespace Comicly.Services;
+
+/// <summary>Where upscaling runs on this device (design 5: NPU first, then GPU, never the CPU).</summary>
+public enum UpscaleDevice
+{
+    Npu,
+    Gpu,
+    /// <summary>Only with the developer switch, for testing on machines without an accelerator.</summary>
+    Cpu,
+}
+
+/// <summary>One path the probe tried: the device it found, its time per tile, or why it can't run.</summary>
+public sealed record UpscalePathResult(string? Name, double? TileMs, string? Problem);
+
+/// <summary>The cached capability probe (design 5): shown in T5 and O6.</summary>
+public sealed record UpscaleProbeResult(
+    string AppVersion,
+    bool CpuAllowed,
+    UpscaleDevice? Device,
+    UpscalePathResult Npu,
+    UpscalePathResult Gpu,
+    UpscalePathResult? Cpu);
+
+[JsonSerializable(typeof(UpscaleProbeResult))]
+[JsonSerializable(typeof(UpscalePathResult))]
+[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+internal sealed partial class UpscaleJson : JsonSerializerContext
+{
+}
+
+/// <summary>
+/// The native upscaler for Windows (design chapter 5): Real-ESRGAN AnimeVideo v3 as ONNX through
+/// Windows ML, on the NPU first, then the GPU (DirectML). The core decides what to upscale next and
+/// keeps the results; this turns page bytes into an upscaled PNG. Pages are cut into 256 px tiles
+/// with 16 px of overlap, run through the model (always 4×) and scaled down to 2× or 3×.
+/// </summary>
+public static class Upscaler
+{
+    private const int Tile = 256;
+    private const int Overlap = 16;
+    private const int Step = Tile - 2 * Overlap;
+    private const int ModelScale = 4;
+
+    /// <summary>Largest side of an upscaled page: what one texture holds.</summary>
+    private const int MaxSide = 16384;
+
+    /// <summary>
+    /// "Slower than 4× real-time budget" (design 5): the target is a 1200×1700 page at 2× in about
+    /// 150 ms, so a path that needs more than 600 ms for such a page counts as unavailable.
+    /// </summary>
+    public const double PageBudgetMs = 600;
+
+    /// <summary>Live upscaling stops after this many failed tiles (design 5, power and failures).</summary>
+    public const int MaxFailedTiles = 10;
+
+    private static readonly int TilesPerReferencePage = TileCount(1200) * TileCount(1700);
+
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static InferenceSession? _session;
+    private static UpscaleDevice? _sessionDevice;
+    private static int _failedTiles;
+
+    public static string ModelPath => Path.Combine(AppContext.BaseDirectory, "Assets", "Models", "animevideov3.onnx");
+
+    private static string ProbePath => Path.Combine(App.DataDirectory, "upscale-probe.json");
+
+    /// <summary>The probe's result, once it has run (or been read from its cache).</summary>
+    public static UpscaleProbeResult? Probe { get; private set; }
+
+    public static bool IsProbing { get; private set; }
+
+    /// <summary>True after <see cref="MaxFailedTiles"/> failed tiles; live upscaling stops until restart.</summary>
+    public static bool Stopped => _failedTiles >= MaxFailedTiles;
+
+    /// <summary>Raised on the calling (UI) thread when the probe starts or finishes, or upscaling stops.</summary>
+    public static event Action? Changed;
+
+    public static bool Available => Probe?.Device is not null && !Stopped;
+
+    /// <summary>"NPU", "GPU", "CPU" — the chip and R3 say where upscaling runs.</summary>
+    public static string DeviceLabel => Probe?.Device switch
+    {
+        UpscaleDevice.Npu => "NPU",
+        UpscaleDevice.Gpu => "GPU",
+        UpscaleDevice.Cpu => "CPU",
+        _ => "",
+    };
+
+    /// <summary>Why upscaling can't run, in the user's words; empty when it can.</summary>
+    /// <summary>The device the probe chose, by its driver name.</summary>
+    public static string DeviceName => Probe?.Device switch
+    {
+        UpscaleDevice.Npu => Probe.Npu.Name ?? "",
+        UpscaleDevice.Gpu => Probe.Gpu.Name ?? "",
+        UpscaleDevice.Cpu => Probe.Cpu?.Name ?? "",
+        _ => "",
+    };
+
+    public static string UnavailableReason =>
+        Stopped ? "Upscaling stopped after repeated errors. It starts again when Comicly restarts."
+        : IsProbing && Probe is null ? "Checking this device…"
+        : Probe is null ? "Not checked yet."
+        : Probe.Device is null ? "This device has no NPU or GPU that can upscale fast enough, so upscaling stays off."
+        : "";
+
+    public static int TileCount(int side) => side <= Tile ? 1 : (int)Math.Ceiling((side - 2.0 * Overlap) / Step);
+
+    /// <summary>Estimated time for the reference page at the probed speed.</summary>
+    public static double PageMs(double tileMs) => tileMs * TilesPerReferencePage;
+
+    // Capability probe -------------------------------------------------------------------------
+
+    /// <summary>
+    /// Reads the cached probe, or runs it (first launch, after an update, or when the developer
+    /// switch changed). Each path runs in a child process: a driver that fails hard ends that
+    /// process, not Comicly.
+    /// </summary>
+    public static async Task EnsureProbedAsync(bool cpuAllowed, bool force = false)
+    {
+        if (IsProbing)
+        {
+            return;
+        }
+        var version = AppVersion();
+        if (!force && Probe is null && ReadCache() is { } cached && cached.AppVersion == version && cached.CpuAllowed == cpuAllowed)
+        {
+            Probe = cached;
+            Changed?.Invoke();
+            return;
+        }
+        if (!force && Probe is { } p && p.AppVersion == version && p.CpuAllowed == cpuAllowed)
+        {
+            return;
+        }
+        IsProbing = true;
+        Changed?.Invoke();
+        try
+        {
+            var npu = await ProbeInChildAsync("npu");
+            var gpu = await ProbeInChildAsync("gpu");
+            var cpu = cpuAllowed ? await ProbeInChildAsync("cpu") : null;
+            UpscaleDevice? device =
+                Fast(npu) ? UpscaleDevice.Npu
+                : Fast(gpu) ? UpscaleDevice.Gpu
+                : cpu?.TileMs is not null ? UpscaleDevice.Cpu
+                : null;
+            Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu);
+            WriteCache(Probe);
+            await Gate.WaitAsync();
+            try
+            {
+                _session?.Dispose();
+                _session = null;
+                _sessionDevice = null;
+            }
+            finally
+            {
+                Gate.Release();
+            }
+        }
+        finally
+        {
+            IsProbing = false;
+            Changed?.Invoke();
+        }
+    }
+
+    private static bool Fast(UpscalePathResult r) => r.TileMs is { } ms && PageMs(ms) <= PageBudgetMs;
+
+    private static async Task<UpscalePathResult> ProbeInChildAsync(string kind)
+    {
+        var output = Path.Combine(Path.GetTempPath(), $"comicly-probe-{kind}-{Environment.ProcessId}.json");
+        try
+        {
+            File.Delete(output);
+            var start = new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            foreach (var a in new[] { "--probe-upscaler", kind, ModelPath, output })
+            {
+                start.ArgumentList.Add(a);
+            }
+            using var process = Process.Start(start)!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill();
+                return new UpscalePathResult(null, null, "Took too long to start");
+            }
+            if (File.Exists(output) && JsonSerializer.Deserialize(await File.ReadAllTextAsync(output), UpscaleJson.Default.UpscalePathResult) is { } r)
+            {
+                return r;
+            }
+            return new UpscalePathResult(null, null, "The driver stopped while testing");
+        }
+        catch (Exception e)
+        {
+            CrashLog.Note($"Upscale probe ({kind}) failed: {e.Message}");
+            return new UpscalePathResult(null, null, "Couldn't be tested");
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(output);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// The child side of the probe (<c>Comicly.exe --probe-upscaler npu|gpu|cpu model out</c>):
+    /// opens the model on that device, times a 256×256 tile and writes the result to <c>out</c>.
+    /// </summary>
+    public static int RunProbeChild(string kind, string model, string output)
+    {
+        UpscalePathResult result;
+        try
+        {
+            var device = kind switch
+            {
+                "npu" => UpscaleDevice.Npu,
+                "gpu" => UpscaleDevice.Gpu,
+                _ => UpscaleDevice.Cpu,
+            };
+            RegisterCertifiedProviders();
+            if (FindDevices(device) is not { Count: > 0 } devices)
+            {
+                result = new UpscalePathResult(null, null, device == UpscaleDevice.Npu ? "No NPU found" : "No GPU found");
+            }
+            else
+            {
+                // Write a marker first: if the driver ends the process, the parent sees no result.
+                using var session = CreateSession(device, devices);
+                var input = new float[3 * Tile * Tile];
+                for (var i = 0; i < input.Length; i++)
+                {
+                    input[i] = (i * 31 % 251) / 251f;
+                }
+                var outBuffer = new float[3 * Tile * ModelScale * Tile * ModelScale];
+                RunTile(session, input, outBuffer); // warm-up
+                var sw = Stopwatch.StartNew();
+                const int runs = 3;
+                for (var i = 0; i < runs; i++)
+                {
+                    RunTile(session, input, outBuffer);
+                }
+                result = new UpscalePathResult(NameOf(devices[0]), Math.Round(sw.Elapsed.TotalMilliseconds / runs, 1), null);
+            }
+        }
+        catch (Exception e)
+        {
+            result = new UpscalePathResult(null, null, "Couldn't run the model: " + FirstLine(e.Message));
+        }
+        File.WriteAllText(output, JsonSerializer.Serialize(result, UpscaleJson.Default.UpscalePathResult));
+        return 0;
+    }
+
+    private static string FirstLine(string s)
+    {
+        var line = s.Split('\n')[0].Trim();
+        var i = line.LastIndexOf(") ", StringComparison.Ordinal);
+        return i > 0 && i < line.Length - 2 ? line[(i + 2)..] : line;
+    }
+
+    private static void RegisterCertifiedProviders()
+    {
+        try
+        {
+            // NPU providers (QNN, OpenVINO, Vitis AI) come through Windows ML's catalog.
+            Microsoft.Windows.AI.MachineLearning.ExecutionProviderCatalog.GetDefault()
+                .EnsureAndRegisterCertifiedAsync().AsTask().Wait(TimeSpan.FromSeconds(60));
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine("Windows ML catalog: " + e.Message);
+        }
+    }
+
+    private static List<OrtEpDevice> FindDevices(UpscaleDevice device)
+    {
+        var all = OrtEnv.Instance().GetEpDevices();
+        return device switch
+        {
+            UpscaleDevice.Npu => all.Where(d => d.HardwareDevice.Type == OrtHardwareDeviceType.NPU).Take(1).ToList(),
+            // DirectML on the high-performance adapter (it lists that one first).
+            UpscaleDevice.Gpu => all.Where(d => d.HardwareDevice.Type == OrtHardwareDeviceType.GPU && d.EpName.Contains("Dml", StringComparison.Ordinal)).Take(1).ToList(),
+            _ => all.Where(d => d.EpName == "CPUExecutionProvider").Take(1).ToList(),
+        };
+    }
+
+    private static string NameOf(OrtEpDevice d) =>
+        d.HardwareDevice.Metadata.Entries.TryGetValue("Description", out var name) && !string.IsNullOrWhiteSpace(name)
+            ? name.Trim()
+            : d.HardwareDevice.Vendor;
+
+    private static InferenceSession CreateSession(UpscaleDevice device, List<OrtEpDevice> devices)
+    {
+        using var options = new SessionOptions
+        {
+            // DirectML needs these; the others don't mind.
+            EnableMemoryPattern = false,
+            ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
+            GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
+        };
+        // NPUs want fixed shapes: every tile is 256×256.
+        options.AddFreeDimensionOverrideByName("h", Tile);
+        options.AddFreeDimensionOverrideByName("w", Tile);
+        if (device == UpscaleDevice.Cpu)
+        {
+            options.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2);
+        }
+        options.AppendExecutionProvider(OrtEnv.Instance(), devices, new Dictionary<string, string>());
+        return new InferenceSession(ModelPath, options);
+    }
+
+    private static void RunTile(InferenceSession session, float[] input, float[] output)
+    {
+        using var inValue = OrtValue.CreateTensorValueFromMemory(input, [1, 3, Tile, Tile]);
+        using var outValue = OrtValue.CreateTensorValueFromMemory(output, [1, 3, Tile * ModelScale, Tile * ModelScale]);
+        using var run = new RunOptions();
+        session.Run(run, ["input"], [inValue], ["output"], [outValue]);
+    }
+
+    private static UpscaleProbeResult? ReadCache()
+    {
+        try
+        {
+            return File.Exists(ProbePath) ? JsonSerializer.Deserialize(File.ReadAllText(ProbePath), UpscaleJson.Default.UpscaleProbeResult) : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static void WriteCache(UpscaleProbeResult result)
+    {
+        try
+        {
+            Directory.CreateDirectory(App.DataDirectory);
+            File.WriteAllText(ProbePath, JsonSerializer.Serialize(result, UpscaleJson.Default.UpscaleProbeResult));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            CrashLog.Note("Couldn't save the upscale probe: " + e.Message);
+        }
+    }
+
+    private static string AppVersion() =>
+        typeof(Upscaler).Assembly.GetName().Version?.ToString() + "|" + File.GetLastWriteTimeUtc(Environment.ProcessPath!).Ticks;
+
+    // Upscaling a page -------------------------------------------------------------------------
+
+    public enum Outcome
+    {
+        Done,
+        /// <summary>Taller than "Skip images taller than", or too big for one texture once upscaled.</summary>
+        Skipped,
+        Unavailable,
+        Failed,
+    }
+
+    /// <summary>
+    /// Upscales encoded page bytes to <paramref name="scale"/>× and returns PNG bytes. One page runs at a
+    /// time; <paramref name="ct"/> drops a page that's no longer wanted before or between tiles.
+    /// </summary>
+    public static async Task<(Outcome Outcome, byte[]? Png)> UpscalePageAsync(byte[] bytes, int scale, int skipTallerThan, CancellationToken ct)
+    {
+        if (Probe?.Device is not { } device || Stopped)
+        {
+            return (Outcome.Unavailable, null);
+        }
+        scale = Math.Clamp(scale, 2, 4);
+        BitmapDecoder decoder;
+        byte[] pixels;
+        int w, h;
+        try
+        {
+            using var input = new InMemoryRandomAccessStream();
+            await input.WriteAsync(bytes.AsBuffer());
+            input.Seek(0);
+            decoder = await BitmapDecoder.CreateAsync(input);
+            w = (int)decoder.OrientedPixelWidth;
+            h = (int)decoder.OrientedPixelHeight;
+            if ((skipTallerThan > 0 && h > skipTallerThan) || Math.Max(w, h) * scale > MaxSide)
+            {
+                return (Outcome.Skipped, null);
+            }
+            var data = await decoder.GetPixelDataAsync(
+                BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, new BitmapTransform(),
+                ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+            pixels = data.DetachPixelData();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Debug.WriteLine("Upscale decode failed: " + e.Message);
+            return (Outcome.Failed, null);
+        }
+
+        await Gate.WaitAsync(ct);
+        byte[] result;
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            result = await Task.Run(() => UpscalePixels(device, pixels, w, h, scale, ct), ct);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine("Upscale failed: " + e.Message);
+            if (Stopped)
+            {
+                Changed?.Invoke();
+            }
+            return (Outcome.Failed, null);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+
+        if (Stopped)
+        {
+            return (Outcome.Failed, null);
+        }
+        using var output = new InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)(w * scale), (uint)(h * scale), 96, 96, result);
+        await encoder.FlushAsync();
+        var png = new byte[output.Size];
+        output.Seek(0);
+        await output.ReadAsync(png.AsBuffer(), (uint)png.Length, InputStreamOptions.None);
+        return (Outcome.Done, png);
+    }
+
+    /// <summary>Runs on the worker: tiles in, model, tiles out, scaled to <paramref name="scale"/>.</summary>
+    private static byte[] UpscalePixels(UpscaleDevice device, byte[] src, int w, int h, int scale, CancellationToken ct)
+    {
+        if (_session is null || _sessionDevice != device)
+        {
+            _session?.Dispose();
+            _session = CreateSession(device, FindDevices(device));
+            _sessionDevice = device;
+        }
+        var dst = new byte[w * scale * h * scale * 4];
+        var input = new float[3 * Tile * Tile];
+        var output = new float[3 * Tile * ModelScale * Tile * ModelScale];
+        const int plane = Tile * Tile;
+        const int outSide = Tile * ModelScale;
+        const int outPlane = outSide * outSide;
+        for (var cy = 0; cy < h; cy += Step)
+        {
+            for (var cx = 0; cx < w; cx += Step)
+            {
+                ct.ThrowIfCancellationRequested();
+                // The 256 px window around this tile's core, kept inside the page; pages smaller
+                // than a tile repeat their edge pixels.
+                var sx = Math.Clamp(cx - Overlap, 0, Math.Max(0, w - Tile));
+                var sy = Math.Clamp(cy - Overlap, 0, Math.Max(0, h - Tile));
+                for (var y = 0; y < Tile; y++)
+                {
+                    var py = Math.Min(sy + y, h - 1);
+                    for (var x = 0; x < Tile; x++)
+                    {
+                        var px = Math.Min(sx + x, w - 1);
+                        var s = (py * w + px) * 4;
+                        var t = y * Tile + x;
+                        input[t] = src[s + 2] / 255f;
+                        input[plane + t] = src[s + 1] / 255f;
+                        input[2 * plane + t] = src[s] / 255f;
+                    }
+                }
+                try
+                {
+                    RunTile(_session, input, output);
+                }
+                catch (Exception)
+                {
+                    // The page fails and its original stays on screen.
+                    Interlocked.Increment(ref _failedTiles);
+                    throw;
+                }
+                // Copy the core (cw × ch source pixels) into place, averaging 4×-output pixels
+                // down to the target scale.
+                var cw = Math.Min(Step, w - cx);
+                var ch = Math.Min(Step, h - cy);
+                var ox = (cx - sx) * ModelScale;
+                var oy = (cy - sy) * ModelScale;
+                var dw = w * scale;
+                for (var ty = 0; ty < ch * scale; ty++)
+                {
+                    // Target pixel ty covers model rows [ty*4/scale, (ty+1)*4/scale).
+                    var y0 = ty * ModelScale / (double)scale;
+                    var y1 = (ty + 1) * ModelScale / (double)scale;
+                    for (var tx = 0; tx < cw * scale; tx++)
+                    {
+                        var x0 = tx * ModelScale / (double)scale;
+                        var x1 = (tx + 1) * ModelScale / (double)scale;
+                        double r = 0, g = 0, b = 0, area = 0;
+                        for (var my = (int)y0; my < Math.Ceiling(y1); my++)
+                        {
+                            var wy = Math.Min(my + 1, y1) - Math.Max(my, y0);
+                            var row = (oy + my) * outSide + ox;
+                            for (var mx = (int)x0; mx < Math.Ceiling(x1); mx++)
+                            {
+                                var wx = Math.Min(mx + 1, x1) - Math.Max(mx, x0);
+                                var a = wx * wy;
+                                var i = row + mx;
+                                r += output[i] * a;
+                                g += output[outPlane + i] * a;
+                                b += output[2 * outPlane + i] * a;
+                                area += a;
+                            }
+                        }
+                        var d = (((cy * scale) + ty) * dw + (cx * scale) + tx) * 4;
+                        dst[d] = ToByte(b / area);
+                        dst[d + 1] = ToByte(g / area);
+                        dst[d + 2] = ToByte(r / area);
+                        dst[d + 3] = 255;
+                    }
+                }
+            }
+        }
+        return dst;
+    }
+
+    private static byte ToByte(double v) => (byte)Math.Clamp((int)Math.Round(v * 255), 0, 255);
+}

@@ -1,3 +1,4 @@
+using Comicly.Services;
 using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -54,6 +55,7 @@ public sealed partial class OnboardingView : UserControl
             OnboardingStepKind.Sources => SourcesBody(),
             OnboardingStepKind.Tracker => TrackerBody(),
             OnboardingStepKind.FirstSync => FirstSyncBody(),
+            OnboardingStepKind.Upscaling => UpscalingBody(),
             _ => null,
         };
         RenderDots();
@@ -80,6 +82,7 @@ public sealed partial class OnboardingView : UserControl
         {
             ("", "Your tracker is the hub", "Pick one tracker: AniList, MyAnimeList, Kitsu or MangaUpdates. Lists come in, progress goes out."),
             ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
+            ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU."),
         })
         {
             panel.Children.Add(Feature(glyph, title, text));
@@ -332,6 +335,63 @@ public sealed partial class OnboardingView : UserControl
         panel.Children.Add(error);
         panel.Children.Add(added);
         return new Border { Style = StyleOf("OptionCardStyle"), Child = panel };
+    }
+
+    // O6: what this device can do; upscaling stays off unless turned on here.
+    private StackPanel UpscalingBody()
+    {
+        var panel = new StackPanel { Spacing = 12 };
+        var device = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var toggle = new ToggleSwitch { Header = "Upscale while reading" };
+        AutomationProperties.SetAutomationId(toggle, "OnboardingUpscaleToggle");
+        AutomationProperties.SetName(toggle, "Upscale while reading");
+        var hint = new TextBlock { Text = "You can also turn it on for one title, from the reader's settings.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap };
+        void Show()
+        {
+            if (_vm?.Current?.Kind != OnboardingStepKind.Upscaling)
+            {
+                Upscaler.Changed -= OnChanged;
+                return;
+            }
+            var probe = Upscaler.Probe;
+            var path = probe?.Device switch
+            {
+                UpscaleDevice.Npu => probe.Npu,
+                UpscaleDevice.Gpu => probe.Gpu,
+                UpscaleDevice.Cpu => probe.Cpu,
+                _ => null,
+            };
+            if (Upscaler.Available && path?.TileMs is { } tile)
+            {
+                var ms = Upscaler.PageMs(tile);
+                device.Content = Option(probe!.Device == UpscaleDevice.Npu ? "\uE964" : "\uE7F4",
+                    $"{Upscaler.DeviceLabel} found",
+                    $"{path.Name} · about {(ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms")} a page", true);
+            }
+            else
+            {
+                device.Content = Option("\uE7BA",
+                    Upscaler.IsProbing || probe is null ? "Checking this device…" : "No NPU or GPU that can upscale",
+                    Upscaler.IsProbing || probe is null ? "This takes a few seconds." : "Upscaling stays off on this device rather than running on the processor.",
+                    false);
+            }
+            toggle.Visibility = hint.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
+        }
+        void OnChanged() => DispatcherQueue.TryEnqueue(Show);
+        Upscaler.Changed += OnChanged;
+        toggle.Toggled += async (_, _) =>
+        {
+            var s = await App.Core.GetUpscaleSettingsAsync();
+            if (s.WhileReading != toggle.IsOn)
+            {
+                await App.Core.SetUpscaleSettingsAsync(s with { WhileReading = toggle.IsOn });
+            }
+        };
+        Show();
+        panel.Children.Add(device);
+        panel.Children.Add(toggle);
+        panel.Children.Add(hint);
+        return panel;
     }
 
     private static Grid Feature(string glyph, string title, string text)

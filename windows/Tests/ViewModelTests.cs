@@ -119,6 +119,26 @@ public sealed class ViewModelTests
     });
 
     [Fact]
+    public void Upscale_settings_save_and_clamp() => UiThread.Run(async core =>
+    {
+        var vm = new UpscaleSettingsViewModel(core);
+        await vm.LoadAsync();
+        Assert.False(vm.WhileReading);
+        Assert.Equal((0, 3.0, 1, 1), (vm.ScaleIndex, vm.PagesAhead, vm.SkipIndex, vm.CacheIndex));
+        Assert.Equal("Empty", vm.CacheUsedText);
+
+        await vm.SetWhileReadingAsync(true);
+        await vm.SetScaleIndexAsync(1);
+        await vm.SetPagesAheadAsync(42);
+        await vm.SetSkipIndexAsync(3);
+        await vm.SetCacheIndexAsync(2);
+
+        var s = await core.GetUpscaleSettingsAsync();
+        Assert.Equal((true, 3u, 10u, 0u, 1000u), (s.WhileReading, s.Scale, s.PagesAhead, s.SkipTallerThan, s.CacheLimitMb));
+        Assert.True(s.ShowOriginalWhileHeld);
+    });
+
+    [Fact]
     public void Appearance_keeps_fields_it_does_not_edit() => UiThread.Run(async _core =>
     {
         var start = await _core.GetSettingsAsync();
@@ -318,7 +338,7 @@ public sealed class ViewModelTests
     {
         var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
         Assert.Equal(
-            ["Preferred tracker", "Appearance", "Library", "Reader", "Downloads",
+            ["Preferred tracker", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
              "Tracking", "Source Lists", "Advanced", "About"],
             titles);
         Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());

@@ -253,7 +253,7 @@
                         <TextBlock
                             Foreground="{ThemeResource ComiclyOnAccentBrush}"
                             Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="{x:Bind ViewModel.UpscaleChipText, Mode=OneWay}" />
+                            x:Name="UpscaleChipLabel" />
                     </StackPanel>
                 </Border>
                 <Button
@@ -417,13 +417,17 @@
                         <FontIcon FontSize="14" Glyph="&#xE945;" />
                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Upscaling" />
                     </StackPanel>
-                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                    <!-- Transparent background: the row shows why the switch is off limits on hover. -->
+                    <Grid
+                        x:Name="UpscaleRow"
+                        Background="Transparent"
+                        Style="{StaticResource ReaderSettingRowStyle}">
                         <StackPanel Margin="0,0,64,0" VerticalAlignment="Center">
                             <TextBlock Text="Upscale this title" />
                             <TextBlock
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Preview: a plain resize until the upscaler arrives"
+                                x:Name="UpscaleStatusText"
                                 TextWrapping="Wrap" />
                         </StackPanel>
                         <ToggleSwitch
@@ -433,32 +437,6 @@
                             AutomationProperties.Name="Upscale this title"
                             Toggled="OnUpscaleToggled"
                             Style="{StaticResource ReaderSwitchStyle}" />
-                    </Grid>
-                    <Grid
-                        x:Name="ModelRow"
-                        Padding="4"
-                        Background="{ThemeResource ComiclyCardBrush}"
-                        ColumnSpacing="4"
-                        CornerRadius="6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition />
-                        </Grid.ColumnDefinitions>
-                        <ToggleButton
-                            x:Name="ModelA"
-                            HorizontalAlignment="Stretch"
-                            AutomationProperties.Name="Model animevideov3"
-                            Click="OnModelClick"
-                            Content="animevideov3"
-                            Tag="animevideov3" />
-                        <ToggleButton
-                            x:Name="ModelB"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            AutomationProperties.Name="Model Anime4K"
-                            Click="OnModelClick"
-                            Content="Anime4K"
-                            Tag="Anime4K" />
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
                         <TextBlock VerticalAlignment="Center" Text="Scale" />

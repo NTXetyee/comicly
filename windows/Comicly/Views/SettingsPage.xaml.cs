@@ -149,6 +149,9 @@ public sealed partial class SettingsPage : Page
             case SettingsTarget.Reader:
                 window.NavigateSub(typeof(ReaderSettingsPage));
                 break;
+            case SettingsTarget.Upscaling:
+                window.NavigateSub(typeof(UpscaleSettingsPage));
+                break;
             case SettingsTarget.Downloads:
                 window.NavigateSub(typeof(DownloadSettingsPage));
                 break;

@@ -14,6 +14,7 @@ public sealed class CoreOnboardingStore(CoreHost core) : IOnboardingStore
         OnboardingStepKind.Welcome => core.CompleteOnboardingStepAsync(OnboardingStep.Welcome),
         OnboardingStepKind.Sources => core.CompleteOnboardingStepAsync(OnboardingStep.Sources),
         OnboardingStepKind.Tracker => core.CompleteOnboardingStepAsync(OnboardingStep.Tracker),
+        OnboardingStepKind.Upscaling => core.CompleteOnboardingStepAsync(OnboardingStep.Upscaling),
         // O5 is shown by the app right after a tracker was connected in setup; nothing to keep.
         OnboardingStepKind.FirstSync => Task.CompletedTask,
         _ => throw new NotSupportedException($"The core has no {step} step yet."),
@@ -25,6 +26,7 @@ public sealed class CoreOnboardingStore(CoreHost core) : IOnboardingStore
         OnboardingStep.Welcome => OnboardingStepKind.Welcome,
         OnboardingStep.Sources => OnboardingStepKind.Sources,
         OnboardingStep.Tracker => OnboardingStepKind.Tracker,
+        OnboardingStep.Upscaling => OnboardingStepKind.Upscaling,
         _ => null,
     };
 }

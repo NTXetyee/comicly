@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.UpscaleSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    AutomationProperties.AutomationId="UpscaleSettingsPage">
+
+    <!-- T5 Settings › Upscaling: what this device can do, the reading defaults and the cache. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked"
+            ItemsSource="{x:Bind Crumbs}" />
+        <ScrollViewer Grid.Row="1">
+            <Grid Margin="{StaticResource PageContentMargin}">
+                <StackPanel MaxWidth="{StaticResource SettingsMaxWidth}" Spacing="{StaticResource SettingsCardSpacing}">
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+
+                    <TextBlock
+                        Margin="1,0,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="This device" />
+                    <toolkit:SettingsCard
+                        x:Name="DeviceCard"
+                        AutomationProperties.AutomationId="UpscaleDevice">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE950;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <ProgressRing x:Name="ProbeRing" Width="20" Height="20" IsActive="False" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="NpuCard" AutomationProperties.AutomationId="UpscaleNpu" Header="NPU">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE964;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <TextBlock x:Name="NpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="GpuCard" AutomationProperties.AutomationId="UpscaleGpu" Header="GPU">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE7F4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <TextBlock x:Name="GpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        x:Name="CpuCard"
+                        AutomationProperties.AutomationId="UpscaleCpu"
+                        Header="CPU (developer option)"
+                        Visibility="Collapsed">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE9D9;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <TextBlock x:Name="CpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
+                    </toolkit:SettingsCard>
+                    <TextBlock
+                        Margin="1,4,0,0"
+                        Style="{StaticResource TertiaryCaptionTextStyle}"
+                        Text="Comicly upscales with Real-ESRGAN AnimeVideo v3 on the NPU first, then the GPU. Without either, upscaling stays off rather than running on the processor."
+                        TextWrapping="Wrap" />
+
+                    <TextBlock
+                        Margin="1,24,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="While reading" />
+                    <!-- Transparent background: hovering the disabled rows says why. -->
+                    <StackPanel
+                        x:Name="ReadingGroup"
+                        Background="Transparent"
+                        Spacing="{StaticResource SettingsCardSpacing}">
+                        <toolkit:SettingsCard
+                            x:Name="WhileReadingCard"
+                            Description="Titles you set in the reader keep their own choice."
+                            Header="Upscale while reading">
+                            <ToggleSwitch
+                                x:Name="WhileReadingSwitch"
+                                AutomationProperties.AutomationId="UpscaleWhileReading"
+                                AutomationProperties.Name="Upscale while reading"
+                                Toggled="OnWhileReadingToggled" />
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard x:Name="ScaleCard" Header="Scale">
+                            <ComboBox
+                                x:Name="ScaleBox"
+                                AutomationProperties.Name="Scale"
+                                SelectionChanged="OnScaleChanged">
+                                <x:String>2×</x:String>
+                                <x:String>3×</x:String>
+                                <x:String>4×</x:String>
+                            </ComboBox>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard x:Name="AheadCard" Header="Pages to upscale ahead">
+                            <NumberBox
+                                x:Name="AheadBox"
+                                AutomationProperties.Name="Pages to upscale ahead"
+                                LargeChange="2"
+                                Maximum="10"
+                                Minimum="0"
+                                SmallChange="1"
+                                SpinButtonPlacementMode="Inline"
+                                ValueChanged="OnAheadChanged" />
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard
+                            x:Name="SkipCard"
+                            Description="Long webtoon strips are shown as they are."
+                            Header="Skip images taller than">
+                            <ComboBox
+                                x:Name="SkipBox"
+                                AutomationProperties.Name="Skip images taller than"
+                                SelectionChanged="OnSkipChanged">
+                                <x:String>2,000 px</x:String>
+                                <x:String>4,000 px</x:String>
+                                <x:String>8,000 px</x:String>
+                                <x:String>No limit</x:String>
+                            </ComboBox>
+                        </toolkit:SettingsCard>
+                    </StackPanel>
+
+                    <TextBlock
+                        Margin="1,24,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Storage" />
+                    <toolkit:SettingsCard
+                        Description="Upscaled pages are kept so they show at once next time. The oldest go first."
+                        Header="Upscale cache limit">
+                        <ComboBox
+                            x:Name="CacheBox"
+                            AutomationProperties.Name="Upscale cache limit"
+                            SelectionChanged="OnCacheChanged">
+                            <x:String>250 MB</x:String>
+                            <x:String>500 MB</x:String>
+                            <x:String>1 GB</x:String>
+                            <x:String>2 GB</x:String>
+                        </ComboBox>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Description="{x:Bind ViewModel.CacheUsedText, Mode=OneWay}" Header="Upscale cache">
+                        <Button
+                            x:Name="ClearButton"
+                            AutomationProperties.AutomationId="ClearUpscaleCache"
+                            Click="OnClearClick"
+                            Content="Clear" />
+                    </toolkit:SettingsCard>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

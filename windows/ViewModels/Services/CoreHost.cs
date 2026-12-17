@@ -180,6 +180,27 @@ public sealed class CoreHost : IDisposable
 
     public Task<ChapterUpdate[]> GetChapterUpdatesAsync(uint limit, uint offset) => Run(() => _core.ChapterUpdates(limit, offset));
 
+    // Upscaling (M4) -------------------------------------------------------------------------------
+
+    public Task<UpscaleSettings> GetUpscaleSettingsAsync() => Run(() => _core.UpscaleSettings());
+
+    public Task SetUpscaleSettingsAsync(UpscaleSettings settings) => Run(() => { _core.SetUpscaleSettings(settings); return true; });
+
+    public Task<TitleUpscale> GetTitleUpscaleAsync(string sourceId, string key) => Run(() => _core.TitleUpscale(sourceId, key));
+
+    public Task SetTitleUpscaleAsync(string sourceId, string key, TitleUpscale upscale) =>
+        Run(() => { _core.SetTitleUpscale(sourceId, key, upscale); return true; });
+
+    public Task<string?> UpscaleCachedAsync(UpscaleKey key) => Run(() => _core.UpscaleCached(key));
+
+    public Task<string> UpscaleStoreAsync(UpscaleKey key, byte[] png) => Run(() => _core.UpscaleStore(key, png));
+
+    public Task<ulong> UpscaleCacheSizeAsync() => Run(() => _core.UpscaleCacheSize());
+
+    public Task ClearUpscaleCacheAsync() => Run(() => { _core.ClearUpscaleCache(); return true; });
+
+    public uint[] UpscaleOrder(uint current, uint count, uint ahead, bool forward) => _core.UpscaleOrder(current, count, ahead, forward);
+
     public Task<long> TrackerLinkAsync(Tracker tracker, long mediaId, string sourceId, string key) =>
         RunSource(() => _core.TrackerLink(tracker, mediaId, sourceId, key));
 

@@ -473,15 +473,17 @@ public sealed class SourcesTests
         await reader.OpenChapterAsync(title.Chapters[^2].Chapter);
         Assert.Equal(title.Chapters[^2].Chapter.Key, reader.Chapter.Key);
 
-        // Upscaling (stub): per title, for this run of the app.
+        // Upscaling: the core keeps the title's choice; Settings › Upscaling is the default.
+        await reader.LoadUpscaleAsync();
         Assert.False(reader.UpscaleOn);
         reader.SetUpscale(on: true, scale: 3);
-        Assert.Equal("3× · preview", reader.UpscaleChipText);
-        Assert.Equal("Anime4K", reader.OtherUpscaleModel);
-        reader.SetUpscale(model: reader.OtherUpscaleModel);
-        Assert.Equal("Anime4K", reader.UpscaleModel);
+        Assert.Equal(3, reader.UpscaleScale);
+        Assert.Equal("animevideov3", reader.UpscaleModel);
+        await Task.Delay(200);
         var again = new ReaderViewModel(core, title.ReaderFor(title.Chapters[^1]));
+        await again.LoadUpscaleAsync();
         Assert.True(again.UpscaleOn);
+        Assert.Equal(3, again.UpscaleScale);
         reader.SetUpscale(on: false);
     });
 
@@ -622,8 +624,8 @@ public sealed class SourcesTests
         var store = new CoreOnboardingStore(core);
         var vm = new OnboardingViewModel(store);
         await vm.LoadAsync();
-        // M3: the tracker step (O2) sits between Welcome and Sources.
-        Assert.Equal(["O1", "O2", "O4"], vm.Steps.Select(s => s.Id));
+        // M3: the tracker step (O2) sits between Welcome and Sources; M4 adds upscaling (O6) last.
+        Assert.Equal(["O1", "O2", "O4", "O6"], vm.Steps.Select(s => s.Id));
 
         await vm.SkipAsync(); // Skip setup on Welcome, the tracker step included
 
