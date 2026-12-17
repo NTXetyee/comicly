@@ -26,6 +26,8 @@ public sealed partial class UpscaleSettingsViewModel(CoreHost core) : CoreViewMo
 
     public bool WhileReading => _settings.WhileReading;
     public int ScaleIndex => (int)_settings.Scale - 2;
+    public UpscaleModel Model => _settings.Model;
+    public int ModelIndex => _settings.Model == UpscaleModel.Anime4K ? 1 : 0;
     public double PagesAhead => _settings.PagesAhead;
     public int SkipIndex => Array.IndexOf(SkipChoices, _settings.SkipTallerThan) is var i && i >= 0 ? i : 1;
     public int CacheIndex => Array.IndexOf(CacheChoices, _settings.CacheLimitMb) is var i && i >= 0 ? i : 1;
@@ -53,6 +55,9 @@ public sealed partial class UpscaleSettingsViewModel(CoreHost core) : CoreViewMo
     }
 
     public Task SetWhileReadingAsync(bool on) => SaveAsync(_settings with { WhileReading = on });
+
+    public Task SetModelIndexAsync(int index) =>
+        SaveAsync(_settings with { Model = index == 1 ? UpscaleModel.Anime4K : UpscaleModel.AnimeVideoV3 });
 
     public Task SetScaleIndexAsync(int index) => SaveAsync(_settings with { Scale = (uint)Math.Clamp(index + 2, 2, 4) });
 

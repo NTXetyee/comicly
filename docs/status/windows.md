@@ -2,6 +2,37 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## M4 upscaling, part 3: Anime4K (2026-12-17)
+
+Anime4K CNN x2 (M) as HLSL compute shaders on Direct3D 11 (design 5.1), GPU only. The upstream mpv
+shaders are ported mechanically by `windows/tools/anime4k_to_hlsl.py` into
+`Comicly/Assets/Shaders/Anime4K/` (weights copied, never retyped) and compiled at first use with
+Windows' own compiler (under 0.3 s for all 9 passes). Pages run in 512 px tiles with 8 px of overlap;
+3× and 4× run the network twice (3× scaled down from 4×). The capability probe gets a fourth path
+(the high-performance GPU; Microsoft's software renderer counts as none, except with the developer
+switch). Core 0.19.0 passes the model to `PageUpscaler`, so Download upscaled uses the T5 model.
+UI: T5 "Model" (with an "Anime4K" row under This device), R3 "Model" per title, R7 "Upscale again
+with Anime4K / animevideov3" for one page, About credits Anime4K again. Where only one model can
+run, that one is used and the other is disabled with the reason on hover.
+
+Checked (in the app, developer switch: Anime4K on WARP, animevideov3 on the CPU):
+- T5 shows "GPU · Anime4K · WARP (software) · about 254 ms a page · Ready"; Model box switches to
+  Anime4K and its description follows.
+- R3 Model → Anime4K: pages upscaled (1600×2400 from 800×1200), clean edges, no tile seams;
+  status "Running on the CPU · WARP (software)". 3× (2400×3600) and 4× (3200×4800, two runs, no
+  seams) checked on disk.
+- R7 "Upscale again with animevideov3" redoes that page only; the menu then offers Anime4K; the
+  compare view names the page's model.
+- Download upscaled with Anime4K: 6 pages baked as lossless WebP in about 3 s (animevideov3 on the
+  CPU took about 50 s).
+- No upscaler (fresh data, no switch): "GPU · Anime4K · No GPU found · Not available"; Model and the
+  rest disabled with the reason on hover. 99 Windows tests, 76 core tests, UI smoke test pass.
+
+Not checked:
+- A real GPU (QUESTIONS #33): speed against the 600 ms budget and how it looks; WARP is a stand-in.
+- A GPU fast enough for Anime4K but not animevideov3 (the "only Anime4K" fallback in R3, T5, O6).
+- A lost GPU device mid-page (driver reset): it should fail that page and reopen on the next.
+
 ## M4 upscaling, part 2: Download upscaled (2026-12-17)
 
 Core 0.18.0 bakes after a download (design 5.2): the chapter is readable offline at once, then the

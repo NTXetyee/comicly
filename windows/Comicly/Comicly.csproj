@@ -55,6 +55,9 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
     <!-- M4 upscaling: Windows ML (ONNX Runtime with the NPU and DirectML execution providers). -->
     <PackageReference Include="Microsoft.WindowsAppSDK.ML" Version="2.7.2" />
+    <!-- M4 Anime4K: HLSL compute shaders through Direct3D 11 (design 5.1), compiled at run time. -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />

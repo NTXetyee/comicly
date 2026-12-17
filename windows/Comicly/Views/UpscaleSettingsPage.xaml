@@ -39,13 +39,13 @@
                         </toolkit:SettingsCard.HeaderIcon>
                         <ProgressRing x:Name="ProbeRing" Width="20" Height="20" IsActive="False" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard x:Name="NpuCard" AutomationProperties.AutomationId="UpscaleNpu" Header="NPU">
+                    <toolkit:SettingsCard x:Name="NpuCard" AutomationProperties.AutomationId="UpscaleNpu" Header="NPU · animevideov3">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE964;" />
                         </toolkit:SettingsCard.HeaderIcon>
                         <TextBlock x:Name="NpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard x:Name="GpuCard" AutomationProperties.AutomationId="UpscaleGpu" Header="GPU">
+                    <toolkit:SettingsCard x:Name="GpuCard" AutomationProperties.AutomationId="UpscaleGpu" Header="GPU · animevideov3">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE7F4;" />
                         </toolkit:SettingsCard.HeaderIcon>
@@ -54,17 +54,26 @@
                     <toolkit:SettingsCard
                         x:Name="CpuCard"
                         AutomationProperties.AutomationId="UpscaleCpu"
-                        Header="CPU (developer option)"
+                        Header="CPU · animevideov3 (developer option)"
                         Visibility="Collapsed">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE9D9;" />
                         </toolkit:SettingsCard.HeaderIcon>
                         <TextBlock x:Name="CpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        x:Name="Anime4KCard"
+                        AutomationProperties.AutomationId="UpscaleAnime4K"
+                        Header="GPU · Anime4K">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE945;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <TextBlock x:Name="Anime4KRole" Style="{StaticResource SecondaryBodyTextStyle}" />
+                    </toolkit:SettingsCard>
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="Comicly upscales with Real-ESRGAN AnimeVideo v3 on the NPU first, then the GPU. Without either, upscaling stays off rather than running on the processor."
+                        Text="animevideov3 (Real-ESRGAN AnimeVideo v3) runs on the NPU first, then the GPU. Anime4K runs on the GPU only: faster, with lighter cleanup. Without either, upscaling stays off rather than running on the processor."
                         TextWrapping="Wrap" />
 
                     <TextBlock
@@ -86,6 +95,16 @@
                                 AutomationProperties.AutomationId="UpscaleWhileReading"
                                 AutomationProperties.Name="Upscale while reading"
                                 Toggled="OnWhileReadingToggled" />
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard x:Name="ModelCard" Header="Model">
+                            <ComboBox
+                                x:Name="ModelBox"
+                                AutomationProperties.AutomationId="UpscaleModelSetting"
+                                AutomationProperties.Name="Model"
+                                SelectionChanged="OnModelChanged">
+                                <ComboBoxItem x:Name="ModelVideoItem" Content="animevideov3" />
+                                <ComboBoxItem x:Name="ModelAnime4KItem" Content="Anime4K" />
+                            </ComboBox>
                         </toolkit:SettingsCard>
                         <toolkit:SettingsCard x:Name="ScaleCard" Header="Scale">
                             <ComboBox

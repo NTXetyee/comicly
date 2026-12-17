@@ -145,6 +145,12 @@ public sealed class ViewModelTests
         s = await core.GetUpscaleSettingsAsync();
         Assert.Equal((BakeFormat.Png, true, false), (s.BakeFormat, s.OnlyWhileCharging, s.PauseInBatterySaver));
         Assert.Equal(3u, s.Scale);
+
+        // Model: animevideov3 by default, Anime4K kept.
+        Assert.Equal(0, vm.ModelIndex);
+        await vm.SetModelIndexAsync(1);
+        s = await core.GetUpscaleSettingsAsync();
+        Assert.Equal((UpscaleModel.Anime4K, 1, BakeFormat.Png), (s.Model, vm.ModelIndex, s.BakeFormat));
     });
 
     [Fact]

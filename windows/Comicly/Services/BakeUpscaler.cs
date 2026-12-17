@@ -39,7 +39,7 @@ public sealed class BakeUpscaler : Comicly.Core.PageUpscaler
         }
     }
 
-    public BakeOutcome Upscale(byte[] image, uint scale, uint skipTallerThan)
+    public BakeOutcome Upscale(byte[] image, UpscaleModel model, uint scale, uint skipTallerThan)
     {
         // The capability probe may still be running right after start.
         for (var i = 0; Upscaler.IsProbing && i < 240; i++)
@@ -48,7 +48,11 @@ public sealed class BakeUpscaler : Comicly.Core.PageUpscaler
         }
         try
         {
-            var (outcome, png) = Upscaler.UpscalePageAsync(image, (int)scale, (int)skipTallerThan, CancellationToken.None)
+            if (Upscaler.Resolve(model) is not { } run)
+            {
+                return new BakeOutcome.Unavailable();
+            }
+            var (outcome, png) = Upscaler.UpscalePageAsync(image, run, (int)scale, (int)skipTallerThan, CancellationToken.None)
                 .GetAwaiter().GetResult();
             return outcome switch
             {

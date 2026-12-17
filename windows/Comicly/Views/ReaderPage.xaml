@@ -439,6 +439,18 @@
                             Style="{StaticResource ReaderSwitchStyle}" />
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Model" />
+                        <ComboBox
+                            x:Name="ModelBox"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="UpscaleModel"
+                            AutomationProperties.Name="Upscale model"
+                            SelectionChanged="OnModelChanged">
+                            <ComboBoxItem x:Name="ModelVideoItem" Content="animevideov3" />
+                            <ComboBoxItem x:Name="ModelAnime4KItem" Content="Anime4K" />
+                        </ComboBox>
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
                         <TextBlock VerticalAlignment="Center" Text="Scale" />
                         <ComboBox
                             x:Name="ScaleBox"

@@ -524,11 +524,23 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private string _upscaleSignature = "";
     private ReaderPageRow? _shownLeft, _shownRight;
 
-    private bool UpscaleActive => ViewModel is not null && ViewModel.UpscaleOn && Upscaler.Available && ViewModel.ChapterUpscaledScale == 0;
+    /// <summary>R7 "Upscale again with": pages shown with the other model, until upscaling changes.</summary>
+    private readonly Dictionary<string, Comicly.Core.UpscaleModel> _pageModel = [];
+
+    /// <summary>Pages being upscaled again (R7): their new version replaces the old one on screen.</summary>
+    private readonly HashSet<string> _replacing = [];
+
+    /// <summary>The model that runs for this title: its choice, or the other one where only that can run.</summary>
+    private Comicly.Core.UpscaleModel? RunModel => ViewModel is null ? null : Upscaler.Resolve(ViewModel.UpscaleModelValue);
+
+    private bool UpscaleActive => ViewModel is not null && ViewModel.UpscaleOn && RunModel is not null && ViewModel.ChapterUpscaledScale == 0;
+
+    private Comicly.Core.UpscaleModel ModelFor(ReaderPageRow row) =>
+        row.ImageUrl is { } url && _pageModel.TryGetValue(url, out var m) ? m : RunModel ?? ViewModel.UpscaleModelValue;
 
     private UpscaleKey KeyFor(ReaderPageRow row) => new(
         ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Chapter.Key, (uint)row.Index,
-        ViewModel.UpscaleModelValue, (uint)ViewModel.UpscaleScale);
+        ModelFor(row), (uint)ViewModel.UpscaleScale);
 
     private BitmapImage? UpscaledFor(ReaderPageRow row) =>
         row.ImageUrl is { } url && _upscaled.TryGetValue(url, out var bitmap) ? bitmap : null;
@@ -602,11 +614,19 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         else
         {
+            var replace = _replacing.Remove(url);
             foreach (var row in ViewModel.Pages.Where(r => r.ImageUrl == url))
             {
                 if (PageList.TryGetElement(row.Index) is Panel cell && cell.Children.OfType<Image>().FirstOrDefault() is { } image)
                 {
-                    SwapInUpscaled(image);
+                    if (replace && ImageLoader.GetUrl(image) == url)
+                    {
+                        image.Source = bitmap;
+                    }
+                    else
+                    {
+                        SwapInUpscaled(image);
+                    }
                 }
             }
         }
@@ -1525,6 +1545,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         ZonesBox.SelectedIndex = s.ReaderTapZones switch { TapZones.Edges => 1, TapZones.Off => 2, _ => 0 };
         UpscaleSwitch.IsOn = ViewModel.UpscaleOn;
         ScaleBox.SelectedIndex = ViewModel.UpscaleScale - 2;
+        // Where only the other model can run, that's the one in use.
+        ModelBox.SelectedIndex = (RunModel ?? ViewModel.UpscaleModelValue) == Comicly.Core.UpscaleModel.Anime4K ? 1 : 0;
         UpdateUpscaleStatus();
         HoldSwitch.IsOn = ViewModel.ShowOriginalWhileHeld;
         GapsSwitch.IsOn = s.ReaderStripGaps;
@@ -1584,6 +1606,14 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
+    private void OnModelChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncingPane && ModelBox.SelectedIndex >= 0)
+        {
+            ViewModel.SetUpscale(model: ModelBox.SelectedIndex == 1 ? Comicly.Core.UpscaleModel.Anime4K : Comicly.Core.UpscaleModel.AnimeVideoV3);
+        }
+    }
+
     private void OnHoldToggled(object sender, RoutedEventArgs e)
     {
         if (!_syncingPane)
@@ -1599,10 +1629,12 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        var signature = $"{UpscaleActive}|{ViewModel.UpscaleModel}|{ViewModel.UpscaleScale}";
+        var signature = $"{UpscaleActive}|{RunModel}|{ViewModel.UpscaleScale}";
         if (signature != _upscaleSignature)
         {
             _upscaleSignature = signature;
+            _pageModel.Clear();
+            _replacing.Clear();
             _upscaled.Clear();
             _upscaledOrder.Clear();
             _pageUpscaler.Clear();
@@ -1635,17 +1667,26 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var show = UpscaleActive || stopped || baked > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpscaleChip.Visibility = show;
         MiniUpscale.Visibility = show;
-        UpscaleChipLabel.Text = baked > 0 ? $"Upscaled {baked}×" : stopped ? "Upscaling stopped" : $"{ViewModel.UpscaleScale}× · {Upscaler.DeviceLabel}";
+        var run = RunModel ?? ViewModel.UpscaleModelValue;
+        var device = Upscaler.DeviceLabelFor(run);
+        UpscaleChipLabel.Text = baked > 0 ? $"Upscaled {baked}×" : stopped ? "Upscaling stopped" : $"{ViewModel.UpscaleScale}× · {device}";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpscaleChip,
-            baked > 0 ? $"Saved upscaled {baked}×" : stopped ? "Upscaling stopped" : $"Upscaling {ViewModel.UpscaleScale}× on the {Upscaler.DeviceLabel}");
+            baked > 0 ? $"Saved upscaled {baked}×" : stopped ? "Upscaling stopped" : $"Upscaling {ViewModel.UpscaleScale}× with {Upscaler.ModelName(run)} on the {device}");
         var available = Upscaler.Available;
         UpscaleSwitch.IsEnabled = available;
         ScaleBox.IsEnabled = available && ViewModel.UpscaleOn;
         HoldSwitch.IsEnabled = available && ViewModel.UpscaleOn;
+        ModelBox.IsEnabled = available && ViewModel.UpscaleOn;
         UpscaleStatusText.Text = available
-            ? ViewModel.UpscaleOn ? $"Running on the {Upscaler.DeviceLabel} · {Upscaler.DeviceName}" : $"Runs on the {Upscaler.DeviceLabel} · {Upscaler.DeviceName}"
+            ? $"{(ViewModel.UpscaleOn ? "Running" : "Runs")} on the {device} · {Upscaler.DeviceNameFor(run)}"
             : Upscaler.UnavailableReason;
         ToolTipService.SetToolTip(UpscaleRow, available ? null : Upscaler.UnavailableReason);
+        // A model this device can't run looks disabled and says why.
+        foreach (var (item, model) in new[] { (ModelVideoItem, Comicly.Core.UpscaleModel.AnimeVideoV3), (ModelAnime4KItem, Comicly.Core.UpscaleModel.Anime4K) })
+        {
+            item.IsEnabled = Upscaler.IsAvailable(model);
+            ToolTipService.SetToolTip(item, item.IsEnabled ? null : Upscaler.UnavailableReasonFor(model));
+        }
     }
 
     private bool PaneOpen => SidePane.Visibility == Visibility.Visible;
@@ -1786,11 +1827,27 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             var compare = new MenuFlyoutItem { Text = "Compare with original", Icon = new FontIcon { Glyph = "\uE7B3" } };
             compare.Click += async (_, _) => await OpenCompareAsync(row);
-            // "Upscale again with" the other model (R7) returns when Anime4K is built.
             menu.Items.Add(compare);
+            // R7: this page with the other model, when that one can run here.
+            var other = Upscaler.Other(ModelFor(row));
+            if (Upscaler.IsAvailable(other))
+            {
+                var again = new MenuFlyoutItem { Text = $"Upscale again with {Upscaler.ModelName(other)}", Icon = new FontIcon { Glyph = "\uE945" } };
+                again.Click += (_, _) => UpscaleAgain(row, url, other);
+                menu.Items.Add(again);
+            }
         }
         menu.Items.Add(reload);
         menu.ShowAt(Root, at);
+    }
+
+    /// <summary>R7: upscales one page again with the other model; the current version stays until the new one is ready.</summary>
+    private void UpscaleAgain(ReaderPageRow row, string url, Comicly.Core.UpscaleModel model)
+    {
+        _pageModel[url] = model;
+        _upscaled.Remove(url);
+        _replacing.Add(url);
+        ScheduleUpscale();
     }
 
     private ReaderPageRow? PageAt(Point at)
@@ -1899,7 +1956,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             SpreadRing.IsActive = true;
             try
             {
-                var (outcome, png) = await Upscaler.UpscalePageAsync(bytes, ViewModel.UpscaleScale, 0, CancellationToken.None);
+                var (outcome, png) = await Upscaler.UpscalePageAsync(bytes, key.Model, ViewModel.UpscaleScale, 0, CancellationToken.None);
                 if (outcome != Upscaler.Outcome.Done || png is null)
                 {
                     return;
@@ -1915,7 +1972,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         CompareOriginal.Source = original;
         CompareUpscaled.Source = upscaled;
         CompareLeftText.Text = $"Original · {original.PixelWidth} px";
-        CompareRightText.Text = $"{ViewModel.UpscaleModel} {ViewModel.UpscaleScale}× · {upscaled.PixelWidth} px";
+        CompareRightText.Text = $"{Upscaler.ModelName(key.Model)} {ViewModel.UpscaleScale}× · {upscaled.PixelWidth} px";
         _compareSplit = 0.5;
         CompareView.Visibility = Visibility.Visible;
         HideBars();

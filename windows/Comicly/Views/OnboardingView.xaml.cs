@@ -361,11 +361,17 @@ public sealed partial class OnboardingView : UserControl
                 UpscaleDevice.Cpu => probe.Cpu,
                 _ => null,
             };
+            // Only Anime4K can run (a GPU too slow for animevideov3): that's what O6 offers.
+            var anime4kOnly = path is null && Upscaler.IsAvailable(Comicly.Core.UpscaleModel.Anime4K);
+            if (anime4kOnly)
+            {
+                path = probe!.Anime4K;
+            }
             if (Upscaler.Available && path?.TileMs is { } tile)
             {
-                var ms = Upscaler.PageMs(tile);
+                var ms = anime4kOnly ? Upscaler.Anime4KPageMs(tile) : Upscaler.PageMs(tile);
                 device.Content = Option(probe!.Device == UpscaleDevice.Npu ? "\uE964" : "\uE7F4",
-                    $"{Upscaler.DeviceLabel} found",
+                    anime4kOnly ? $"{Upscaler.DeviceLabelFor(Comicly.Core.UpscaleModel.Anime4K)} found · Anime4K" : $"{Upscaler.DeviceLabel} found",
                     $"{path.Name} · about {(ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms")} a page", true, "OnboardingUpscaleDevice");
             }
             else

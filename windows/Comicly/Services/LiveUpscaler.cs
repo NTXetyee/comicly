@@ -81,7 +81,7 @@ public sealed class LiveUpscaler : IDisposable
                         {
                             continue;
                         }
-                        var (outcome, png) = await Upscaler.UpscalePageAsync(bytes, (int)job.Key.Scale, job.SkipTallerThan, ct);
+                        var (outcome, png) = await Upscaler.UpscalePageAsync(bytes, job.Key.Model, (int)job.Key.Scale, job.SkipTallerThan, ct);
                         if (outcome != Upscaler.Outcome.Done || png is null)
                         {
                             if (outcome is Upscaler.Outcome.Skipped or Upscaler.Outcome.Failed)

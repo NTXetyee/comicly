@@ -20,14 +20,18 @@ public enum UpscaleDevice
 /// <summary>One path the probe tried: the device it found, its time per tile, or why it can't run.</summary>
 public sealed record UpscalePathResult(string? Name, double? TileMs, string? Problem);
 
-/// <summary>The cached capability probe (design 5): shown in T5 and O6.</summary>
+/// <summary>
+/// The cached capability probe (design 5): shown in T5 and O6. <see cref="Device"/> is where
+/// animevideov3 runs; <see cref="Anime4K"/> is the GPU path for the shader model.
+/// </summary>
 public sealed record UpscaleProbeResult(
     string AppVersion,
     bool CpuAllowed,
     UpscaleDevice? Device,
     UpscalePathResult Npu,
     UpscalePathResult Gpu,
-    UpscalePathResult? Cpu);
+    UpscalePathResult? Cpu,
+    UpscalePathResult? Anime4K = null);
 
 [JsonSerializable(typeof(UpscaleProbeResult))]
 [JsonSerializable(typeof(UpscalePathResult))]
@@ -37,10 +41,11 @@ internal sealed partial class UpscaleJson : JsonSerializerContext
 }
 
 /// <summary>
-/// The native upscaler for Windows (design chapter 5): Real-ESRGAN AnimeVideo v3 as ONNX through
-/// Windows ML, on the NPU first, then the GPU (DirectML). The core decides what to upscale next and
-/// keeps the results; this turns page bytes into an upscaled PNG. Pages are cut into 256 px tiles
-/// with 16 px of overlap, run through the model (always 4×) and scaled down to 2× or 3×.
+/// The native upscaler for Windows (design chapter 5). animevideov3 (Real-ESRGAN AnimeVideo v3) is
+/// ONNX through Windows ML, on the NPU first, then the GPU (DirectML); pages are cut into 256 px tiles
+/// with 16 px of overlap, run through the model (always 4×) and scaled down to 2× or 3×. Anime4K is
+/// HLSL on the GPU (<see cref="Services.Anime4K"/>). The core decides what to upscale next and keeps
+/// the results; this turns page bytes into an upscaled PNG.
 /// </summary>
 public static class Upscaler
 {
@@ -67,6 +72,10 @@ public static class Upscaler
     private static InferenceSession? _session;
     private static UpscaleDevice? _sessionDevice;
     private static int _failedTiles;
+    private static Anime4K? _anime4k;
+
+    /// <summary>Anime4K's reference page: 512 px tiles of a 1200×1700 page.</summary>
+    private static readonly int Anime4KTilesPerPage = (int)(Math.Ceiling(1200.0 / Anime4K.Tile) * Math.Ceiling(1700.0 / Anime4K.Tile));
 
     public static string ModelPath => Path.Combine(AppContext.BaseDirectory, "Assets", "Models", "animevideov3.onnx");
 
@@ -83,7 +92,43 @@ public static class Upscaler
     /// <summary>Raised on the calling (UI) thread when the probe starts or finishes, or upscaling stops.</summary>
     public static event Action? Changed;
 
-    public static bool Available => Probe?.Device is not null && !Stopped;
+    /// <summary>Some model can run here (menus offer "Download upscaled", R3 its switch).</summary>
+    public static bool Available => (Probe?.Device is not null || Anime4KReady) && !Stopped;
+
+    private static bool Anime4KReady => Probe?.Anime4K?.TileMs is { } ms
+        && (Anime4KPageMs(ms) <= PageBudgetMs || Probe.CpuAllowed);
+
+    public static bool IsAvailable(Comicly.Core.UpscaleModel model) => !Stopped
+        && (model == Comicly.Core.UpscaleModel.Anime4K ? Anime4KReady : Probe?.Device is not null);
+
+    /// <summary>The model that runs for a choice: the chosen one, else the other if only it can run here.</summary>
+    public static Comicly.Core.UpscaleModel? Resolve(Comicly.Core.UpscaleModel model) =>
+        IsAvailable(model) ? model
+        : IsAvailable(Other(model)) ? Other(model)
+        : null;
+
+    public static Comicly.Core.UpscaleModel Other(Comicly.Core.UpscaleModel model) =>
+        model == Comicly.Core.UpscaleModel.Anime4K ? Comicly.Core.UpscaleModel.AnimeVideoV3 : Comicly.Core.UpscaleModel.Anime4K;
+
+    public static string ModelName(Comicly.Core.UpscaleModel model) =>
+        model == Comicly.Core.UpscaleModel.Anime4K ? "Anime4K" : "animevideov3";
+
+    /// <summary>Where a model runs: "NPU", "GPU", "CPU".</summary>
+    public static string DeviceLabelFor(Comicly.Core.UpscaleModel model) =>
+        model == Comicly.Core.UpscaleModel.Anime4K
+            ? Probe?.Anime4K?.Name?.StartsWith("WARP", StringComparison.Ordinal) == true ? "CPU" : "GPU"
+            : DeviceLabel;
+
+    public static string DeviceNameFor(Comicly.Core.UpscaleModel model) =>
+        model == Comicly.Core.UpscaleModel.Anime4K ? Probe?.Anime4K?.Name ?? "" : DeviceName;
+
+    /// <summary>Why a model can't run, in the user's words; empty when it can.</summary>
+    public static string UnavailableReasonFor(Comicly.Core.UpscaleModel model) =>
+        model != Comicly.Core.UpscaleModel.Anime4K || IsAvailable(model) || Stopped || Probe is null ? UnavailableReason
+        : Probe.Anime4K?.TileMs is not null ? "This device's GPU is too slow for Anime4K."
+        : "Anime4K needs a GPU, and this device has none it can use.";
+
+    public static double Anime4KPageMs(double tileMs) => tileMs * Anime4KTilesPerPage;
 
     /// <summary>"NPU", "GPU", "CPU" — the chip and R3 say where upscaling runs.</summary>
     public static string DeviceLabel => Probe?.Device switch
@@ -108,7 +153,8 @@ public static class Upscaler
         Stopped ? "Upscaling stopped after repeated errors. It starts again when Comicly restarts."
         : IsProbing && Probe is null ? "Checking this device…"
         : Probe is null ? "Not checked yet."
-        : Probe.Device is null ? "This device has no NPU or GPU that can upscale fast enough, so upscaling stays off."
+        : Probe.Device is null && !Anime4KReady ? "This device has no NPU or GPU that can upscale fast enough, so upscaling stays off."
+        : Probe.Device is null ? "animevideov3 needs an NPU or GPU that can run it fast enough. Anime4K runs on this device."
         : "";
 
     public static int TileCount(int side) => side <= Tile ? 1 : (int)Math.Ceiling((side - 2.0 * Overlap) / Step);
@@ -147,12 +193,13 @@ public static class Upscaler
             var npu = await ProbeInChildAsync("npu");
             var gpu = await ProbeInChildAsync("gpu");
             var cpu = cpuAllowed ? await ProbeInChildAsync("cpu") : null;
+            var anime4k = await ProbeInChildAsync(cpuAllowed ? "anime4k-dev" : "anime4k");
             UpscaleDevice? device =
                 Fast(npu) ? UpscaleDevice.Npu
                 : Fast(gpu) ? UpscaleDevice.Gpu
                 : cpu?.TileMs is not null ? UpscaleDevice.Cpu
                 : null;
-            Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu);
+            Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu, anime4k);
             WriteCache(Probe);
             await Gate.WaitAsync();
             try
@@ -160,6 +207,8 @@ public static class Upscaler
                 _session?.Dispose();
                 _session = null;
                 _sessionDevice = null;
+                _anime4k?.Dispose();
+                _anime4k = null;
             }
             finally
             {
@@ -225,12 +274,29 @@ public static class Upscaler
     }
 
     /// <summary>
-    /// The child side of the probe (<c>Comicly.exe --probe-upscaler npu|gpu|cpu model out</c>):
-    /// opens the model on that device, times a 256×256 tile and writes the result to <c>out</c>.
+    /// The child side of the probe (<c>Comicly.exe --probe-upscaler npu|gpu|cpu|anime4k model out</c>):
+    /// opens the model on that device, times a 256×256 tile (Anime4K: a 512 px tile) and writes the
+    /// result to <c>out</c>.
     /// </summary>
     public static int RunProbeChild(string kind, string model, string output)
     {
         UpscalePathResult result;
+        if (kind.StartsWith("anime4k", StringComparison.Ordinal))
+        {
+            try
+            {
+                using var engine = Anime4K.Open(allowSoftware: kind == "anime4k-dev", out var problem);
+                result = engine is null
+                    ? new UpscalePathResult(null, null, problem)
+                    : new UpscalePathResult(engine.DeviceName, engine.TimeTileMs(), null);
+            }
+            catch (Exception e)
+            {
+                result = new UpscalePathResult(null, null, "Couldn't run the shaders: " + FirstLine(e.Message));
+            }
+            File.WriteAllText(output, JsonSerializer.Serialize(result, UpscaleJson.Default.UpscalePathResult));
+            return 0;
+        }
         try
         {
             var device = kind switch
@@ -378,15 +444,18 @@ public static class Upscaler
     }
 
     /// <summary>
-    /// Upscales encoded page bytes to <paramref name="scale"/>× and returns PNG bytes. One page runs at a
-    /// time; <paramref name="ct"/> drops a page that's no longer wanted before or between tiles.
+    /// Upscales encoded page bytes to <paramref name="scale"/>× with <paramref name="model"/> and returns
+    /// PNG bytes. One page runs at a time; <paramref name="ct"/> drops a page that's no longer wanted
+    /// before or between tiles. The caller resolves the model (<see cref="Resolve"/>); a model that
+    /// can't run here is Unavailable.
     /// </summary>
-    public static async Task<(Outcome Outcome, byte[]? Png)> UpscalePageAsync(byte[] bytes, int scale, int skipTallerThan, CancellationToken ct)
+    public static async Task<(Outcome Outcome, byte[]? Png)> UpscalePageAsync(byte[] bytes, Comicly.Core.UpscaleModel model, int scale, int skipTallerThan, CancellationToken ct)
     {
-        if (Probe?.Device is not { } device || Stopped)
+        if (!IsAvailable(model))
         {
             return (Outcome.Unavailable, null);
         }
+        var device = Probe!.Device ?? UpscaleDevice.Gpu;
         scale = Math.Clamp(scale, 2, 4);
         BitmapDecoder decoder;
         byte[] pixels;
@@ -419,7 +488,9 @@ public static class Upscaler
         try
         {
             ct.ThrowIfCancellationRequested();
-            result = await Task.Run(() => UpscalePixels(device, pixels, w, h, scale, ct), ct);
+            result = model == Comicly.Core.UpscaleModel.Anime4K
+                ? await Task.Run(() => UpscaleAnime4K(pixels, w, h, scale, ct), ct)
+                : await Task.Run(() => UpscalePixels(device, pixels, w, h, scale, ct), ct);
         }
         catch (OperationCanceledException)
         {
@@ -542,6 +613,28 @@ public static class Upscaler
             }
         }
         return dst;
+    }
+
+    private static byte[] UpscaleAnime4K(byte[] src, int w, int h, int scale, CancellationToken ct)
+    {
+        try
+        {
+            _anime4k ??= Anime4K.Open(Probe?.CpuAllowed == true, out var problem)
+                ?? throw new InvalidOperationException(problem);
+            return _anime4k.Upscale(src, w, h, scale, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // A lost device (driver update, TDR) opens again on the next page.
+            _anime4k?.Dispose();
+            _anime4k = null;
+            Interlocked.Increment(ref _failedTiles);
+            throw;
+        }
     }
 
     private static byte ToByte(double v) => (byte)Math.Clamp((int)Math.Round(v * 255), 0, 255);
