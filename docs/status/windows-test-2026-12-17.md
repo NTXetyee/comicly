@@ -121,3 +121,62 @@ Severity: **High** = broken or blocks a main flow · **Med** = wrong or confusin
 - `C:\comicly-test\` couldn't be emptied first (the session's safety check blocks deleting that folder's contents), so
   this build was published over the previous one. Every file the publish writes was replaced; any file from an older
   build that this one no longer ships is still there.
+
+## Sync test plan, AniList as preferred (night of 2026-12-17)
+
+Plan: `docs/status/sync-test-plan.md`. S1–S4 with the owner's edits on anilist.co; from S5 on, while the owner slept,
+the tracker-side edits were made by a test script with the AniList test account's own token (read from the Windows
+vault, never printed), the same mutations anilist.co sends. Every tracker value was read back from AniList.
+
+| # | Result | Notes |
+|---|---|---|
+| S1 Added on tracker | **Checked** | Linked to the demo title, Reading, chapters 1–6 read; logged in the Sync center. |
+| S2 Unsure match | **Checked** | Esperia waited under Link titles (Plan to Read), not linked to the demo's "The Silent Blade". Link… then linked it by hand to the demo title (S2's second half): Plan to Read, Comicly's 5 read chapters sent, AniList shows 5. |
+| S3 Tracker higher | **Checked** | After a sync, chapters 1–9 read; Sync center "→ Ch. 9 · Changed on AniList · you were at Ch. 6" with Undo. Opening the title page did **not** fetch the entry and F5 did nothing: two of the design's four sync triggers were missing (see Fixed: G1). |
+| S4 Local higher | **Checked** | Marked chapter 10 read; AniList progress 10. |
+| S5 Lowered on tracker | **Checked** | AniList 10 → 4; the app-start sync unread chapters 5–12. |
+| S6 Status changed on tracker | **Checked** | AniList → Paused (and progress 5): opening the title page alone (new trigger) moved it to On Hold and read 1–5. |
+| S7 Status changed here | **Checked** | Folder On Hold → Completed; AniList COMPLETED. AniList then fills progress to its chapter count (29) by itself; the title page showed "AniList · Ch. 29 synced" with chapters 6–12 still unread until the next pull (B21). |
+| S8 Score changed on tracker | **Checked** | Score 7 on AniList; the sheet shows 7 "As on AniList". |
+| S9 Removed on tracker | **Checked** | Entry deleted on AniList; opening the title page flagged it ("Removed on AniList"), title kept; Sync center "1 title was removed on AniList · Review…" → Keep cleared it. |
+| S10 Access revoked | **Not checked** | Needs the owner: revoke Comicly under AniList › Settings › Apps, then the session marks a chapter read and signs in again. |
+| MyAnimeList S1, S3, S5, S6, S9 | see below | |
+
+## Fixed overnight (2026-12-17/18)
+
+All on `windows/m3`; built, published to `C:\comicly-test\` and used in the app unless marked Not checked.
+Window normal (1368 px) unless noted; dark theme.
+
+| # | Fix | Result |
+|---|---|---|
+| G1 | Missing sync triggers: core 0.15.0 `tracker_pull_title` (title page opens → fetch just that entry, same rules as a full pull); F5 in the library runs the full pull | Title page: **Checked** (S6, S9 above). F5: **Not checked** by hand yet. |
+| B1 | Chapter selection bar | **Checked**: "3 selected" on one line; normal window shows icon-only actions with tooltips, maximized shows labels. |
+| B2 | Empty folder said "Your library is empty" | **Checked**: Dropped shows "This folder is empty". |
+| B3–B6 | Signed-out Tracking page offered sync rows that did nothing | **Not checked** (all trackers are signed in on the test data; signing out would need the owner to sign in again). Rows are hidden unless the preferred tracker is signed in. |
+| B7 | T13 text when the old tracker isn't connected | **Not checked** (same reason). Unit-tested copy. |
+| B8 | Mark as completed prompt names a tracker only when one is signed in | **Not checked** in the app. |
+| B9 | Esc in the web sign-in dialogs | **Not checked**: needs a signed-out web tracker (AniList/MAL); the page script passes Esc back unless the page used it. |
+| B12 | Title-bar search kept its text everywhere | **Not checked** by hand yet. |
+| B14 + new | "2 titles on your AniList" next to "Every AniList title has a source"; "Sync to bring your list in" after a sync | **Checked**: both counts read the stored list ("1 title on your AniList" / "1 AniList title needs a source"). |
+| B15 | Windows restart counted as a crash | **Checked**: sent the app Windows' end-session messages, then killed it; next start had no banner (a plain kill still shows it). |
+| B16 | Esc in dialog search boxes | **Checked** (tracking sheet: first Esc clears, second closes). Same helper on Change source, the manual tracker search and Link to a source. |
+| B19 | Raw "Invalid token sub format" (core 0.15.1) | **Not checked** (MangaDex sign-in still blocked on MangaDex's side). |
+| B20 | "<tracker> · not started" right after Track | **Not checked** by hand: now "waiting to send" while the change is queued. |
+| Link dialog | Body was wider than the dialog, cut off on the right | **Checked**: text and Search fit. |
+| U1–U3 | Placeholder UI | **Checked** in Settings (no Upscaling / Backups rows), title page (no Upscale tile). Not yet looked at: About, Advanced, onboarding, tracking sheet. |
+
+### For the owner
+- **B10** (Continue on a fully read title): pick the behaviour: open chapter 1 again ("Read again"), or hide the button.
+  The reading order is the core's, so this wants a small core rule; not done.
+- **B18** (pasted passwords): trim leading/trailing spaces from passwords, or keep them exact? Not changed.
+- **U10** (search text in two boxes): an earlier round chose to mirror the query into the title bar; kept.
+- **S10**: revoke Comicly's AniList access once (AniList › Settings › Apps) and sign in again afterwards.
+- Library settings › "Refresh" options (check sources for new chapters, notifications…) are saved but nothing uses
+  them yet; the footer says "Library refresh arrives in a later update". Per "no placeholder UI" they should go until
+  chapter updates exist; left in place because removing saved settings is your call.
+
+### New bugs
+| # | Sev | Where | What happens |
+|---|---|---|---|
+| B21 | Low | Title page after moving to Completed | AniList fills progress to its own chapter count (29); the line says "Ch. 29 synced" while chapters 6–12 stay unread until the next pull. Pushing Completed could apply the returned progress at once. |
+| B22 | Low | Library › an empty folder | The floating "Continue The Crimson Blade" button shows in folders the title isn't in (same family as U8). |
