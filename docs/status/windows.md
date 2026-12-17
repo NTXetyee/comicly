@@ -2,6 +2,33 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Portrait windows and UI zoom (owner request, 2026-12-17) — in alpha v0.3
+
+Portrait (design: compact window, 600 × 900 epx): below 760 epx the title page stacks the details
+over the chapters in one scroll (the details become the chapter list's header, so the list stays
+virtualized). The library uses "Covers per row (portrait)" (core `grid_columns_portrait`, 2–5,
+default 3) whenever the page is taller than it is wide, and Appearance shows both rows as in the
+mockup. A source's grid shows 3 per row in portrait. The reader was already single-page there.
+
+UI zoom: Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0 scale the pages from 50% to 200% like a
+browser; the title bar and navigation pane stay. While it isn't 100% a "125%" button in the title
+bar shows it and opens − / + / Reset for the mouse. Kept per device (windows-ui.json). In the
+reader the same keys zoom the comic page (Ctrl+wheel already did).
+
+Checked (640 × 1000 and 1368 × 1000 windows, dark):
+- Library 3 per row in portrait, 5 in landscape; setting portrait to 4 shows 4.
+- Title page stacked in portrait (wheel scrolls it all, Ctrl+A selection bar fits as icons,
+  right-click menus), two columns again in landscape. Tracking, Change source, In library menu,
+  Browse, source page, Updates, Downloads, History, Search and every Settings page fit in portrait.
+- Zoom: Ctrl+plus to 125%, the title-bar button, its + and Reset, Ctrl+0; the level survives a
+  restart; context menus near the window bottom open upward at 125%. Reader: Ctrl+plus zooms the
+  page, Ctrl+0 resets it, the button hides.
+
+Not checked:
+- Ctrl+wheel for UI zoom with a real mouse (the VM's input tool drops modifiers on the wheel; the
+  keys were used). Ctrl+minus and the numpad-less plus key on other keyboard layouts.
+- Dialogs and menus keep their normal size under zoom (they're separate windows); light theme.
+
 ## Export as CBZ (owner request, 2026-12-17)
 
 "Export as CBZ…" in a chapter's right-click menu (M3), "Export as CBZ" in the selection bar, and an
