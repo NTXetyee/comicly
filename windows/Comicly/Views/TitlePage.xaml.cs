@@ -13,6 +13,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     public TitlePage()
     {
         InitializeComponent();
+        SelectionBar.SizeChanged += (_, _) => FitSelectionBar();
     }
 
     public TitleViewModel ViewModel { get; private set; } = null!;
@@ -367,9 +368,54 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         SelDeleteDownload.Visibility = Show(actions.DeleteDownload);
         SelMarkRead.Visibility = Show(actions.MarkRead);
         SelMarkUnread.Visibility = Show(actions.MarkUnread);
+        FitSelectionBar();
     }
 
     private static Visibility Show(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
+
+    private Button[] SelectionButtons => [SelDownload, SelMarkRead, SelMarkUnread, SelDeleteDownload];
+
+    private static TextBlock LabelOf(Button b) => (TextBlock)((StackPanel)b.Content).Children[1];
+
+    private bool _selectionNamed;
+
+    // B1 (2026-12-17): when the count and every labelled action don't fit (a normal window with all
+    // four actions), the actions show their icons only; the label stays as tooltip and name.
+    private void FitSelectionBar()
+    {
+        if (SelectionBar.Visibility != Visibility.Visible || SelectionBar.ActualWidth <= 0)
+        {
+            return;
+        }
+        if (!_selectionNamed)
+        {
+            _selectionNamed = true;
+            foreach (var b in SelectionButtons)
+            {
+                ToolTipService.SetToolTip(b, LabelOf(b).Text);
+                AutomationProperties.SetName(b, LabelOf(b).Text);
+            }
+        }
+        foreach (var b in SelectionButtons)
+        {
+            LabelOf(b).Visibility = Visibility.Visible;
+        }
+        var needed = 0.0;
+        SelectionCount.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        needed += SelectionCount.DesiredSize.Width + 24;
+        foreach (var b in SelectionButtons.Where(b => b.Visibility == Visibility.Visible))
+        {
+            b.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            needed += b.DesiredSize.Width + 4;
+        }
+        if (needed > SelectionBar.ActualWidth)
+        {
+            foreach (var b in SelectionButtons)
+            {
+                LabelOf(b).Visibility = Visibility.Collapsed;
+            }
+        }
+    }
 
     // W5.6: the right-click menu offers only what applies to the chapters it acts on.
     private void OnChapterMenuOpening(object sender, object e)
