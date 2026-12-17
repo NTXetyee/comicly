@@ -269,6 +269,14 @@
                     </StackPanel>
                 </Button>
                 <Button
+                    AutomationProperties.AutomationId="ReaderExport"
+                    AutomationProperties.Name="Export chapter as CBZ"
+                    Click="OnExportClick"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Export chapter as CBZ">
+                    <FontIcon FontSize="16" Glyph="&#xEDE1;" />
+                </Button>
+                <Button
                     AutomationProperties.AutomationId="ReaderChapters"
                     AutomationProperties.Name="Chapters"
                     Click="OnChaptersClick"

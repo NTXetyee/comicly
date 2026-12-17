@@ -76,6 +76,14 @@ public sealed class CoreHost : IDisposable
     public Task EnqueueUpscaledDownloadsAsync(string sourceId, string key, IReadOnlyList<Chapter> chapters) =>
         Run(() => { _core.EnqueueUpscaledDownloads(sourceId, key, chapters.ToArray()); return true; });
 
+    /// <summary>"Title - Vol. 1 Ch. 5.cbz" or "Title - 3 chapters.zip".</summary>
+    public Task<string> GetExportFileNameAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys) =>
+        Run(() => _core.ExportFileName(sourceId, key, chapterKeys.ToArray()));
+
+    /// <summary>Writes the CBZ (or ZIP of CBZs) to <paramref name="path"/>; false when <paramref name="progress"/> stopped it.</summary>
+    public Task<bool> ExportCbzAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys, string path, ExportProgress progress) =>
+        Run(() => _core.ExportCbz(sourceId, key, chapterKeys.ToArray(), path, progress));
+
     public Task<ChapterUpscaled[]> GetUpscaledChaptersAsync(string sourceId, string key) =>
         Run(() => _core.UpscaledChapters(sourceId, key));
 

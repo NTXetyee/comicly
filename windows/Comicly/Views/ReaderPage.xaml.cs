@@ -1696,6 +1696,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnChaptersClick(object sender, RoutedEventArgs e) => TogglePane(chapters: true);
 
+    private async void OnExportClick(object sender, RoutedEventArgs e) =>
+        await App.MainWindow.ExportChaptersAsync(ViewModel.Ref.SourceId, ViewModel.Ref.Key, [ViewModel.Chapter.Key]);
+
     private void TogglePane(bool chapters)
     {
         var showingChapters = ChapterPane.Visibility == Visibility.Visible;

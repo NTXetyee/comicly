@@ -48,6 +48,9 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
     /// <summary>"Download upscaled" would change something: not upscaled or on its way to it.</summary>
     public bool CanDownloadUpscaled => !IsUpscaled && QueueUpscale == 0 && !Chapter.Locked;
 
+    /// <summary>Export as CBZ: from the download, or from the source unless the chapter is locked there.</summary>
+    public bool CanExport => IsDownloaded || !Chapter.Locked;
+
     /// <summary>M1: " · " and "Upscaled 2×" after the date and group (the badge is in the accent colour).</summary>
     public string UpscaledSeparator => IsUpscaled && Subtitle.Length > 0 ? " · " : "";
 

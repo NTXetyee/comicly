@@ -405,6 +405,12 @@
                                 <TextBlock Text="Mark unread" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="SelExport" AutomationProperties.AutomationId="SelectionExport" Click="OnExportClick" Style="{StaticResource SubtleIconButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xEDE1;" />
+                                <TextBlock Text="Export as CBZ" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="SelDeleteDownload" AutomationProperties.AutomationId="SelectionDeleteDownload" Click="OnDeleteChapterDownloadClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE74D;" />
@@ -463,6 +469,11 @@
                                 <MenuFlyoutItem AutomationProperties.AutomationId="MenuDeleteDownload" Click="OnDeleteChapterDownloadClick" Tag="{x:Bind}" Text="Delete download">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuExport" Click="OnExportClick" Tag="{x:Bind}" Text="Export as CBZ…">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xEDE1;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                             </MenuFlyout>

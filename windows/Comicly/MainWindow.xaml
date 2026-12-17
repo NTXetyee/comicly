@@ -209,6 +209,29 @@
             </Grid>
         </NavigationView>
 
+        <!--
+            Export as CBZ: progress, then where the file went. It floats over the page (nothing moves)
+            and stays until closed, from any page, the reader included.
+        -->
+        <InfoBar
+            x:Name="ExportInfoBar"
+            Grid.Row="1"
+            MaxWidth="520"
+            Margin="24"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            AutomationProperties.AutomationId="ExportInfoBar"
+            Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+            Closed="OnExportInfoBarClosed"
+            IsOpen="False">
+            <InfoBar.Content>
+                <ProgressBar x:Name="ExportProgressBar" Margin="0,0,0,12" Maximum="1" />
+            </InfoBar.Content>
+            <InfoBar.ActionButton>
+                <Button x:Name="ExportActionButton" Click="OnExportActionClick" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
         <!-- First launch: step list from OnboardingViewModel, over the shell. -->
         <views:OnboardingView
             x:Name="OnboardingHost"

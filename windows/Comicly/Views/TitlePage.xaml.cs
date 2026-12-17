@@ -382,12 +382,13 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         SelDeleteDownload.Visibility = Show(actions.DeleteDownload);
         SelMarkRead.Visibility = Show(actions.MarkRead);
         SelMarkUnread.Visibility = Show(actions.MarkUnread);
+        SelExport.Visibility = Show(rows.Any(r => r.CanExport));
         FitSelectionBar();
     }
 
     private static Visibility Show(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
-    private Button[] SelectionButtons => [SelDownload, SelDownloadUpscaled, SelMarkRead, SelMarkUnread, SelDeleteDownload];
+    private Button[] SelectionButtons => [SelDownload, SelDownloadUpscaled, SelMarkRead, SelMarkUnread, SelExport, SelDeleteDownload];
 
     private static TextBlock LabelOf(Button b) => (TextBlock)((StackPanel)b.Content).Children[1];
 
@@ -441,6 +442,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         var rows = Targets(menu.Target);
         var actions = ChapterActions.For(rows, Upscaler.Available);
         var previous = rows.Count == 1 && ViewModel.HasUnreadFrom(row);
+        var export = rows.Any(r => r.CanExport);
         foreach (var item in menu.Items)
         {
             item.Visibility = Show(AutomationProperties.GetAutomationId(item) switch
@@ -451,7 +453,8 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
                 "MenuDownload" => actions.Download,
                 "MenuDeleteDownload" => actions.DeleteDownload,
                 "MenuDownloadUpscaled" => actions.DownloadUpscaled,
-                "MenuSeparator" => (actions.MarkRead || actions.MarkUnread || previous) && (actions.Download || actions.DownloadUpscaled || actions.DeleteDownload),
+                "MenuExport" => export,
+                "MenuSeparator" => (actions.MarkRead || actions.MarkUnread || previous) && (actions.Download || actions.DownloadUpscaled || actions.DeleteDownload || export),
                 _ => true,
             });
         }
@@ -518,6 +521,14 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     }
 
     private async void OnDownloadSelectedClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadAsync(Targets(sender));
+
+    // One chapter: a .cbz; several: a .zip with a .cbz each (core 0.20.0). Locked chapters that
+    // aren't downloaded can't be fetched, so they're left out.
+    private async void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        var keys = Targets(sender).Where(r => r.CanExport).Select(r => r.Chapter.Key).ToList();
+        await App.MainWindow.ExportChaptersAsync(ViewModel.Ref.SourceId, ViewModel.Ref.Key, keys);
+    }
 
     private void OnResumeClick(object sender, RoutedEventArgs e)
     {

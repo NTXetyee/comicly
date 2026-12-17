@@ -532,6 +532,12 @@ public sealed partial class MainWindow : Window
         Services.CrashLog.Step($"Open {e.SourcePageType.Name}{(e.Parameter is null or string { Length: 0 } ? "" : " (" + e.Parameter.GetType().Name + ")")}");
         UpdateBackButton();
         SyncSelection();
+        // A finished export's result belongs to the page it was started from; don't let it sit
+        // over the next page (the reader's slider). A running export keeps its bar.
+        if (!IsExporting)
+        {
+            ExportInfoBar.IsOpen = false;
+        }
         // B12 (2026-12-17): the query belongs to the search page; elsewhere the box starts empty.
         if (e.SourcePageType != typeof(Views.SearchPage))
         {

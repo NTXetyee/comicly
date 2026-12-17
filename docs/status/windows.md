@@ -2,6 +2,30 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Export as CBZ (owner request, 2026-12-17)
+
+"Export as CBZ…" in a chapter's right-click menu (M3), "Export as CBZ" in the selection bar, and an
+export button in the reader's top bar (R1). A save dialog asks where; one chapter is saved as
+`Title - Vol. 1 Ch. 5.cbz`, several as `Title - N chapters.zip` with one CBZ per chapter in reading
+order. Downloaded chapters come from disk (upscaled pages included), the others from the source;
+each CBZ has a ComicInfo.xml. Progress, Cancel and then "Exported · Show in folder" show in one bar
+at the bottom right; it closes on its own only when you go to another page. Core 0.20.0.
+
+Checked (in the app, demo source):
+- Right-click chapter 5 (downloaded, upscaled) → save dialog suggests the .cbz name → "Exported";
+  the file has 6 WebP pages + ComicInfo.xml. "Show in folder" opens Explorer with it selected.
+- Ctrl+A on all 5 chapters → "Export as CBZ" → ZIP with 5 CBZs, Ch. 1 to Ch. 5; downloaded ones
+  from disk, the rest fetched.
+- Reader top bar button → save dialog; Esc in the dialog → nothing written, reader unchanged.
+- The result bar no longer covers the reader's slider after you open the reader. Dark theme.
+- The menu offers it for locked chapters only when they're downloaded (they can't be fetched).
+
+Not checked:
+- Cancel while exporting: demo chapters export in under a second, so there was no time to press it.
+  The core test covers a stop half way (no file, no leftovers).
+- Ctrl+click selection with the mouse (the VM's input tool drops modifiers; Ctrl+A used).
+- A real source with many chapters (speed, a page that fails half way).
+
 ## M4 upscaling, part 3: Anime4K (2026-12-17)
 
 Anime4K CNN x2 (M) as HLSL compute shaders on Direct3D 11 (design 5.1), GPU only. The upstream mpv
