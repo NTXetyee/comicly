@@ -8,7 +8,7 @@ namespace Comicly.Services;
 /// through <see cref="PageReady"/>. One page runs at a time; a new schedule drops pages that
 /// haven't started.
 /// </summary>
-public sealed class PageUpscaler : IDisposable
+public sealed class LiveUpscaler : IDisposable
 {
     public sealed record Job(string Url, IReadOnlyDictionary<string, string> Headers, UpscaleKey Key, int SkipTallerThan);
 

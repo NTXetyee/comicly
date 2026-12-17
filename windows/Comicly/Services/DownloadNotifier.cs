@@ -15,7 +15,8 @@ public sealed class DownloadNotifier
 {
     private readonly CoreHost _core;
     private readonly Action<string> _openPage;
-    private readonly List<string> _finished = []; // title names, one per chapter
+    // Title name per finished chapter; an upscaled download reports twice (downloaded, upscaled).
+    private readonly Dictionary<string, string> _finished = [];
     private bool _registered;
 
     public DownloadNotifier(CoreHost core, Action<string> openPage)
@@ -50,7 +51,7 @@ public sealed class DownloadNotifier
         {
             // The notice just says how many.
         }
-        _finished.Add(title ?? "");
+        _finished[$"{e.SourceId}\u001f{e.MangaKey}\u001f{e.ChapterKey}"] = title ?? "";
         await NotifyIfDoneAsync();
     }
 
@@ -76,7 +77,7 @@ public sealed class DownloadNotifier
             return;
         }
         var count = _finished.Count;
-        var titles = _finished.Where(t => t.Length > 0).Distinct().ToList();
+        var titles = _finished.Values.Where(t => t.Length > 0).Distinct().ToList();
         _finished.Clear();
         if (!_registered)
         {

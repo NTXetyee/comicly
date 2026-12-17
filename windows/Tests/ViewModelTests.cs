@@ -136,6 +136,15 @@ public sealed class ViewModelTests
         var s = await core.GetUpscaleSettingsAsync();
         Assert.Equal((true, 3u, 10u, 0u, 1000u), (s.WhileReading, s.Scale, s.PagesAhead, s.SkipTallerThan, s.CacheLimitMb));
         Assert.True(s.ShowOriginalWhileHeld);
+
+        // Download upscaled: WebP by default, pause in energy saver on.
+        Assert.Equal((0, false, true), (vm.FormatIndex, vm.OnlyWhileCharging, vm.PauseInBatterySaver));
+        await vm.SetFormatIndexAsync(1);
+        await vm.SetOnlyWhileChargingAsync(true);
+        await vm.SetPauseInBatterySaverAsync(false);
+        s = await core.GetUpscaleSettingsAsync();
+        Assert.Equal((BakeFormat.Png, true, false), (s.BakeFormat, s.OnlyWhileCharging, s.PauseInBatterySaver));
+        Assert.Equal(3u, s.Scale);
     });
 
     [Fact]

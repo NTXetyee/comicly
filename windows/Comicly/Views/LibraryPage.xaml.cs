@@ -1,5 +1,6 @@
 using Comicly.ViewModels;
 using Comicly.ViewModels.Models;
+using Comicly.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -155,20 +156,38 @@ public sealed partial class LibraryPage : Page
         }
     }
 
-    private async void OnDownloadUnreadItemClick(object sender, RoutedEventArgs e)
+    private void OnDownloadUnreadItemClick(object sender, RoutedEventArgs e) => DownloadUnread(sender, upscaled: false);
+
+    private void OnDownloadUnreadUpscaledItemClick(object sender, RoutedEventArgs e) => DownloadUnread(sender, upscaled: true);
+
+    // M4: "Download unread upscaled" only when this device can upscale (design 5).
+    private void OnCardMenuOpening(object sender, object e)
+    {
+        foreach (var item in ((MenuFlyout)sender).Items)
+        {
+            if (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item) == "MenuDownloadUnreadUpscaled")
+            {
+                item.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+    }
+
+    private async void DownloadUnread(object sender, bool upscaled)
     {
         if (sender is not FrameworkElement { Tag: LibraryCard card })
         {
             return;
         }
         // Says what happened: the queue runs in the background (Downloads shows it).
-        var count = await ViewModel.DownloadUnreadAsync(card);
+        var count = await ViewModel.DownloadUnreadAsync(card, upscaled);
         if (count is { } n)
         {
             var tip = new TeachingTip
             {
                 Title = n == 0 ? "Nothing to download" : n == 1 ? "1 chapter added to Downloads" : $"{n} chapters added to Downloads",
-                Subtitle = n == 0 ? $"Every unread chapter of {card.Name} is already downloaded or queued." : card.Name,
+                Subtitle = n == 0
+                    ? upscaled ? $"Every unread chapter of {card.Name} is already upscaled or queued." : $"Every unread chapter of {card.Name} is already downloaded or queued."
+                    : card.Name,
                 IsLightDismissEnabled = true,
                 PreferredPlacement = TeachingTipPlacementMode.Bottom,
             };

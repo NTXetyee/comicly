@@ -16,7 +16,7 @@ public sealed partial class UpscaleSettingsViewModel(CoreHost core) : CoreViewMo
     /// <summary>"Upscale cache limit" choices, in MB.</summary>
     public static readonly uint[] CacheChoices = [250, 500, 1000, 2000];
 
-    private UpscaleSettings _settings = new(false, UpscaleModel.AnimeVideoV3, 2, 3, 4000, 500, false, true);
+    private UpscaleSettings _settings = new(false, UpscaleModel.AnimeVideoV3, 2, 3, 4000, 500, false, true, BakeFormat.WebpLossless, true);
 
     [ObservableProperty]
     public partial string CacheUsedText { get; private set; } = "";
@@ -29,6 +29,18 @@ public sealed partial class UpscaleSettingsViewModel(CoreHost core) : CoreViewMo
     public double PagesAhead => _settings.PagesAhead;
     public int SkipIndex => Array.IndexOf(SkipChoices, _settings.SkipTallerThan) is var i && i >= 0 ? i : 1;
     public int CacheIndex => Array.IndexOf(CacheChoices, _settings.CacheLimitMb) is var i && i >= 0 ? i : 1;
+
+    // Download upscaled (M4): saved format and the power rules the core applies.
+    public int FormatIndex => _settings.BakeFormat == BakeFormat.Png ? 1 : 0;
+    public bool OnlyWhileCharging => _settings.OnlyWhileCharging;
+    public bool PauseInBatterySaver => _settings.PauseInBatterySaver;
+
+    public Task SetFormatIndexAsync(int index) =>
+        index < 0 ? Task.CompletedTask : SaveAsync(_settings with { BakeFormat = index == 1 ? BakeFormat.Png : BakeFormat.WebpLossless });
+
+    public Task SetOnlyWhileChargingAsync(bool on) => SaveAsync(_settings with { OnlyWhileCharging = on });
+
+    public Task SetPauseInBatterySaverAsync(bool on) => SaveAsync(_settings with { PauseInBatterySaver = on });
 
     public async Task LoadAsync()
     {

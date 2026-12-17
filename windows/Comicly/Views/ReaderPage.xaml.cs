@@ -517,14 +517,14 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     // Live upscaling (design 5): the original shows at once; the page on screen is upscaled first,
     // then the pages ahead; each replaces its original when it's ready. ---------------------------
 
-    private readonly PageUpscaler _pageUpscaler = new();
+    private readonly LiveUpscaler _pageUpscaler = new();
     private readonly Dictionary<string, BitmapImage> _upscaled = [];
     private readonly Queue<string> _upscaledOrder = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapImage, object> _upscaleFactor = [];
     private string _upscaleSignature = "";
     private ReaderPageRow? _shownLeft, _shownRight;
 
-    private bool UpscaleActive => ViewModel is not null && ViewModel.UpscaleOn && Upscaler.Available;
+    private bool UpscaleActive => ViewModel is not null && ViewModel.UpscaleOn && Upscaler.Available && ViewModel.ChapterUpscaledScale == 0;
 
     private UpscaleKey KeyFor(ReaderPageRow row) => new(
         ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Chapter.Key, (uint)row.Index,
@@ -556,7 +556,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         _pageUpscaler.Schedule(order
             .Select(i => ViewModel.Pages[(int)i])
             .Where(r => r.ImageUrl is { } u && !_upscaled.ContainsKey(u))
-            .Select(r => new PageUpscaler.Job(r.ImageUrl!, r.Headers, KeyFor(r), skip)));
+            .Select(r => new LiveUpscaler.Job(r.ImageUrl!, r.Headers, KeyFor(r), skip)));
     }
 
     private async void OnUpscaledPageReady(string url, string path)
@@ -1629,12 +1629,15 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     /// <summary>The chip (R1, R2) and the R3 rows say where upscaling runs, or why it can't.</summary>
     private void UpdateUpscaleStatus()
     {
-        var stopped = ViewModel.UpscaleOn && Upscaler.Stopped;
-        var show = UpscaleActive || stopped ? Visibility.Visible : Visibility.Collapsed;
+        // A chapter saved upscaled ("Download upscaled") says so; nothing runs while reading it.
+        var baked = ViewModel.ChapterUpscaledScale;
+        var stopped = baked == 0 && ViewModel.UpscaleOn && Upscaler.Stopped;
+        var show = UpscaleActive || stopped || baked > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpscaleChip.Visibility = show;
         MiniUpscale.Visibility = show;
-        UpscaleChipLabel.Text = stopped ? "Upscaling stopped" : $"{ViewModel.UpscaleScale}× · {Upscaler.DeviceLabel}";
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpscaleChip, stopped ? "Upscaling stopped" : $"Upscaling {ViewModel.UpscaleScale}× on the {Upscaler.DeviceLabel}");
+        UpscaleChipLabel.Text = baked > 0 ? $"Upscaled {baked}×" : stopped ? "Upscaling stopped" : $"{ViewModel.UpscaleScale}× · {Upscaler.DeviceLabel}";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpscaleChip,
+            baked > 0 ? $"Saved upscaled {baked}×" : stopped ? "Upscaling stopped" : $"Upscaling {ViewModel.UpscaleScale}× on the {Upscaler.DeviceLabel}");
         var available = Upscaler.Available;
         UpscaleSwitch.IsEnabled = available;
         ScaleBox.IsEnabled = available && ViewModel.UpscaleOn;
@@ -1890,7 +1893,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         var original = await ImageLoader.DecodeAsync(bytes, 0);
         var key = KeyFor(row);
-        var path = await PageUpscaler.CachedAsync(key);
+        var path = await LiveUpscaler.CachedAsync(key);
         if (path is null)
         {
             SpreadRing.IsActive = true;

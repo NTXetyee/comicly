@@ -82,6 +82,24 @@ public sealed class TrackingTests
     }
 
     [Fact]
+    public void Download_upscaled_shows_only_when_the_device_can_and_it_changes_something()
+    {
+        // M4: never on a device that can't upscale.
+        Assert.False(ChapterActions.For([Row(1)]).DownloadUpscaled);
+        Assert.True(ChapterActions.For([Row(1)], canUpscale: true).DownloadUpscaled);
+        // A plain download can still be upscaled; an upscaled one or one queued to be can't.
+        Assert.True(ChapterActions.For([Row(1, downloaded: true)], canUpscale: true).DownloadUpscaled);
+        var upscaled = Row(1, downloaded: true) with { UpscaledScale = 2 };
+        var queued = Row(2) with { QueueState = DownloadState.Queued, QueueUpscale = 2 };
+        Assert.False(ChapterActions.For([upscaled, queued], canUpscale: true).DownloadUpscaled);
+        Assert.Equal(("Upscaled 2×", ""), (upscaled.UpscaledText, upscaled.UpscaledSeparator)); // no date or group to follow
+        Assert.Equal("Downloaded, upscaled 2×", upscaled.DownloadText);
+        Assert.Equal("Downloaded, waiting to upscale",
+            (Row(3, downloaded: true) with { QueueState = DownloadState.WaitingToUpscale }).DownloadText);
+        Assert.Equal("", Row(4).UpscaledText);
+    }
+
+    [Fact]
     public void Mark_as_completed_shows_at_a_finished_series_end()
     {
         List<ChapterRow> chapters = [Row(3), Row(2, read: true), Row(1, read: true)];

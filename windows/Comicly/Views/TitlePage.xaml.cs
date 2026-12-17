@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Comicly.ViewModels;
+using Comicly.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -64,6 +65,18 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     private async void OnDownloadUnreadClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadUnreadAsync();
 
     private async void OnDownloadAllClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadAllAsync();
+
+    private async void OnDownloadUnreadUpscaledClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadUnreadUpscaledAsync();
+
+    private async void OnDownloadUpscaledClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadUpscaledAsync(Targets(sender));
+
+    // Only what applies: "Download unread upscaled" when this device can upscale and it would change
+    // something (M4), "Delete downloaded chapters" when some are downloaded.
+    private void OnDownloadMenuOpening(object sender, object e)
+    {
+        DownloadUnreadUpscaledItem.Visibility = Show(Upscaler.Available && ViewModel.UnreadToUpscale > 0);
+        DeleteAllDownloadsItem.Visibility = DeleteAllDownloadsSeparator.Visibility = Show(ViewModel.DownloadedCount > 0);
+    }
 
     private async void OnDeleteAllDownloadsClick(object sender, RoutedEventArgs e)
     {
@@ -363,8 +376,9 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         // B1 (2026-12-17): short and on one line, so the four actions never squeeze it letter by letter.
         SelectionCount.Text = $"{rows.Count} selected";
         AutomationProperties.SetName(SelectionCount, rows.Count == 1 ? "1 chapter selected" : $"{rows.Count} chapters selected");
-        var actions = ChapterActions.For(rows);
+        var actions = ChapterActions.For(rows, Upscaler.Available);
         SelDownload.Visibility = Show(actions.Download);
+        SelDownloadUpscaled.Visibility = Show(actions.DownloadUpscaled);
         SelDeleteDownload.Visibility = Show(actions.DeleteDownload);
         SelMarkRead.Visibility = Show(actions.MarkRead);
         SelMarkUnread.Visibility = Show(actions.MarkUnread);
@@ -373,7 +387,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
 
     private static Visibility Show(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
-    private Button[] SelectionButtons => [SelDownload, SelMarkRead, SelMarkUnread, SelDeleteDownload];
+    private Button[] SelectionButtons => [SelDownload, SelDownloadUpscaled, SelMarkRead, SelMarkUnread, SelDeleteDownload];
 
     private static TextBlock LabelOf(Button b) => (TextBlock)((StackPanel)b.Content).Children[1];
 
@@ -425,7 +439,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
             return;
         }
         var rows = Targets(menu.Target);
-        var actions = ChapterActions.For(rows);
+        var actions = ChapterActions.For(rows, Upscaler.Available);
         var previous = rows.Count == 1 && ViewModel.HasUnreadFrom(row);
         foreach (var item in menu.Items)
         {
@@ -436,7 +450,8 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
                 "MenuMarkPrevious" => previous,
                 "MenuDownload" => actions.Download,
                 "MenuDeleteDownload" => actions.DeleteDownload,
-                "MenuSeparator" => (actions.MarkRead || actions.MarkUnread || previous) && (actions.Download || actions.DeleteDownload),
+                "MenuDownloadUpscaled" => actions.DownloadUpscaled,
+                "MenuSeparator" => (actions.MarkRead || actions.MarkUnread || previous) && (actions.Download || actions.DownloadUpscaled || actions.DeleteDownload),
                 _ => true,
             });
         }

@@ -112,24 +112,31 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     // The downloaded badge counts finished chapters.
     private void OnChapterDownloaded(object? sender, Comicly.Core.CoreEvent.ChapterDownloaded e) => OnChanged(sender, EventArgs.Empty);
 
-    /// <summary>L4: queues the title's unread chapters (oldest first). Returns how many, or null on an error.</summary>
-    public async Task<int?> DownloadUnreadAsync(LibraryCard card)
+    /// <summary>
+    /// L4: queues the title's unread chapters (oldest first), or with <paramref name="upscaled"/> "Download
+    /// unread upscaled" (M4: downloaded ones only get upscaled). Returns how many, or null on an error.
+    /// </summary>
+    public async Task<int?> DownloadUnreadAsync(LibraryCard card, bool upscaled = false)
     {
         try
         {
-            var result = await _core.GetMangaWithChaptersAsync(card.Entry.SourceId, card.Entry.Key);
-            var read = (await _core.GetChapterProgressAsync(card.Entry.SourceId, card.Entry.Key))
+            var (sourceId, key) = (card.Entry.SourceId, card.Entry.Key);
+            var result = await _core.GetMangaWithChaptersAsync(sourceId, key);
+            var read = (await _core.GetChapterProgressAsync(sourceId, key))
                 .Where(p => p.Read).Select(p => p.ChapterKey).ToHashSet();
-            var downloaded = (await _core.GetDownloadedChaptersAsync(card.Entry.SourceId, card.Entry.Key)).ToHashSet();
+            var queue = (await _core.GetDownloadsAsync()).Where(d => d.SourceId == sourceId && d.MangaKey == key).ToList();
             // Already queued counts as handled too, so a second click says "nothing to download".
-            downloaded.UnionWith((await _core.GetDownloadsAsync())
-                .Where(d => d.SourceId == card.Entry.SourceId && d.MangaKey == card.Entry.Key)
-                .Select(d => d.Chapter.Key));
+            var done = upscaled
+                ? (await _core.GetUpscaledChaptersAsync(sourceId, key)).Select(u => u.ChapterKey)
+                    .Concat(queue.Where(d => d.Upscale > 0).Select(d => d.Chapter.Key)).ToHashSet()
+                : (await _core.GetDownloadedChaptersAsync(sourceId, key)).Concat(queue.Select(d => d.Chapter.Key)).ToHashSet();
             var chapters = result.Chapters.Reverse()
-                .Where(c => !read.Contains(c.Key) && !downloaded.Contains(c.Key) && !c.Locked).ToList();
+                .Where(c => !read.Contains(c.Key) && !done.Contains(c.Key) && !c.Locked).ToList();
             if (chapters.Count > 0)
             {
-                await _core.EnqueueDownloadsAsync(card.Entry.SourceId, card.Entry.Key, chapters);
+                await (upscaled
+                    ? _core.EnqueueUpscaledDownloadsAsync(sourceId, key, chapters)
+                    : _core.EnqueueDownloadsAsync(sourceId, key, chapters));
             }
             ErrorMessage = null;
             return chapters.Count;

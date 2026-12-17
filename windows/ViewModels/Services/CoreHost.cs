@@ -71,6 +71,19 @@ public sealed class CoreHost : IDisposable
     public Task EnqueueDownloadsAsync(string sourceId, string key, IReadOnlyList<Chapter> chapters) =>
         Run(() => { _core.EnqueueDownloads(sourceId, key, chapters.ToArray()); return true; });
 
+    // Download upscaled (M4, core 0.18.0): the core bakes with the platform's upscaler. ---------
+
+    public Task EnqueueUpscaledDownloadsAsync(string sourceId, string key, IReadOnlyList<Chapter> chapters) =>
+        Run(() => { _core.EnqueueUpscaledDownloads(sourceId, key, chapters.ToArray()); return true; });
+
+    public Task<ChapterUpscaled[]> GetUpscaledChaptersAsync(string sourceId, string key) =>
+        Run(() => _core.UpscaledChapters(sourceId, key));
+
+    /// <summary>Called once at start; the core calls it from its bake thread.</summary>
+    public void SetPageUpscaler(PageUpscaler upscaler) => _core.SetPageUpscaler(upscaler);
+
+    public void SetPowerState(bool onBattery, bool batterySaver) => _core.SetPowerState(onBattery, batterySaver);
+
     public Task PauseDownloadsAsync() => Run(() => { _core.PauseDownloads(); return true; });
 
     public Task ResumeDownloadsAsync() => Run(() => { _core.ResumeDownloads(); return true; });

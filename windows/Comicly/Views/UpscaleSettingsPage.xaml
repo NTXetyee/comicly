@@ -128,6 +128,41 @@
                         Margin="1,24,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Download upscaled" />
+                    <StackPanel
+                        x:Name="BakeGroup"
+                        Background="Transparent"
+                        Spacing="{StaticResource SettingsCardSpacing}">
+                        <toolkit:SettingsCard
+                            x:Name="FormatCard"
+                            Description="Chapters are upscaled at the scale above after they download. WebP keeps every pixel in about a third less space than PNG."
+                            Header="Saved format">
+                            <ComboBox
+                                x:Name="FormatBox"
+                                AutomationProperties.Name="Saved format"
+                                SelectionChanged="OnFormatChanged">
+                                <x:String>WebP (lossless)</x:String>
+                                <x:String>PNG</x:String>
+                            </ComboBox>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard x:Name="ChargingCard" Header="Only while charging">
+                            <ToggleSwitch
+                                x:Name="ChargingSwitch"
+                                AutomationProperties.Name="Only while charging"
+                                Toggled="OnChargingToggled" />
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard x:Name="SaverCard" Header="Pause in energy saver">
+                            <ToggleSwitch
+                                x:Name="SaverSwitch"
+                                AutomationProperties.Name="Pause in energy saver"
+                                Toggled="OnSaverToggled" />
+                        </toolkit:SettingsCard>
+                    </StackPanel>
+
+                    <TextBlock
+                        Margin="1,24,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="Storage" />
                     <toolkit:SettingsCard
                         Description="Upscaled pages are kept so they show at once next time. The oldest go first."

@@ -16,13 +16,15 @@ public sealed record TitleRef(string SourceId, string Key, string? Title = null,
 /// W5.6: the chapter actions that apply to some chapters. An action shows when it changes at least
 /// one of them (Download for one not downloaded or queued, Mark unread for one read or started…).
 /// </summary>
-public sealed record ChapterActions(bool Download, bool DeleteDownload, bool MarkRead, bool MarkUnread)
+public sealed record ChapterActions(bool Download, bool DeleteDownload, bool MarkRead, bool MarkUnread, bool DownloadUpscaled = false)
 {
-    public static ChapterActions For(IReadOnlyCollection<ChapterRow> rows) => new(
+    /// <param name="canUpscale">This device can upscale (M4): "Download upscaled" shows only then.</param>
+    public static ChapterActions For(IReadOnlyCollection<ChapterRow> rows, bool canUpscale = false) => new(
         Download: rows.Any(r => !r.IsDownloaded && r.QueueState is null && !r.Chapter.Locked),
         DeleteDownload: rows.Any(r => r.IsDownloaded),
         MarkRead: rows.Any(r => !r.IsRead),
-        MarkUnread: rows.Any(r => r.IsRead || r.HasProgressText));
+        MarkUnread: rows.Any(r => r.IsRead || r.HasProgressText),
+        DownloadUpscaled: canUpscale && rows.Any(r => r.CanDownloadUpscaled));
 }
 
 public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = null)
@@ -35,17 +37,38 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
     /// <summary>In the download queue: queued, downloading, paused or failed.</summary>
     public DownloadState? QueueState { get; init; }
 
+    /// <summary>Saved upscaled at this scale ("Download upscaled", M4); 0 when not.</summary>
+    public uint UpscaledScale { get; init; }
+
+    /// <summary>In the queue to be upscaled at this scale; 0 for a plain download or none.</summary>
+    public uint QueueUpscale { get; init; }
+
+    public bool IsUpscaled => UpscaledScale > 0;
+
+    /// <summary>"Download upscaled" would change something: not upscaled or on its way to it.</summary>
+    public bool CanDownloadUpscaled => !IsUpscaled && QueueUpscale == 0 && !Chapter.Locked;
+
+    /// <summary>M1: " · " and "Upscaled 2×" after the date and group (the badge is in the accent colour).</summary>
+    public string UpscaledSeparator => IsUpscaled && Subtitle.Length > 0 ? " · " : "";
+
+    public string UpscaledText => IsUpscaled ? $"Upscaled {UpscaledScale}×" : "";
+
     public bool HasDownloadMark => IsDownloaded || QueueState is not null;
 
     /// <summary>Segoe Fluent: downloaded (check), failed (warning), in the queue (download arrow).</summary>
     public string DownloadGlyph => IsDownloaded ? "\uE73E" : QueueState == DownloadState.Failed ? "\uE7BA" : "\uE896";
 
-    public string DownloadText => IsDownloaded ? "Downloaded" : QueueState switch
+    public string DownloadText => (QueueState, IsDownloaded) switch
     {
-        DownloadState.Downloading => "Downloading",
-        DownloadState.Paused => "Download paused",
-        DownloadState.Failed => "Download failed",
-        DownloadState.Queued => "Waiting to download",
+        (DownloadState.Upscaling, _) => "Downloaded, upscaling",
+        (DownloadState.WaitingToUpscale, _) => "Downloaded, waiting to upscale",
+        (DownloadState.Paused, true) => "Downloaded, upscaling paused",
+        (DownloadState.Failed, true) => "Downloaded, upscaling failed",
+        (_, true) => IsUpscaled ? $"Downloaded, upscaled {UpscaledScale}×" : "Downloaded",
+        (DownloadState.Downloading, _) => "Downloading",
+        (DownloadState.Paused, _) => "Download paused",
+        (DownloadState.Failed, _) => "Download failed",
+        (DownloadState.Queued, _) => "Waiting to download",
         _ => "",
     };
 
@@ -290,17 +313,22 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         try
         {
             var downloaded = (await Core.GetDownloadedChaptersAsync(Ref.SourceId, Ref.Key)).ToHashSet();
+            var upscaled = (await Core.GetUpscaledChaptersAsync(Ref.SourceId, Ref.Key))
+                .ToDictionary(u => u.ChapterKey, u => u.Scale);
             var queue = (await Core.GetDownloadsAsync())
                 .Where(d => d.SourceId == Ref.SourceId && d.MangaKey == Ref.Key)
                 .GroupBy(d => d.Chapter.Key)
-                .ToDictionary(g => g.Key, g => g.First().State);
+                .ToDictionary(g => g.Key, g => g.First());
             for (var i = 0; i < Chapters.Count; i++)
             {
                 var key = Chapters[i].Chapter.Key;
+                var queued = queue.GetValueOrDefault(key);
                 var updated = Chapters[i] with
                 {
                     IsDownloaded = downloaded.Contains(key),
-                    QueueState = queue.TryGetValue(key, out var state) ? state : null,
+                    QueueState = queued?.State,
+                    QueueUpscale = queued?.Upscale ?? 0,
+                    UpscaledScale = upscaled.GetValueOrDefault(key),
                 };
                 if (updated != Chapters[i])
                 {
@@ -309,6 +337,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             }
             OnPropertyChanged(nameof(DownloadedCount));
             OnPropertyChanged(nameof(UnreadToDownload));
+            OnPropertyChanged(nameof(UnreadToUpscale));
         }
         catch (CoreFailure)
         {
@@ -350,6 +379,20 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     }
 
     public Task DownloadUnreadAsync() => DownloadAsync(Chapters.Where(c => !c.IsRead).ToList());
+
+    /// <summary>"Download upscaled" (M3, M4): downloads what isn't, then upscales (core, design 5.2).</summary>
+    public Task DownloadUpscaledAsync(IReadOnlyList<ChapterRow> rows)
+    {
+        var chapters = rows.Where(r => r.CanDownloadUpscaled)
+            .OrderByDescending(r => Chapters.IndexOf(r)).Select(r => r.Chapter).ToList();
+        return chapters.Count == 0 ? Task.CompletedTask
+            : Attempt(() => Core.EnqueueUpscaledDownloadsAsync(Ref.SourceId, Ref.Key, chapters), busy: false);
+    }
+
+    public Task DownloadUnreadUpscaledAsync() => DownloadUpscaledAsync(Chapters.Where(c => !c.IsRead).ToList());
+
+    /// <summary>Unread chapters "Download unread upscaled" would change.</summary>
+    public int UnreadToUpscale => Chapters.Count(c => !c.IsRead && c.CanDownloadUpscaled);
 
     public Task DownloadAllAsync() => DownloadAsync(Chapters.ToList());
 

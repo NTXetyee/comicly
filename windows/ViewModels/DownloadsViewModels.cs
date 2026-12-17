@@ -23,15 +23,19 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
 
     public string Detail => Item.State switch
     {
+        DownloadState.Upscaling when Item.PageCount is { } n => $"Upscaling {Item.PagesDone} of {n} pages · {Item.Upscale}×",
+        DownloadState.Upscaling => $"Upscaling · {Item.Upscale}×",
+        DownloadState.WaitingToUpscale => "Downloaded · waiting to upscale",
         DownloadState.Downloading when Item.PageCount is { } n => $"{Item.PagesDone} of {n} pages",
         DownloadState.Downloading => "Starting",
         DownloadState.Paused => "Paused",
         DownloadState.Failed when IsChallenge => "The site asks for a quick browser check",
         DownloadState.Failed => Item.Error is { Length: > 0 } e ? $"Failed: {e}" : "Failed",
+        _ when Item.Upscale > 0 => $"Waiting · then upscaled {Item.Upscale}×",
         _ => "Waiting",
     };
 
-    public bool ShowProgress => Item.State == DownloadState.Downloading;
+    public bool ShowProgress => Item.State is DownloadState.Downloading or DownloadState.Upscaling;
 
     public bool IsIndeterminate => Item.PageCount is null or 0;
 
@@ -45,7 +49,7 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
     public bool ShowRetry => IsFailed && !IsChallenge;
 
     /// <summary>Waiting rows can be reordered; the one downloading and failed ones can't.</summary>
-    public bool CanMove => Item.State is DownloadState.Queued or DownloadState.Paused;
+    public bool CanMove => Item.State is DownloadState.Queued or DownloadState.Paused or DownloadState.WaitingToUpscale;
 
     public string AutomationName => $"{Heading}, {Detail}";
 
@@ -118,12 +122,14 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
         }
         Count = Rows.Count;
         // Paused when something waits and nothing runs; an empty queue counts as running.
-        IsPaused = items.Any(i => i.State == DownloadState.Paused) && items.All(i => i.State != DownloadState.Downloading);
+        IsPaused = items.Any(i => i.State == DownloadState.Paused)
+            && items.All(i => i.State is not (DownloadState.Downloading or DownloadState.Upscaling));
     }
 
     private static string SectionOf(DownloadState state) => state switch
     {
         DownloadState.Downloading => "Downloading",
+        DownloadState.Upscaling => "Upscaling",
         DownloadState.Failed => "Failed",
         _ => "Waiting",
     };
@@ -191,9 +197,11 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
         var row = Rows.FirstOrDefault(r => r.Id == e.Id);
         if (row is not null)
         {
-            if (row.Item.State != DownloadState.Downloading)
+            var running = row.Item.State == DownloadState.WaitingToUpscale ? DownloadState.Upscaling
+                : row.Item.State == DownloadState.Upscaling ? DownloadState.Upscaling : DownloadState.Downloading;
+            if (row.Item.State != running)
             {
-                row.Item = row.Item with { State = DownloadState.Downloading };
+                row.Item = row.Item with { State = running };
             }
             row.SetProgress(e.PagesDone, e.PageCount);
         }

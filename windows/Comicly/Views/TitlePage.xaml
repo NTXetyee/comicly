@@ -330,14 +330,24 @@
                         <TextBlock Text="Download" />
                     </StackPanel>
                     <DropDownButton.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyout Opening="OnDownloadMenuOpening" Placement="BottomEdgeAlignedRight">
                             <MenuFlyoutItem
                                 AutomationProperties.AutomationId="DownloadUnread"
                                 Click="OnDownloadUnreadClick"
                                 Text="Download unread chapters" />
                             <MenuFlyoutItem Click="OnDownloadAllClick" Text="Download all chapters" />
-                            <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Click="OnDeleteAllDownloadsClick" Text="Delete downloaded chapters">
+                            <!-- M4: shown only when this device can upscale (design 5). -->
+                            <MenuFlyoutItem
+                                x:Name="DownloadUnreadUpscaledItem"
+                                AutomationProperties.AutomationId="DownloadUnreadUpscaled"
+                                Click="OnDownloadUnreadUpscaledClick"
+                                Text="Download unread upscaled">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE945;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator x:Name="DeleteAllDownloadsSeparator" />
+                            <MenuFlyoutItem x:Name="DeleteAllDownloadsItem" Click="OnDeleteAllDownloadsClick" Text="Delete downloaded chapters">
                                 <MenuFlyoutItem.Icon>
                                     <FontIcon Glyph="&#xE74D;" />
                                 </MenuFlyoutItem.Icon>
@@ -375,6 +385,12 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE896;" />
                                 <TextBlock Text="Download" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SelDownloadUpscaled" AutomationProperties.AutomationId="SelectionDownloadUpscaled" Click="OnDownloadUpscaledClick" Style="{StaticResource SubtleIconButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE945;" />
+                                <TextBlock Text="Download upscaled" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="SelMarkRead" AutomationProperties.AutomationId="SelectionMarkRead" Click="OnMarkReadClick" Style="{StaticResource SubtleIconButtonStyle}">
@@ -439,6 +455,11 @@
                                         <FontIcon Glyph="&#xE896;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUpscaled" Click="OnDownloadUpscaledClick" Tag="{x:Bind}" Text="Download upscaled">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE945;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutItem AutomationProperties.AutomationId="MenuDeleteDownload" Click="OnDeleteChapterDownloadClick" Tag="{x:Bind}" Text="Delete download">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE74D;" />
@@ -448,7 +469,9 @@
                         </Grid.ContextFlyout>
                         <StackPanel Opacity="{x:Bind ContentOpacity}">
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Subtitle}" />
+                            <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}">
+                                <Run Text="{x:Bind Subtitle}" /><Run Text="{x:Bind UpscaledSeparator}" /><Run Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Text="{x:Bind UpscaledText}" />
+                            </TextBlock>
                         </StackPanel>
                         <StackPanel
                             Grid.Column="1"

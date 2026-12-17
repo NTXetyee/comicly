@@ -44,7 +44,12 @@ public sealed partial class UpscaleSettingsPage : Page
         SkipBox.SelectedIndex = ViewModel.SkipIndex;
         CacheBox.SelectedIndex = ViewModel.CacheIndex;
         ClearButton.IsEnabled = !ViewModel.CacheEmpty;
+        FormatBox.SelectedIndex = ViewModel.FormatIndex;
+        ChargingSwitch.IsOn = ViewModel.OnlyWhileCharging;
+        SaverSwitch.IsOn = ViewModel.PauseInBatterySaver;
         _syncing = false;
+        // A PC without a battery is always charging: the switch would do nothing.
+        ChargingCard.Visibility = HasBattery() ? Visibility.Visible : Visibility.Collapsed;
 
         var probe = Upscaler.Probe;
         ProbeRing.IsActive = Upscaler.IsProbing;
@@ -60,11 +65,24 @@ public sealed partial class UpscaleSettingsPage : Page
 
         // Disabled looks disabled and says why on hover.
         var reason = Upscaler.Available ? null : Upscaler.UnavailableReason;
-        foreach (var card in new Control[] { WhileReadingCard, ScaleCard, AheadCard, SkipCard })
+        foreach (var card in new Control[] { WhileReadingCard, ScaleCard, AheadCard, SkipCard, FormatCard, ChargingCard, SaverCard })
         {
             card.IsEnabled = Upscaler.Available;
         }
         ToolTipService.SetToolTip(ReadingGroup, reason);
+        ToolTipService.SetToolTip(BakeGroup, reason);
+    }
+
+    private static bool HasBattery()
+    {
+        try
+        {
+            return Microsoft.Windows.System.Power.PowerManager.BatteryStatus != Microsoft.Windows.System.Power.BatteryStatus.NotPresent;
+        }
+        catch (Exception)
+        {
+            return true;
+        }
     }
 
     private static void Describe(CommunityToolkit.WinUI.Controls.SettingsCard card, TextBlock role, UpscalePathResult? r, bool used, string fallbackRole)
@@ -128,6 +146,30 @@ public sealed partial class UpscaleSettingsPage : Page
         if (!_syncing)
         {
             await ViewModel.SetSkipIndexAsync(SkipBox.SelectedIndex);
+        }
+    }
+
+    private async void OnFormatChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            await ViewModel.SetFormatIndexAsync(FormatBox.SelectedIndex);
+        }
+    }
+
+    private async void OnChargingToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            await ViewModel.SetOnlyWhileChargingAsync(ChargingSwitch.IsOn);
+        }
+    }
+
+    private async void OnSaverToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            await ViewModel.SetPauseInBatterySaverAsync(SaverSwitch.IsOn);
         }
     }
 

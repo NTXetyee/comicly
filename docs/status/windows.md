@@ -2,6 +2,44 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## M4 upscaling, part 2: Download upscaled (2026-12-17)
+
+Core 0.18.0 bakes after a download (design 5.2): the chapter is readable offline at once, then the
+core's bake thread upscales each page through the platform's `PageUpscaler` (Windows: the same
+Windows ML pipeline as live reading) and saves WebP lossless (libwebp; about a third smaller than
+PNG, the pure-Rust encoder came out 25% larger) or PNG; the manifest switches over and the
+originals go only when every page is done. Pause, cancel, resume after pause (keeps finished pages),
+waits while the device can't upscale, power rules from Windows' PowerManager. Windows: "Download
+upscaled" in M3 (chapter menu), M4 (selection bar), the title's Download menu and L4 ("Download
+unread upscaled"), each shown only when the device can upscale and it changes something; L11 shows
+"Upscaling 4 of 6 pages · 2×" / "Downloaded · waiting to upscale" / "Waiting · then upscaled 2×";
+"Upscaled 2×" badge in the chapter row (M1); reader chip "Upscaled 2×" and no live upscaling on such
+a chapter; T5 › Download upscaled (Saved format, Only while charging — hidden on a PC without a
+battery —, Pause in energy saver). The finished notice counts each chapter once.
+
+Checked (in the app, CPU developer switch, demo source, light and dark):
+- M3 Download upscaled on one chapter: downloaded, then "Upscaling 1 of 6 pages · 2×" in L11, then
+  6 × `0001.x2.webp` (RIFF/WEBP) in the folder, originals gone, badge "Upscaled 2×", menu then offers
+  neither Download nor Download upscaled; reader shows the WebP pages, chip "Upscaled 2×", nothing
+  added to the live cache.
+- M4 selection bar with two chapters (Download, Download upscaled, Mark read): one upscaling while the
+  other downloads; cancelling the one upscaling keeps its downloaded originals and leaves no partial
+  files; Pause all mid-bake keeps the 4 pages done, Resume finishes the rest (PNG format that time).
+- Title Download menu and L4 "Download unread upscaled" ("3 chapters added to Downloads": two to
+  download and upscale, one already downloaded to upscale only); Cancel all empties the queue.
+- No upscaler (fresh data folder): no upscaled entries in any menu; T5 section disabled with the reason
+  on hover.
+- Fixed while there: the title's Download menu offered "Delete downloaded chapters" with nothing
+  downloaded; it now shows only when something is.
+- 76 core tests (+ clippy), 99 Windows tests pass.
+
+Not checked:
+- Real NPU / GPU (QUESTIONS #33); "Only while charging" and energy saver on a laptop (this VM has no
+  battery; the core rule is unit-tested); a chapter with pages too tall to upscale (skipped pages keep
+  the original — unit-tested only).
+- L5 library multi-select has no Download on Windows yet, so no Download upscaled there either.
+- The "serious thermal state" pause from the design isn't done (Windows has no simple thermal API).
+
 ## M4 upscaling, part 1 (2026-12-17, after the overnight session)
 
 Owner asked to move on to upscaling. Built: core 0.17.0 (upscale settings, per-title choice,

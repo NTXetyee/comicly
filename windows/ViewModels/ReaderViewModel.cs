@@ -557,6 +557,10 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
 
     private int _generation;
 
+    /// <summary>The chapter on screen was saved upscaled ("Download upscaled") at this scale; 0 if not.
+    /// Its pages are already upscaled, so nothing is upscaled while reading it.</summary>
+    public uint ChapterUpscaledScale { get; private set; }
+
     private async Task LoadChapterAsync(Chapter chapter, int startPage)
     {
         var generation = ++_generation;
@@ -573,10 +577,20 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         IsLoading = true;
         Page[]? pages = null;
         await Attempt(async () => pages = await Core.GetPagesAsync(Ref.SourceId, Ref.Key, chapter), busy: false);
+        uint baked = 0;
+        try
+        {
+            baked = (await Core.GetUpscaledChaptersAsync(Ref.SourceId, Ref.Key)).FirstOrDefault(u => u.ChapterKey == chapter.Key)?.Scale ?? 0;
+        }
+        catch (CoreFailure)
+        {
+            // Read as not upscaled.
+        }
         if (generation != _generation)
         {
             return;
         }
+        ChapterUpscaledScale = baked;
         foreach (var p in pages ?? [])
         {
             Pages.Add(new ReaderPageRow(Ref.SourceId, p));

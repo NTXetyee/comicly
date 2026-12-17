@@ -212,7 +212,7 @@
                         Unread="{x:Bind UnreadBadge}">
                         <!-- U6: right-click / Shift+F10 on a title. -->
                         <controls:CoverCard.ContextFlyout>
-                            <MenuFlyout>
+                            <MenuFlyout Opening="OnCardMenuOpening">
                                 <MenuFlyoutItem Click="OnResumeItemClick" Tag="{x:Bind}" Text="Resume reading">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE768;" />
@@ -226,6 +226,11 @@
                                 <MenuFlyoutItem Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE896;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUnreadUpscaled" Click="OnDownloadUnreadUpscaledItemClick" Tag="{x:Bind}" Text="Download unread upscaled">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE945;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
@@ -263,7 +268,7 @@
                 <DataTemplate x:DataType="vm:LibraryCard">
                     <Grid Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}" ColumnSpacing="14">
                         <Grid.ContextFlyout>
-                            <MenuFlyout>
+                            <MenuFlyout Opening="OnCardMenuOpening">
                                 <MenuFlyoutItem Click="OnResumeItemClick" Tag="{x:Bind}" Text="Resume reading">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE768;" />
@@ -277,6 +282,11 @@
                                 <MenuFlyoutItem Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE896;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUnreadUpscaled" Click="OnDownloadUnreadUpscaledItemClick" Tag="{x:Bind}" Text="Download unread upscaled">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE945;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
