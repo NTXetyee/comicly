@@ -2,6 +2,12 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Where things stand (2026-12-18, overnight session on `windows/m3`)
+- **M3:** sync test plan run on AniList (S1–S9 Checked, S10 needs the owner) and MyAnimeList (S1, S3, S5, S6, S9 Checked). Title-page and F5 pulls added (core 0.15.0). Details and the owner list in `docs/status/windows-test-2026-12-17.md`.
+- **L10 Updates feed (M2 gap) built:** core 0.16.0 `refresh_library` / `chapter_updates`; F5 on Library or Updates and the Refresh button pull the tracker and check sources; app-open refresh, metered-network skip and the new-chapters notification follow Settings › Library. Updates groups new chapters by day; click reads, the row button downloads, right-click marks read/unread. Not done: L10's "Mark all read".
+- **Fixes from the 2026-12-17 test:** B1, B2, B3–B9, B12–B16, B19–B20, B22–B25, U1–U3, U5, U8 (see the report for which are Checked in the app).
+- **Next:** owner answers (B10, B18, U10, S10, MangaBaka, MangaDex); remaining U items (U4, U6, U7, U9, U11–U17); then M4.
+
 ## Where things stand (2026-12-15, handoff to local work)
 - **Done and on `main`:** M0, M1 (Phase A + B), app-size cut, signed MSIX with `Install-Comicly.ps1`, owner feedback W1–W3, multi-file source install. Last green `windows.yml` runs are linked in the sections below.
 - **On `windows/feedback-3` (PR #1, not merged):** fixes for the 2026-12-15 test pass (W4) and the owner's source-list testing (W5–W12, `docs/status/windows-feedback-w5.md`).

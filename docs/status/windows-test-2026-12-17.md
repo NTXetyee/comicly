@@ -152,10 +152,15 @@ Window normal (1368 px) unless noted; dark theme.
 | G1 | Missing sync triggers: core 0.15.0 `tracker_pull_title` (title page opens → fetch just that entry, same rules as a full pull); F5 in the library runs the full pull | **Checked**: title page (S6, S9, MAL S3–S9); F5 ("Synced at 4:03 AM: 1 updated" after an AniList change). |
 | B1 | Chapter selection bar | **Checked**: "3 selected" on one line; normal window shows icon-only actions with tooltips, maximized shows labels. |
 | B2 | Empty folder said "Your library is empty" | **Checked**: Dropped shows "This folder is empty". |
-| B3–B6 | Signed-out Tracking page offered sync rows that did nothing | **Not checked** (all trackers are signed in on the test data; signing out would need the owner to sign in again). Rows are hidden unless the preferred tracker is signed in. |
+| B3–B6 | Signed-out Tracking page offered sync rows that did nothing | **Checked** in a fresh data folder (the vault keeps sign-ins per folder): signed out, the preferred tracker is a plain card with Change and Connect; signed in, the expander with its rows as before. |
 | B7 | T13 text when the old tracker isn't connected | **Not checked** (same reason). Unit-tested copy. |
 | B8 | Mark as completed prompt names a tracker only when one is signed in | **Not checked** in the app. |
 | B9 | Esc in the web sign-in dialogs | **Not checked**: needs a signed-out web tracker (AniList/MAL); the page script passes Esc back unless the page used it. |
+| B13, B23 | Tooltips popping up away from the pointer after a dialog or menu closes | **Checked**: tracking sheet opened, pointer moved away, Esc: no tooltip. Focus coming back from a popup is now programmatic (app-wide). |
+| B22, U8 | Floating Continue button in folders without that title | **Checked**: none in Dropped (empty) or Completed (title elsewhere); shown in All. |
+| U5 | Library toolbar "Updates" duplicated the navigation item | **Checked**: removed. |
+| L10 | Updates feed (new): core 0.16.0 library refresh | **Checked** with three chapters removed from the test database: Refresh → "Checked 3 titles at 4:20 AM: 3 new chapters", grouped under Today; read one dimmed, downloaded one marked; row download button downloaded; right-click shows Read, Open title, Mark read, Download (only what applies); Mark read dimmed the row; click opened the reader at that chapter, Esc back. Light theme empty state checked. Not checked: the Windows notification (needs a refresh with the window in the background), metered-network skip, refresh on app open. |
+| Onboarding | Placeholders removed | **Checked** in a fresh folder: Welcome has one button and no upscaling line; three steps; the empty library has no "Import a backup" link. |
 | B12 | Title-bar search kept its text everywhere | **Checked**: searched "blade", went to Library, the box was empty. |
 | B14 + new | "2 titles on your AniList" next to "Every AniList title has a source"; "Sync to bring your list in" after a sync | **Checked**: both counts read the stored list ("1 title on your AniList" / "1 AniList title needs a source"). |
 | B15 | Windows restart counted as a crash | **Checked**: sent the app Windows' end-session messages, then killed it; next start had no banner (a plain kill still shows it). |
@@ -163,7 +168,7 @@ Window normal (1368 px) unless noted; dark theme.
 | B19 | Raw "Invalid token sub format" (core 0.15.1) | **Not checked** (MangaDex sign-in still blocked on MangaDex's side). |
 | B20 | "<tracker> · not started" right after Track | **Checked**: "AniList · waiting to send", then "AniList · Ch. 11 synced". |
 | Link dialog | Body was wider than the dialog, cut off on the right | **Checked**: text and Search fit. |
-| U1–U3 | Placeholder UI | **Checked** in Settings (no Upscaling / Backups rows), title page (no Upscale tile). About (no Check for updates), Advanced. Not yet looked at: onboarding, tracking sheet. |
+| U1–U3 | Placeholder UI | **Checked** in Settings (no Upscaling / Backups rows), title page (no Upscale tile). About (no Check for updates), Advanced, onboarding, Library settings footer (now says what Refresh does). |
 
 ### For the owner
 - **B10** (Continue on a fully read title): pick the behaviour: open chapter 1 again ("Read again"), or hide the button.
@@ -171,9 +176,9 @@ Window normal (1368 px) unless noted; dark theme.
 - **B18** (pasted passwords): trim leading/trailing spaces from passwords, or keep them exact? Not changed.
 - **U10** (search text in two boxes): an earlier round chose to mirror the query into the title bar; kept.
 - **S10**: revoke Comicly's AniList access once (AniList › Settings › Apps) and sign in again afterwards.
-- Library settings › "Refresh" options (check sources for new chapters, notifications…) are saved but nothing uses
-  them yet; the footer says "Library refresh arrives in a later update". Per "no placeholder UI" they should go until
-  chapter updates exist; left in place because removing saved settings is your call.
+- Library refresh settings: now used (core 0.16.0 and the Updates page), so the earlier question is gone.
+- L10 "Mark all read" (in the mockup): not built. It marks every listed chapter read and sends progress to the
+  tracker in one go; say if you want it (and whether it asks first).
 
 ### New bugs
 | # | Sev | Where | What happens |
@@ -182,4 +187,4 @@ Window normal (1368 px) unless noted; dark theme.
 | B22 | Low | Library › an empty folder | The floating "Continue The Crimson Blade" button shows in folders the title isn't in (same family as U8). |
 | B23 | Low | Title page after closing the tracking sheet | A "Tracking" tooltip pops up and stays over the cover, away from the pointer, until the next hover (B13 family). |
 | B24 | Low | Sync center after tracking a title again that had been removed on AniList | "Sent to AniList · lowered from 29": the 29 is the deleted entry's old value; the new entry started empty. |
-| B25 | Low | Link titles with MyAnimeList preferred | Said "Every AniList title has a source" and "your AniList progress". **Fixed** (not yet re-run in the app). |
+| B25 | Low | Link titles with MyAnimeList preferred | Said "Every AniList title has a source" and "your AniList progress". **Fixed** (built; MAL is no longer preferred on the test data, so not re-run). |
