@@ -263,6 +263,21 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX chapter_update_found ON chapter_update (found_at);
     "#,
+    // 12: upscaling (M4): a title's own choice (R3) and the disk cache of upscaled pages.
+    r#"
+    CREATE TABLE title_upscale (
+        title_id INTEGER PRIMARY KEY REFERENCES title (id) ON DELETE CASCADE,
+        on_ INTEGER NOT NULL,
+        model TEXT NOT NULL,
+        scale INTEGER NOT NULL
+    );
+    CREATE TABLE upscale_cache (
+        key TEXT PRIMARY KEY,
+        path TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        last_used INTEGER NOT NULL
+    );
+    "#,
 ];
 
 pub struct Db {

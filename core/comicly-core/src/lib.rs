@@ -29,6 +29,7 @@ mod sync;
 mod synclog;
 mod tracker;
 mod updates;
+mod upscale;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -44,6 +45,7 @@ pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 pub use updates::{ChapterUpdate, LibraryRefreshResult};
+pub use upscale::{TitleUpscale, UpscaleKey, UpscaleModel, UpscaleSettings};
 
 uniffi::setup_scaffolding!();
 
@@ -1935,6 +1937,64 @@ mod tests {
         core.clear_web_sessions(None).unwrap();
         assert!(core.web_sessions().unwrap().is_empty());
         assert!(matches!(browse(&core), Err(CoreError::Challenge(_))));
+    }
+
+    #[test]
+    fn upscale_settings_title_choice_and_cache() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let key = "demo-4".to_string();
+        core.manga_details(id.clone(), key.clone()).unwrap();
+
+        // Off by default; a title follows the settings until it has its own choice.
+        let s = core.upscale_settings().unwrap();
+        assert!(!s.while_reading);
+        assert_eq!(
+            (s.model, s.scale, s.pages_ahead),
+            (UpscaleModel::AnimeVideoV3, 2, 3)
+        );
+        assert!(!core.title_upscale(id.clone(), key.clone()).unwrap().on);
+        core.set_title_upscale(
+            id.clone(),
+            key.clone(),
+            TitleUpscale {
+                on: true,
+                model: UpscaleModel::Anime4K,
+                scale: 9,
+            },
+        )
+        .unwrap();
+        let t = core.title_upscale(id.clone(), key.clone()).unwrap();
+        assert_eq!((t.on, t.model, t.scale), (true, UpscaleModel::Anime4K, 4));
+        assert!(core
+            .set_title_upscale(id.clone(), "nope".into(), t)
+            .is_err());
+
+        // Cache: stored pages come back; the limit drops the least recently used.
+        let mut s = core.upscale_settings().unwrap();
+        s.cache_limit_mb = 50;
+        core.set_upscale_settings(s).unwrap();
+        let k = |page| UpscaleKey {
+            source_id: id.clone(),
+            manga_key: key.clone(),
+            chapter_key: "c/1?".into(),
+            page,
+            model: UpscaleModel::AnimeVideoV3,
+            scale: 2,
+        };
+        let p0 = core.upscale_store(k(0), vec![1; 30 << 20]).unwrap();
+        assert_eq!(
+            core.upscale_cached(k(0)).unwrap().as_deref(),
+            Some(p0.as_str())
+        );
+        assert!(core.upscale_cached(k(1)).unwrap().is_none());
+        core.upscale_store(k(1), vec![2; 30 << 20]).unwrap();
+        assert!(core.upscale_cached(k(0)).unwrap().is_none());
+        assert!(core.upscale_cached(k(1)).unwrap().is_some());
+        assert_eq!(core.upscale_cache_size().unwrap(), 30 << 20);
+        core.clear_upscale_cache().unwrap();
+        assert_eq!(core.upscale_cache_size().unwrap(), 0);
+        assert_eq!(core.upscale_order(1, 3, 3, true), vec![1, 2]);
     }
 
     #[test]

@@ -76,6 +76,16 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.17.0** (M4 upscaling, part 1). The core side of design chapter 5 except baking. `upscale_settings()` /
+  `set_upscale_settings(UpscaleSettings)` for T5: `while_reading` (off), `model` (`UpscaleModel::AnimeVideoV3`
+  / `Anime4K`), `scale` 2–4, `pages_ahead` 0–10 (3), `skip_taller_than` px (4000, 0 = none),
+  `cache_limit_mb` (500, min 50), `only_while_charging`, `show_original_while_held`.
+  `title_upscale(source_id, manga_key)` / `set_title_upscale(…, TitleUpscale { on, model, scale })` for R3:
+  a title follows the settings until it has its own choice. `upscale_order(current, count, ahead,
+  forward)`: the page on screen, then the look-ahead in reading direction. Disk cache in
+  `<data>/upscale-cache`: `upscale_cached(UpscaleKey) -> Option<path>`, `upscale_store(UpscaleKey, png)
+  -> path` (drops least recently used pages past the limit), `upscale_cache_size()`,
+  `clear_upscale_cache()`. Inference stays native. Schema 12: `title_upscale`, `upscale_cache`. Additive.
 - **0.16.0** (L10 Updates feed, CORE_REQUESTS #12). `refresh_library() -> LibraryRefreshResult` fetches the
   chapters of every library title from its source (sources side by side, one title at a time per
   source), skipping what the settings say: `refresh_ongoing_only` (source status Completed or
