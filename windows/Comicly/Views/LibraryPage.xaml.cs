@@ -62,7 +62,6 @@ public sealed partial class LibraryPage : Page
         panel.MaximumRowsOrColumns = columns;
     }
 
-    private void OnUpdatesClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("updates", keepBack: true);
 
     public TrackerSync Sync => App.Sync;
 
@@ -237,7 +236,7 @@ public sealed partial class LibraryPage : Page
     private async void OnRefreshInvoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        await App.Sync.SyncAsync(force: true);
+        await App.Refresher.RefreshAsync();
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSelectionLabel();

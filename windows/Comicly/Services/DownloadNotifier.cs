@@ -14,17 +14,19 @@ namespace Comicly.Services;
 public sealed class DownloadNotifier
 {
     private readonly CoreHost _core;
-    private readonly Action _openDownloads;
+    private readonly Action<string> _openPage;
     private readonly List<string> _finished = []; // title names, one per chapter
     private bool _registered;
 
-    public DownloadNotifier(CoreHost core, Action openDownloads)
+    public DownloadNotifier(CoreHost core, Action<string> openPage)
     {
         _core = core;
-        _openDownloads = openDownloads;
+        _openPage = openPage;
         try
         {
-            AppNotificationManager.Default.NotificationInvoked += (_, _) => _openDownloads();
+            // Each notice says which page it opens ("downloads" or "updates").
+            AppNotificationManager.Default.NotificationInvoked += (_, e) =>
+                _openPage(e.Arguments.TryGetValue("open", out var page) ? page : "downloads");
             AppNotificationManager.Default.Register();
             _registered = true;
         }
@@ -91,8 +93,30 @@ public sealed class DownloadNotifier
         try
         {
             AppNotificationManager.Default.Show(new AppNotificationBuilder()
+                .AddArgument("open", "downloads")
                 .AddText("Downloads finished")
                 .AddText($"{what}{of} ready to read offline.")
+                .BuildNotification());
+        }
+        catch (Exception e)
+        {
+            CrashLog.Note("Notification failed: " + e.Message);
+        }
+    }
+
+    /// <summary>A library refresh found new chapters ("Notify about new chapters"). Opens Updates.</summary>
+    public void NotifyNewChapters(LibraryRefreshResult r)
+    {
+        if (!_registered)
+        {
+            return;
+        }
+        try
+        {
+            AppNotificationManager.Default.Show(new AppNotificationBuilder()
+                .AddArgument("open", "updates")
+                .AddText("New chapters")
+                .AddText(Comicly.ViewModels.LibraryRefresher.NotificationText(r))
                 .BuildNotification());
         }
         catch (Exception e)

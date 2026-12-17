@@ -31,6 +31,9 @@ public partial class App : Application
     /// <summary>AniList sync runs (M3).</summary>
     public static TrackerSync Sync { get; private set; } = null!;
 
+    /// <summary>Library refresh (L10): tracker pull plus new chapters from sources.</summary>
+    public static LibraryRefresher Refresher { get; private set; } = null!;
+
     public static UiPrefs Prefs { get; private set; } = new();
 
     /// <summary>Demo list and source (Advanced › Developer, or COMICLY_DEMO_SOURCES=1 for UI tests).</summary>
@@ -70,20 +73,30 @@ public partial class App : Application
             // MyAnimeList, Kitsu and MangaDex tokens are refreshed by the core; keep the new one.
             Core.TrackerTokenChanged += (_, e) => Services.TokenStore.Save(Services.TokenStore.KeyFor(e.Tracker), e.Token);
             Sync = new TrackerSync(Core);
+            Refresher = new LibraryRefresher(Core, Sync) { NetworkAllowed = Services.MeteredNetwork.IsUnmetered };
             OnboardingStore = new CoreOnboardingStore(Core);
             Shell = new ShellViewModel(Core);
 
             MainWindow = new MainWindow(Shell);
-            Notifier = new Services.DownloadNotifier(Core, () => MainWindow.DispatcherQueue.TryEnqueue(() =>
+            Notifier = new Services.DownloadNotifier(Core, page => MainWindow.DispatcherQueue.TryEnqueue(() =>
             {
                 MainWindow.Activate();
-                MainWindow.Navigate("downloads");
+                MainWindow.Navigate(page);
             }));
             MainWindow.Activate();
             await MainWindow.InitializeAsync();
             // Design 3.1: pull on app open and when the window comes back (the core waits 5 minutes
             // between pulls); there is no background timer.
-            _ = Sync.SyncAsync(force: false);
+            // "Refresh when the app opens" adds the source check to that pull.
+            Refresher.NewChapters += (_, r) => Notifier?.NotifyNewChapters(r);
+            if ((await Core.GetSettingsAsync()).RefreshOnAppOpen)
+            {
+                _ = Refresher.RefreshAsync(automatic: true);
+            }
+            else
+            {
+                _ = Sync.SyncAsync(force: false);
+            }
             MainWindow.Activated += (_, a) =>
             {
                 if (a.WindowActivationState != WindowActivationState.Deactivated)

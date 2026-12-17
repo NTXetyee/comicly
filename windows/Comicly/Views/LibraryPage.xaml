@@ -69,15 +69,6 @@
                         <FontIcon Glyph="&#xE762;" />
                     </AppBarToggleButton.Icon>
                 </AppBarToggleButton>
-                <AppBarButton
-                    AutomationProperties.AutomationId="LibraryUpdates"
-                    Click="OnUpdatesClick"
-                    Label="Updates"
-                    Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="&#xEA8F;" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
                 <AppBarButton AutomationProperties.AutomationId="LibraryDisplay" Label="Display">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE9E9;" />

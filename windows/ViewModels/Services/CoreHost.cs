@@ -175,6 +175,11 @@ public sealed class CoreHost : IDisposable
     /// <summary>Title page opens (core 0.15.0): pulls this title's entry; true when the title changed.</summary>
     public Task<bool> TrackerPullTitleAsync(long titleId) => Run(() => _core.TrackerPullTitle(titleId));
 
+    /// <summary>Library refresh (core 0.16.0): new chapters for library titles. Long; network.</summary>
+    public Task<LibraryRefreshResult> RefreshLibraryAsync() => Run(() => _core.RefreshLibrary());
+
+    public Task<ChapterUpdate[]> GetChapterUpdatesAsync(uint limit, uint offset) => Run(() => _core.ChapterUpdates(limit, offset));
+
     public Task<long> TrackerLinkAsync(Tracker tracker, long mediaId, string sourceId, string key) =>
         RunSource(() => _core.TrackerLink(tracker, mediaId, sourceId, key));
 

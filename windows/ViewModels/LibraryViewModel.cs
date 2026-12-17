@@ -148,7 +148,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowResumeButton), nameof(ResumeButtonText))]
     public partial HistoryEntry? LastRead { get; private set; }
 
-    public bool ShowResumeButton => _settings.ResumeButton && LastRead is not null && !IsEmpty;
+    /// <summary>Only where the title is: a folder without it would show a button for something not on the page (U8).</summary>
+    public bool ShowResumeButton => _settings.ResumeButton && LastRead is { } h && !IsEmpty && _all.Any(t => t.TitleId == h.TitleId);
 
     public string ResumeButtonText => LastRead is { } h ? $"Continue {h.Title}" : "";
 

@@ -65,6 +65,7 @@ public sealed partial class MainWindow : Window
         RootGrid.ActualThemeChanged += (_, _) => _theme.Apply(_shell.Settings);
 
         SmoothScroll.Initialize(RootGrid, AutoScrollMark);
+        QuietFocusReturn.Attach(RootGrid);
         _shell.PropertyChanged += OnShellPropertyChanged;
         _shell.FoldersRefreshed += (_, _) => RebuildFolderItems();
         _shell.PropertyChanged += (_, e) =>
