@@ -214,6 +214,31 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     {
         _ = LoadTrackingAsync();
         _ = RefreshCompletedFolderAsync();
+        _ = PullTrackerAsync();
+    }
+
+    /// <summary>
+    /// Design, sync triggers: opening the title page fetches just this entry from the preferred
+    /// tracker. A change made there shows here at once (read marks, folder, the tracker line).
+    /// </summary>
+    private async Task PullTrackerAsync()
+    {
+        if (TitleId is not { } id)
+        {
+            return;
+        }
+        try
+        {
+            if (await Core.TrackerPullTitleAsync(id))
+            {
+                await RefreshProgressAsync();
+                await RefreshCompletedFolderAsync();
+            }
+        }
+        catch (CoreFailure)
+        {
+            // Offline or signed out: the page shows what the last sync brought.
+        }
     }
 
     public async Task LoadTrackingAsync()

@@ -172,6 +172,9 @@ public sealed class CoreHost : IDisposable
 
     public Task<TrackedTitle?> GetTrackedTitleAsync(long titleId) => Run(() => _core.TrackerTitle(titleId));
 
+    /// <summary>Title page opens (core 0.15.0): pulls this title's entry; true when the title changed.</summary>
+    public Task<bool> TrackerPullTitleAsync(long titleId) => Run(() => _core.TrackerPullTitle(titleId));
+
     public Task<long> TrackerLinkAsync(Tracker tracker, long mediaId, string sourceId, string key) =>
         RunSource(() => _core.TrackerLink(tracker, mediaId, sourceId, key));
 

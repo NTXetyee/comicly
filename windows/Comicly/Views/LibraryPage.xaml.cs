@@ -233,6 +233,13 @@ public sealed partial class LibraryPage : Page
         }
     }
 
+    // Library refresh: the same full pull as Sync now; the library reloads when the core reports the change.
+    private async void OnRefreshInvoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await App.Sync.SyncAsync(force: true);
+    }
+
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSelectionLabel();
 
     // W5.8 (like the title page's W5.3): a press anywhere but a cover, the toolbar or a scroll bar

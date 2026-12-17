@@ -11,6 +11,8 @@
         <!-- Ctrl+A selects every title shown; Esc leaves selection. -->
         <KeyboardAccelerator Key="A" Invoked="OnSelectAllInvoked" Modifiers="Control" />
         <KeyboardAccelerator Key="Escape" Invoked="OnEscapeInvoked" />
+        <!-- Library refresh (design: sync triggers): F5 pulls the whole list from the preferred tracker. -->
+        <KeyboardAccelerator Key="F5" Invoked="OnRefreshInvoked" />
     </Page.KeyboardAccelerators>
 
     <!-- L1 Library (grid) / L12 Empty library. -->
