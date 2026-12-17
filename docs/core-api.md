@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.15.1** MangaDex sign-in: when MangaDex hands out a token that names no account ("Invalid
+  token sub format"), the error says so in plain words and suggests trying later or a new personal
+  client (B19 of the 2026-12-17 Windows test).
 - **0.15.0** (M3 sync triggers). `tracker_pull_title(title_id) -> bool`: the design's "Title page opens"
   pull. Fetches just that title's entry from the preferred tracker and applies it with the full
   pull's rules (3.2: progress raised or lowered, status folder, score stored; gone from the list =

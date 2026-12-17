@@ -315,7 +315,14 @@ impl Core {
             "client_id": client_id,
             "client_secret": client_secret,
         }))?;
-        let account = me(&token.access)?;
+        // B19 (2026-12-17): MangaDex can hand out a token that names no account ("Invalid token
+        // sub format"); say that in the user's words.
+        let account = me(&token.access).map_err(|e| match e {
+            CoreError::Tracker(m) if m.contains("token sub") => CoreError::Tracker(
+                "MangaDex signed you in but didn't say which account. Try again later, or make a new personal API client on MangaDex.".into(),
+            ),
+            e => e,
+        })?;
         let blob = MdToken {
             token,
             client_id: client_id.to_string(),
