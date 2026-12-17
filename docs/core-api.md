@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.19.0** (M4 upscaling, part 3: Anime4K). `PageUpscaler::upscale` takes the model too:
+  `upscale(image, model, scale, skip_taller_than)`. "Download upscaled" bakes with the model in
+  Settings › Upscaling; the platform may fall back to the other model where the chosen one can't run.
 - **0.18.0** (M4 upscaling, part 2: Download upscaled). `enqueue_upscaled_downloads(source_id, manga_key,
   chapters)` queues chapters to download and then upscale at the settings' scale (already downloaded:
   upscale only; already upscaled: skipped; already queued: upscaled too). After the download the chapter is

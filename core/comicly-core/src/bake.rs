@@ -33,9 +33,16 @@ pub enum BakeOutcome {
 /// Called from the core's bake thread, one page at a time; it may block for seconds.
 #[uniffi::export(with_foreign)]
 pub trait PageUpscaler: Send + Sync {
-    /// Upscales one page image as downloaded (JPEG, PNG, WebP …) by `scale`. Pages taller than
-    /// `skip_taller_than` source pixels (0 = no limit) come back `Skipped`.
-    fn upscale(&self, image: Vec<u8>, scale: u32, skip_taller_than: u32) -> BakeOutcome;
+    /// Upscales one page image as downloaded (JPEG, PNG, WebP …) by `scale` with `model` (the one in
+    /// Settings › Upscaling). Pages taller than `skip_taller_than` source pixels (0 = no limit) come
+    /// back `Skipped`. A model this device can't run may fall back to the other one.
+    fn upscale(
+        &self,
+        image: Vec<u8>,
+        model: crate::upscale::UpscaleModel,
+        scale: u32,
+        skip_taller_than: u32,
+    ) -> BakeOutcome;
 }
 
 /// A downloaded chapter saved upscaled, for the "Upscaled 2×" badge (M1) and the filter (M5).
@@ -331,7 +338,7 @@ fn bake_chapter(
             let Some(upscaler) = upscaler else {
                 return Outcome::Stopped;
             };
-            match upscaler.upscale(bytes, scale, settings.skip_taller_than) {
+            match upscaler.upscale(bytes, settings.model, scale, settings.skip_taller_than) {
                 BakeOutcome::Done { png } => {
                     let out = match settings.bake_format {
                         BakeFormat::Png => Ok(png),

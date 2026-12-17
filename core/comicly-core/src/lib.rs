@@ -2478,7 +2478,13 @@ mod tests {
 
     struct FakeUpscaler(bool);
     impl PageUpscaler for FakeUpscaler {
-        fn upscale(&self, image: Vec<u8>, scale: u32, _skip: u32) -> BakeOutcome {
+        fn upscale(
+            &self,
+            image: Vec<u8>,
+            _model: UpscaleModel,
+            scale: u32,
+            _skip: u32,
+        ) -> BakeOutcome {
             if !self.0 {
                 return BakeOutcome::Failed {
                     reason: "test".into(),
