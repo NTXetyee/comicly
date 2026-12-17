@@ -366,14 +366,14 @@ public sealed partial class OnboardingView : UserControl
                 var ms = Upscaler.PageMs(tile);
                 device.Content = Option(probe!.Device == UpscaleDevice.Npu ? "\uE964" : "\uE7F4",
                     $"{Upscaler.DeviceLabel} found",
-                    $"{path.Name} · about {(ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms")} a page", true);
+                    $"{path.Name} · about {(ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms")} a page", true, "OnboardingUpscaleDevice");
             }
             else
             {
                 device.Content = Option("\uE7BA",
                     Upscaler.IsProbing || probe is null ? "Checking this device…" : "No NPU or GPU that can upscale",
                     Upscaler.IsProbing || probe is null ? "This takes a few seconds." : "Upscaling stays off on this device rather than running on the processor.",
-                    false);
+                    false, "OnboardingUpscaleDevice");
             }
             toggle.Visibility = hint.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -409,7 +409,7 @@ public sealed partial class OnboardingView : UserControl
         return g;
     }
 
-    private static Border Option(string glyph, string title, string text, bool selected)
+    private static Border Option(string glyph, string title, string text, bool selected, string? id = null)
     {
         var g = new Grid { ColumnSpacing = 14 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -417,7 +417,12 @@ public sealed partial class OnboardingView : UserControl
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.Children.Add(new FontIcon { Glyph = glyph, FontSize = 22 });
         var t = new StackPanel();
-        t.Children.Add(new TextBlock { Text = title, Style = StyleOf("BodyStrongTextBlockStyle") });
+        var heading = new TextBlock { Text = title, Style = StyleOf("BodyStrongTextBlockStyle") };
+        if (id is not null)
+        {
+            AutomationProperties.SetAutomationId(heading, id); // UI tests find the step by it
+        }
+        t.Children.Add(heading);
         t.Children.Add(new TextBlock { Text = text, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(t, 1);
         g.Children.Add(t);

@@ -93,7 +93,7 @@ public sealed class SmokeTests
             Assert.Equal("Comicly", window.Title);
             Resize(window, 1440, 900);
 
-            // O1 → O2 → O4 → Library.
+            // O1 → O2 → O4 → O6 → Library.
             Find(window, "OnboardingPrimary");
             Shot(window, "O1-desktop");
             Activate(Find(window, "OnboardingPrimary"));
@@ -103,6 +103,9 @@ public sealed class SmokeTests
             Find(window, "OnboardingAddList");
             Shot(window, "O4-desktop");
             Activate(Find(window, "OnboardingSkip"));
+            Find(window, "OnboardingUpscaleDevice");
+            Shot(window, "O6-desktop");
+            Activate(Find(window, "OnboardingPrimary"));
 
             // L12: empty library with "All" + six tracker folders under Library.
             Find(window, "LibraryEmptyState");
@@ -414,6 +417,8 @@ public sealed class SmokeTests
         Activate(Find(window, "OnboardingSkip"));    // O2 Skip
         Find(window, "OnboardingAddList");
         Activate(Find(window, "OnboardingSkip"));    // O4 Later
+        Find(window, "OnboardingUpscaleDevice");
+        Activate(Find(window, "OnboardingPrimary")); // O6 Finish
     }
 
     // In compact mode Settings is reached through Ctrl+5.
