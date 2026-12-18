@@ -12,6 +12,7 @@ public static class TrackerNames
         Tracker.Kitsu => "Kitsu",
         Tracker.MangaUpdates => "MangaUpdates",
         Tracker.MangaDex => "MangaDex",
+        Tracker.MangaBaka => "MangaBaka",
         _ => t.ToString(),
     };
 }

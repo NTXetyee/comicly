@@ -47,6 +47,7 @@ public sealed partial class TrackingSettingsPage : Page
         await ViewModel.LoadKitsuAsync();
         await ViewModel.LoadMangaUpdatesAsync();
         await ViewModel.LoadMangaDexAsync();
+        await ViewModel.LoadMangaBakaAsync();
         Bindings.Update();
         App.Core.TrackersChanged += OnTrackersChanged;
         Sync.PropertyChanged += OnSyncChanged;
@@ -125,6 +126,7 @@ public sealed partial class TrackingSettingsPage : Page
         await ViewModel.LoadKitsuAsync();
         await ViewModel.LoadMangaUpdatesAsync();
         await ViewModel.LoadMangaDexAsync();
+        await ViewModel.LoadMangaBakaAsync();
     }
 
     private async void OnProgressClick(object sender, RoutedEventArgs e)
@@ -134,13 +136,13 @@ public sealed partial class TrackingSettingsPage : Page
     }
 
     /// <summary>
-    /// Signs in to any tracker in its own way: AniList and MyAnimeList in the in-app web view, the
+    /// Signs in to any tracker in its own way: AniList, MyAnimeList and MangaBaka in the in-app web view, the
     /// others with a password (MangaDex also with the user's API client). True when signed in.
     /// </summary>
     public static async Task<bool> ConnectAsync(FrameworkElement owner, Tracker tracker, TrackingViewModel? vm = null, bool sync = true) => tracker switch
     {
         Tracker.AniList => await SignInAniListAsync(owner, vm, sync) is not null,
-        Tracker.MyAnimeList => await SignInMalAsync(owner),
+        Tracker.MyAnimeList or Tracker.MangaBaka => await SignInWebAsync(owner, tracker),
         _ => await SignInPasswordAsync(owner, tracker),
     };
 
@@ -311,39 +313,70 @@ public sealed partial class TrackingSettingsPage : Page
 
     private async void OnConnectMalClick(object sender, RoutedEventArgs e)
     {
-        if (await SignInMalAsync(this))
+        if (await SignInWebAsync(this, TrackingViewModel.Mal))
         {
             await ViewModel.LoadMalAsync();
         }
     }
 
-    /// <summary>MyAnimeList sign-in (PKCE in the in-app web view); also used by the tracking sheet.</summary>
-    public static async Task<bool> SignInMalAsync(FrameworkElement owner)
+    private async void OnConnectMangaBakaClick(object sender, RoutedEventArgs e)
     {
+        if (await SignInWebAsync(this, TrackingViewModel.MangaBaka))
+        {
+            await ViewModel.LoadMangaBakaAsync();
+        }
+    }
+
+    private async void OnSignOutMangaBakaClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Sign out of MangaBaka?",
+            Content = "Comicly forgets the sign-in on this PC. Your list on MangaBaka stays as it is.",
+            PrimaryButtonText = "Sign out",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActualTheme,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.SignOutMangaBakaAsync();
+            TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.MangaBaka));
+        }
+    }
+
+    /// <summary>
+    /// MyAnimeList or MangaBaka sign-in (PKCE in the in-app web view); also used by the tracking
+    /// sheet. Closing the window cancels it quietly.
+    /// </summary>
+    public static async Task<bool> SignInWebAsync(FrameworkElement owner, Tracker tracker)
+    {
+        var name = ViewModels.Models.TrackerNames.Name(tracker);
         string url;
         try
         {
-            url = App.Core.TrackerSignInUrl(TrackingViewModel.Mal);
+            url = App.Core.TrackerSignInUrl(tracker);
         }
         catch (Exception ex) when (ex is Comicly.Core.CoreException)
         {
             return false;
         }
-        var callback = await TrackerSignInWindow.ShowAsync(owner.XamlRoot, "MyAnimeList", url, u => App.Core.TrackerIsRedirect(TrackingViewModel.Mal, u));
+        var callback = await TrackerSignInWindow.ShowAsync(owner.XamlRoot, name, url, u => App.Core.TrackerIsRedirect(tracker, u));
         if (callback is null)
         {
             return false;
         }
         var vm = new TrackingViewModel(App.Core);
-        if (await vm.CompleteMalSignInAsync(callback) is { } token)
+        if (await vm.CompleteWebSignInAsync(tracker, callback) is { } token)
         {
-            TokenStore.Save(TokenStore.KeyFor(TrackingViewModel.Mal), token);
+            TokenStore.Save(TokenStore.KeyFor(tracker), token);
             return true;
         }
         await new ContentDialog
         {
             XamlRoot = owner.XamlRoot,
-            Title = "MyAnimeList sign-in didn't finish",
+            Title = $"{name} sign-in didn't finish",
             Content = vm.ErrorMessage ?? "Try again.",
             CloseButtonText = "OK",
             RequestedTheme = owner.ActualTheme,

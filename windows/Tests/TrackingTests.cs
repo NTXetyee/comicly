@@ -186,6 +186,9 @@ public sealed class TrackingTests
         Assert.False(vm.HasProgress);
         Assert.False(vm.UseLocalVisible);
         Assert.Equal(("MangaDex", "Client ID"), (TrackingViewModel.PasswordSignIn(Tracker.MangaDex).Name, TrackingViewModel.ClientSignIn.IdHeader));
+        // MangaBaka: a web sign-in like MyAnimeList, edited by hand.
+        Assert.Equal("MangaBaka", TrackerNames.Name(Tracker.MangaBaka));
+        Assert.Contains("MangaBaka", OnboardingTracker.OthersText);
         var found = new ManualSearchResult(Tracker.MangaDex, "a1c7", "Ashen Crown", [], null, "MANHWA", 0, 2020, "", TrackerStatus.Reading, 0, 8);
         Assert.Equal("Manhwa · 2020 · on your list: Reading", new ManualResultRow(found).Detail);
     }

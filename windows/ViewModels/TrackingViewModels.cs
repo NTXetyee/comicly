@@ -189,6 +189,7 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
             case Tracker.MyAnimeList: await LoadMalAsync(); break;
             case Tracker.Kitsu: await LoadKitsuAsync(); break;
             case Tracker.MangaUpdates: await LoadMangaUpdatesAsync(); break;
+            case Tracker.MangaBaka: await LoadMangaBakaAsync(); break;
             default: await LoadMangaDexAsync(); break;
         }
     }
@@ -399,6 +400,47 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     {
         await Attempt(() => Core.TrackerSignOutAsync(MangaDex), busy: false);
         MangaDexAccount = null;
+    }
+
+    // MangaBaka (last M3 tracker): edited by hand; signs in on its own page like MyAnimeList. ---
+
+    public const Tracker MangaBaka = Tracker.MangaBaka;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MangaBakaConnected), nameof(MangaBakaDisconnected), nameof(MangaBakaText))]
+    public partial TrackerAccount? MangaBakaAccount { get; private set; }
+
+    public bool MangaBakaConnected => MangaBakaAccount is not null;
+    public bool MangaBakaDisconnected => MangaBakaAccount is null;
+
+    public string MangaBakaText => MangaBakaAccount is { } a
+        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
+        : "Not connected · track titles by hand from their tracking sheet";
+
+    public async Task LoadMangaBakaAsync() =>
+        await Attempt(async () => MangaBakaAccount = await Core.GetTrackerAccountAsync(MangaBaka), busy: false);
+
+    /// <summary>Finishes a web sign-in (MyAnimeList, MangaBaka); returns the token to store.</summary>
+    public async Task<string?> CompleteWebSignInAsync(Tracker tracker, string callbackUrl)
+    {
+        if (tracker == Mal)
+        {
+            return await CompleteMalSignInAsync(callbackUrl);
+        }
+        string? token = null;
+        await Attempt(async () =>
+        {
+            var result = await Core.TrackerSignInAsync(tracker, callbackUrl);
+            MangaBakaAccount = result.Account;
+            token = result.Token;
+        });
+        return token;
+    }
+
+    public async Task SignOutMangaBakaAsync()
+    {
+        await Attempt(() => Core.TrackerSignOutAsync(MangaBaka), busy: false);
+        MangaBakaAccount = null;
     }
 
     /// <summary>The extra fields MangaDex's sign-in asks for.</summary>

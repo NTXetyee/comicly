@@ -49,7 +49,7 @@ public static class OnboardingTracker
     public const string PreferredText = "Syncs both ways: your lists come in, chapters you read go out.";
 
     public const string OthersText =
-        "The trackers you don't pick, and MangaDex, are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.";
+        "The trackers you don't pick, MangaDex and MangaBaka are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.";
 
     /// <summary>What each choice says under its name.</summary>
     public static string ChoiceText(Comicly.Core.Tracker t) => t switch

@@ -259,6 +259,26 @@
                                 Visibility="{x:Bind ViewModel.MangaDexConnected, Mode=OneWay}" />
                         </Grid>
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="MangaBakaCard"
+                        Description="{x:Bind ViewModel.MangaBakaText, Mode=OneWay}"
+                        Header="MangaBaka">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectMangaBaka"
+                                Click="OnConnectMangaBakaClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.MangaBakaDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutMangaBaka"
+                                Click="OnSignOutMangaBakaClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.MangaBakaConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"

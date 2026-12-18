@@ -21,6 +21,7 @@ internal static class TokenStore
         Comicly.Core.Tracker.Kitsu => "kitsu",
         Comicly.Core.Tracker.MangaUpdates => "mangaupdates",
         Comicly.Core.Tracker.MangaDex => "mangadex",
+        Comicly.Core.Tracker.MangaBaka => "mangabaka",
         _ => tracker.ToString().ToLowerInvariant(),
     };
 
