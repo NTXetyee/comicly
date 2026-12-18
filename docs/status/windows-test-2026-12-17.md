@@ -139,7 +139,7 @@ vault, never printed), the same mutations anilist.co sends. Every tracker value 
 | S7 Status changed here | **Checked** | Folder On Hold → Completed; AniList COMPLETED. AniList then fills progress to its chapter count (29) by itself; the title page showed "AniList · Ch. 29 synced" with chapters 6–12 still unread until the next pull (B21). |
 | S8 Score changed on tracker | **Checked** | Score 7 on AniList; the sheet shows 7 "As on AniList". |
 | S9 Removed on tracker | **Checked** | Entry deleted on AniList; opening the title page flagged it ("Removed on AniList"), title kept; Sync center "1 title was removed on AniList · Review…" → Keep cleared it. |
-| S10 Access revoked | **Not checked** | Needs the owner: revoke Comicly under AniList › Settings › Apps, then the session marks a chapter read and signs in again. |
+| S10 Access revoked | **Checked** (2026-12-18, owner at the VM) | Comicly revoked on NtxTestAccount (AniList › Settings › Apps; the token then gets HTTP 400). Without any click the library said "AniList · Last sync didn't finish: Sign in to AniList again". Marked Ch. 4 of a tracked title read: title page "AniList · waiting to send"; Sync now → "Sign in to AniList again", "1 change waiting". Signed out and connected again (owner typed the password): the pull ran ("2 titles, 2 linked"), then "Synced at 6:32 PM: 1 sent", nothing waiting; AniList shows progress 4, updated 6:32 PM. Found B26 and B27. |
 | MyAnimeList S1, S3, S5, S6, S9 | **Checked** | MAL made preferred (T13); MAL edits by the same kind of script with the MAL test token. S1: entry added on MAL (Reading 12) came in with the switch's first sync, linked, all 12 read. S5: MAL 12 → 4, opening the title page unread 5–12. S3: MAL → 9, 1–9 read. S6: MAL On Hold → On Hold folder. S9: deleted on MAL → "Removed on MyAnimeList", kept, Review → Keep. Switched back to AniList (2 titles, both linked). |
 
 ## Fixed overnight (2026-12-17/18)
@@ -178,7 +178,6 @@ Window normal (1368 px) unless noted; dark theme.
   The reading order is the core's, so this wants a small core rule; not done.
 - **B18** (pasted passwords): trim leading/trailing spaces from passwords, or keep them exact? Not changed.
 - **U10** (search text in two boxes): an earlier round chose to mirror the query into the title bar; kept.
-- **S10**: revoke Comicly's AniList access once (AniList › Settings › Apps) and sign in again afterwards.
 - Library refresh settings: now used (core 0.16.0 and the Updates page), so the earlier question is gone.
 - L10 "Mark all read" (in the mockup): not built. It marks every listed chapter read and sends progress to the
   tracker in one go; say if you want it (and whether it asks first).
@@ -191,3 +190,5 @@ Window normal (1368 px) unless noted; dark theme.
 | B23 | Low | Title page after closing the tracking sheet | A "Tracking" tooltip pops up and stays over the cover, away from the pointer, until the next hover (B13 family). |
 | B24 | Low | Sync center after tracking a title again that had been removed on AniList | "Sent to AniList · lowered from 29": the 29 is the deleted entry's old value; the new entry started empty. |
 | B25 | Low | Link titles with MyAnimeList preferred | Said "Every AniList title has a source" and "your AniList progress". **Fixed** (built; MAL is no longer preferred on the test data, so not re-run). |
+| B26 | Medium | Settings › Tracking and the Settings root after the token was revoked (S10) | The AniList card still says "Signed in as NtxTestAccount · syncs both ways" and "Sign-in valid until 12/17/2027" next to "Sign in to AniList again". The page contradicts itself. |
+| B27 | Medium | Same (S10) | Nothing offers to sign in again: the only way is Sign out (a confirmation) and Connect. The Sync center's banner button only opens Tracking settings. Signing out also hides "Waiting to send", so the queued change seems gone until the sync after signing in sends it. Wanted: a "Sign in again" action on the card that keeps the account and the queue. |

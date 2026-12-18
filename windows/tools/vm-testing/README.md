@@ -6,7 +6,7 @@ and UI Automation. Run them with `powershell -NoProfile -ExecutionPolicy Bypass 
 | Script | What it does |
 |---|---|
 | `republish.ps1` | Closes Comicly, clears `C:\comicly-test`, publishes the current x64 Release build there. |
-| `launch.ps1 -Data <name> [-Demo]` | Starts the test build with its own data folder (`$env:COMICLY_TEST_DATA\<name>`, default `%LOCALAPPDATA%\comicly-test-data\<name>`), optionally with demo sources, and moves it to 0,0 at 1368×1030. |
+| `launch.ps1 -Data <name> [-Demo]` | Starts the test build with its own data folder (`$env:COMICLY_TEST_DATA\<name>`, default `%USERPROFILE%\comicly-test-data\<name>`), optionally with demo sources, and moves it to 0,0 at 1368×1030. |
 | `size.ps1 -W -H [-X -Y]` | Resizes the window in effective pixels (e.g. `-W 640 -H 1000` for a portrait window). |
 | `rect.ps1` | Prints the window rect and the screen's work area. |
 | `invoke.ps1 -Id <AutomationId>` | Invokes a button through UI Automation (for buttons where clicks don't land). |

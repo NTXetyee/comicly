@@ -1,5 +1,5 @@
 param([string]$Data = "manual1", [switch]$Demo)
-$base = if ($env:COMICLY_TEST_DATA) { $env:COMICLY_TEST_DATA } else { Join-Path $env:LOCALAPPDATA "comicly-test-data" }
+$base = if ($env:COMICLY_TEST_DATA) { $env:COMICLY_TEST_DATA } else { Join-Path $env:USERPROFILE "comicly-test-data" }
 Get-Process Comicly -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }
 Start-Sleep 2
 Get-Process Comicly -ErrorAction SilentlyContinue | Stop-Process -Force
