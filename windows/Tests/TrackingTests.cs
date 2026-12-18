@@ -58,6 +58,8 @@ public sealed class TrackingTests
         Assert.Equal(("AniList", "Preferred tracker · Signed in as NTXetyee · Synced at 13:45. Everything matches.", (string?)null),
             SettingsCatalog.TrackerCard(account, "Synced at 13:45. Everything matches."));
         Assert.Equal("Preferred tracker · Signed in as NTXetyee", SettingsCatalog.TrackerCard(account, "").Description);
+        Assert.Equal("Preferred tracker · NTXetyee · the sign-in stopped working: sign in again",
+            SettingsCatalog.TrackerCard(account, "Last sync didn't finish: Sign in to AniList again").Description);
         Assert.Equal(("Preferred tracker", "AniList · not connected", (string?)"Connect"), SettingsCatalog.TrackerCard(null, ""));
     }
 

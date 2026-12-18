@@ -24,6 +24,20 @@ public sealed partial class TrackingSettingsPage : Page
 
     public string[] Crumbs { get; } = ["Settings", "Tracking"];
 
+    /// <summary>B26/B27: the sign-in stopped working (revoked or expired); the account and the queue stay.</summary>
+    public bool SignInBroken => Sync.SignInNeeded is not null && ViewModel.IsConnected;
+
+    public string AccountLine => SignInBroken && ViewModel.Account is { } a
+        ? $"{a.Name} · the sign-in stopped working"
+        : ViewModel.AccountText;
+
+    // A dead sign-in has no "valid until"; "Waiting to send" right below says what's queued.
+    public string ExpiryLine => SignInBroken ? "" : ViewModel.ExpiryText;
+
+    public Visibility SignOutVisibility => ViewModel.IsConnected && !SignInBroken ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility SignInAgainVisibility => SignInBroken ? Visibility.Visible : Visibility.Collapsed;
+
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
@@ -54,7 +68,8 @@ public sealed partial class TrackingSettingsPage : Page
 
     private void OnSyncChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TrackerSync.MatchingText) or nameof(TrackingViewModel.LinkText))
+        if (e.PropertyName is nameof(TrackerSync.MatchingText) or nameof(TrackingViewModel.LinkText)
+            or nameof(TrackerSync.SignInNeeded) or nameof(TrackingViewModel.AccountText) or nameof(TrackingViewModel.ExpiryText))
         {
             Bindings.Update();
         }

@@ -68,6 +68,9 @@ public static class SettingsCatalog
         account is { } a
             ? (Models.TrackerNames.Name(a.Tracker), string.IsNullOrEmpty(syncStatus)
                 ? $"Preferred tracker · Signed in as {a.Name}"
+                // B26: a sign-in that stopped working doesn't say "Signed in".
+                : syncStatus.Contains("Sign in to", StringComparison.Ordinal)
+                ? $"Preferred tracker · {a.Name} · the sign-in stopped working: sign in again"
                 : $"Preferred tracker · Signed in as {a.Name} · {syncStatus}", null)
             : ("Preferred tracker", $"{preferred} · not connected", "Connect");
 }

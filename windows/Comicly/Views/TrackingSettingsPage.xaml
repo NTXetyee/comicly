@@ -72,7 +72,7 @@
                     </toolkit:SettingsCard>
                     <toolkit:SettingsExpander
                         AutomationProperties.AutomationId="PreferredTrackerCard"
-                        Description="{x:Bind ViewModel.AccountText, Mode=OneWay}"
+                        Description="{x:Bind AccountLine, Mode=OneWay}"
                         Header="{x:Bind ViewModel.PreferredName, Mode=OneWay}"
                         IsExpanded="True"
                         Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}">
@@ -89,7 +89,14 @@
                                 AutomationProperties.AutomationId="SignOutPreferred"
                                 Click="OnSignOutClick"
                                 Content="Sign out"
-                                Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
+                                Visibility="{x:Bind SignOutVisibility, Mode=OneWay}" />
+                            <!-- B27: signs in again in place; the account and what's waiting stay. -->
+                            <Button
+                                AutomationProperties.AutomationId="SignInAgainPreferred"
+                                Click="OnConnectClick"
+                                Content="Sign in again"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Visibility="{x:Bind SignInAgainVisibility, Mode=OneWay}" />
                         </StackPanel>
                         <toolkit:SettingsExpander.Items>
                             <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="{x:Bind Sync.StatusText, Mode=OneWay}" Header="Sync">
@@ -121,7 +128,7 @@
                                 <Button Click="OnSendNowClick" Content="Send now" />
                             </toolkit:SettingsCard>
                             <toolkit:SettingsCard
-                                Description="{x:Bind ViewModel.ExpiryText, Mode=OneWay}"
+                                Description="{x:Bind ExpiryLine, Mode=OneWay}"
                                 Header="{x:Bind ViewModel.ListText, Mode=OneWay}"
                                 Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
                             <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="Comicly saves your list here before every sync. The first one is kept for good." Header="List backups">

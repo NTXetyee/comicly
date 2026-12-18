@@ -165,7 +165,7 @@ public sealed partial class SyncCenterViewModel(CoreHost core) : CoreViewModel(c
             var parts = new List<string>();
             if (account is not null)
             {
-                parts.Add($"Signed in as {account.Name}");
+                parts.Add(sync.SignInNeeded is not null ? $"{account.Name} · the sign-in stopped working" : $"Signed in as {account.Name}");
             }
             if (sync.LastSync is { } last)
             {
