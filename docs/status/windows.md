@@ -2,6 +2,33 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Upscaling speed outside the model (2026-12-18)
+
+Finding 1 of the GPU run below: most of a page's time was outside the model. The bench now splits
+each page into stages (decode, tiles in, model, tiles out, Anime4K, PNG). Measured on the dev VM
+(Ryzen 7 7800X3D, CPU path; one synthetic 1200×1700 page, 3 runs after a warm-up), per page:
+
+| | tiles out (averaging) | PNG | decode + tiles in |
+|---|---|---|---|
+| animevideov3 2× | 172 → 30 ms | 112 → 26 ms | 13 → 10 ms |
+| animevideov3 3× | 358 → 56 ms | 245 → 51 ms | 13 → 8 ms |
+| animevideov3 4× | 403 → 60 ms | 471 → 103 ms | 12 → 9 ms |
+| Anime4K 2× / 3× / 4× | (readback, waits on the GPU) | 89 / 200 / 349 → 22 / 39 / 55 ms | |
+
+- Tiles out: the averaging weights are worked out once per scale instead of for every pixel, and
+  rows run on every core, summing in the same order (bit-identical).
+- Tiles in: a lookup table instead of a divide per channel, rows in parallel.
+- PNG: `FastPng` compresses strips on every core at zlib's default level (Windows' encoder runs on
+  one thread). Files within 1–5% of the old size. The row filter setting of Windows' encoder made
+  no difference (all five tried).
+- Output: all six bench pages (two models × 2×, 3×, 4×) decode to exactly the same pixels as before.
+
+Not checked: the GPU numbers (the owner's PC); Anime4K's per-tile readback on a real GPU (on the VM
+the readback includes WARP running the shaders); real pages; the reader and Download upscaled with
+the new encoder in the app (the published build is still the previous one while the MangaBaka sign-in
+window is open). Not changed: the 600 ms check (waits for the GPU rerun), Anime4K 3× (runs 4× and
+scales down, so it costs more than 4×).
+
 ## Upscaling: GPU first, then NPU, then the CPU with a warning (owner decision, 2026-12-18)
 
 Decision 28 in `docs/QUESTIONS.md`. The probe tries the GPU, then the NPU; the CPU is probed and used

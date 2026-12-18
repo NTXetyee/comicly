@@ -459,6 +459,11 @@ public static class Upscaler
     /// every page through each available model at 2×, 3× and 4× (one warm-up, then three timed runs of
     /// the same path the reader uses: decode, upscale, PNG). Writes <c>bench.txt</c> and the last output
     /// of each run to the folder, for checking speed against <see cref="PageBudgetMs"/> and seams by eye.
+    /// Each line also splits a page's time into stages: decode, tiles in (copying tiles to the model;
+    /// for Anime4K, uploading), model, tiles out (copying back and scaling; for Anime4K, the readback,
+    /// which waits for the GPU), Anime4K (its whole run) and PNG. COMICLY_BENCH_CPU=1 allows the CPU
+    /// and software Anime4K like the developer switch; COMICLY_BENCH_MODEL=Anime4K (or animevideov3)
+    /// runs one model only.
     /// </summary>
     public static async Task<int> RunBenchmarkAsync(string outDir, string[] images)
     {
@@ -471,7 +476,8 @@ public static class Upscaler
             Console.WriteLine(s);
             File.AppendAllText(benchFile, s + Environment.NewLine);
         }
-        await EnsureProbedAsync(cpuAllowed: false, force: true);
+        // COMICLY_BENCH_CPU=1: like the developer switch, for timing the CPU-side work on a PC without a GPU.
+        await EnsureProbedAsync(cpuAllowed: Environment.GetEnvironmentVariable("COMICLY_BENCH_CPU") == "1", force: true);
         Line($"Probe: device {Probe?.Device?.ToString() ?? "none"} ({DeviceName}); " +
             $"animevideov3 tile {Probe?.Gpu?.TileMs} ms (page est. {(Probe?.Gpu?.TileMs is { } g ? PageMs(g) : 0):0} ms); " +
             $"Anime4K tile {Probe?.Anime4K?.TileMs} ms (page est. {(Probe?.Anime4K?.TileMs is { } a ? Anime4KPageMs(a) : 0):0} ms)");
@@ -480,6 +486,10 @@ public static class Upscaler
             var bytes = await File.ReadAllBytesAsync(image);
             foreach (var model in new[] { Comicly.Core.UpscaleModel.AnimeVideoV3, Comicly.Core.UpscaleModel.Anime4K })
             {
+                if (Environment.GetEnvironmentVariable("COMICLY_BENCH_MODEL") is { } only && only != ModelName(model))
+                {
+                    continue;
+                }
                 if (!IsAvailable(model))
                 {
                     Line($"{Path.GetFileName(image)} {ModelName(model)}: not available here");
@@ -494,6 +504,7 @@ public static class Upscaler
                         continue;
                     }
                     var times = new List<double>();
+                    StageTimes.Reset();
                     for (var i = 0; i < 3; i++)
                     {
                         var sw = Stopwatch.StartNew();
@@ -503,7 +514,7 @@ public static class Upscaler
                     var name = $"{Path.GetFileNameWithoutExtension(image)}-{ModelName(model)}-{scale}x.png";
                     await File.WriteAllBytesAsync(Path.Combine(outDir, name), png!);
                     Line($"{Path.GetFileName(image)} {ModelName(model)} {scale}x: " +
-                        $"{times.Average():0} ms (min {times.Min():0}, max {times.Max():0})");
+                        $"{times.Average():0} ms (min {times.Min():0}, max {times.Max():0}); per page: {StageTimes.Summary(times.Count)}");
                 }
             }
         }
@@ -511,6 +522,20 @@ public static class Upscaler
     }
 
     // Upscaling a page -------------------------------------------------------------------------
+
+    /// <summary>Milliseconds spent in each stage since the last <see cref="StageTimes.Reset"/> (the benchmark).</summary>
+    public static class StageTimes
+    {
+        public static double Decode, TilesIn, Model, TilesOut, Anime4K, Encode;
+
+        public static void Reset() => Decode = TilesIn = Model = TilesOut = Anime4K = Encode = 0;
+
+        public static double Since(long start) => Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+
+        public static string Summary(int runs) =>
+            $"decode {Decode / runs:0}, tiles in {TilesIn / runs:0}, model {Model / runs:0}, " +
+            $"tiles out {TilesOut / runs:0}, Anime4K {Anime4K / runs:0}, PNG {Encode / runs:0}";
+    }
 
     public enum Outcome
     {
@@ -538,6 +563,7 @@ public static class Upscaler
         BitmapDecoder decoder;
         byte[] pixels;
         int w, h;
+        var decodeStart = Stopwatch.GetTimestamp();
         try
         {
             using var input = new InMemoryRandomAccessStream();
@@ -554,6 +580,7 @@ public static class Upscaler
                 BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, new BitmapTransform(),
                 ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
             pixels = data.DetachPixelData();
+            StageTimes.Decode += StageTimes.Since(decodeStart);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -566,9 +593,14 @@ public static class Upscaler
         try
         {
             ct.ThrowIfCancellationRequested();
+            var a4kStart = Stopwatch.GetTimestamp();
             result = model == Comicly.Core.UpscaleModel.Anime4K
                 ? await Task.Run(() => UpscaleAnime4K(pixels, w, h, scale, ct), ct)
                 : await Task.Run(() => UpscalePixels(device, pixels, w, h, scale, ct), ct);
+            if (model == Comicly.Core.UpscaleModel.Anime4K)
+            {
+                StageTimes.Anime4K += StageTimes.Since(a4kStart);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -592,13 +624,9 @@ public static class Upscaler
         {
             return (Outcome.Failed, null);
         }
-        using var output = new InMemoryRandomAccessStream();
-        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
-        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)(w * scale), (uint)(h * scale), 96, 96, result);
-        await encoder.FlushAsync();
-        var png = new byte[output.Size];
-        output.Seek(0);
-        await output.ReadAsync(png.AsBuffer(), (uint)png.Length, InputStreamOptions.None);
+        var encodeStart = Stopwatch.GetTimestamp();
+        var png = await Task.Run(() => FastPng.Encode(result, w * scale, h * scale));
+        StageTimes.Encode += StageTimes.Since(encodeStart);
         return (Outcome.Done, png);
     }
 
@@ -617,16 +645,19 @@ public static class Upscaler
         const int plane = Tile * Tile;
         const int outSide = Tile * ModelScale;
         const int outPlane = outSide * outSide;
+        var taps = TapsFor(scale);
+        var parallel = new ParallelOptions { CancellationToken = ct };
         for (var cy = 0; cy < h; cy += Step)
         {
             for (var cx = 0; cx < w; cx += Step)
             {
                 ct.ThrowIfCancellationRequested();
+                var inStart = Stopwatch.GetTimestamp();
                 // The 256 px window around this tile's core, kept inside the page; pages smaller
                 // than a tile repeat their edge pixels.
                 var sx = Math.Clamp(cx - Overlap, 0, Math.Max(0, w - Tile));
                 var sy = Math.Clamp(cy - Overlap, 0, Math.Max(0, h - Tile));
-                for (var y = 0; y < Tile; y++)
+                Parallel.For(0, Tile, parallel, y =>
                 {
                     var py = Math.Min(sy + y, h - 1);
                     for (var x = 0; x < Tile; x++)
@@ -634,11 +665,13 @@ public static class Upscaler
                         var px = Math.Min(sx + x, w - 1);
                         var s = (py * w + px) * 4;
                         var t = y * Tile + x;
-                        input[t] = src[s + 2] / 255f;
-                        input[plane + t] = src[s + 1] / 255f;
-                        input[2 * plane + t] = src[s] / 255f;
+                        input[t] = UnitByte[src[s + 2]];
+                        input[plane + t] = UnitByte[src[s + 1]];
+                        input[2 * plane + t] = UnitByte[src[s]];
                     }
-                }
+                });
+                StageTimes.TilesIn += StageTimes.Since(inStart);
+                var modelStart = Stopwatch.GetTimestamp();
                 try
                 {
                     RunTile(_session, input, output);
@@ -649,45 +682,46 @@ public static class Upscaler
                     Interlocked.Increment(ref _failedTiles);
                     throw;
                 }
+                StageTimes.Model += StageTimes.Since(modelStart);
+                var outStart = Stopwatch.GetTimestamp();
                 // Copy the core (cw × ch source pixels) into place, averaging 4×-output pixels
-                // down to the target scale.
+                // down to the target scale with the precomputed taps (same sums, same order as
+                // computing each pixel's footprint, so the bytes don't change).
                 var cw = Math.Min(Step, w - cx);
                 var ch = Math.Min(Step, h - cy);
                 var ox = (cx - sx) * ModelScale;
                 var oy = (cy - sy) * ModelScale;
                 var dw = w * scale;
-                for (var ty = 0; ty < ch * scale; ty++)
+                var (cyS, cxS) = (cy * scale, cx * scale);
+                Parallel.For(0, ch * scale, parallel, ty =>
                 {
-                    // Target pixel ty covers model rows [ty*4/scale, (ty+1)*4/scale).
-                    var y0 = ty * ModelScale / (double)scale;
-                    var y1 = (ty + 1) * ModelScale / (double)scale;
-                    for (var tx = 0; tx < cw * scale; tx++)
+                    var ry = taps[ty];
+                    var d = ((cyS + ty) * dw + cxS) * 4;
+                    for (var tx = 0; tx < cw * scale; tx++, d += 4)
                     {
-                        var x0 = tx * ModelScale / (double)scale;
-                        var x1 = (tx + 1) * ModelScale / (double)scale;
+                        var rx = taps[tx];
                         double r = 0, g = 0, b = 0, area = 0;
-                        for (var my = (int)y0; my < Math.Ceiling(y1); my++)
+                        for (var j = 0; j < ry.Count; j++)
                         {
-                            var wy = Math.Min(my + 1, y1) - Math.Max(my, y0);
-                            var row = (oy + my) * outSide + ox;
-                            for (var mx = (int)x0; mx < Math.Ceiling(x1); mx++)
+                            var wy = ry.Weights[j];
+                            var row = (oy + ry.First + j) * outSide + ox + rx.First;
+                            for (var k = 0; k < rx.Count; k++)
                             {
-                                var wx = Math.Min(mx + 1, x1) - Math.Max(mx, x0);
-                                var a = wx * wy;
-                                var i = row + mx;
+                                var a = rx.Weights[k] * wy;
+                                var i = row + k;
                                 r += output[i] * a;
                                 g += output[outPlane + i] * a;
                                 b += output[2 * outPlane + i] * a;
                                 area += a;
                             }
                         }
-                        var d = (((cy * scale) + ty) * dw + (cx * scale) + tx) * 4;
                         dst[d] = ToByte(b / area);
                         dst[d + 1] = ToByte(g / area);
                         dst[d + 2] = ToByte(r / area);
                         dst[d + 3] = 255;
                     }
-                }
+                });
+                StageTimes.TilesOut += StageTimes.Since(outStart);
             }
         }
         return dst;
@@ -714,6 +748,31 @@ public static class Upscaler
             throw;
         }
     }
+
+    /// <summary>Byte value to 0–1, as the model takes it (the same floats as <c>v / 255f</c>).</summary>
+    private static readonly float[] UnitByte = Enumerable.Range(0, 256).Select(v => v / 255f).ToArray();
+
+    /// <summary>The 4×-output pixels one target pixel covers along one axis, and their weights.</summary>
+    private sealed record Taps(int First, int Count, double[] Weights);
+
+    private static readonly Taps[]?[] TapsByScale = new Taps[]?[ModelScale + 1];
+
+    /// <summary>
+    /// Target pixel t at <paramref name="scale"/> covers model pixels [t·4/scale, (t+1)·4/scale); the
+    /// pattern is the same in every tile, so it is worked out once per scale.
+    /// </summary>
+    private static Taps[] TapsFor(int scale) => TapsByScale[scale] ??= Enumerable.Range(0, Step * scale).Select(t =>
+    {
+        var t0 = t * ModelScale / (double)scale;
+        var t1 = (t + 1) * ModelScale / (double)scale;
+        var first = (int)t0;
+        var weights = new List<double>();
+        for (var m = first; m < Math.Ceiling(t1); m++)
+        {
+            weights.Add(Math.Min(m + 1, t1) - Math.Max(m, t0));
+        }
+        return new Taps(first, weights.Count, [.. weights]);
+    }).ToArray();
 
     private static byte ToByte(double v) => (byte)Math.Clamp((int)Math.Round(v * 255), 0, 255);
 }

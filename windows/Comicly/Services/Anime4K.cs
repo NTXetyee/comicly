@@ -162,6 +162,7 @@ public sealed class Anime4K : IDisposable
             for (var cx = 0; cx < w; cx += Tile)
             {
                 ct.ThrowIfCancellationRequested();
+                var inStart = Stopwatch.GetTimestamp();
                 // The window around this tile's core, inside the page; the shaders clamp at its edge,
                 // which is the page edge wherever the window stops short of the padding.
                 var sx = Math.Max(0, cx - Pad);
@@ -183,6 +184,7 @@ public sealed class Anime4K : IDisposable
                 _context.UpdateSubresource(tile, main.Tex, 0, (uint)(Side * 4), 0);
                 _context.UpdateSubresource(new[] { rw, rh, 0, 0 }, _region);
                 _context.CSSetConstantBuffer(0, _region);
+                Upscaler.StageTimes.TilesIn += Upscaler.StageTimes.Since(inStart);
                 foreach (var p in _passes)
                 {
                     var final = p.Save == "MAIN";
@@ -196,6 +198,8 @@ public sealed class Anime4K : IDisposable
                     _context.CSSetUnorderedAccessView(0, null);
                     _context.CSSetShaderResources(0, new ID3D11ShaderResourceView[p.Bind.Length]);
                 }
+                // Reading back waits for the GPU to finish this tile's passes.
+                var outStart = Stopwatch.GetTimestamp();
                 _context.CopyResource(_staging, _output);
                 var map = _context.Map(_staging, 0, MapMode.Read);
                 try
@@ -222,6 +226,7 @@ public sealed class Anime4K : IDisposable
                 finally
                 {
                     _context.Unmap(_staging, 0);
+                    Upscaler.StageTimes.TilesOut += Upscaler.StageTimes.Since(outStart);
                 }
             }
         }
