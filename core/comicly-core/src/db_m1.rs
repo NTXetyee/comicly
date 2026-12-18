@@ -358,7 +358,14 @@ impl Db {
                         list_url: r.list_url.clone(),
                         update_available: avail
                             .is_some_and(|(_, e)| e.manifest.version > r.manifest.version),
-                        ..info(&r.manifest, r.icon_url.clone())
+                        // An install without its own icon (the seeded demo, some .aix files)
+                        // shows the list entry's icon.
+                        ..info(
+                            &r.manifest,
+                            r.icon_url
+                                .clone()
+                                .or_else(|| avail.and_then(|(_, e)| e.icon_url.clone())),
+                        )
                     }
                 })
                 .collect());

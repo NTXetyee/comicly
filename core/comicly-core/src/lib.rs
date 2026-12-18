@@ -1359,6 +1359,10 @@ mod tests {
         assert_eq!(installed[0].id, demo::MAIN_ID);
         assert_eq!(installed[0].version, 1);
         assert!(installed[0].update_available);
+        assert!(
+            installed[0].icon_url.is_some(),
+            "falls back to the list entry's icon"
+        );
         let avail = core.available_sources().unwrap();
         assert_eq!(avail.len(), 2);
         assert!(avail
