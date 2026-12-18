@@ -76,6 +76,18 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.21.0** (MangaBaka, the last M3 tracker; QUESTIONS #28). New `Tracker::MangaBaka` (appended, so
+  the other values keep their numbers), edited by hand like MyAnimeList and not a preferred choice.
+  Sign-in is the web flow: `tracker_sign_in_url(MangaBaka)` (authorization code + PKCE S256 on
+  Comicly's public client, scopes openid profile library.read library.write offline_access),
+  `tracker_redirect_uri` = `comicly://auth/mangabaka`, `tracker_is_redirect`, then
+  `tracker_sign_in(MangaBaka, redirect)` (checks state and issuer). The token is a JSON blob
+  {access, refresh, expires_at} for the secure store. Access tokens last 7 days and are refreshed a
+  day early; refresh tokens rotate, so only one refresh runs at a time and the new blob comes back
+  through `CoreEvent::TrackerTokenChanged` at once (store it: the old one is retired). Search,
+  track, save, refresh and remove go through the `manual_*` calls; `score_max` is 100 (MangaBaka
+  rates 0–100) and `has_progress` is true. The list is backed up before the first change of the day.
+  New dependency: `sha2` (PKCE).
 - **0.20.1** (fix). An installed source without its own icon (the seeded demo source, a `.aix`
   install) reports its source-list entry's icon in `installed_sources()`, instead of none. No API change.
 - **0.20.0** (Export as CBZ, owner request 2026-12-17). `export_file_name(source_id, manga_key,

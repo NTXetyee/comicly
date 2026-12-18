@@ -36,6 +36,7 @@ const ALL: &[Tracker] = &[
     Tracker::Kitsu,
     Tracker::MangaUpdates,
     Tracker::MangaDex,
+    Tracker::MangaBaka,
 ];
 
 const KEY: &str = "preferred_tracker";
@@ -128,9 +129,10 @@ impl Core {
             Tracker::MyAnimeList => self.mal_list_raw(),
             Tracker::Kitsu => self.kitsu_list_raw(),
             Tracker::MangaUpdates => self.mu_list_raw(),
-            Tracker::MangaDex => Err(CoreError::Tracker(
-                "MangaDex can't be the preferred tracker".into(),
-            )),
+            t @ (Tracker::MangaDex | Tracker::MangaBaka) => Err(CoreError::Tracker(format!(
+                "{} can't be the preferred tracker",
+                t.name()
+            ))),
         }
     }
 
@@ -314,9 +316,10 @@ impl Core {
                 .kitsu_entry(&media_id.to_string())?
                 .map(|(_, state, _)| state)),
             Tracker::MangaUpdates => self.mu_entry(&media_id.to_string()),
-            Tracker::MangaDex => Err(CoreError::Tracker(
-                "MangaDex can't be the preferred tracker".into(),
-            )),
+            t @ (Tracker::MangaDex | Tracker::MangaBaka) => Err(CoreError::Tracker(format!(
+                "{} can't be the preferred tracker",
+                t.name()
+            ))),
         }
     }
 

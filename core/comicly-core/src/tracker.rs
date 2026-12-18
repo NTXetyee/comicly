@@ -25,6 +25,8 @@ pub enum Tracker {
     MangaUpdates,
     /// Edited by hand; signs in through the user's own API client (`mangadex.rs`).
     MangaDex,
+    /// Edited by hand; OAuth with PKCE like MyAnimeList (`mangabaka.rs`).
+    MangaBaka,
 }
 
 impl Tracker {
@@ -35,6 +37,7 @@ impl Tracker {
             Tracker::Kitsu => "kitsu",
             Tracker::MangaUpdates => "mangaupdates",
             Tracker::MangaDex => "mangadex",
+            Tracker::MangaBaka => "mangabaka",
         }
     }
 
@@ -45,6 +48,7 @@ impl Tracker {
             "kitsu" => Some(Tracker::Kitsu),
             "mangaupdates" => Some(Tracker::MangaUpdates),
             "mangadex" => Some(Tracker::MangaDex),
+            "mangabaka" => Some(Tracker::MangaBaka),
             _ => None,
         }
     }
@@ -64,6 +68,7 @@ impl Tracker {
             Tracker::Kitsu => "Kitsu",
             Tracker::MangaUpdates => "MangaUpdates",
             Tracker::MangaDex => "MangaDex",
+            Tracker::MangaBaka => "MangaBaka",
         }
     }
 }
@@ -215,6 +220,7 @@ pub(crate) fn sign_in_url(tracker: Tracker) -> Result<String, CoreError> {
             ))
         }
         Tracker::MyAnimeList => crate::manual::mal_sign_in_url(),
+        Tracker::MangaBaka => crate::mangabaka::sign_in_url(),
         Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex => {
             Err(CoreError::Tracker(format!(
                 "{} signs in with a password (tracker_sign_in_password)",
@@ -484,6 +490,7 @@ impl Core {
         match tracker {
             Tracker::AniList => ANILIST_REDIRECT_URI.to_string(),
             Tracker::MyAnimeList => crate::manual::MAL_REDIRECT_URI.to_string(),
+            Tracker::MangaBaka => crate::mangabaka::REDIRECT_URI.to_string(),
             Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex => String::new(),
         }
     }
@@ -496,6 +503,9 @@ impl Core {
         tracker: Tracker,
         callback_url: String,
     ) -> Result<TrackerSignIn, CoreError> {
+        if tracker == Tracker::MangaBaka {
+            return self.mb_sign_in(&callback_url);
+        }
         if tracker == Tracker::MyAnimeList {
             return self.mal_sign_in(&callback_url);
         }

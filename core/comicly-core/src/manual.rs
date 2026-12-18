@@ -487,7 +487,8 @@ fn score_max(tracker: Tracker) -> u32 {
     match tracker {
         Tracker::MyAnimeList | Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex => 10,
         // Edited by hand, AniList takes the raw 0–100 score (whatever format the user shows).
-        Tracker::AniList => 100,
+        // MangaBaka rates 0–100.
+        Tracker::AniList | Tracker::MangaBaka => 100,
     }
 }
 
@@ -667,6 +668,7 @@ impl Core {
             Tracker::Kitsu => return self.kitsu_search(query),
             Tracker::MangaUpdates => return self.mu_search(query),
             Tracker::MangaDex => return self.md_search(query),
+            Tracker::MangaBaka => return self.mb_search(query),
             Tracker::MyAnimeList => {}
         }
         // MyAnimeList takes 3 to 64 characters.
@@ -696,6 +698,7 @@ impl Core {
             Tracker::Kitsu => self.kitsu_remove(remote_id),
             Tracker::MangaUpdates => self.mu_remove(remote_id),
             Tracker::MangaDex => self.md_remove(remote_id),
+            Tracker::MangaBaka => self.mb_remove(remote_id),
             Tracker::MyAnimeList => {
                 self.mal_backup()?;
                 self.mal(
@@ -721,6 +724,7 @@ impl Core {
             Tracker::Kitsu => self.kitsu_save(remote_id, status, progress, score),
             Tracker::MangaUpdates => self.mu_save(remote_id, status, progress, score),
             Tracker::MangaDex => self.md_save(remote_id, status, score),
+            Tracker::MangaBaka => self.mb_save(remote_id, status, progress, score),
             Tracker::AniList => self.anilist_save(remote_id, status, progress, score),
             Tracker::MyAnimeList => self.mal_save(remote_id, status, progress, score),
         }
@@ -918,8 +922,12 @@ impl Core {
                 }
             };
         }
-        if tracker == Tracker::MangaDex {
-            let found = self.md_entry(&entry.remote_id)?;
+        if tracker == Tracker::MangaDex || tracker == Tracker::MangaBaka {
+            let found = if tracker == Tracker::MangaDex {
+                self.md_entry(&entry.remote_id)?
+            } else {
+                self.mb_entry(&entry.remote_id)?
+            };
             let db = self.db.lock().unwrap();
             return match found {
                 Some(((s, p, sc), chapters)) => {
@@ -1020,6 +1028,7 @@ impl Core {
                 .to_ascii_lowercase()
                 .starts_with(tracker::ANILIST_REDIRECT_URI),
             Tracker::MyAnimeList => mal_is_redirect(&url),
+            Tracker::MangaBaka => crate::mangabaka::is_redirect(&url),
             Tracker::Kitsu | Tracker::MangaUpdates | Tracker::MangaDex => false,
         }
     }

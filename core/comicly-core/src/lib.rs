@@ -17,6 +17,7 @@ mod error;
 mod export;
 mod http;
 mod kitsu;
+mod mangabaka;
 mod mangadex;
 mod mangaupdates;
 mod manual;
