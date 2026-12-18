@@ -2,6 +2,33 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## MangaBaka in the app (2026-12-18)
+
+Core 0.21.0 and the Settings › Tracking card (2fa6fc8, 990a6ab). The owner signed in to the
+MangaBaka test account in the app's sign-in window; then, on the published build, data `manual1`:
+
+- **Checked:** the account is the test account (MangaBaka's userinfo; it has no display name, so the
+  card says "Signed in as Anonymous User").
+- **Checked:** Track: the search lists MangaBaka series with cover, format, year and chapters; Track
+  adds it as Reading at the chapters read in Comicly (Ch. 5), seen on MangaBaka's API.
+- **Checked:** Edit: On hold, 7 chapters, score 85 → MangaBaka has paused, 7, rating 85.
+- **Checked:** backup: `tracker-backups/mangabaka-first-…json` and `mangabaka-…json` written before
+  the first change was sent (the list as it was: empty).
+- **Checked:** the sign-in survives a restart; the sheet then reads On hold, 7, 85 from MangaBaka.
+- **Checked:** Stop tracking with "Also remove it from my list there": the entry is gone on MangaBaka
+  and the sheet offers Track again.
+- Not checked: the token refresh in the app (covered by a core test; the token lasts longer than this
+  session), sign-out, a sign-in that's cancelled, light theme.
+
+## Upscaling: the fastest device when none meets the limit (owner decision 29, 2026-12-18)
+
+1ede8a3. Within 600 ms a page the order stays GPU, NPU; otherwise the fastest device that works, with
+the "slow" warning. The check uses a whole-page estimate: tile × tiles plus decode, tile copies and PNG,
+which the probe measures on a line-art page after the GPU and NPU probes (79–89 ms on the dev VM).
+UpscaleChoice holds the choice and the wording, with 8 tests on made-up times. Checked on the VM (CPU
+case, dark): T5 CPU "about 11.2 s a page · In use", the full warning and the new footnote. Not checked:
+a slow GPU or NPU on real hardware, O6 and R3 with the new wording, light theme.
+
 ## Upscaling speed outside the model (2026-12-18)
 
 Finding 1 of the GPU run below: most of a page's time was outside the model. The bench now splits
@@ -37,10 +64,7 @@ run / PNG): 2× 8 / 7 / 38 / 46 / 25, 3× 7 / 32 / 147 / 239 / 50, 4× 8 / 31 / 
 Probe: animevideov3 tile 8.9–9.0 ms (page estimate 427–432 ms); Anime4K 3.4–3.5 ms (41–42 ms).
 The model is now over 80% of a 2× animevideov3 page. No more speed work needed for now.
 
-The 600 ms check stays as it is (estimate from the tile only). Tile × tiles + ~85–90 ms overhead
-would fit these numbers (~515 ms here), but a stricter check would turn a slow GPU off and fall back
-to the CPU at many seconds a page; the owner is being asked whether, when nothing meets the limit,
-the fastest device should be used with the "slow" warning.
+The 600 ms check now uses tile × tiles + measured overhead (decision 29, section above).
 
 Not checked: real pages; the reader and Download upscaled with
 the new encoder in the app (the published build is still the previous one while the MangaBaka sign-in
@@ -561,7 +585,7 @@ behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on 
     tracker with Connect (same sign-in and first sync as Settings), and a line saying the other trackers
     are edited by hand. Skipped automatically when AniList is signed in already; existing users who aren't
     see it once. O5 is built now (see below).
-  - **MangaBaka:** not built. It needs a client the owner registers (QUESTIONS #28). The sheet still says
+  - **MangaBaka:** built and checked since (section at the top). Older note: not built. It needs a client the owner registers (QUESTIONS #28). The sheet still says
     "Coming soon".
   - **W6.2 / T13: any preferred tracker (core 0.14.0).** Settings › Tracking's preferred card follows the
     chosen tracker and has **Change**: a picker (AniList, MyAnimeList, Kitsu, MangaUpdates), T13's
