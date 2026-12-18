@@ -646,7 +646,9 @@ impl Core {
     }
 
     fn require_manual(&self, tracker: Tracker) -> Result<(), CoreError> {
-        if tracker != self.preferred() {
+        if tracker == Tracker::MangaDex {
+            Err(CoreError::Tracker("MangaDex isn't offered".into()))
+        } else if tracker != self.preferred() {
             Ok(())
         } else {
             Err(CoreError::Tracker(format!(

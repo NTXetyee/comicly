@@ -76,6 +76,11 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.22.0** (MangaDex no longer offered; owner, 2026-12-18, QUESTIONS #30). MangaDex rejects the
+  sign-ins of personal API clients (B19), so it never worked for users. `manual_trackers` leaves it out,
+  and `manual_search` / `manual_track` / `manual_save` / `manual_remove` refuse it ("MangaDex isn't
+  offered"). `Tracker::MangaDex` keeps its place in the enum (ordinal 5) and its code stays, so stored
+  data and bindings don't change; platforms drop its settings card and sign-in.
 - **0.21.0** (MangaBaka, the last M3 tracker; QUESTIONS #28). New `Tracker::MangaBaka` (appended, so
   the other values keep their numbers), edited by hand like MyAnimeList and not a preferred choice.
   Sign-in is the web flow: `tracker_sign_in_url(MangaBaka)` (authorization code + PKCE S256 on

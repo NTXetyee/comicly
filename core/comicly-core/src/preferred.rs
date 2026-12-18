@@ -29,13 +29,14 @@ pub(crate) const CHOICES: &[Tracker] = &[
     Tracker::MangaUpdates,
 ];
 
-/// Every tracker, in the order the tracking sheet lists the ones edited by hand.
+/// Every tracker the app offers, in the order the tracking sheet lists the ones edited by hand.
+/// MangaDex isn't offered since 0.22.0 (owner, 2026-12-18): MangaDex rejects personal API clients'
+/// sign-ins, so it never worked for users. Its code and enum value stay for stored data.
 const ALL: &[Tracker] = &[
     Tracker::AniList,
     Tracker::MyAnimeList,
     Tracker::Kitsu,
     Tracker::MangaUpdates,
-    Tracker::MangaDex,
     Tracker::MangaBaka,
 ];
 

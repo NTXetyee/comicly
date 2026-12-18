@@ -611,8 +611,8 @@ mod tests {
         assert_eq!(MdToken::parse(&blob.blob()), Some(blob));
     }
 
-    /// Signs in through a fake MangaDex with a personal client, tracks a title, saves after a
-    /// 401 (refresh with the client), refreshes and removes it; backed up before the first write.
+    /// Signs in through a fake MangaDex with a personal client; the tracker is no longer offered,
+    /// so the sheet leaves it out and edits are refused.
     #[test]
     fn signs_in_tracks_saves_and_removes_on_mangadex() {
         let _guard = crate::sync::tests::TRACKER_TESTS
@@ -754,87 +754,17 @@ mod tests {
         );
         assert!(!signed.token.contains("right"));
 
-        let t = core
+        // Not offered since 0.22.0: the sheet leaves it out and manual edits are refused.
+        assert!(core
             .manual_trackers(title_id)
             .unwrap()
-            .into_iter()
-            .find(|t| t.tracker == Tracker::MangaDex)
-            .unwrap();
-        assert!(t.connected && !t.has_progress);
-
-        let found = core
-            .manual_search(Tracker::MangaDex, "Demo".into())
-            .unwrap();
-        assert_eq!((found.len(), found[0].list_status), (1, None));
-        let tracked = core
-            .manual_track(title_id, Tracker::MangaDex, found[0].clone(), None)
-            .unwrap();
-        assert_eq!(
-            (tracked.status, tracked.progress),
-            (TrackerStatus::Reading, 0)
-        );
-        assert_eq!(status.lock().unwrap().as_deref(), Some("reading"));
-        let again = core
-            .manual_search(Tracker::MangaDex, "Demo".into())
-            .unwrap();
-        assert_eq!(again[0].list_status, Some(TrackerStatus::Reading));
-
-        *expired.lock().unwrap() = true;
-        let saved = core
-            .manual_save(
-                title_id,
-                Tracker::MangaDex,
-                TrackerStatus::Rereading,
-                9,
-                7.6,
-            )
-            .unwrap();
-        assert_eq!(
-            (saved.status, saved.progress, saved.score),
-            (TrackerStatus::Rereading, 0, 8.0)
-        );
-        assert_eq!(*rating.lock().unwrap(), Some(8));
-        assert_eq!(
-            MdToken::parse(&tracker::token(Tracker::MangaDex).unwrap())
-                .unwrap()
-                .token
-                .access,
-            "m2"
-        );
-        // The behind count stays 0: MangaDex keeps no chapter count.
-        let t = core
-            .manual_trackers(title_id)
-            .unwrap()
-            .into_iter()
-            .find(|t| t.tracker == Tracker::MangaDex)
-            .unwrap();
-        assert_eq!(t.behind, 0);
-
-        let refreshed = core
-            .manual_refresh(title_id, Tracker::MangaDex)
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            (refreshed.status, refreshed.score, refreshed.chapters),
-            (TrackerStatus::Rereading, 8.0, 30)
-        );
-
-        core.manual_stop(title_id, Tracker::MangaDex, true).unwrap();
-        assert!(status.lock().unwrap().is_none());
-        assert!(rating.lock().unwrap().is_none());
-        let calls = calls.lock().unwrap().clone();
-        let first_write = calls
             .iter()
-            .position(|c| c == &format!("POST /manga/{MANGA}/status"))
-            .unwrap();
-        let backup = calls.iter().position(|c| c == "GET /manga/status").unwrap();
-        assert!(backup < first_write);
-        assert_eq!(
-            calls.iter().filter(|c| *c == "TOKEN refresh_token").count(),
-            1
-        );
-
-        core.tracker_sign_out(Tracker::MangaDex).unwrap();
-        *fake_mangadex().lock().unwrap() = None;
+            .all(|t| t.tracker != Tracker::MangaDex));
+        let refused = core
+            .manual_search(Tracker::MangaDex, "Demo".into())
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains("isn't offered"), "{refused}");
+        let _ = (calls, status, rating, expired);
     }
 }
