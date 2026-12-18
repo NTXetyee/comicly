@@ -18,6 +18,12 @@ public static class Program
         {
             return Upscaler.RunProbeChild(kind, model, output);
         }
+        // Developer benchmark: times real pages through each model and scale (Services/Upscaler.cs).
+        if (args is ["--bench-upscaler", var benchOut, .. var images])
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return Upscaler.RunBenchmarkAsync(benchOut, images).GetAwaiter().GetResult();
+        }
         CrashLog.StartSession();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {

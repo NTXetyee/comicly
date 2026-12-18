@@ -432,6 +432,63 @@ public static class Upscaler
     private static string AppVersion() =>
         typeof(Upscaler).Assembly.GetName().Version?.ToString() + "|" + File.GetLastWriteTimeUtc(Environment.ProcessPath!).Ticks;
 
+    // Developer benchmark ----------------------------------------------------------------------
+
+    /// <summary>
+    /// <c>Comicly.exe --bench-upscaler &lt;out folder&gt; &lt;page files…&gt;</c>: probes this device, then runs
+    /// every page through each available model at 2×, 3× and 4× (one warm-up, then three timed runs of
+    /// the same path the reader uses: decode, upscale, PNG). Writes <c>bench.txt</c> and the last output
+    /// of each run to the folder, for checking speed against <see cref="PageBudgetMs"/> and seams by eye.
+    /// </summary>
+    public static async Task<int> RunBenchmarkAsync(string outDir, string[] images)
+    {
+        Directory.CreateDirectory(outDir);
+        var log = new System.Text.StringBuilder();
+        void Line(string s)
+        {
+            Console.WriteLine(s);
+            log.AppendLine(s);
+        }
+        await EnsureProbedAsync(cpuAllowed: false, force: true);
+        Line($"Probe: device {Probe?.Device?.ToString() ?? "none"} ({DeviceName}); " +
+            $"animevideov3 tile {Probe?.Gpu?.TileMs} ms (page est. {(Probe?.Gpu?.TileMs is { } g ? PageMs(g) : 0):0} ms); " +
+            $"Anime4K tile {Probe?.Anime4K?.TileMs} ms (page est. {(Probe?.Anime4K?.TileMs is { } a ? Anime4KPageMs(a) : 0):0} ms)");
+        foreach (var image in images)
+        {
+            var bytes = await File.ReadAllBytesAsync(image);
+            foreach (var model in new[] { Comicly.Core.UpscaleModel.AnimeVideoV3, Comicly.Core.UpscaleModel.Anime4K })
+            {
+                if (!IsAvailable(model))
+                {
+                    Line($"{Path.GetFileName(image)} {ModelName(model)}: not available here");
+                    continue;
+                }
+                foreach (var scale in new[] { 2, 3, 4 })
+                {
+                    var (outcome, png) = await UpscalePageAsync(bytes, model, scale, 0, CancellationToken.None);
+                    if (outcome != Outcome.Done)
+                    {
+                        Line($"{Path.GetFileName(image)} {ModelName(model)} {scale}x: {outcome}");
+                        continue;
+                    }
+                    var times = new List<double>();
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var sw = Stopwatch.StartNew();
+                        (_, png) = await UpscalePageAsync(bytes, model, scale, 0, CancellationToken.None);
+                        times.Add(sw.Elapsed.TotalMilliseconds);
+                    }
+                    var name = $"{Path.GetFileNameWithoutExtension(image)}-{ModelName(model)}-{scale}x.png";
+                    await File.WriteAllBytesAsync(Path.Combine(outDir, name), png!);
+                    Line($"{Path.GetFileName(image)} {ModelName(model)} {scale}x: " +
+                        $"{times.Average():0} ms (min {times.Min():0}, max {times.Max():0})");
+                }
+            }
+        }
+        await File.WriteAllTextAsync(Path.Combine(outDir, "bench.txt"), log.ToString());
+        return 0;
+    }
+
     // Upscaling a page -------------------------------------------------------------------------
 
     public enum Outcome
