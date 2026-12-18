@@ -73,7 +73,7 @@
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="animevideov3 (Real-ESRGAN AnimeVideo v3) runs on the GPU first, then the NPU. Without either, it runs on the CPU, which is much slower. Anime4K runs on the GPU only: faster, with lighter cleanup."
+                        Text="animevideov3 (Real-ESRGAN AnimeVideo v3) runs on the GPU first, then the NPU. When neither is fast enough, it runs on the fastest one here, which may be the much slower CPU. Anime4K runs on the GPU only: faster, with lighter cleanup."
                         TextWrapping="Wrap" />
 
                     <TextBlock

@@ -1,0 +1,76 @@
+namespace Comicly.Services;
+
+/// <summary>
+/// Where animevideov3 runs on this device (design 5, owner 2026-12-18): the GPU first, then the NPU,
+/// then the processor when neither is fast enough. A slow device says so.
+/// </summary>
+public enum UpscaleDevice
+{
+    Npu,
+    Gpu,
+    /// <summary>No GPU or NPU within the page budget and the processor is faster, or none works (or the developer switch forces it).</summary>
+    Cpu,
+}
+
+/// <summary>
+/// Which device animevideov3 runs on, from the probe's estimates for a whole reference page, and the
+/// "slow" warning (QUESTIONS decisions 28 and 29). Pure, so it is tested with made-up times.
+/// </summary>
+public static class UpscaleChoice
+{
+    /// <summary>
+    /// "Slower than 4× real-time budget" (design 5): the target is a 1200×1700 page at 2× in about
+    /// 150 ms, so 600 ms a page is the limit.
+    /// </summary>
+    public const double PageBudgetMs = 600;
+
+    public static bool Within(double? pageMs) => pageMs is { } ms && ms <= PageBudgetMs;
+
+    /// <summary>The processor is only tried when neither the GPU nor the NPU is within the budget (or it's forced).</summary>
+    public static bool NeedsCpuProbe(bool cpuForced, double? gpuPageMs, double? npuPageMs) =>
+        cpuForced || !(Within(gpuPageMs) || Within(npuPageMs));
+
+    /// <summary>
+    /// GPU, then NPU, when within the budget. When neither is, the fastest device that works, slow or
+    /// not (decision 29); a tie keeps the order GPU, NPU, CPU. Null when nothing works. Times are page
+    /// estimates; null means that device can't run.
+    /// </summary>
+    public static UpscaleDevice? Choose(bool cpuForced, double? gpuPageMs, double? npuPageMs, double? cpuPageMs)
+    {
+        if (cpuForced && cpuPageMs is not null)
+        {
+            return UpscaleDevice.Cpu;
+        }
+        if (Within(gpuPageMs))
+        {
+            return UpscaleDevice.Gpu;
+        }
+        if (Within(npuPageMs))
+        {
+            return UpscaleDevice.Npu;
+        }
+        UpscaleDevice? best = null;
+        var bestMs = double.MaxValue;
+        foreach (var (device, ms) in new[] { (UpscaleDevice.Gpu, gpuPageMs), (UpscaleDevice.Npu, npuPageMs), (UpscaleDevice.Cpu, cpuPageMs) })
+        {
+            if (ms is { } m && m < bestMs)
+            {
+                best = device;
+                bestMs = m;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// The plain-text warning where upscaling is turned on: empty within the budget. The CPU says why
+    /// when no GPU or NPU works at all; a slow GPU or NPU (or the CPU beating them) only says how slow.
+    /// </summary>
+    public static string SlowWarning(UpscaleDevice? device, double? pageMs, bool gpuOrNpuWorks) =>
+        device is null || pageMs is not { } ms || ms <= PageBudgetMs ? ""
+        : device == UpscaleDevice.Cpu && !gpuOrNpuWorks
+            ? $"Slow on this PC: about {FormatMs(ms)} a page. There's no GPU or NPU that can upscale, so the CPU does it."
+            : $"Slow on this PC: about {FormatMs(ms)} a page.";
+
+    public static string FormatMs(double ms) => ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms";
+}

@@ -8,18 +8,6 @@ using Windows.Storage.Streams;
 
 namespace Comicly.Services;
 
-/// <summary>
-/// Where animevideov3 runs on this device (design 5, owner 2026-12-18): the GPU first, then the NPU,
-/// then the processor when neither is fast enough. The processor is slow, so the app says so.
-/// </summary>
-public enum UpscaleDevice
-{
-    Npu,
-    Gpu,
-    /// <summary>No usable GPU or NPU (or the developer switch forces it): far over the page budget.</summary>
-    Cpu,
-}
-
 /// <summary>One path the probe tried: the device it found, its time per tile, or why it can't run.</summary>
 public sealed record UpscalePathResult(string? Name, double? TileMs, string? Problem);
 
@@ -34,7 +22,8 @@ public sealed record UpscaleProbeResult(
     UpscalePathResult Npu,
     UpscalePathResult Gpu,
     UpscalePathResult? Cpu,
-    UpscalePathResult? Anime4K = null);
+    UpscalePathResult? Anime4K = null,
+    double OverheadMs = 0);
 
 [JsonSerializable(typeof(UpscaleProbeResult))]
 [JsonSerializable(typeof(UpscalePathResult))]
@@ -60,11 +49,8 @@ public static class Upscaler
     /// <summary>Largest side of an upscaled page: what one texture holds.</summary>
     private const int MaxSide = 16384;
 
-    /// <summary>
-    /// "Slower than 4× real-time budget" (design 5): the target is a 1200×1700 page at 2× in about
-    /// 150 ms, so a path that needs more than 600 ms for such a page counts as unavailable.
-    /// </summary>
-    public const double PageBudgetMs = 600;
+    /// <summary>600 ms for a 1200×1700 page at 2× (design 5); see <see cref="UpscaleChoice"/>.</summary>
+    public const double PageBudgetMs = UpscaleChoice.PageBudgetMs;
 
     /// <summary>Live upscaling stops after this many failed tiles (design 5, power and failures).</summary>
     public const int MaxFailedTiles = 10;
@@ -163,21 +149,34 @@ public static class Upscaler
     /// <summary>animevideov3 runs on the processor here: far slower than a GPU or NPU.</summary>
     public static bool OnCpu => Probe?.Device == UpscaleDevice.Cpu && !Stopped;
 
+    /// <summary>The chosen device's estimate for a whole reference page (null when none runs).</summary>
+    public static double? ChosenPageMs => Probe?.Device switch
+    {
+        UpscaleDevice.Gpu => Probe.Gpu.TileMs is { } ms ? PageMs(ms) : null,
+        UpscaleDevice.Npu => Probe.Npu.TileMs is { } ms ? PageMs(ms) : null,
+        UpscaleDevice.Cpu => Probe.Cpu?.TileMs is { } ms ? PageMs(ms) : null,
+        _ => null,
+    };
+
     /// <summary>
-    /// The "slow" warning (owner, 2026-12-18) where upscaling is turned on (T5, O6, R3, Download
-    /// upscaled): this PC's measured time a page. Empty when the model runs on a GPU or NPU.
+    /// The "slow" warning (decisions 28 and 29) where upscaling is turned on (T5, O6, R3, Download
+    /// upscaled): this PC's estimated time a page, when animevideov3 runs over the budget.
     /// </summary>
     public static string SlowWarningFor(Comicly.Core.UpscaleModel model) =>
-        OnCpu && Resolve(model) == Comicly.Core.UpscaleModel.AnimeVideoV3 && Probe?.Cpu?.TileMs is { } ms
-            ? $"Slow on this PC: about {FormatMs(PageMs(ms))} a page. There's no GPU or NPU that can upscale, so the CPU does it."
-            : "";
+        Stopped || Resolve(model) != Comicly.Core.UpscaleModel.AnimeVideoV3 ? ""
+        : UpscaleChoice.SlowWarning(Probe?.Device, ChosenPageMs, Probe?.Gpu.TileMs is not null || Probe?.Npu.TileMs is not null);
 
-    public static string FormatMs(double ms) => ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms";
+    public static string FormatMs(double ms) => UpscaleChoice.FormatMs(ms);
 
     public static int TileCount(int side) => side <= Tile ? 1 : (int)Math.Ceiling((side - 2.0 * Overlap) / Step);
 
-    /// <summary>Estimated time for the reference page at the probed speed.</summary>
-    public static double PageMs(double tileMs) => tileMs * TilesPerReferencePage;
+    /// <summary>
+    /// Estimated time for the whole reference page at the probed speed: every tile through the model,
+    /// plus decoding, copying tiles and the PNG, measured on this PC by the probe.
+    /// </summary>
+    public static double PageMs(double tileMs) => PageMs(tileMs, Probe?.OverheadMs ?? 0);
+
+    private static double PageMs(double tileMs, double overheadMs) => tileMs * TilesPerReferencePage + overheadMs;
 
     // Capability probe -------------------------------------------------------------------------
 
@@ -207,19 +206,17 @@ public static class Upscaler
         Changed?.Invoke();
         try
         {
-            // GPU first, then NPU (owner, 2026-12-18). The processor only when neither is fast enough,
-            // and exempt from the page budget; the developer switch (cpuAllowed) forces it for testing.
+            // GPU first, then NPU (decision 28), on whole-page estimates. The processor only when
+            // neither is within the budget; then the fastest that works (decision 29). The developer
+            // switch (cpuAllowed) forces the processor for testing.
             var gpu = await ProbeInChildAsync("gpu");
             var npu = await ProbeInChildAsync("npu");
-            var cpu = cpuAllowed || !(Fast(gpu) || Fast(npu)) ? await ProbeInChildAsync("cpu") : null;
+            var overhead = await MeasureOverheadMsAsync();
+            double? Page(UpscalePathResult? r) => r?.TileMs is { } ms ? PageMs(ms, overhead) : null;
+            var cpu = UpscaleChoice.NeedsCpuProbe(cpuAllowed, Page(gpu), Page(npu)) ? await ProbeInChildAsync("cpu") : null;
             var anime4k = await ProbeInChildAsync(cpuAllowed ? "anime4k-dev" : "anime4k");
-            UpscaleDevice? device =
-                cpuAllowed && cpu?.TileMs is not null ? UpscaleDevice.Cpu
-                : Fast(gpu) ? UpscaleDevice.Gpu
-                : Fast(npu) ? UpscaleDevice.Npu
-                : cpu?.TileMs is not null ? UpscaleDevice.Cpu
-                : null;
-            Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu, anime4k);
+            var device = UpscaleChoice.Choose(cpuAllowed, Page(gpu), Page(npu), Page(cpu));
+            Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu, anime4k, overhead);
             WriteCache(Probe);
             await Gate.WaitAsync();
             try
@@ -242,7 +239,6 @@ public static class Upscaler
         }
     }
 
-    private static bool Fast(UpscalePathResult r) => r.TileMs is { } ms && PageMs(ms) <= PageBudgetMs;
 
     private static async Task<UpscalePathResult> ProbeInChildAsync(string kind)
     {
@@ -478,7 +474,7 @@ public static class Upscaler
         }
         // COMICLY_BENCH_CPU=1: like the developer switch, for timing the CPU-side work on a PC without a GPU.
         await EnsureProbedAsync(cpuAllowed: Environment.GetEnvironmentVariable("COMICLY_BENCH_CPU") == "1", force: true);
-        Line($"Probe: device {Probe?.Device?.ToString() ?? "none"} ({DeviceName}); " +
+        Line($"Probe: device {Probe?.Device?.ToString() ?? "none"} ({DeviceName}); page overhead {Probe?.OverheadMs} ms; " +
             $"animevideov3 tile {Probe?.Gpu?.TileMs} ms (page est. {(Probe?.Gpu?.TileMs is { } g ? PageMs(g) : 0):0} ms); " +
             $"Anime4K tile {Probe?.Anime4K?.TileMs} ms (page est. {(Probe?.Anime4K?.TileMs is { } a ? Anime4KPageMs(a) : 0):0} ms)");
         foreach (var image in images)
@@ -642,9 +638,6 @@ public static class Upscaler
         var dst = new byte[w * scale * h * scale * 4];
         var input = new float[3 * Tile * Tile];
         var output = new float[3 * Tile * ModelScale * Tile * ModelScale];
-        const int plane = Tile * Tile;
-        const int outSide = Tile * ModelScale;
-        const int outPlane = outSide * outSide;
         var taps = TapsFor(scale);
         var parallel = new ParallelOptions { CancellationToken = ct };
         for (var cy = 0; cy < h; cy += Step)
@@ -657,19 +650,7 @@ public static class Upscaler
                 // than a tile repeat their edge pixels.
                 var sx = Math.Clamp(cx - Overlap, 0, Math.Max(0, w - Tile));
                 var sy = Math.Clamp(cy - Overlap, 0, Math.Max(0, h - Tile));
-                Parallel.For(0, Tile, parallel, y =>
-                {
-                    var py = Math.Min(sy + y, h - 1);
-                    for (var x = 0; x < Tile; x++)
-                    {
-                        var px = Math.Min(sx + x, w - 1);
-                        var s = (py * w + px) * 4;
-                        var t = y * Tile + x;
-                        input[t] = UnitByte[src[s + 2]];
-                        input[plane + t] = UnitByte[src[s + 1]];
-                        input[2 * plane + t] = UnitByte[src[s]];
-                    }
-                });
+                CopyIn(src, w, h, sx, sy, input, parallel);
                 StageTimes.TilesIn += StageTimes.Since(inStart);
                 var modelStart = Stopwatch.GetTimestamp();
                 try
@@ -684,47 +665,139 @@ public static class Upscaler
                 }
                 StageTimes.Model += StageTimes.Since(modelStart);
                 var outStart = Stopwatch.GetTimestamp();
-                // Copy the core (cw × ch source pixels) into place, averaging 4×-output pixels
-                // down to the target scale with the precomputed taps (same sums, same order as
-                // computing each pixel's footprint, so the bytes don't change).
-                var cw = Math.Min(Step, w - cx);
-                var ch = Math.Min(Step, h - cy);
-                var ox = (cx - sx) * ModelScale;
-                var oy = (cy - sy) * ModelScale;
-                var dw = w * scale;
-                var (cyS, cxS) = (cy * scale, cx * scale);
-                Parallel.For(0, ch * scale, parallel, ty =>
-                {
-                    var ry = taps[ty];
-                    var d = ((cyS + ty) * dw + cxS) * 4;
-                    for (var tx = 0; tx < cw * scale; tx++, d += 4)
-                    {
-                        var rx = taps[tx];
-                        double r = 0, g = 0, b = 0, area = 0;
-                        for (var j = 0; j < ry.Count; j++)
-                        {
-                            var wy = ry.Weights[j];
-                            var row = (oy + ry.First + j) * outSide + ox + rx.First;
-                            for (var k = 0; k < rx.Count; k++)
-                            {
-                                var a = rx.Weights[k] * wy;
-                                var i = row + k;
-                                r += output[i] * a;
-                                g += output[outPlane + i] * a;
-                                b += output[2 * outPlane + i] * a;
-                                area += a;
-                            }
-                        }
-                        dst[d] = ToByte(b / area);
-                        dst[d + 1] = ToByte(g / area);
-                        dst[d + 2] = ToByte(r / area);
-                        dst[d + 3] = 255;
-                    }
-                });
+                CopyOut(output, dst, w, h, cx, cy, sx, sy, scale, taps, parallel);
                 StageTimes.TilesOut += StageTimes.Since(outStart);
             }
         }
         return dst;
+    }
+
+    /// <summary>The 256 px window at (sx, sy) into the model's input planes (RGB, 0–1).</summary>
+    private static void CopyIn(byte[] src, int w, int h, int sx, int sy, float[] input, ParallelOptions parallel)
+    {
+        const int plane = Tile * Tile;
+        Parallel.For(0, Tile, parallel, y =>
+        {
+            var py = Math.Min(sy + y, h - 1);
+            for (var x = 0; x < Tile; x++)
+            {
+                var px = Math.Min(sx + x, w - 1);
+                var s = (py * w + px) * 4;
+                var t = y * Tile + x;
+                input[t] = UnitByte[src[s + 2]];
+                input[plane + t] = UnitByte[src[s + 1]];
+                input[2 * plane + t] = UnitByte[src[s]];
+            }
+        });
+    }
+
+    /// <summary>The tile's core (from the model's 4× output) into place in the page at the target scale.</summary>
+    private static void CopyOut(float[] output, byte[] dst, int w, int h, int cx, int cy, int sx, int sy, int scale, Taps[] taps, ParallelOptions parallel)
+    {
+        const int outSide = Tile * ModelScale;
+        const int outPlane = outSide * outSide;
+        // Copy the core (cw × ch source pixels) into place, averaging 4×-output pixels
+        // down to the target scale with the precomputed taps (same sums, same order as
+        // computing each pixel's footprint, so the bytes don't change).
+        var cw = Math.Min(Step, w - cx);
+        var ch = Math.Min(Step, h - cy);
+        var ox = (cx - sx) * ModelScale;
+        var oy = (cy - sy) * ModelScale;
+        var dw = w * scale;
+        var (cyS, cxS) = (cy * scale, cx * scale);
+        Parallel.For(0, ch * scale, parallel, ty =>
+        {
+            var ry = taps[ty];
+            var d = ((cyS + ty) * dw + cxS) * 4;
+            for (var tx = 0; tx < cw * scale; tx++, d += 4)
+            {
+                var rx = taps[tx];
+                double r = 0, g = 0, b = 0, area = 0;
+                for (var j = 0; j < ry.Count; j++)
+                {
+                    var wy = ry.Weights[j];
+                    var row = (oy + ry.First + j) * outSide + ox + rx.First;
+                    for (var k = 0; k < rx.Count; k++)
+                    {
+                        var a = rx.Weights[k] * wy;
+                        var i = row + k;
+                        r += output[i] * a;
+                        g += output[outPlane + i] * a;
+                        b += output[2 * outPlane + i] * a;
+                        area += a;
+                    }
+                }
+                dst[d] = ToByte(b / area);
+                dst[d + 1] = ToByte(g / area);
+                dst[d + 2] = ToByte(r / area);
+                dst[d + 3] = 255;
+            }
+        });
+    }
+
+    /// <summary>
+    /// What a page costs besides the model (decision 29: whole-page estimates): decoding the
+    /// reference page, copying its tiles in and out at 2×, and the PNG, measured on this PC. The best
+    /// of four runs after a warm-up, taken after the GPU and NPU probes so app startup doesn't skew it.
+    /// </summary>
+    private static async Task<double> MeasureOverheadMsAsync()
+    {
+        const int w = 1200, h = 1700, scale = 2;
+        // Line art on a light ground, like a page: noise would make the PNG far slower than real pages.
+        static bool Ink(int x, int y) => x % 37 < 2 || y % 53 < 2 || (x + y) % 89 < 2;
+        var page = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                page.AsSpan((y * w + x) * 4, 4).Fill(Ink(x, y) ? (byte)20 : (byte)235);
+            }
+        }
+        var encoded = FastPng.Encode(page, w, h);
+        var input = new float[3 * Tile * Tile];
+        const int outSide = Tile * ModelScale;
+        var output = new float[3 * outSide * outSide];
+        for (var i = 0; i < output.Length; i++)
+        {
+            var p = i % (outSide * outSide);
+            output[i] = Ink(p % outSide / ModelScale, p / outSide / ModelScale) ? 0.08f : 0.92f;
+        }
+        var dst = new byte[w * scale * h * scale * 4];
+        var taps = TapsFor(scale);
+        var parallel = new ParallelOptions();
+        var best = double.MaxValue;
+        for (var run = 0; run < 5; run++)
+        {
+            var start = Stopwatch.GetTimestamp();
+            using (var stream = new InMemoryRandomAccessStream())
+            {
+                await stream.WriteAsync(encoded.AsBuffer());
+                stream.Seek(0);
+                var decoder = await BitmapDecoder.CreateAsync(stream);
+                (await decoder.GetPixelDataAsync(
+                    BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, new BitmapTransform(),
+                    ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData();
+            }
+            await Task.Run(() =>
+            {
+                for (var cy = 0; cy < h; cy += Step)
+                {
+                    for (var cx = 0; cx < w; cx += Step)
+                    {
+                        var sx = Math.Clamp(cx - Overlap, 0, w - Tile);
+                        var sy = Math.Clamp(cy - Overlap, 0, h - Tile);
+                        CopyIn(page, w, h, sx, sy, input, parallel);
+                        CopyOut(output, dst, w, h, cx, cy, sx, sy, scale, taps, parallel);
+                    }
+                }
+                FastPng.Encode(dst, w * scale, h * scale);
+            });
+            if (run > 0)
+            {
+                best = Math.Min(best, StageTimes.Since(start));
+            }
+        }
+        return Math.Round(best);
     }
 
     private static byte[] UpscaleAnime4K(byte[] src, int w, int h, int scale, CancellationToken ct)

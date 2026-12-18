@@ -123,7 +123,7 @@ module.exports = (P) => {
     </table>
     <div class="cols c3" style="margin-top:16px;gap:20px">
       <div class="box"><h3>Capability probe</h3><p>On first launch and after updates: try the GPU, then the NPU, on a 256×256 test tile, and the CPU only when neither is fast enough. Cache the result and the measured time per tile; show it in T5 and O6.</p></div>
-      <div class="box"><h3>The CPU, with a warning</h3><p>A GPU or NPU path slower than 4× the real-time budget counts as unavailable. With neither, animevideov3 runs on the CPU (owner, 2026-12-18): exempt from the budget, still off by default, and T5, O6, R3 and “Download upscaled” say it is slow with this device’s measured time a page. Anime4K stays GPU only.</p></div>
+      <div class="box"><h3>Slow devices, with a warning</h3><p>The budget (4× real time: 600 ms for a 1200×1700 page at 2×) is checked on a whole-page estimate: every tile through the model plus decoding, copying and saving the page, measured by the probe. The GPU, then the NPU, is used when within it. When neither is, the CPU is tried too and animevideov3 runs on the fastest device that works (owner, 2026-12-18), still off by default, and T5, O6, R3 and “Download upscaled” say it is slow with this device’s estimated time a page; only the CPU with no working GPU or NPU adds that there is none. Anime4K stays GPU only and within the budget.</p></div>
       <div class="box"><h3>Inference lives in native code</h3><p>The Rust core schedules work and owns the cache; each platform implements one <code>Upscaler</code> interface with its accelerator API.</p></div>
     </div>`));
   pages.push(P.page('Upscaling', 'Pipeline', `
