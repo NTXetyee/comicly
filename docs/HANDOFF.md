@@ -1,5 +1,64 @@
 # Comicly handoff
 
+## Update 2026-12-18: local Windows VM session → any session
+**Read this section first**, then `CLAUDE.md`, then `docs/status/windows.md` (newest sections at the top),
+then `docs/core-api.md` (changelog). Older sections below are history; where they disagree, this one wins.
+
+**Branch:** everything is on `windows/m3`, pushed, CI green (core and windows workflows, last run on
+`fe64627`). It is far ahead of `main` and holds M2, M3 and M4. Nothing is merged to `main` yet: the owner
+merges, or asks for it. Never push to `main`.
+
+**Released:** alpha v0.3 (app 0.3.0, core 0.20.0), GitHub pre-release
+<https://github.com/NTXetyee/comicly/releases/tag/windows-alpha-v0.3>, tag `windows-alpha-v0.3` on
+`fe64627`. How alphas are made: bump `windows/Directory.Build.props` (Version, FileVersion) and
+`ReleaseName` in `windows/ViewModels/SettingsViewModels.cs` (and the About test in
+`windows/Tests/ViewModelTests.cs`); `dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-x64
+-p:Platform=x64 -o publish/release/Comicly`; zip the `Comicly` folder as
+`Comicly-alpha-vX-win-x64.zip`; tag; `gh release create <tag> <zip> --prerelease` with notes in the
+style of the earlier releases (how to run, New, Good to know). `publish/` is gitignored.
+
+**State by milestone** (details and Checked / Not checked lists in `docs/status/windows.md`):
+- **M3 trackers — done on Windows** except MangaDex: AniList, MyAnimeList, Kitsu, MangaUpdates, a
+  changeable preferred tracker, onboarding step, Updates feed. Tested live with the owner's test
+  accounts (`docs/status/windows-test-2026-12-17.md`). MangaDex's personal-client token is rejected by
+  MangaDex itself (logged as B19; no request-side fix). MangaBaka waits for an owner-registered client
+  (QUESTIONS #28).
+- **M4 upscaling — built, not accepted:** animevideov3 through ONNX Runtime (NPU / DirectML / CPU dev
+  switch), Download upscaled (bake after download), Anime4K as HLSL compute shaders on D3D11
+  (`windows/tools/anime4k_to_hlsl.py` regenerates them). Only ever run on WARP (no GPU in the VM): M4
+  counts as done only after a run on real NPU and GPU hardware. The owner should report speed from v0.3.
+- **Owner requests after M4, done and checked:** Export as CBZ (core 0.20.0 `export_cbz`), portrait
+  layouts (title page stacks below 760 epx; "Covers per row (portrait)"), UI zoom (Ctrl+wheel,
+  Ctrl +/−/0, title-bar indicator).
+- **M5 "Polish & 1.0"** is the last milestone and hasn't started: backups/imports, accessibility pass,
+  performance budgets, layout review, release workflow; done at a friends-and-us beta.
+
+**Open items, in order:**
+1. Feedback on alpha v0.3 from the owner (especially upscaling speed on real hardware).
+2. Not checked in the last round: Ctrl+wheel zoom with a real mouse, zoom in light theme, cancelling a
+   long CBZ export, Anime4K device loss. See each section's Not checked list.
+3. Small things noticed: the installed Demo source shows a blank icon in Browse (not investigated).
+4. Android and iOS are far behind (still at M1 on `main`); they catch up one platform at a time later.
+
+**Working on the test VM** (Windows 11, 1920×1080, no GPU, renders through WARP):
+- Repo at `C:\src\comicly`; test builds always go to `C:\comicly-test\` (clear it first). Helper scripts
+  are in `windows/tools/vm-testing/` (README there); copies outside the repo in
+  `C:\Users\dev\comicly-test-tools`.
+- Build: `powershell -ExecutionPolicy Bypass -File core/scripts/build-windows.ps1` after any core change,
+  then `dotnet build windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64`. Tests:
+  `dotnet test --project windows/Tests/Comicly.Tests.csproj -c Release` (99), UI smoke with
+  `COMICLY_EXE=C:\comicly-test\Comicly.exe`, core `cargo fmt/clippy -D warnings/test` (78).
+- **Disk:** each core rebuild leaves ~1.2 GB in `core/target/debug/build/comicly-core/<hash>`; they once
+  filled 31 GB of the 89 GB disk. Delete `core/target/debug` after core work; keep
+  `core/target/<triple>/release`, which the Windows build links.
+- Tracker test accounts exist for all five trackers. The owner signs in (over Remote Desktop, as pasting
+  into the VM's remote view doesn't work); sessions never type tracker passwords and use test accounts only.
+- Computer-use quirks: a hidden Claude window can catch clicks on the right side of the screen (move
+  the app to 0,0 or use `invoke.ps1`); modifiers are dropped on clicks and the wheel (`modclick.ps1`,
+  `ctrlkey.ps1`); demo data: `launch.ps1 -Data <name> -Demo`.
+- A cloud session can't run the app: it does core work and docs only, and UI changes wait for a
+  Windows session (CLAUDE.md, "Definition of done").
+
 ## Update 2026-12-16 late: cloud session
 Done on `windows/m3` (core **0.13.0**): W6.1 tooltip, MangaUpdates and MangaDex (edited by hand), and the
 onboarding tracker step (O2). MangaBaka waits for an owner-registered client (QUESTIONS #28). Nothing was
