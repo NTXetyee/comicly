@@ -2,6 +2,35 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Upscaling: GPU first, then NPU, then the CPU with a warning (owner decision, 2026-12-18)
+
+Decision 28 in `docs/QUESTIONS.md`. The probe tries the GPU, then the NPU; the CPU is probed and used
+only when neither is fast enough (and is exempt from the 600 ms budget). Off by default. Where it is
+turned on, plain text says how slow, with this PC's measured time: T5 "Upscale while reading" and
+"Saved format" (Download upscaled), O6 under the switch ("Runs on the CPU"), R3 under "Upscale this
+title", and the tooltip of "Download upscaled" in the chapter menu and selection bar. The wording:
+"Slow on this PC: about 11.9 s a page. There's no GPU or NPU that can upscale, so the CPU does it."
+The hidden developer switch now forces the CPU even on a PC with a GPU or NPU and lets Anime4K run in
+software. T5 lists GPU, NPU, CPU in that order. Design doc (product, specs 5, O1, O6, T5) updated.
+The developer benchmark from `windows/bench-upscaler` (SUMR) is merged; bench.txt is now written after
+each result. Also core 0.20.1: an installed source without an icon shows its list entry's (the Demo
+source's blank icon in Browse).
+
+Checked (VM, no GPU: the CPU path, developer switch off):
+- T5: "animevideov3 runs on the CPU", CPU card "about 11.1 s a page · In use", the warning on both
+  cards; dark and light. O1 "Optional AI upscaling on this PC"; O6 "Runs on the CPU" with the
+  warning, upscaling off (light, fresh data). R3 shows the warning in place of "Runs on the CPU".
+  The chapter menu's "Download upscaled" tooltip shows it.
+- The reader stays responsive while the CPU upscales at 4×: pages turn within 0.3 s.
+- Installed Demo source shows its icon in Browse.
+
+Not checked:
+- The GPU and NPU paths and their order on real hardware (no GPU here); a GPU too slow for
+  animevideov3 but fine for Anime4K (the warning then follows the chosen model).
+- The developer switch forcing the CPU on a PC with a GPU.
+- Running the benchmark (needs a GPU; SUMR's numbers: animevideov3 ~341 ms, Anime4K ~55 ms a page
+  estimated from one tile on an RX 9060 XT).
+
 ## Portrait windows and UI zoom (owner request, 2026-12-17) — in alpha v0.3
 
 Portrait (design: compact window, 600 × 900 epx): below 760 epx the title page stacks the details
@@ -24,10 +53,13 @@ Checked (640 × 1000 and 1368 × 1000 windows, dark):
   restart; context menus near the window bottom open upward at 125%. Reader: Ctrl+plus zooms the
   page, Ctrl+0 resets it, the button hides.
 
+Checked later (2026-12-18): Ctrl+wheel with real input events (`windows/tools/vm-testing/ctrlwheel.ps1`):
+one notch is one step both ways, a plain wheel doesn't zoom; light theme at 110% (indicator, flyout,
+Settings, Browse).
+
 Not checked:
-- Ctrl+wheel for UI zoom with a real mouse (the VM's input tool drops modifiers on the wheel; the
-  keys were used). Ctrl+minus and the numpad-less plus key on other keyboard layouts.
-- Dialogs and menus keep their normal size under zoom (they're separate windows); light theme.
+- Ctrl+minus and the numpad-less plus key on other keyboard layouts.
+- Dialogs and menus keep their normal size under zoom (they're separate windows).
 
 ## Export as CBZ (owner request, 2026-12-17)
 

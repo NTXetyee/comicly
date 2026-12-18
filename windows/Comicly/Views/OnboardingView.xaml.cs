@@ -82,7 +82,7 @@ public sealed partial class OnboardingView : UserControl
         {
             ("", "Your tracker is the hub", "Pick one tracker: AniList, MyAnimeList, Kitsu or MangaUpdates. Lists come in, progress goes out."),
             ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
-            ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU."),
+            ("", "Sharper pages on device", "Optional AI upscaling on this PC."),
         })
         {
             panel.Children.Add(Feature(glyph, title, text));
@@ -370,18 +370,23 @@ public sealed partial class OnboardingView : UserControl
             if (Upscaler.Available && path?.TileMs is { } tile)
             {
                 var ms = anime4kOnly ? Upscaler.Anime4KPageMs(tile) : Upscaler.PageMs(tile);
-                device.Content = Option(probe!.Device == UpscaleDevice.Npu ? "\uE964" : "\uE7F4",
-                    anime4kOnly ? $"{Upscaler.DeviceLabelFor(Comicly.Core.UpscaleModel.Anime4K)} found · Anime4K" : $"{Upscaler.DeviceLabel} found",
+                device.Content = Option(probe!.Device == UpscaleDevice.Npu ? "\uE964" : probe.Device == UpscaleDevice.Cpu ? "\uE9D9" : "\uE7F4",
+                    anime4kOnly ? $"{Upscaler.DeviceLabelFor(Comicly.Core.UpscaleModel.Anime4K)} found · Anime4K"
+                    : Upscaler.OnCpu ? "Runs on the CPU" : $"{Upscaler.DeviceLabel} found",
                     $"{path.Name} · about {(ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms")} a page", true, "OnboardingUpscaleDevice");
             }
             else
             {
                 device.Content = Option("\uE7BA",
-                    Upscaler.IsProbing || probe is null ? "Checking this device…" : "No NPU or GPU that can upscale",
-                    Upscaler.IsProbing || probe is null ? "This takes a few seconds." : "Upscaling stays off on this device rather than running on the processor.",
+                    Upscaler.IsProbing || probe is null ? "Checking this device…" : "This device can't upscale",
+                    Upscaler.IsProbing || probe is null ? "This takes a few seconds." : "Upscaling stays off.",
                     false, "OnboardingUpscaleDevice");
             }
             toggle.Visibility = hint.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
+            // On the processor it's slow: say so next to the switch, with this PC's time a page.
+            var slow = Upscaler.SlowWarningFor(Comicly.Core.UpscaleModel.AnimeVideoV3);
+            hint.Text = slow.Length > 0 ? slow + " You can also turn it on for one title, from the reader's settings."
+                : "You can also turn it on for one title, from the reader's settings.";
         }
         void OnChanged() => DispatcherQueue.TryEnqueue(Show);
         Upscaler.Changed += OnChanged;

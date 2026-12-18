@@ -41,7 +41,7 @@ public static class SettingsCatalog
             new("appearance", "Appearance", "Theme, true black, library grid", "", SettingsTarget.Appearance),
             new("library", "Library", "Folders, badges, library refresh", "", SettingsTarget.Library),
             new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.Reader),
-            new("upscaling", "Upscaling", "This device's NPU or GPU, scale, cache", "", SettingsTarget.Upscaling),
+            new("upscaling", "Upscaling", "Where it runs, scale, cache", "", SettingsTarget.Upscaling),
             new("downloads", "Downloads", "Storage location and space used", "", SettingsTarget.Downloads),
         ]),
         new("Sync & data",

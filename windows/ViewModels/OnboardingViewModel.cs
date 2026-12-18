@@ -89,7 +89,7 @@ public sealed record OnboardingStepInfo(
             "Your lists become library folders. Each title is matched to your preferred source first.",
             "Continue in the background", null, "Later", null),
         _ => new(kind, "O6", "Sharper pages, if you want them",
-            "Comicly can upscale pages on this device. It runs on the NPU first, then the GPU, and turns itself off when neither is available.",
+            "Comicly can upscale pages on this device. It runs on the GPU first, then the NPU. Without either, it runs on the CPU, which is much slower.",
             "Finish", null, "Later", null),
     };
 }

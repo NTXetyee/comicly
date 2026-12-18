@@ -112,6 +112,15 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
 
     private async void OnDownloadUnreadUpscaledClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadUnreadUpscaledAsync();
 
+    /// <summary>"Download upscaled" on the processor is slow: its tooltip says how slow (owner, 2026-12-18).</summary>
+    private static string? SlowBakeWarning()
+    {
+        // The bake uses the settings' model; Anime4K never runs on the processor.
+        var model = Upscaler.IsAvailable(Comicly.Core.UpscaleModel.Anime4K) ? Comicly.Core.UpscaleModel.Anime4K : Comicly.Core.UpscaleModel.AnimeVideoV3;
+        var slow = Upscaler.SlowWarningFor(model);
+        return slow.Length > 0 ? slow : null;
+    }
+
     private async void OnDownloadUpscaledClick(object sender, RoutedEventArgs e) => await ViewModel.DownloadUpscaledAsync(Targets(sender));
 
     // Only what applies: "Download unread upscaled" when this device can upscale and it would change
@@ -423,6 +432,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         var actions = ChapterActions.For(rows, Upscaler.Available);
         SelDownload.Visibility = Show(actions.Download);
         SelDownloadUpscaled.Visibility = Show(actions.DownloadUpscaled);
+        ToolTipService.SetToolTip(SelDownloadUpscaled, SlowBakeWarning());
         SelDeleteDownload.Visibility = Show(actions.DeleteDownload);
         SelMarkRead.Visibility = Show(actions.MarkRead);
         SelMarkUnread.Visibility = Show(actions.MarkUnread);
@@ -501,6 +511,10 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
                 "MenuSeparator" => (actions.MarkRead || actions.MarkUnread || previous) && (actions.Download || actions.DownloadUpscaled || actions.DeleteDownload || export),
                 _ => true,
             });
+            if (AutomationProperties.GetAutomationId(item) == "MenuDownloadUpscaled")
+            {
+                ToolTipService.SetToolTip(item, SlowBakeWarning());
+            }
         }
     }
 

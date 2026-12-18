@@ -69,7 +69,7 @@
                             Toggled="OnDemoToggled" />
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard
-                        Description="Upscales on the processor when this device has no NPU or GPU that can. Much slower; for testing only."
+                        Description="Upscales on the CPU even when this device has a GPU or NPU, and lets Anime4K run without a GPU. For testing only."
                         Header="Upscale on the CPU">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE945;" />

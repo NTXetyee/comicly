@@ -28,7 +28,7 @@ const decisions = [
   ['Sync timing', 'Pull on app open, on library refresh and when a title page opens. No background timer.'],
   ['Device data', 'Page position, reader settings, source links and downloads stay on each device for now.'],
   ['Import', 'Mihon/Tachiyomi, Aidoku and Paperback backups.'],
-  ['Upscaling', 'On device: NPU first, GPU fallback, otherwise off. Models: animevideov3 and Anime4K. Off by default. Live while reading plus “Download upscaled”.'],
+  ['Upscaling', 'On device: GPU first, then NPU, then the CPU (slow, with a warning). Models: animevideov3 and Anime4K. Off by default. Live while reading plus “Download upscaled”.'],
   ['Builds', 'GitHub Actions macOS / Windows / Linux runners.'],
   ['Team', 'This session orchestrates; one Claude session each for iOS, Android and Windows.'],
 ];

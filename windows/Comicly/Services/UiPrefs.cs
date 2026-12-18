@@ -16,8 +16,8 @@ public sealed class UiPrefs
     public bool DemoSources { get; set; }
 
     /// <summary>
-    /// Developer option: lets upscaling run on the CPU when there is no NPU or GPU (design 5 says
-    /// never the CPU for users). Slow; for checking the pipeline on machines without an accelerator.
+    /// Developer option: upscales on the processor even when a GPU or NPU can, and lets Anime4K run in
+    /// software (WARP). Users get the processor only when there is no usable GPU or NPU.
     /// </summary>
     public bool UpscaleOnCpu { get; set; }
 

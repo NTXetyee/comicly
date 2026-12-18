@@ -8,12 +8,15 @@ using Windows.Storage.Streams;
 
 namespace Comicly.Services;
 
-/// <summary>Where upscaling runs on this device (design 5: NPU first, then GPU, never the CPU).</summary>
+/// <summary>
+/// Where animevideov3 runs on this device (design 5, owner 2026-12-18): the GPU first, then the NPU,
+/// then the processor when neither is fast enough. The processor is slow, so the app says so.
+/// </summary>
 public enum UpscaleDevice
 {
     Npu,
     Gpu,
-    /// <summary>Only with the developer switch, for testing on machines without an accelerator.</summary>
+    /// <summary>No usable GPU or NPU (or the developer switch forces it): far over the page budget.</summary>
     Cpu,
 }
 
@@ -42,7 +45,7 @@ internal sealed partial class UpscaleJson : JsonSerializerContext
 
 /// <summary>
 /// The native upscaler for Windows (design chapter 5). animevideov3 (Real-ESRGAN AnimeVideo v3) is
-/// ONNX through Windows ML, on the NPU first, then the GPU (DirectML); pages are cut into 256 px tiles
+/// ONNX through Windows ML, on the GPU first (DirectML), then the NPU, then the processor; pages are cut into 256 px tiles
 /// with 16 px of overlap, run through the model (always 4×) and scaled down to 2× or 3×. Anime4K is
 /// HLSL on the GPU (<see cref="Services.Anime4K"/>). The core decides what to upscale next and keeps
 /// the results; this turns page bytes into an upscaled PNG.
@@ -153,9 +156,23 @@ public static class Upscaler
         Stopped ? "Upscaling stopped after repeated errors. It starts again when Comicly restarts."
         : IsProbing && Probe is null ? "Checking this device…"
         : Probe is null ? "Not checked yet."
-        : Probe.Device is null && !Anime4KReady ? "This device has no NPU or GPU that can upscale fast enough, so upscaling stays off."
-        : Probe.Device is null ? "animevideov3 needs an NPU or GPU that can run it fast enough. Anime4K runs on this device."
+        : Probe.Device is null && !Anime4KReady ? "Upscaling can't run on this device."
+        : Probe.Device is null ? "animevideov3 can't run on this device. Anime4K runs here."
         : "";
+
+    /// <summary>animevideov3 runs on the processor here: far slower than a GPU or NPU.</summary>
+    public static bool OnCpu => Probe?.Device == UpscaleDevice.Cpu && !Stopped;
+
+    /// <summary>
+    /// The "slow" warning (owner, 2026-12-18) where upscaling is turned on (T5, O6, R3, Download
+    /// upscaled): this PC's measured time a page. Empty when the model runs on a GPU or NPU.
+    /// </summary>
+    public static string SlowWarningFor(Comicly.Core.UpscaleModel model) =>
+        OnCpu && Resolve(model) == Comicly.Core.UpscaleModel.AnimeVideoV3 && Probe?.Cpu?.TileMs is { } ms
+            ? $"Slow on this PC: about {FormatMs(PageMs(ms))} a page. There's no GPU or NPU that can upscale, so the CPU does it."
+            : "";
+
+    public static string FormatMs(double ms) => ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms";
 
     public static int TileCount(int side) => side <= Tile ? 1 : (int)Math.Ceiling((side - 2.0 * Overlap) / Step);
 
@@ -190,13 +207,16 @@ public static class Upscaler
         Changed?.Invoke();
         try
         {
-            var npu = await ProbeInChildAsync("npu");
+            // GPU first, then NPU (owner, 2026-12-18). The processor only when neither is fast enough,
+            // and exempt from the page budget; the developer switch (cpuAllowed) forces it for testing.
             var gpu = await ProbeInChildAsync("gpu");
-            var cpu = cpuAllowed ? await ProbeInChildAsync("cpu") : null;
+            var npu = await ProbeInChildAsync("npu");
+            var cpu = cpuAllowed || !(Fast(gpu) || Fast(npu)) ? await ProbeInChildAsync("cpu") : null;
             var anime4k = await ProbeInChildAsync(cpuAllowed ? "anime4k-dev" : "anime4k");
             UpscaleDevice? device =
-                Fast(npu) ? UpscaleDevice.Npu
+                cpuAllowed && cpu?.TileMs is not null ? UpscaleDevice.Cpu
                 : Fast(gpu) ? UpscaleDevice.Gpu
+                : Fast(npu) ? UpscaleDevice.Npu
                 : cpu?.TileMs is not null ? UpscaleDevice.Cpu
                 : null;
             Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu, anime4k);
@@ -443,11 +463,13 @@ public static class Upscaler
     public static async Task<int> RunBenchmarkAsync(string outDir, string[] images)
     {
         Directory.CreateDirectory(outDir);
-        var log = new System.Text.StringBuilder();
+        var benchFile = Path.Combine(outDir, "bench.txt");
+        File.WriteAllText(benchFile, "");
         void Line(string s)
         {
+            // Written at once, so a run that is stopped keeps the numbers so far.
             Console.WriteLine(s);
-            log.AppendLine(s);
+            File.AppendAllText(benchFile, s + Environment.NewLine);
         }
         await EnsureProbedAsync(cpuAllowed: false, force: true);
         Line($"Probe: device {Probe?.Device?.ToString() ?? "none"} ({DeviceName}); " +
@@ -485,7 +507,6 @@ public static class Upscaler
                 }
             }
         }
-        await File.WriteAllTextAsync(Path.Combine(outDir, "bench.txt"), log.ToString());
         return 0;
     }
 

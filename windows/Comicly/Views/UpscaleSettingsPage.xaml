@@ -39,22 +39,22 @@
                         </toolkit:SettingsCard.HeaderIcon>
                         <ProgressRing x:Name="ProbeRing" Width="20" Height="20" IsActive="False" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard x:Name="NpuCard" AutomationProperties.AutomationId="UpscaleNpu" Header="NPU · animevideov3">
-                        <toolkit:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE964;" />
-                        </toolkit:SettingsCard.HeaderIcon>
-                        <TextBlock x:Name="NpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
-                    </toolkit:SettingsCard>
                     <toolkit:SettingsCard x:Name="GpuCard" AutomationProperties.AutomationId="UpscaleGpu" Header="GPU · animevideov3">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE7F4;" />
                         </toolkit:SettingsCard.HeaderIcon>
                         <TextBlock x:Name="GpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="NpuCard" AutomationProperties.AutomationId="UpscaleNpu" Header="NPU · animevideov3">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE964;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <TextBlock x:Name="NpuRole" Style="{StaticResource SecondaryBodyTextStyle}" />
+                    </toolkit:SettingsCard>
                     <toolkit:SettingsCard
                         x:Name="CpuCard"
                         AutomationProperties.AutomationId="UpscaleCpu"
-                        Header="CPU · animevideov3 (developer option)"
+                        Header="CPU · animevideov3"
                         Visibility="Collapsed">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE9D9;" />
@@ -73,7 +73,7 @@
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="animevideov3 (Real-ESRGAN AnimeVideo v3) runs on the NPU first, then the GPU. Anime4K runs on the GPU only: faster, with lighter cleanup. Without either, upscaling stays off rather than running on the processor."
+                        Text="animevideov3 (Real-ESRGAN AnimeVideo v3) runs on the GPU first, then the NPU. Without either, it runs on the CPU, which is much slower. Anime4K runs on the GPU only: faster, with lighter cleanup."
                         TextWrapping="Wrap" />
 
                     <TextBlock

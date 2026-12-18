@@ -1690,9 +1690,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         ScaleBox.IsEnabled = available && ViewModel.UpscaleOn;
         HoldSwitch.IsEnabled = available && ViewModel.UpscaleOn;
         ModelBox.IsEnabled = available && ViewModel.UpscaleOn;
-        UpscaleStatusText.Text = available
-            ? $"{(ViewModel.UpscaleOn ? "Running" : "Runs")} on the {device} · {Upscaler.DeviceNameFor(run)}"
-            : Upscaler.UnavailableReason;
+        var slow = Upscaler.SlowWarningFor(run);
+        UpscaleStatusText.Text = !available ? Upscaler.UnavailableReason
+            : slow.Length > 0 ? slow
+            : $"{(ViewModel.UpscaleOn ? "Running" : "Runs")} on the {device} · {Upscaler.DeviceNameFor(run)}";
         ToolTipService.SetToolTip(UpscaleRow, available ? null : Upscaler.UnavailableReason);
         // A model this device can't run looks disabled and says why.
         foreach (var (item, model) in new[] { (ModelVideoItem, Comicly.Core.UpscaleModel.AnimeVideoV3), (ModelAnime4KItem, Comicly.Core.UpscaleModel.Anime4K) })

@@ -61,17 +61,17 @@ public sealed partial class UpscaleSettingsPage : Page
                 .Where(Upscaler.IsAvailable)
                 .Select(m => $"{Upscaler.ModelName(m)} runs on the {Upscaler.DeviceLabelFor(m)} ({Upscaler.DeviceNameFor(m)})."))
             : Upscaler.UnavailableReason;
-        Describe(NpuCard, NpuRole, probe?.Npu, probe?.Device == UpscaleDevice.Npu, "Used first");
-        Describe(GpuCard, GpuRole, probe?.Gpu, probe?.Device == UpscaleDevice.Gpu, "Fallback");
+        Describe(GpuCard, GpuRole, probe?.Gpu, probe?.Device == UpscaleDevice.Gpu, "Used first");
+        Describe(NpuCard, NpuRole, probe?.Npu, probe?.Device == UpscaleDevice.Npu, "Fallback");
         CpuCard.Visibility = probe?.Cpu is null ? Visibility.Collapsed : Visibility.Visible;
-        Describe(CpuCard, CpuRole, probe?.Cpu, probe?.Device == UpscaleDevice.Cpu, "Last resort");
+        Describe(CpuCard, CpuRole, probe?.Cpu, probe?.Device == UpscaleDevice.Cpu, "Last resort", cpu: true);
         Describe(Anime4KCard, Anime4KRole, probe?.Anime4K, Upscaler.IsAvailable(Comicly.Core.UpscaleModel.Anime4K), "", anime4k: true);
 
         // The model that runs, and what each one is; one this device can't run is disabled and says why.
         var run = Upscaler.Resolve(ViewModel.Model) ?? ViewModel.Model;
         ModelCard.Description = run == Comicly.Core.UpscaleModel.Anime4K
             ? "Shader upscaler · GPU only · fastest, lighter cleanup"
-            : "Real-ESRGAN AnimeVideo v3 · NPU or GPU · cleaner lines";
+            : "Real-ESRGAN AnimeVideo v3 · GPU, NPU or CPU · cleaner lines";
         if (run != ViewModel.Model)
         {
             ModelCard.Description += $" · used because {Upscaler.ModelName(ViewModel.Model)} can't run here";
@@ -81,6 +81,12 @@ public sealed partial class UpscaleSettingsPage : Page
             item.IsEnabled = Upscaler.IsAvailable(model);
             ToolTipService.SetToolTip(item, item.IsEnabled ? null : Upscaler.UnavailableReasonFor(model));
         }
+
+        // The processor is slow: say so where upscaling is turned on, with this PC's time a page.
+        var slow = Upscaler.SlowWarningFor(ViewModel.Model);
+        WhileReadingCard.Description = slow.Length > 0 ? slow : "Titles you set in the reader keep their own choice.";
+        FormatCard.Description = (slow.Length > 0 ? slow + " " : "")
+            + "Chapters are upscaled at the scale above after they download. WebP keeps every pixel in about a third less space than PNG.";
 
         // Disabled looks disabled and says why on hover.
         var reason = Upscaler.Available ? null : Upscaler.UnavailableReason;
@@ -104,7 +110,7 @@ public sealed partial class UpscaleSettingsPage : Page
         }
     }
 
-    private static void Describe(CommunityToolkit.WinUI.Controls.SettingsCard card, TextBlock role, UpscalePathResult? r, bool used, string fallbackRole, bool anime4k = false)
+    private static void Describe(CommunityToolkit.WinUI.Controls.SettingsCard card, TextBlock role, UpscalePathResult? r, bool used, string fallbackRole, bool anime4k = false, bool cpu = false)
     {
         if (r is null)
         {
@@ -115,9 +121,9 @@ public sealed partial class UpscaleSettingsPage : Page
         if (r.TileMs is { } ms)
         {
             var page = anime4k ? Upscaler.Anime4KPageMs(ms) : Upscaler.PageMs(ms);
-            card.Description = $"{r.Name} · about {(page >= 1000 ? $"{page / 1000:0.#} s" : $"{page:0} ms")} a page";
+            card.Description = $"{r.Name} · about {Upscaler.FormatMs(page)} a page";
             role.Text = anime4k ? used ? "Ready" : "Too slow"
-                : used ? "In use" : page > Upscaler.PageBudgetMs ? "Too slow" : fallbackRole;
+                : used ? "In use" : !cpu && page > Upscaler.PageBudgetMs ? "Too slow" : fallbackRole;
         }
         else
         {
