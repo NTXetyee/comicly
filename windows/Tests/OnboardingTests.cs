@@ -76,7 +76,8 @@ public sealed class OnboardingTests
         Assert.Equal(("O2", "Pick your preferred tracker", "Skip"), (step.Id, step.Title, step.SkipText));
         Assert.Equal("Not connected", OnboardingTracker.Status(null));
         Assert.Equal("Signed in as ntx", OnboardingTracker.Status("ntx"));
-        Assert.Contains("MangaDex", OnboardingTracker.OthersText);
+        Assert.Contains("MangaBaka", OnboardingTracker.OthersText);
+        Assert.DoesNotContain("MangaDex", OnboardingTracker.OthersText);
     }
 
     [Fact]

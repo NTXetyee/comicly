@@ -46,7 +46,6 @@ public sealed partial class TrackingSettingsPage : Page
         await ViewModel.LoadMalAsync();
         await ViewModel.LoadKitsuAsync();
         await ViewModel.LoadMangaUpdatesAsync();
-        await ViewModel.LoadMangaDexAsync();
         await ViewModel.LoadMangaBakaAsync();
         Bindings.Update();
         App.Core.TrackersChanged += OnTrackersChanged;
@@ -125,7 +124,6 @@ public sealed partial class TrackingSettingsPage : Page
         await ViewModel.LoadMalAsync();
         await ViewModel.LoadKitsuAsync();
         await ViewModel.LoadMangaUpdatesAsync();
-        await ViewModel.LoadMangaDexAsync();
         await ViewModel.LoadMangaBakaAsync();
     }
 
@@ -137,7 +135,7 @@ public sealed partial class TrackingSettingsPage : Page
 
     /// <summary>
     /// Signs in to any tracker in its own way: AniList, MyAnimeList and MangaBaka in the in-app web view, the
-    /// others with a password (MangaDex also with the user's API client). True when signed in.
+    /// others with a password. True when signed in.
     /// </summary>
     public static async Task<bool> ConnectAsync(FrameworkElement owner, Tracker tracker, TrackingViewModel? vm = null, bool sync = true) => tracker switch
     {
@@ -171,7 +169,7 @@ public sealed partial class TrackingSettingsPage : Page
                 {
                     new TextBlock
                     {
-                        Text = "The preferred tracker syncs both ways. The others are edited by hand on a title's tracking sheet. MangaDex can't be preferred: it keeps no chapter count.",
+                        Text = "The preferred tracker syncs both ways. The others are edited by hand on a title's tracking sheet.",
                         TextWrapping = TextWrapping.Wrap,
                         Style = (Style)Application.Current.Resources["SecondaryBodyTextStyle"],
                     },
@@ -419,36 +417,8 @@ public sealed partial class TrackingSettingsPage : Page
         }
     }
 
-    private async void OnConnectMangaDexClick(object sender, RoutedEventArgs e)
-    {
-        if (await SignInPasswordAsync(this, TrackingViewModel.MangaDex))
-        {
-            await ViewModel.LoadMangaDexAsync();
-        }
-    }
-
-    private async void OnSignOutMangaDexClick(object sender, RoutedEventArgs e)
-    {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "Sign out of MangaDex?",
-            Content = "Comicly forgets the sign-in and your API client on this PC. Your list on MangaDex stays as it is.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-            RequestedTheme = ActualTheme,
-        };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-        {
-            await ViewModel.SignOutMangaDexAsync();
-            TokenStore.Delete(TokenStore.KeyFor(TrackingViewModel.MangaDex));
-        }
-    }
-
     /// <summary>
-    /// Password sign-in (Kitsu: email; MangaUpdates: username; MangaDex: the user's API client and
-    /// username) in a Comicly dialog. The password
+    /// Password sign-in (Kitsu: email; MangaUpdates: username) in a Comicly dialog. The password
     /// goes to the tracker once through the core and is never stored; only the token goes to
     /// Credential Manager. Also used by the tracking sheet.
     /// </summary>
@@ -463,13 +433,6 @@ public sealed partial class TrackingSettingsPage : Page
         AutomationProperties.SetAutomationId(email, tracker == Tracker.Kitsu ? "KitsuEmail" : $"{name}User");
         var password = new PasswordBox { Header = "Password" };
         AutomationProperties.SetAutomationId(password, $"{name}Password");
-        // MangaDex: the user's own personal API client.
-        var withClient = tracker == Tracker.MangaDex;
-        var (idHeader, secretHeader, clientNote) = TrackingViewModel.ClientSignIn;
-        var clientId = new TextBox { Header = idHeader, PlaceholderText = "personal-client-…" };
-        AutomationProperties.SetAutomationId(clientId, $"{name}ClientId");
-        var clientSecret = new PasswordBox { Header = secretHeader };
-        AutomationProperties.SetAutomationId(clientSecret, $"{name}ClientSecret");
         var error = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
@@ -479,7 +442,7 @@ public sealed partial class TrackingSettingsPage : Page
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
         var note = new TextBlock
         {
-            Text = withClient ? clientNote : $"Comicly sends these to {name} once to sign in. The password isn't kept.",
+            Text = $"Comicly sends these to {name} once to sign in. The password isn't kept.",
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         };
@@ -488,9 +451,7 @@ public sealed partial class TrackingSettingsPage : Page
         {
             XamlRoot = owner.XamlRoot,
             Title = $"Connect {name}",
-            Content = withClient
-                ? new StackPanel { Spacing = 12, MinWidth = 320, Children = { clientId, clientSecret, email, password, note, error, progress } }
-                : new StackPanel { Spacing = 12, MinWidth = 320, Children = { email, password, note, error, progress } },
+            Content = new StackPanel { Spacing = 12, MinWidth = 320, Children = { email, password, note, error, progress } },
             PrimaryButtonText = "Sign in",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
@@ -498,12 +459,9 @@ public sealed partial class TrackingSettingsPage : Page
             RequestedTheme = owner.ActualTheme,
         };
         void Validate() => dialog.IsPrimaryButtonEnabled =
-            !progress.IsActive && !string.IsNullOrWhiteSpace(email.Text) && password.Password.Length > 0
-            && (!withClient || (!string.IsNullOrWhiteSpace(clientId.Text) && clientSecret.Password.Length > 0));
+            !progress.IsActive && !string.IsNullOrWhiteSpace(email.Text) && password.Password.Length > 0;
         email.TextChanged += (_, _) => Validate();
         password.PasswordChanged += (_, _) => Validate();
-        clientId.TextChanged += (_, _) => Validate();
-        clientSecret.PasswordChanged += (_, _) => Validate();
         var vm = new TrackingViewModel(App.Core);
         var signedIn = false;
         dialog.PrimaryButtonClick += async (_, args) =>
@@ -513,11 +471,11 @@ public sealed partial class TrackingSettingsPage : Page
             var deferral = args.GetDeferral();
             progress.IsActive = true;
             error.Visibility = Visibility.Collapsed;
-            email.IsEnabled = password.IsEnabled = clientId.IsEnabled = clientSecret.IsEnabled = false;
+            email.IsEnabled = password.IsEnabled = false;
             Validate();
-            var token = await vm.SignInPasswordAsync(tracker, email.Text.Trim(), password.Password, clientId.Text.Trim(), clientSecret.Password.Trim());
+            var token = await vm.SignInPasswordAsync(tracker, email.Text.Trim(), password.Password);
             progress.IsActive = false;
-            email.IsEnabled = password.IsEnabled = clientId.IsEnabled = clientSecret.IsEnabled = true;
+            email.IsEnabled = password.IsEnabled = true;
             if (token is not null)
             {
                 TokenStore.Save(TokenStore.KeyFor(tracker), token);
@@ -536,7 +494,6 @@ public sealed partial class TrackingSettingsPage : Page
         };
         await dialog.ShowAsync();
         password.Password = "";
-        clientSecret.Password = "";
         return signedIn;
     }
 

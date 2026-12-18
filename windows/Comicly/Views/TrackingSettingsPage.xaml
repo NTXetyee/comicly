@@ -240,26 +240,6 @@
                         </Grid>
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard
-                        AutomationProperties.AutomationId="MangaDexCard"
-                        Description="{x:Bind ViewModel.MangaDexText, Mode=OneWay}"
-                        Header="MangaDex">
-                        <toolkit:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8D4;" />
-                        </toolkit:SettingsCard.HeaderIcon>
-                        <Grid>
-                            <Button
-                                AutomationProperties.AutomationId="ConnectMangaDex"
-                                Click="OnConnectMangaDexClick"
-                                Content="Connect"
-                                Visibility="{x:Bind ViewModel.MangaDexDisconnected, Mode=OneWay}" />
-                            <Button
-                                AutomationProperties.AutomationId="SignOutMangaDex"
-                                Click="OnSignOutMangaDexClick"
-                                Content="Sign out"
-                                Visibility="{x:Bind ViewModel.MangaDexConnected, Mode=OneWay}" />
-                        </Grid>
-                    </toolkit:SettingsCard>
-                    <toolkit:SettingsCard
                         AutomationProperties.AutomationId="MangaBakaCard"
                         Description="{x:Bind ViewModel.MangaBakaText, Mode=OneWay}"
                         Header="MangaBaka">

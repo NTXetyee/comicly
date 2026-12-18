@@ -176,21 +176,13 @@ public sealed class TrackingTests
     }
 
     [Fact]
-    public void MangaDex_keeps_status_and_score_but_no_chapters()
+    public void MangaBaka_is_edited_by_hand()
     {
-        var entry = new ManualEntry("a1c7", "Ashen Crown", null, TrackerStatus.Reading, 0, 8, 0, 0);
-        var info = new ManualTracker(Tracker.MangaDex, true, "ntx", entry, 12, 0, 10, false);
-        var row = OtherTrackerRow.From(info);
-        Assert.Equal(("MangaDex", "Manual · Reading", OtherTrackerAction.Edit), (row.Name, row.State, row.Action));
-        var vm = new ManualTrackerViewModel(null!, 1, "Ashen Crown", info);
-        Assert.False(vm.HasProgress);
-        Assert.False(vm.UseLocalVisible);
-        Assert.Equal(("MangaDex", "Client ID"), (TrackingViewModel.PasswordSignIn(Tracker.MangaDex).Name, TrackingViewModel.ClientSignIn.IdHeader));
         // MangaBaka: a web sign-in like MyAnimeList, edited by hand.
         Assert.Equal("MangaBaka", TrackerNames.Name(Tracker.MangaBaka));
         Assert.Contains("MangaBaka", OnboardingTracker.OthersText);
-        var found = new ManualSearchResult(Tracker.MangaDex, "a1c7", "Ashen Crown", [], null, "MANHWA", 0, 2020, "", TrackerStatus.Reading, 0, 8);
-        Assert.Equal("Manhwa · 2020 · on your list: Reading", new ManualResultRow(found).Detail);
+        var found = new ManualSearchResult(Tracker.MangaBaka, "94500", "Ashen Crown", [], null, "MANHWA", 0, 2020, "", TrackerStatus.Reading, 7, 85);
+        Assert.Equal("Manhwa · 2020 · on your list: Reading, Ch. 7", new ManualResultRow(found).Detail);
     }
 
     [Fact]
@@ -243,6 +235,8 @@ public sealed class TrackingTests
         Assert.False(vm.ShowAniListCard);
         Assert.True(vm.ShowMalCard);
         Assert.Contains("Your AniList list comes in on every sync", vm.PreferredInfo);
+        // MangaDex isn't offered (core 0.22.0): not on a title's tracking sheet.
+        Assert.DoesNotContain(await core.GetManualTrackersAsync(1), t => t.Tracker == Tracker.MangaDex);
     });
 
     [Fact]

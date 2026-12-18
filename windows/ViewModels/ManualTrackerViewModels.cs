@@ -34,10 +34,7 @@ public sealed class ManualResultRow(ManualSearchResult r)
             }
             if (Result.ListStatus is { } s)
             {
-                // MangaDex keeps no chapter count.
-                parts.Add(Result.Tracker == Tracker.MangaDex
-                    ? $"on your list: {StatusChoice.NameOf(s)}"
-                    : $"on your list: {StatusChoice.NameOf(s)}, Ch. {Result.ListProgress}");
+                parts.Add($"on your list: {StatusChoice.NameOf(s)}, Ch. {Result.ListProgress}");
             }
             return string.Join(" · ", parts);
         }
@@ -62,7 +59,7 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
     public double ScoreStep { get; } = info.Tracker == Tracker.Kitsu ? 0.5 : 1;
     public uint LocalProgress { get; } = info.LocalProgress;
 
-    /// <summary>False for MangaDex, which keeps a status and a score but no chapter count.</summary>
+    /// <summary>False for a tracker that keeps a status and a score but no chapter count.</summary>
     public bool HasProgress { get; } = info.HasProgress;
 
     /// <summary>MangaUpdates has no re-reading list, so it doesn't offer Rereading.</summary>

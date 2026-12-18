@@ -190,7 +190,6 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
             case Tracker.Kitsu: await LoadKitsuAsync(); break;
             case Tracker.MangaUpdates: await LoadMangaUpdatesAsync(); break;
             case Tracker.MangaBaka: await LoadMangaBakaAsync(); break;
-            default: await LoadMangaDexAsync(); break;
         }
     }
 
@@ -378,30 +377,6 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         MangaUpdatesAccount = null;
     }
 
-    // MangaDex: edited by hand; signs in with the user's own API client (no chapter count). ---
-
-    public const Tracker MangaDex = Tracker.MangaDex;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MangaDexConnected), nameof(MangaDexDisconnected), nameof(MangaDexText))]
-    public partial TrackerAccount? MangaDexAccount { get; private set; }
-
-    public bool MangaDexConnected => MangaDexAccount is not null;
-    public bool MangaDexDisconnected => MangaDexAccount is null;
-
-    public string MangaDexText => MangaDexAccount is { } a
-        ? $"Signed in as {a.Name} · status and score on a title's tracking sheet"
-        : "Not connected · needs your own MangaDex API client (MangaDex › Settings › API clients)";
-
-    public async Task LoadMangaDexAsync() =>
-        await Attempt(async () => MangaDexAccount = await Core.GetTrackerAccountAsync(MangaDex), busy: false);
-
-    public async Task SignOutMangaDexAsync()
-    {
-        await Attempt(() => Core.TrackerSignOutAsync(MangaDex), busy: false);
-        MangaDexAccount = null;
-    }
-
     // MangaBaka (last M3 tracker): edited by hand; signs in on its own page like MyAnimeList. ---
 
     public const Tracker MangaBaka = Tracker.MangaBaka;
@@ -443,28 +418,19 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         MangaBakaAccount = null;
     }
 
-    /// <summary>The extra fields MangaDex's sign-in asks for.</summary>
-    public static (string IdHeader, string SecretHeader, string Note) ClientSignIn { get; } =
-        ("Client ID", "Client secret",
-         "Create a personal API client on mangadex.org (Settings › API clients) and wait until MangaDex approves it. "
-         + "The client id and secret stay in Credential Manager on this PC; the password isn't kept.");
-
     /// <summary>
-    /// Signs in to a tracker that takes a password (Kitsu, MangaUpdates; MangaDex also with the
-    /// user's API client); returns the token to store. The password is not kept.
+    /// Signs in to a tracker that takes a password (Kitsu, MangaUpdates); returns the token to
+    /// store. The password is not kept.
     /// </summary>
-    public async Task<string?> SignInPasswordAsync(Tracker tracker, string user, string password, string clientId = "", string clientSecret = "")
+    public async Task<string?> SignInPasswordAsync(Tracker tracker, string user, string password)
     {
         string? token = null;
         await Attempt(async () =>
         {
-            var result = tracker == MangaDex
-                ? await Core.TrackerSignInClientAsync(tracker, clientId, clientSecret, user, password)
-                : await Core.TrackerSignInPasswordAsync(tracker, user, password);
+            var result = await Core.TrackerSignInPasswordAsync(tracker, user, password);
             switch (tracker)
             {
                 case Tracker.MangaUpdates: MangaUpdatesAccount = result.Account; break;
-                case Tracker.MangaDex: MangaDexAccount = result.Account; break;
                 default: KitsuAccount = result.Account; break;
             }
             if (tracker == Preferred)
@@ -480,7 +446,6 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public static (string Name, string UserHeader, string UserHint) PasswordSignIn(Tracker tracker) => tracker switch
     {
         Tracker.MangaUpdates => ("MangaUpdates", "Username", "Your MangaUpdates username"),
-        Tracker.MangaDex => ("MangaDex", "Username", "Your MangaDex username"),
         _ => ("Kitsu", "Email", "The email on your Kitsu account"),
     };
 }
