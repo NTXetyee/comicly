@@ -2,6 +2,17 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Beta v0.4 released; MangaDex removed (2026-12-18)
+
+Owner decision 30. Core 0.22.0 leaves MangaDex off the tracking sheet and refuses manual edits for it;
+the Windows app drops its Settings card and API-client sign-in, its mentions in onboarding and the
+preferred-tracker picker, and deletes a stored MangaDex token on start. App 0.4.0, "beta v0.4",
+released as <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.4> (tag on 6fbd6ee,
+core and windows CI green). Checked in the app (dark): Settings › Tracking without MangaDex, the
+picker text, the tracking sheet's other trackers (MyAnimeList, Kitsu, MangaUpdates, MangaBaka), About
+"Version beta v0.4 · 0.4.0 (5)", Core 0.22.0. Not checked: the released zip itself launched (same
+build as the checked one), light theme, onboarding's tracker step text.
+
 ## MangaBaka in the app (2026-12-18)
 
 Core 0.21.0 and the Settings › Tracking card (2fa6fc8, 990a6ab). The owner signed in to the

@@ -1,5 +1,21 @@
 # Comicly handoff
 
+## Update 2026-12-18 (evening): beta v0.4 released
+**Read this section first**; the section below it is still right except where this one differs.
+
+- **Released:** beta v0.4 (app 0.4.0, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.4>, tag `windows-beta-v0.4` on
+  `6fbd6ee`, CI green. Same recipe as the alphas (see below); the release name is "beta v0.4".
+- **Trackers (M3) done on Windows:** AniList, MyAnimeList, Kitsu, MangaUpdates, MangaBaka (core 0.21.0,
+  checked live with the test account). **MangaDex is removed** (decision 30, core 0.22.0): the enum
+  value and core code stay; no platform offers it.
+- **Upscaling:** decisions 28 and 29: GPU, then NPU within 600 ms a page (whole-page estimate with a
+  measured overhead); otherwise the fastest working device with the "slow" warning. Speed work done
+  (59f95f6). M4 still needs the owner's run of this build on real GPU/NPU hardware.
+- **Open items, in order:** owner feedback on beta v0.4 (upscaling on real hardware first); the
+  Not checked lists in `docs/status/windows.md`; QUESTIONS B10, B18, U10, S10; U items (U4, U6, U7,
+  U9, U11–U17); then M5. Merging `windows/m3` to `main` is the owner's call.
+
 ## Update 2026-12-18: local Windows VM session → any session
 **Read this section first**, then `CLAUDE.md`, then `docs/status/windows.md` (newest sections at the top),
 then `docs/core-api.md` (changelog). Older sections below are history; where they disagree, this one wins.
