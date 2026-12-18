@@ -23,8 +23,26 @@ each page into stages (decode, tiles in, model, tiles out, Anime4K, PNG). Measur
   no difference (all five tried).
 - Output: all six bench pages (two models × 2×, 3×, 4×) decode to exactly the same pixels as before.
 
-Not checked: the GPU numbers (the owner's PC); Anime4K's per-tile readback on a real GPU (on the VM
-the readback includes WARP running the shaders); real pages; the reader and Download upscaled with
+On the owner's PC (RTX 5060 Laptop, plugged in, same synthetic page, 59f95f6, measured by the
+owner's session, two runs; all six outputs pixel-identical to the old build's):
+
+| | before | after (run 1 / run 2) |
+|---|---|---|
+| animevideov3 2× / 3× / 4× | 987 / 1671 / 2339 ms | 500 / 513, 557 / 543, 628 / 615 ms |
+| Anime4K 2× / 3× / 4× | 237 / 730 / 1069 ms | 79 / 72, 296 / 275, 287 / 300 ms |
+
+Stages, run 1 (decode / tiles in / model / tiles out / PNG): animevideov3 2× 8 / 5 / 414 / 34 / 38,
+3× 8 / 5 / 430 / 51 / 62, 4× 8 / 4 / 435 / 56 / 120. Anime4K (decode / upload / readback / whole
+run / PNG): 2× 8 / 7 / 38 / 46 / 25, 3× 7 / 32 / 147 / 239 / 50, 4× 8 / 31 / 152 / 188 / 91.
+Probe: animevideov3 tile 8.9–9.0 ms (page estimate 427–432 ms); Anime4K 3.4–3.5 ms (41–42 ms).
+The model is now over 80% of a 2× animevideov3 page. No more speed work needed for now.
+
+The 600 ms check stays as it is (estimate from the tile only). Tile × tiles + ~85–90 ms overhead
+would fit these numbers (~515 ms here), but a stricter check would turn a slow GPU off and fall back
+to the CPU at many seconds a page; the owner is being asked whether, when nothing meets the limit,
+the fastest device should be used with the "slow" warning.
+
+Not checked: real pages; the reader and Download upscaled with
 the new encoder in the app (the published build is still the previous one while the MangaBaka sign-in
 window is open). Not changed: the 600 ms check (waits for the GPU rerun), Anime4K 3× (runs 4× and
 scales down, so it costs more than 4×).
