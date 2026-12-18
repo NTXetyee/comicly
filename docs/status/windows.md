@@ -24,9 +24,32 @@ Checked (VM, no GPU: the CPU path, developer switch off):
 - The reader stays responsive while the CPU upscales at 4×: pages turn within 0.3 s.
 - Installed Demo source shows its icon in Browse.
 
+Measured on the owner's PC (2026-12-18, at 27ee05e, by the owner's session): Ryzen 7 260, RTX 5060
+Laptop, Radeon 780M, AMD NPU (VEN_1022 DEV_1502, driver 32.0.203.257), Windows 26H2, plugged in.
+Release x64 `--bench-upscaler`, one synthetic 1200×1700 page, average of 3 runs after a warm-up.
+- Probe chose the RTX 5060. animevideov3 tile 8.5 ms (page estimate 408 ms); Anime4K tile 6.1 ms
+  (estimate 73 ms). NPU: "No NPU found".
+- Whole page, decode + upscale + PNG: animevideov3 2× 987 ms, 3× 1671 ms, 4× 2339 ms; Anime4K
+  2× 237 ms, 3× 730 ms, 4× 1069 ms. That is 2.4–3.2× the estimate at 2×.
+- Output sizes right (2400×3400, 4800×6800), no tile seams, both sharper than plain enlargement.
+  animevideov3 has cleaner lines but a faint colour tint around fine black-and-white detail (mean
+  channel spread 1.95, 99th percentile 17; Anime4K 0).
+
+Findings from that run (not acted on yet; the owner decides where speed work goes in the order):
+1. The 600 ms check uses only the tile estimate, so animevideov3 passes although a real page takes
+   longer. Time grows with scale though the model always runs at 4×, so much of it is outside the
+   model. Suspects, from reading the code, not profiled: the single-threaded averaging loop in
+   `UpscalePixels` and the PNG encode.
+2. Windows sees the AMD NPU as a working compute accelerator, but ONNX Runtime doesn't list it; no AMD
+   NPU execution provider package is installed (only Microsoft.WinML.AMD.GPU.EP and NVIDIA.TRT-RTX).
+   Whether Windows ML supports this NPU generation is unknown.
+3. `core/scripts/build-windows.ps1` stops when ARM64 can't build (no clang) before it generates the
+   bindings; the x64 steps were run by hand.
+
 Not checked:
-- The GPU and NPU paths and their order on real hardware (no GPU here); a GPU too slow for
-  animevideov3 but fine for Anime4K (the warning then follows the chosen model).
+- The app's own screens on a GPU, Download upscaled on a GPU, real pages (only a synthetic one).
+- The NPU path on real hardware; a GPU too slow for animevideov3 but fine for Anime4K (the warning
+  then follows the chosen model).
 - The developer switch forcing the CPU on a PC with a GPU.
 - Running the benchmark (needs a GPU; SUMR's numbers: animevideov3 ~341 ms, Anime4K ~55 ms a page
   estimated from one tile on an RX 9060 XT).
