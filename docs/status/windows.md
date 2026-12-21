@@ -2,6 +2,14 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Beta v0.5.1 released (2026-12-21)
+
+App 0.5.1, core 0.22.0, <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.1> (tag on
+c0f2ebc, windows CI green). The zip is the CI build repackaged.
+**Checked:** the zip's files are identical to the CI build's; its `Comicly.exe` is 0.5.1.7; unzipped and
+launched with fresh data, the UI smoke test passes (onboarding, Library, Settings, History). Not checked:
+the W8 fixes in the CI-built copy (same commit), updating from v0.5 with existing data.
+
 ## W8: owner feedback on beta v0.5 (2026-12-21)
 
 Reported on a whiteboard, reproduced on the released v0.5 with demo pages (SUMR, 2560×1440, 200 Hz, dark).

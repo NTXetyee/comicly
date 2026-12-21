@@ -1,5 +1,15 @@
 # Comicly handoff
 
+## Update 2026-12-21 (night): beta v0.5.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5.1 (app 0.5.1, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.1>, tag `windows-beta-v0.5.1` on
+  `c0f2ebc`, CI green. It brings the W8 fixes. Same recipe as v0.5, with two notes: the downloaded
+  artifact holds a second zip to unpack, and the release zip is made with Windows' `tar.exe -a -cf`
+  (.NET Framework's zip writer, used by PowerShell 5.1, stores backslashes in the paths).
+- **Open items, in order:** owner feedback on beta v0.5.1; the Not checked lists of W8 and W7; then M5.
+
 ## Update 2026-12-21: beta v0.5 released
 **Read this section first**; the sections below it are still right except where this one differs.
 
