@@ -1,5 +1,21 @@
 # Comicly handoff
 
+## Update 2026-12-21: beta v0.5 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5 (app 0.5.0, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5>, tag `windows-beta-v0.5` on
+  `459c73f`, CI green. It brings the full screen fix (W7) and removes the grey band above the reader.
+- **New release recipe:** ship the CI build, not a local one. Files built on a personal PC contain its
+  user folder's path. Bump the version as before, push, wait for the `windows` workflow, download its
+  `comicly-windows-x64` artifact, put the files in a `Comicly` folder, zip it as
+  `Comicly-beta-vX-win-x64.zip`, unzip and launch that zip, then tag the commit and `gh release create`.
+- **Upscaling (M4):** the owner used it in the reader on an RX 9060 XT ("works and looks really nice").
+  Still open: NPU hardware, Download upscaled on a GPU.
+- **Open items, in order:** owner feedback on beta v0.5; W7's Not checked list (several monitors, other
+  scaling, white background); then M5, starting with backups and import. The owner hasn't decided whether
+  1.0 is Windows only or all platforms.
+
 ## Update 2026-12-18 (evening): beta v0.4 released
 **Read this section first**; the section below it is still right except where this one differs.
 

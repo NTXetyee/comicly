@@ -2,6 +2,14 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Beta v0.5 released (2026-12-21)
+
+App 0.5.0, core 0.22.0, <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5> (tag on
+459c73f, windows CI green). The zip is the CI build repackaged, see the recipe in `docs/HANDOFF.md`.
+**Checked:** the release zip unzipped and launched with fresh data: onboarding, Library, Settings, About
+"Version beta v0.5 · 0.5.0 (6)", Core 0.22.0. Not checked: full screen in the CI-built copy (same code as
+the build measured in W7), updating from v0.4 with existing data.
+
 ## W7: long strip slow in full screen (owner feedback, 2026-12-21)
 
 Report: in long strip, scrolling drops to about 15 FPS in full screen, once the bars hide.
