@@ -49,19 +49,17 @@ public sealed class ViewModelTests
     });
 
     [Fact]
-    public void Library_follows_grid_settings() => UiThread.Run(async _core =>
+    public void Library_follows_the_title_setting() => UiThread.Run(async _core =>
     {
         var vm = new LibraryViewModel(_core);
         await vm.LoadAsync(null);
-        Assert.Equal(5, vm.Columns);
         Assert.True(vm.TitleOnCover);
 
         var changed = new TaskCompletionSource();
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.CoverTitle)) changed.TrySetResult(); };
-        await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { GridColumnsLandscape = 8, CoverTitle = CoverTitle.Below });
+        await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { CoverTitle = CoverTitle.Below });
         await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        Assert.Equal(8, vm.Columns);
         Assert.True(vm.TitleBelowCover);
     });
 
@@ -86,22 +84,29 @@ public sealed class ViewModelTests
         await vm.LoadAsync();
         Assert.Equal(0, vm.ThemeIndex);
         Assert.False(vm.TrueBlack);
-        Assert.Equal(5, vm.GridColumns);
         Assert.Equal(0, vm.CoverTitleIndex);
 
         vm.ThemeIndex = 2;
         vm.TrueBlack = true;
-        vm.GridColumns = 8;
         vm.CoverTitleIndex = 1;
         await vm.PendingSave;
 
         var s = await _core.GetSettingsAsync();
         Assert.Equal(Theme.Dark, s.Theme);
         Assert.True(s.TrueBlack);
-        Assert.Equal(8, s.GridColumnsLandscape);
         Assert.Equal(CoverTitle.Below, s.CoverTitle);
-        Assert.Equal(3, s.GridColumnsPortrait); // untouched
     });
+
+    [Theory]
+    [InlineData(100, 2)]   // never one huge cover
+    [InlineData(496, 3)]
+    [InlineData(1000, 5)]
+    [InlineData(2168, 11)] // maximized on a 2560-wide screen
+    public void Covers_per_row_follow_the_width(double width, int columns)
+    {
+        Assert.Equal(columns, CoverGrid.Columns(width));
+        Assert.True(CoverGrid.CellWidth(width) * columns <= Math.Max(width, 160));
+    }
 
     [Fact]
     public void True_black_shows_only_for_dark() => UiThread.Run(async _core =>
@@ -389,8 +394,8 @@ public sealed class ViewModelTests
     public void About_shows_app_and_core_versions()
     {
         var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
-        Assert.Equal("0.5.0", vm.AppVersion);
-        Assert.Equal("Version beta v0.5 · 0.5.0 (6) · sideloaded", vm.VersionLine);
+        Assert.Equal("0.5.1", vm.AppVersion);
+        Assert.Equal("Version beta v0.5.1 · 0.5.1 (7) · sideloaded", vm.VersionLine);
         Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
         Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
         Assert.Contains("GPL-3.0", vm.License);
