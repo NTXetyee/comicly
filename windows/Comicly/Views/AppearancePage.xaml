@@ -3,11 +3,12 @@
     x:Class="Comicly.Views.AppearancePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AppearancePage">
 
     <!-- T2 Settings › Appearance: reads and writes core.settings(). -->
-    <Grid>
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -62,34 +63,6 @@
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Library grid" />
-                <toolkit:SettingsCard Description="When the window is wider than it is tall (2–10)" Header="Covers per row (landscape)">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xF0E2;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                    <NumberBox
-                        MinWidth="120"
-                        AutomationProperties.AutomationId="GridColumns"
-                        AutomationProperties.Name="Covers per row, landscape"
-                        Maximum="10"
-                        Minimum="2"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Inline"
-                        Value="{x:Bind ViewModel.GridColumns, Mode=TwoWay}" />
-                </toolkit:SettingsCard>
-                <toolkit:SettingsCard Description="When the window is taller than it is wide (2–5)" Header="Covers per row (portrait)">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xF0E2;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                    <NumberBox
-                        MinWidth="120"
-                        AutomationProperties.AutomationId="GridColumnsPortrait"
-                        AutomationProperties.Name="Covers per row, portrait"
-                        Maximum="5"
-                        Minimum="2"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Inline"
-                        Value="{x:Bind ViewModel.GridColumnsPortrait, Mode=TwoWay}" />
-                </toolkit:SettingsCard>
                 <toolkit:SettingsCard Header="Title">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE8D2;" />

@@ -3,12 +3,13 @@
     x:Class="Comicly.Views.SourceListsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="SourceListsPage">
 
     <!-- T9 Settings › Source Lists: add by URL, refresh, remove. Comicly ships with no lists (owner decision 21). -->
-    <Grid>
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

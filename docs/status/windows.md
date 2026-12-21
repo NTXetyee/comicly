@@ -2,6 +2,35 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W8: owner feedback on beta v0.5 (2026-12-21)
+
+Reported on a whiteboard, reproduced on the released v0.5 with demo pages (SUMR, 2560×1440, 200 Hz, dark).
+
+1. **Wheel jumps beside the page.** Smooth scrolling was attached to the 900 px page column; over the margins
+   the ScrollViewer scrolled by itself (steps up to 74 px, distance lost). It now covers the whole viewer, in
+   the paged modes too. **Checked:** steps up to 27 px over the margin; 198–200 FPS there in full screen.
+2. **Taskbar over full screen.** From the W7 fix: Windows doesn't see a framed window as full screen. The
+   window is now marked with `ITaskbarList2.MarkFullscreenWindow`. **Checked:** taskbar behind the page after
+   the button, F11 and opening Start (v0.5 failed with the button and Start); 195–200 FPS over the page.
+3. **Return to title** after the last chapter, in the strip and paged modes. **Checked:** from the title page
+   (strip) and resumed from Library (right to left); "Mark as completed?" still comes first. Not checked: Updates.
+4. **Esc (and F11) dead in the reader.** A click on a page moved focus out of the reader, which only heard keys
+   itself. Keys now come from the whole window and a click leaves focus on the page. A tooltip no longer blocks
+   Esc on other pages either. **Checked:** Esc after a click, in full screen, with the settings pane open
+   (closes only the pane) and in the question. Not checked: the tooltip case.
+5. **Covers per row follow the width** (`CoverGrid`, cells up to 200 px), in Library and source pages; Ctrl zoom
+   changes it. The two "Covers per row" settings are gone on Windows; the core still has them. **Checked:**
+   maximized 7 with the width limit below, more when zoomed out, fewer when zoomed in; windows of
+   1700/1200/568 px 7/5/3.
+6. **Content width limited** like the Claude app (owner: "Limit the width"): covers, lists and the title page
+   stop at 1400 px and stay centred (`Services/ContentWidth.cs`), Settings and Browse keep 1000 px with their
+   heading now over the cards. The limit is measured on screen, so Ctrl zoom still changes covers per row.
+   **Checked** (dark, 2560×1440): all pages maximized, the wheel over both margins, windows from 2400 to 568 px,
+   the title page wide → narrow → wide. Not checked: Search with results, Updates and Downloads with rows.
+
+Also fixed: a loading ring that never stopped under text pages. Unit tests: 111 pass. Not checked: real
+chapters, a touchpad over the margins, light theme and white reader background, several monitors, Windows 10.
+
 ## Beta v0.5 released (2026-12-21)
 
 App 0.5.0, core 0.22.0, <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5> (tag on

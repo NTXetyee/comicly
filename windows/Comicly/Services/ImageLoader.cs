@@ -116,6 +116,8 @@ public static class ImageLoader
         var headers = GetHeaders(image) as IReadOnlyDictionary<string, string>;
         if (string.IsNullOrEmpty(url))
         {
+            // A text page: nothing to wait for.
+            SetSibling(image, "PagePlaceholder", false);
             return;
         }
         try

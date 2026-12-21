@@ -9,7 +9,7 @@
     AutomationProperties.AutomationId="BrowsePage">
 
     <!-- B1 Browse: installed sources (preferred first), then sources available from the lists. -->
-    <Grid>
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

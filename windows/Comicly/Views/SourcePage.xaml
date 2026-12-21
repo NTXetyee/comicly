@@ -3,13 +3,14 @@
     x:Class="Comicly.Views.SourcePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:controls="using:Comicly.Controls"
     xmlns:core="using:Comicly.Core"
     AutomationProperties.AutomationId="SourcePage"
     NavigationCacheMode="Enabled">
 
     <!-- B2 Source home (listings) and B3 search with the source's filters. -->
-    <Grid>
+    <Grid services:ContentWidth.FollowsZoom="True" services:ContentWidth.Max="{StaticResource PageMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />

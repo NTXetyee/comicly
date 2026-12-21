@@ -12,12 +12,11 @@ namespace Comicly.Views;
 public sealed partial class SourcePage : Page
 {
     // Covers per row: 6, or 3 when the page is taller than it is wide (design: compact window).
-    private const int Columns = 6;
-    private const int PortraitColumns = 3;
 
     public SourcePage()
     {
         InitializeComponent();
+        ResultsGrid.RegisterPropertyChangedCallback(Control.PaddingProperty, (_, _) => LayoutGrid());
         ListingScroller.AddHandler(PointerWheelChangedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(OnListingWheel), handledEventsToo: true);
         ListingButtons.SizeChanged += (_, _) => SyncListingArrows();
     }
@@ -264,12 +263,13 @@ public sealed partial class SourcePage : Page
         }
     }
 
-    private void OnGridSizeChanged(object sender, SizeChangedEventArgs e)
+    private void OnGridSizeChanged(object sender, SizeChangedEventArgs e) => LayoutGrid();
+
+    private void LayoutGrid()
     {
         if (ResultsGrid.ItemsPanelRoot is ItemsWrapGrid panel && ResultsGrid.ActualWidth > 0)
         {
-            var columns = ActualHeight > ActualWidth ? PortraitColumns : Columns;
-            var width = Math.Max(110, Math.Floor((ResultsGrid.ActualWidth - 72) / columns) - 4);
+            var width = CoverGrid.CellWidth(ResultsGrid.ActualWidth - ResultsGrid.Padding.Left - ResultsGrid.Padding.Right);
             panel.ItemWidth = width;
             panel.ItemHeight = width * 1.5 + 64;
         }

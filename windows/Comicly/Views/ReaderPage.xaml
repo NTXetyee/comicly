@@ -6,8 +6,7 @@
     xmlns:services="using:Comicly.Services"
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="ReaderPage"
-    IsTabStop="True"
-    PreviewKeyDown="OnPreviewKeyDown">
+    IsTabStop="True">
 
     <!--
         Reader (R1/R2, chapter 10). Paged modes (right to left, left to right) show one spread at a
@@ -104,6 +103,22 @@
                         Content="Continue"
                         Style="{StaticResource AccentButtonStyle}" />
                 </StackPanel>
+                <StackPanel
+                    Margin="0,32,0,96"
+                    HorizontalAlignment="Center"
+                    Spacing="16"
+                    Visibility="{x:Bind ViewModel.ShowSeriesEnd, Mode=OneWay}">
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="That's the latest chapter." />
+                    <Button
+                        HorizontalAlignment="Center"
+                        AutomationProperties.AutomationId="StripReturnToTitle"
+                        Click="OnReturnToTitleClick"
+                        Content="Return to title"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 
@@ -187,10 +202,14 @@
                     Content="Continue"
                     Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
-            <TextBlock
-                Style="{StaticResource BodyTextBlockStyle}"
-                Text="That's the latest chapter."
-                Visibility="{x:Bind NoNext(ViewModel.HasNext), Mode=OneWay}" />
+            <StackPanel Spacing="16" Visibility="{x:Bind NoNext(ViewModel.HasNext), Mode=OneWay}">
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="That's the latest chapter." />
+                <Button
+                    AutomationProperties.AutomationId="EndReturnToTitle"
+                    Click="OnReturnToTitleClick"
+                    Content="Return to title"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
         </StackPanel>
 
         <InfoBar

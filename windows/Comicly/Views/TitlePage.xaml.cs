@@ -15,7 +15,11 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     {
         InitializeComponent();
         SelectionBar.SizeChanged += (_, _) => FitSelectionBar();
-        SizeChanged += (_, e) => ApplyLayout(e.NewSize.Width < StackedBelow);
+        SizeChanged += (_, e) =>
+        {
+            ApplyLayout(e.NewSize.Width < StackedBelow);
+            LimitWidth(e.NewSize.Width);
+        };
     }
 
     // Portrait and narrow windows (design: compact window, 600 epx): details on top, chapters
@@ -24,6 +28,22 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
     private const double StackedBelow = 760;
     private bool _stacked;
     private StackPanel? _stackedHeader;
+
+    // W8.6: both columns together stop at PageMaxWidth and stay centred, like the other pages.
+    private void LimitWidth(double width)
+    {
+        var max = (double)Application.Current.Resources["PageMaxWidth"] / App.MainWindow.UiZoom;
+        var extra = Services.ContentWidth.Extra(width, max);
+        PageHeader.Margin = new Thickness(36 + extra, 14, 36 + extra, 10);
+        LeftColumn.Width = new GridLength(460 + extra);
+        if (_stacked)
+        {
+            return; // too narrow for a limit; ApplyLayout set the list's own margins
+        }
+        DetailsScroller.Padding = new Thickness(36 + extra, 0, 20, 36);
+        ChapterHeaderRow.Margin = new Thickness(20, 0, 36 + extra, 4);
+        ChapterList.Padding = new Thickness(20, 0, 36 + extra, 36);
+    }
 
     private void ApplyLayout(bool stacked)
     {

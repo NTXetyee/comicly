@@ -20,6 +20,9 @@ public sealed partial class MainWindow
 
     private double _uiZoom = 1;
 
+    /// <summary>The pages' zoom (1 = 100%).</summary>
+    public double UiZoom => _uiZoom;
+
     private void InitZoom()
     {
         _uiZoom = ZoomSteps.Contains(App.Prefs.UiZoom) ? App.Prefs.UiZoom : 1;

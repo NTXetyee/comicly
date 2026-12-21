@@ -86,11 +86,11 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     public ObservableCollection<ReaderPageRow> Pages { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChapterTitle), nameof(HasPrevious), nameof(HasNext), nameof(ChipText), nameof(NextChapterTitle))]
+    [NotifyPropertyChangedFor(nameof(ChapterTitle), nameof(HasPrevious), nameof(HasNext), nameof(ShowSeriesEnd), nameof(ChipText), nameof(NextChapterTitle))]
     public partial Chapter Chapter { get; private set; } = reader.Start;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageCountText), nameof(ChipText))]
+    [NotifyPropertyChangedFor(nameof(PageCountText), nameof(ChipText), nameof(ShowSeriesEnd))]
     public partial bool IsLoading { get; private set; }
 
     /// <summary>0-based page on screen (the last page of a spread).</summary>
@@ -125,6 +125,9 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     private AdjacentChapters Adjacent => CoreHost.Adjacent(Ref.Chapters, Chapter.Key);
 
     public bool HasNext => Adjacent.Next is not null;
+
+    /// <summary>The strip's end block after the last chapter, once there are pages above it.</summary>
+    public bool ShowSeriesEnd => !HasNext && !IsLoading && Pages.Count > 0;
 
     // W5.5: leaving on the last page of the last chapter asks to mark the title completed -------
 

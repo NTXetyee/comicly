@@ -47,6 +47,7 @@
         </VisualStateManager.VisualStateGroups>
 
         <TextBlock
+            x:Name="PageHeader"
             Grid.ColumnSpan="2"
             Margin="{StaticResource PageHeaderMargin}"
             AutomationProperties.HeadingLevel="Level1"

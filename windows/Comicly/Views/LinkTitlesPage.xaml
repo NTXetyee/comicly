@@ -18,7 +18,7 @@
     </Page.Resources>
 
     <!-- L9 Link titles (M3 slice 2): the preferred tracker's entries without a source, and entries removed on it. -->
-    <Grid>
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

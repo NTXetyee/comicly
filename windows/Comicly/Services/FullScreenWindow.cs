@@ -39,6 +39,7 @@ internal sealed class FullScreenWindow(Window window)
         Style(square: true);
         IsOn = true;
         Fit(screen);
+        MarkFullScreen(true);
         window.AppWindow.Changed += OnChanged;
     }
 
@@ -50,6 +51,7 @@ internal sealed class FullScreenWindow(Window window)
         }
         IsOn = false;
         window.AppWindow.Changed -= OnChanged;
+        MarkFullScreen(false);
         Style(square: false);
         window.AppWindow.SetPresenter(_before);
         // Size, position and maximized state from before.
@@ -108,6 +110,37 @@ internal sealed class FullScreenWindow(Window window)
         _ = DwmSetWindowAttribute(_hwnd, 33, ref corners, sizeof(int));
         var border = square ? unchecked((int)0xFFFFFFFE) : unchecked((int)0xFFFFFFFF); // none : default
         _ = DwmSetWindowAttribute(_hwnd, 34, ref border, sizeof(int));
+    }
+
+    // Windows recognises full screen by a window without a frame. This one has a frame, so the taskbar
+    // has to be told, or it can stay on top of the page (W8.2).
+    private void MarkFullScreen(bool on)
+    {
+        try
+        {
+            var taskbar = (ITaskbarList2)new TaskbarList();
+            taskbar.HrInit();
+            taskbar.MarkFullscreenWindow(_hwnd, on);
+            Marshal.ReleaseComObject(taskbar);
+        }
+        catch (COMException)
+        {
+            // No taskbar (another shell, Explorer restarting): nothing to move out of the way.
+        }
+    }
+
+    [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    private class TaskbarList;
+
+    [ComImport, Guid("602D4995-B13A-429b-A66E-1935E44F4317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList2
+    {
+        void HrInit();
+        void AddTab(nint hwnd);
+        void DeleteTab(nint hwnd);
+        void ActivateTab(nint hwnd);
+        void SetActiveAlt(nint hwnd);
+        void MarkFullscreenWindow(nint hwnd, [MarshalAs(UnmanagedType.Bool)] bool fullScreen);
     }
 
     private const int TopLine = 1;

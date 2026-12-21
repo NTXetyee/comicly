@@ -3,10 +3,11 @@
     x:Class="Comicly.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     AutomationProperties.AutomationId="SettingsPage">
 
     <!-- T1 Settings root: tracker card, incognito, General / Sync & data / Other (rows from SettingsCatalog). -->
-    <Grid>
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

@@ -44,9 +44,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         _hideTimer.IsRepeating = false;
         _hideTimer.Tick += (_, _) => HideBarsUnlessHovered();
 
-        // The content gets the wheel before its ScrollViewer: zoom and page turns happen here.
-        SpreadHost.PointerWheelChanged += OnContentWheel;
-        StripContent.PointerWheelChanged += OnContentWheel;
+        // Zoom and wheel scrolling happen here, before the ScrollViewer sees the wheel.
+        CatchWheel(Paged);
+        CatchWheel(Strip);
         // Right button: pan when dragged, the page menu when not. ScrollViewers mark presses handled.
         Root.AddHandler(PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
         Root.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnRootPointerReleased), handledEventsToo: true);
@@ -218,6 +218,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         ViewModel.Pages.CollectionChanged += (_, _) => SyncSlider();
         Bindings.Update();
         App.MainWindow.SetReaderMode(true);
+        // W8.4: keys come from the whole window. On the page alone they were lost whenever focus was
+        // outside it (after the title page closed, or a focused button disappeared).
+        App.MainWindow.Content.PreviewKeyDown += OnPreviewKeyDown;
         await ViewModel.LoadAsync();
         await ViewModel.LoadUpscaleAsync();
         _pageUpscaler.PageReady += OnUpscaledPageReady;
@@ -227,7 +230,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         KeepScreenOn(ViewModel.Settings.ReaderKeepScreenOn);
         AfterChapterLoaded();
         ShowBars();
-        Focus(FocusState.Programmatic);
+        var focused = Focus(FocusState.Programmatic);
+        InputLog.Write($"reader open, focus={focused} on={FocusManager.GetFocusedElement(XamlRoot)?.GetType().Name}");
     }
 
     private bool _completionAsked;
@@ -308,6 +312,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        App.MainWindow.Content.PreviewKeyDown -= OnPreviewKeyDown;
         StopWheelScroll();
         _ = ViewModel.FlushProgressAsync();
         _hideTimer.Stop();
@@ -886,6 +891,18 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnBackClick(object sender, RoutedEventArgs e) => App.MainWindow.GoBack();
 
+    // W8.3: after the last chapter. Opened from Library or Updates, the title page isn't behind the
+    // reader yet; it goes there first, so leaving still asks about completing the title (W5.5).
+    private void OnReturnToTitleClick(object sender, RoutedEventArgs e)
+    {
+        if (Frame.BackStack.LastOrDefault()?.SourcePageType != typeof(TitlePage))
+        {
+            Frame.BackStack.Add(new PageStackEntry(typeof(TitlePage),
+                new TitleRef(ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.MangaTitle), null));
+        }
+        App.MainWindow.GoBack();
+    }
+
     private void OnFullScreenClick(object sender, RoutedEventArgs e) => ToggleFullScreen();
 
     private void ToggleFullScreen()
@@ -896,8 +913,39 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     // Keyboard (chapter 10) ---------------------------------------------------------------------
 
+    /// <summary>Esc backs out one step: autoscroll, compare, the pane, full screen, then the reader.</summary>
+    public void HandleEscape()
+    {
+        if (_autoScroll)
+        {
+            StopAutoScroll();
+        }
+        else if (CompareView.Visibility == Visibility.Visible)
+        {
+            CloseCompare();
+        }
+        else if (PaneOpen)
+        {
+            ClosePane();
+        }
+        else if (App.MainWindow.IsFullScreen)
+        {
+            ToggleFullScreen();
+        }
+        else
+        {
+            App.MainWindow.GoBack();
+        }
+    }
+
     private async void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        InputLog.Write($"key {e.Key} src={e.OriginalSource?.GetType().Name}");
+        // Typing in the title bar's search stays there.
+        if (e.OriginalSource is TextBox box && !IsInside(box, this))
+        {
+            return;
+        }
         if (e.OriginalSource is TextBox or Slider && e.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down)
         {
             return;
@@ -908,26 +956,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         switch (e.Key)
         {
             case VirtualKey.Escape:
-                if (_autoScroll)
-                {
-                    StopAutoScroll();
-                }
-                else if (CompareView.Visibility == Visibility.Visible)
-                {
-                    CloseCompare();
-                }
-                else if (PaneOpen)
-                {
-                    ClosePane();
-                }
-                else if (App.MainWindow.IsFullScreen)
-                {
-                    ToggleFullScreen();
-                }
-                else
-                {
-                    App.MainWindow.GoBack();
-                }
+                HandleEscape();
                 break;
             case VirtualKey.F11:
                 ToggleFullScreen();
@@ -973,9 +1002,23 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     // the target of the last step is kept until the view settles.
     private readonly Dictionary<ScrollViewer, (double Zoom, double X, double Y)> _zoom = [];
 
-    private void OnContentWheel(object sender, PointerRoutedEventArgs e)
+    // W8.1: the whole viewer, not just its pages. Over the margins beside a page the ScrollViewer's own
+    // wheel scrolling took over, which jumps (W33). Its template exists once it has a size.
+    private void CatchWheel(ScrollViewer viewer)
     {
-        var viewer = ReferenceEquals(sender, SpreadHost) ? Paged : Strip;
+        void Attach(object sender, SizeChangedEventArgs e)
+        {
+            if (VisualTreeHelper.GetChildrenCount(viewer) > 0 && VisualTreeHelper.GetChild(viewer, 0) is UIElement inside)
+            {
+                viewer.SizeChanged -= Attach;
+                inside.PointerWheelChanged += (_, args) => OnWheel(viewer, args);
+            }
+        }
+        viewer.SizeChanged += Attach;
+    }
+
+    private void OnWheel(ScrollViewer viewer, PointerRoutedEventArgs e)
+    {
         var point = e.GetCurrentPoint(viewer);
         var delta = point.Properties.MouseWheelDelta;
         if (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control))
@@ -1239,6 +1282,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             _suppressTap = false;
             StartHold();
+            _pagePressed = true;
             return;
         }
         if (!point.Properties.IsRightButtonPressed)
@@ -1287,8 +1331,17 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         viewer.ChangeView(_panOrigin.X - dx, _panOrigin.Y - dy, null, disableAnimation: true);
     }
 
+    private bool _pagePressed;
+
     private void OnRootPointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        if (_pagePressed)
+        {
+            // A click on a page moves focus to the first button in the strip (Continue, Return to title),
+            // which Enter would then press, or out of the reader. The page keeps it (W8.4).
+            _pagePressed = false;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Focus(FocusState.Programmatic));
+        }
         if (e.GetCurrentPoint(Root).Properties.PointerUpdateKind == PointerUpdateKind.MiddleButtonReleased)
         {
             _lastMiddle = DateTimeOffset.UtcNow;

@@ -630,11 +630,19 @@ public sealed partial class MainWindow : Window
     // W31: Esc = Back, unless typing (a text box keeps Esc for itself) or onboarding is showing.
     private void OnEscapeAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        // The reader handles Esc itself (closing its pane, compare view or full screen first). A dialog
-        // or menu that's open gets Esc for itself (it closes), never the page behind it.
-        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Count > 0
-            || OnboardingVisible || ContentFrame.Content is ReaderPage || FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox)
+        // A dialog or menu that's open gets Esc for itself (it closes), never the page behind it. A
+        // tooltip under the mouse is a popup too, but has no use for Esc (W8.4).
+        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Any(p => p.Child is not ToolTip)
+            || OnboardingVisible || FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox)
         {
+            return;
+        }
+        // The reader sees Esc before this, except when nothing in the window has focus.
+        if (ContentFrame.Content is ReaderPage reader)
+        {
+            args.Handled = true;
+            Services.InputLog.Write("Esc through the window");
+            reader.HandleEscape();
             return;
         }
         // A page can use Esc first (the title page clears its chapter selection).
