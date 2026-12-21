@@ -2,6 +2,25 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Upscaler benchmark on an RX 9060 XT (2026-12-21)
+
+SUMR desktop (Radeon RX 9060 XT, no NPU), build of 795d531 (app 0.4.0, core 0.22.0), one synthetic
+1200×1700 line-art page (not the same image as the laptop's), 3 runs after a warm-up, two rounds:
+
+| | 2× | 3× | 4× |
+|---|---|---|---|
+| animevideov3 | 344 / 366 ms | 408 / 397 ms | 509 / 508 ms |
+| Anime4K | 77 / 65 ms | 239 / 247 ms | 198 / 173 ms |
+
+- **Checked:** the probe picks the GPU; page estimates are 381 / 342 ms (animevideov3) and 46 / 41 ms
+  (Anime4K), close to the measured 2× times. Every scale is under 600 ms.
+- **Checked:** both rounds give identical files. By eye at 2×: the whole animevideov3 page and crops of
+  both models show no tile seams, with sharper lines and text than bicubic.
+- **Checked:** unit tests, 107 pass. Three in `UpscaleChoiceTests` failed on this PC because they expected
+  "11.9 s" and Turkish Windows writes "11,9 s"; the tests now fix their culture. The app is unchanged.
+- Not checked: the 3× and 4× images by eye, real pages, and upscaling in the app (T5, reader, Download
+  upscaled); the owner is testing that in the app on this PC.
+
 ## Beta v0.4 released; MangaDex removed (2026-12-18)
 
 Owner decision 30. Core 0.22.0 leaves MangaDex off the tracking sheet and refuses manual edits for it;

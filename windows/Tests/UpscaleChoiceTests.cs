@@ -1,11 +1,19 @@
+using System.Globalization;
 using Comicly.Services;
 using Xunit;
 
 namespace Comicly.Tests;
 
 /// <summary>Decisions 28 and 29: where animevideov3 runs, from made-up whole-page estimates.</summary>
-public class UpscaleChoiceTests
+public class UpscaleChoiceTests : IDisposable
 {
+    // The warning shows the time in the user's number format ("11,9 s" in Turkish); the expected texts are English.
+    private readonly CultureInfo _previous = CultureInfo.CurrentCulture;
+
+    public UpscaleChoiceTests() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+    public void Dispose() => CultureInfo.CurrentCulture = _previous;
+
     [Fact]
     public void WithinTheBudgetKeepsTheOrder()
     {
