@@ -85,10 +85,20 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             };
             PageList.ElementClearing += (_, e) => InputLog.Write($"clearing {PageList.GetElementIndex(e.Element)}");
             var lastFrame = System.Diagnostics.Stopwatch.StartNew();
+            var second = System.Diagnostics.Stopwatch.StartNew();
+            var (frames, worst) = (0, 0.0);
             Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += (_, _) =>
             {
                 var gap = lastFrame.Elapsed.TotalMilliseconds;
                 lastFrame.Restart();
+                frames++;
+                worst = Math.Max(worst, gap);
+                if (second.ElapsedMilliseconds >= 1000)
+                {
+                    InputLog.Write($"FPS {frames / second.Elapsed.TotalSeconds:F0} worst={worst:F0}ms full={App.MainWindow.IsFullScreen} bars={_barsVisible} wheel={_wheelActive} auto={_autoFrames} off={Strip.VerticalOffset:F0} size={Root.ActualWidth:F0}x{Root.ActualHeight:F0}");
+                    (frames, worst) = (0, 0);
+                    second.Restart();
+                }
                 if (gap > 34)
                 {
                     InputLog.Write($"UI frame gap {gap:F0} ms off={Strip.VerticalOffset:F0}");

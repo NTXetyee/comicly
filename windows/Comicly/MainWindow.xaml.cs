@@ -242,8 +242,9 @@ public sealed partial class MainWindow : Window
         Nav.IsPaneVisible = !on;
         // The empty header row still takes space above the content.
         Nav.AlwaysShowHeader = !on;
-        // The startup InfoBar keeps its top margin while closed: a band above the reader.
+        // Closed InfoBars keep their top margin: a band above the reader.
         StartupInfoBar.Visibility = on && !StartupInfoBar.IsOpen ? Visibility.Collapsed : Visibility.Visible;
+        CrashInfoBar.Visibility = on && !CrashInfoBar.IsOpen ? Visibility.Collapsed : Visibility.Visible;
         FlattenContentHost(on);
         if (on && Environment.GetEnvironmentVariable("COMICLY_DATA_DIR") is not null)
         {
@@ -322,7 +323,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    public bool IsFullScreen => AppWindow.Presenter.Kind == Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen;
+    private FullScreenWindow? _fullScreen;
+
+    public bool IsFullScreen => _fullScreen?.IsOn == true;
 
     /// <summary>W13: full screen shows the reader alone: no title bar, no navigation.</summary>
     public void SetFullScreen(bool on)
@@ -331,7 +334,15 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        AppWindow.SetPresenter(on ? Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen : Microsoft.UI.Windowing.AppWindowPresenterKind.Default);
+        _fullScreen ??= new FullScreenWindow(this);
+        if (on)
+        {
+            _fullScreen.Enter();
+        }
+        else
+        {
+            _fullScreen.Exit();
+        }
         AppTitleBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
     }
 

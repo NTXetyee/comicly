@@ -2,6 +2,29 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W7: long strip slow in full screen (owner feedback, 2026-12-21)
+
+Report: in long strip, scrolling drops to about 15 FPS in full screen, once the bars hide.
+
+Reproduced on SUMR (RX 9060 XT, 2560×1440 at 200 Hz) with demo pages and no upscaling: 200 FPS in a normal
+or maximized window, 13 FPS in full screen, on and off, usually 2–4 s into scrolling (all 6 baseline cycles).
+Turned off one at a time in full screen: the chip's acrylic, the bars' acrylic, Mica, and a window one pixel
+taller or shorter than the screen. All still dropped. Only a window with a normal frame kept its speed, so
+the trigger is WinUI's `FullScreenPresenter` (a frameless window). Why Windows slows it down isn't known.
+
+Fix: `Services/FullScreenWindow.cs` keeps a framed window and puts the frame just outside the screen.
+Also fixed: a grey 16 px band along the top of the reader (the closed "closed unexpectedly" InfoBar kept its
+margin). `COMICLY_INPUT_LOG=1` now logs the reader's FPS every second.
+
+- **Checked** (dark, demo pages): 196–200 FPS in full screen in long strip (22 s), vertical, both paged modes
+  (turning pages and scrolling a zoomed page), and long strip with upscaling on and the bars hidden (14 s).
+- **Checked:** content reaches all four screen edges; F11, Esc, the button and the back button leave full
+  screen; a normal or maximized window comes back as it was; minimize and back stays full screen.
+- **Checked:** unit tests, 107 pass.
+- Not checked: real chapters, a white reader background, more than one monitor (a one-pixel line could show
+  on a monitor above), display scaling other than 100%, a resolution change in full screen, Windows 10,
+  other GPUs, and Windows' "Optimizations for windowed games" setting (on for this PC) as a cause.
+
 ## Upscaler benchmark on an RX 9060 XT (2026-12-21)
 
 SUMR desktop (Radeon RX 9060 XT, no NPU), build of 795d531 (app 0.4.0, core 0.22.0), one synthetic
