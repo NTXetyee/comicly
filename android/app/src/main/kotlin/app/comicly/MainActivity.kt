@@ -1,5 +1,6 @@
 package app.comicly
 
+import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
@@ -37,6 +38,8 @@ import app.comicly.ui.theme.isDark
 class MainActivity : ComponentActivity(), KeyHost {
     override var keyHandler: ((KeyEvent) -> Boolean)? = null
 
+    // Public in Activity; AndroidX only marks its own override as internal.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = keyHandler?.invoke(event) == true || super.dispatchKeyEvent(event)
 
     override fun onCreate(savedInstanceState: Bundle?) {

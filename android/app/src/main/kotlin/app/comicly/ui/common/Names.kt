@@ -22,7 +22,7 @@ fun Chapter.displayName(resources: Resources): String {
     return when {
         head.isEmpty() -> name ?: resources.getString(R.string.chapter_untitled)
         name == null -> head
-        else -> "$head · $name"
+        else -> resources.getString(R.string.chapter_head_titled, head, name)
     }
 }
 

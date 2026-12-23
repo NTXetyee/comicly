@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -14,10 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -43,15 +47,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
 import app.comicly.core.HistoryEntry
 import app.comicly.ui.Destination
+import app.comicly.ui.LocalAppNavigator
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.OnTabReselected
+import app.comicly.ui.ReaderRequest
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.TopLevelScaffold
 import app.comicly.ui.nav.TabNavigator
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
@@ -65,6 +70,7 @@ fun HistoryScreen(navigator: TabNavigator) {
     MessageEffect(state.message, vm::messageShown)
     val listState = rememberLazyListState()
     OnTabReselected(Destination.History) { listState.animateScrollToItem(0) }
+    val app = LocalAppNavigator.current
     var confirmClear by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -99,16 +105,17 @@ fun HistoryScreen(navigator: TabNavigator) {
                     EmptyState(icon = R.drawable.ic_history, title = stringResource(R.string.history_empty_title), text = stringResource(R.string.history_empty_text))
                 }
             } else {
-                val zone = ZoneId.systemDefault()
-                val groups = state.entries.groupBy { Instant.ofEpochSecond(it.lastReadAt).atZone(zone).toLocalDate() }
-                LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                val groups = remember(state.entries) { groupByDay(state.entries, ZoneId.systemDefault()) }
+                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
                     groups.forEach { (day, entries) ->
                         item(key = "day-$day") { DayHeader(day) }
-                        items(entries, key = { it.id }) { entry ->
+                        itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                             HistoryRow(
                                 entry = entry,
                                 time = DateFormat.getTimeFormat(context).format(Date(entry.lastReadAt * 1000)),
-                                onOpen = { navigator.openTitle(entry.sourceId, entry.key) },
+                                shape = groupShape(index == 0, index == entries.lastIndex),
+                                onOpen = { app.openReader(ReaderRequest(entry.sourceId, entry.key)) },
+                                onTitle = { navigator.openTitle(entry.sourceId, entry.key) },
                                 onRemove = { vm.remove(entry.id) },
                             )
                         }
@@ -154,13 +161,33 @@ private fun DayHeader(day: LocalDate) {
     )
 }
 
+/** A day's rows form one card: round at its ends, 2 dp apart. */
+private fun groupShape(first: Boolean, last: Boolean): RoundedCornerShape {
+    val top = if (first) 20.dp else 4.dp
+    val bottom = if (last) 20.dp else 4.dp
+    return RoundedCornerShape(top, top, bottom, bottom)
+}
+
+/** Tapping reads on where the title was left; the menu has the rest. */
 @Composable
-private fun HistoryRow(entry: HistoryEntry, time: String, onOpen: () -> Unit, onRemove: () -> Unit) {
+private fun HistoryRow(
+    entry: HistoryEntry,
+    time: String,
+    shape: RoundedCornerShape,
+    onOpen: () -> Unit,
+    onTitle: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val resume = stringResource(R.string.resume_cd, entry.title)
     Row(
         Modifier
+            .padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .clip(shape)
+            .background(colors.surfaceContainer)
+            .clickable(onClickLabel = resume, onClick = onOpen)
+            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -168,13 +195,32 @@ private fun HistoryRow(entry: HistoryEntry, time: String, onOpen: () -> Unit, on
         Column(Modifier.weight(1f)) {
             Text(entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(entry.chapterLabel, time).joinToString(" · "),
+                "${entry.chapterLabel ?: stringResource(R.string.history_opened)} · $time",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
             )
         }
-        IconButton(onClick = onRemove) {
-            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.history_remove_cd, entry.title))
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.testTag("history_menu_${entry.key}")) {
+                Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.history_more_cd, entry.title))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.history_go_to_title)) },
+                    onClick = {
+                        menu = false
+                        onTitle()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.history_remove)) },
+                    onClick = {
+                        menu = false
+                        onRemove()
+                    },
+                )
+            }
         }
     }
 }

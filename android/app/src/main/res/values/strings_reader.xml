@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="chapter_volume">Vol. %1$s</string>
     <string name="chapter_short">Ch. %1$s</string>
-    <string name="chapter_untitled">Untitled chapter</string>
 
     <string name="reader_no_chapters">This title has no chapters yet.</string>
     <string name="reader_no_pages">This chapter has no pages.</string>

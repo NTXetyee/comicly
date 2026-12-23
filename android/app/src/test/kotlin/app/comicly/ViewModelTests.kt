@@ -230,7 +230,7 @@ class TitleAndHistoryTest {
         val key = core.browse(DEMO, null, null, emptyList(), 1).items.first().key
         val vm = TitleViewModel(core, DEMO, key)
         assertNotNull(vm.state.value.details)
-        assertTrue(vm.state.value.chapters.isNotEmpty())
+        assertTrue(vm.state.value.rows.isNotEmpty())
         assertNull(vm.state.value.titleId)
 
         vm.onLibraryButton() // no default folder: ask

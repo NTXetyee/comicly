@@ -50,9 +50,11 @@ class CoreGateway(
 
     init {
         core.subscribe(object : EventListener {
+            // Nothing may be thrown back into the core: it calls this while holding its own locks,
+            // and a panic there would stop downloads until the app restarts.
             override fun onEvent(event: CoreEvent) {
-                listeners.forEach { it(event) }
-                _events.tryEmit(event)
+                listeners.forEach { runCatching { it(event) } }
+                runCatching { _events.tryEmit(event) }
             }
         })
     }
