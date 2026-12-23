@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -90,6 +91,8 @@ class WalkthroughTest {
         downloadInBackground()
         otherTabs()
         library()
+        trackingSheet()
+        changeSource()
         settings()
         signIn()
         themes()
@@ -196,7 +199,8 @@ class WalkthroughTest {
     private fun openTitle() {
         tapTag("nav_Library")
         if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
-        tapText("The Silent Blade")
+        // Its name differs on the other source.
+        tap(hasText("The Silent Blade", substring = true))
         compose.waitFor(hasTestTag("resume_button"))
     }
 
@@ -295,6 +299,43 @@ class WalkthroughTest {
         step("library_selection_ended") {
             back()
             compose.waitUntil(5_000) { !compose.exists(hasContentDescription("End selection")) }
+        }
+    }
+
+    private fun trackingSheet() {
+        step("tracking_sheet") {
+            openTitle()
+            tapTag("tracking_button")
+            compose.waitFor(hasTestTag("sheet_connect"))
+        }
+        step("tracking_sheet_closed") {
+            back()
+            compose.waitUntil(5_000) { !compose.exists(hasTestTag("sheet_connect")) }
+        }
+    }
+
+    /** To the demo's second source and back again, with what was read. */
+    private fun changeSource() {
+        step("change_source_other_installed") {
+            tapTag("nav_Browse")
+            if (!compose.exists(hasTestTag("browse_list"))) tapTag("nav_Browse")
+            val install = hasTestTag("install_comicly.demo-ja")
+            compose.onNodeWithTag("browse_list").performScrollToNode(install)
+            tap(install)
+            compose.waitFor(hasTestTag("source_comicly.demo-ja"))
+        }
+        step("change_source_sheet") {
+            openTitle()
+            tapTag("title_menu")
+            tapText("Change source…")
+            compose.waitFor(hasText("% match", substring = true), 30_000)
+        }
+        step("change_source_moved") {
+            tap(hasText("% match", substring = true))
+            tapTag("switch_source")
+            compose.waitUntil(30_000) { !compose.exists(hasText("Reading from")) }
+            compose.waitFor(hasTestTag("resume_button"))
+            Thread.sleep(1500)
         }
     }
 
