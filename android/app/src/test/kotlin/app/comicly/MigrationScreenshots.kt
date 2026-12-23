@@ -7,6 +7,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -170,6 +171,32 @@ class MigrationPhoneScreenshots : MigrationShots() {
         settle()
         assertEquals(DEMO_JA, runBlocking { core.library(null).single().sourceId })
         shot("phone_M10_moved_library")
+    }
+
+    /** The whole way to the page for several titles, as the emulator walk goes it. */
+    @Test fun severalFromTheLibrarySelection() {
+        launch(setup = { core ->
+            core.installSource(DEMO_JA)
+            val titles = core.browse(DEMO, null, null, emptyList(), 1).items
+            for (name in listOf("The Crimson Blade", "The Last Blade")) {
+                val key = titles.first { it.title == name }.key
+                core.mangaWithChapters(DEMO, key)
+                core.addToLibrary(DEMO, key, emptyList())
+            }
+        })
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("The Last Blade", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("The Crimson Blade", substring = true)[0].performTouchInput { longClick() }
+        compose.onAllNodesWithContentDescription("The Last Blade", substring = true)[0].performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Change source").performClick()
+        settle()
+        compose.onNodeWithTag("move_action").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("No clear match", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("phone_M10_several_from_library_dark")
+        // Nothing moved, so both are still selected for another try.
+        compose.onNodeWithTag("nav_Library").performClick()
+        settle()
+        compose.onNodeWithText("2 selected").assertExists()
     }
 
     @Test fun movePick() { move(); settle(); shot("phone_M10_move_pick_dark") }

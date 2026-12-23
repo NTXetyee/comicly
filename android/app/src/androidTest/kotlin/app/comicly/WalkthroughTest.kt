@@ -374,12 +374,21 @@ class WalkthroughTest {
             tap(install)
             compose.waitFor(hasTestTag("source_comicly.demo-ja"))
         }
-        // Several titles at once, up to the last step before they move.
+        // Several titles at once, up to the last step before they move. For one alone the sheet further down opens.
+        val second = hasContentDescription("The Last Blade", substring = true)
+        step("second_title_added") {
+            tapTag("source_comicly.demo")
+            tap(second)
+            tapTag("library_button")
+            tapTag("folder_confirm")
+            compose.waitFor(hasText("In library"))
+        }
         step("change_source_several") {
             tapTag("nav_Library")
             if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
-            compose.waitFor(cover)
+            compose.waitFor(second)
             compose.onAllNodes(cover).onFirst().performTouchInput { longClick() }
+            tap(second)
             tapIcon("More options")
             tapText("Change source")
             compose.waitFor(hasTestTag("move_action"))
@@ -390,6 +399,13 @@ class WalkthroughTest {
             tapTag("move_action")
             compose.waitFor(hasText("No clear match", substring = true), 30_000)
             assertReachable(hasTestTag("move_action"))
+        }
+        step("change_source_several_left") {
+            tapTag("nav_Library")
+            // What didn't move is still selected; Back ends that.
+            compose.waitFor(hasText("2 selected"))
+            back()
+            compose.waitFor(hasTestTag("library_display"))
         }
         step("change_source_sheet") {
             openTitle()
