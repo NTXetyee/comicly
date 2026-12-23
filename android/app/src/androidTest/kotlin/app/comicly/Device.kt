@@ -46,6 +46,16 @@ object Device {
         File(dir, "%02d_%s.jpg".format(++shots, name)).outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
 
+    /** Whether the middle of the screen is one flat colour: the app is there but hasn't drawn yet. */
+    fun blank(): Boolean {
+        val full = instrumentation.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false) ?: return true
+        val first = full.getPixel(full.width / 2, full.height / 2)
+        for (y in full.height / 10 until full.height * 8 / 10 step 8) {
+            for (x in 0 until full.width step 8) if (full.getPixel(x, y) != first) return false
+        }
+        return true
+    }
+
     fun shell(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 

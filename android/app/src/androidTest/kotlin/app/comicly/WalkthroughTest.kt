@@ -1,5 +1,7 @@
 package app.comicly
 
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -152,6 +154,11 @@ class WalkthroughTest {
 
     private fun onboarding() {
         compose.waitUntil(20_000) { compose.exists(hasTestTag("onboarding_next")) || compose.exists(hasTestTag("nav_Library")) }
+        // The buttons exist before the first frame is on the screen; it has to follow.
+        val since = SystemClock.elapsedRealtime()
+        while (Device.blank() && SystemClock.elapsedRealtime() - since < 10_000) Thread.sleep(200)
+        if (Device.blank()) failures += "launch: the screen is still blank after 10 s"
+        Log.i("Walkthrough", "First frame ${SystemClock.elapsedRealtime() - since} ms after the page was there")
         var n = 0
         while (compose.exists(hasTestTag("onboarding_next")) && n < 8) step("onboarding_${++n}") {
             Device.shot("onboarding_page_$n")

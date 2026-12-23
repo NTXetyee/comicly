@@ -28,7 +28,7 @@ adb pull "$DEVICE_DIR/." "$OUT/shots" || true
 adb logcat -d -b crash >"$OUT/crash.txt" || true
 adb logcat -d >"$OUT/logcat.txt" || true
 # How close upscaling comes to the reference pictures, and how long it took.
-grep -E ' (UpscaleOutput|Upscale) *:' "$OUT/logcat.txt" | cut -c1-400 || true
+grep -E ' (UpscaleOutput|Upscale|Walkthrough) *:|Displayed app\.comicly' "$OUT/logcat.txt" | cut -c1-400 || true
 
 if grep 'ANR in app\.comicly' "$OUT/logcat.txt"; then
   echo "::error::Comicly stopped responding"
