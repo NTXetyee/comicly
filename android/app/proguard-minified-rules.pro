@@ -8,5 +8,6 @@
 -keep class androidx.activity.** { *; }
 -keep class androidx.lifecycle.** { *; }
 -keep class androidx.core.** { *; }
+-keep class androidx.collection.** { *; }
 -keep class kotlinx.coroutines.** { *; }
 -keep class kotlin.** { *; }
