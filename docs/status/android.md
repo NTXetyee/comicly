@@ -33,7 +33,8 @@ check's decision when to show.
 - **Real tracker accounts:** signing in, syncing, editing an entry. Sessions never sign in; needs the owner.
 - **A real phone:** how page turns, zoom, scrolling and the Compare handle feel; haptics; battery.
 - **Upscaling on a real graphics chip:** which way the speed test picks, how fast and how it looks.
-- **Real sites:** a browser check passed by hand, unusual image hosts.
+- **Real sites:** any source from a real source list (the walk uses the demo sources), a browser check passed by hand,
+  unusual image hosts.
 - TalkBack, a keyboard or D-pad, foldables, the SD card, a file picked with the phone's own picker, Save image and
   Share into other apps, tapping a notification, pulling to refresh, more than a few hundred titles.
 - Android 15 and newer on a device: the time limit on background downloads is handled, but never reached in a test.

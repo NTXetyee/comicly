@@ -17,6 +17,6 @@ Android 8 or newer. It installs over an earlier signed test build and keeps your
 
 **Good to know**
 - This version was tested on emulators, not on real phones. Please say what feels wrong, above all in the reader: page turns, zoom, scrolling.
-- Not tried yet: signing in to a real tracker account, and upscaling on a real phone's graphics chip.
+- Not tried yet: sources from real source lists (only the built-in demo ones), a site's browser check, signing in to a real tracker account, and upscaling on a real phone's graphics chip.
 
 The app comes with no sources; you add a source list yourself. No accounts beyond your own tracker sign-ins, and no telemetry.
