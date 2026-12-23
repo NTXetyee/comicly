@@ -66,7 +66,7 @@ abstract class TrackingShots : ScreenshotBase() {
         }
 
     protected fun Rig.typical() {
-        signedIn(Tracker.ANI_LIST, "NTXetyee", NOW_PLUS_YEAR)
+        signedIn(Tracker.ANI_LIST, "reader", NOW_PLUS_YEAR)
         signedIn(Tracker.KITSU, "ntx")
         calls.titles = (1L..10L).map { trackedTitle(it, if (it <= 4) null else it) }
         calls.queue = listOf(queued("You're offline."))
@@ -176,7 +176,7 @@ class TrackingPhoneScreenshots : TrackingShots() {
     @Test fun onboardingSignedOut() { onboarding(1); shot("phone_O2_dark") }
 
     @Test fun onboardingConnected() {
-        onboarding(1, Theme.LIGHT) { signedIn(Tracker.ANI_LIST, "NTXetyee") }
+        onboarding(1, Theme.LIGHT) { signedIn(Tracker.ANI_LIST, "reader") }
         shot("phone_O2_connected_light")
     }
 
@@ -188,7 +188,7 @@ class TrackingPhoneScreenshots : TrackingShots() {
 
     @Test fun onboardingSync() {
         onboarding(4) {
-            signedIn(Tracker.ANI_LIST, "NTXetyee")
+            signedIn(Tracker.ANI_LIST, "reader")
             calls.overviewAnswer = overview(pulled = true, waiting = 10u)
         }
         shot("phone_O5_dark")
@@ -234,7 +234,7 @@ class TrackingTabletScreenshots : TrackingShots() {
 
     @Test fun onboardingSync() {
         onboarding(4, Theme.LIGHT) {
-            signedIn(Tracker.ANI_LIST, "NTXetyee")
+            signedIn(Tracker.ANI_LIST, "reader")
             calls.overviewAnswer = overview(pulled = true, waiting = 10u)
         }
         shot("tablet_O5_light")
