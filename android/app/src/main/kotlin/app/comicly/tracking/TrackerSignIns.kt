@@ -2,9 +2,11 @@ package app.comicly.tracking
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import app.comicly.R
 import app.comicly.core.Tracker
 import app.comicly.core.TrackerSignIn
 import app.comicly.ui.common.UiText
+import app.comicly.ui.common.displayName
 import app.comicly.ui.common.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +77,11 @@ class TrackerSignIns(
     /** Takes a comicly://auth link. The link holds the token: it is never logged. */
     fun redirect(url: String): Job = scope.launch {
         val tracker = redirects.take(url, calls::isRedirect) ?: return@launch
+        if ("error=access_denied" in url) {
+            attempt++
+            _state.value = SignInState(failed = tracker, error = UiText.res(R.string.signin_refused, tracker.displayName))
+            return@launch
+        }
         finish(tracker) { calls.signIn(tracker, url) }
     }
 

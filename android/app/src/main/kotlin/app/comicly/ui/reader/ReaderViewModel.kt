@@ -515,7 +515,8 @@ class ReaderViewModel(
         /** Opening a chapter on this page means its last one. */
         const val LAST_PAGE = Int.MAX_VALUE
 
-        private const val CHAPTER = "chapter"
-        private const val PAGE = "page"
+        // Navigation puts its own arguments into the same handle, a page of -1 among them: no name twice.
+        private const val CHAPTER = "open_chapter"
+        private const val PAGE = "open_page"
     }
 }

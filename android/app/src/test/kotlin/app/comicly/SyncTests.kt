@@ -457,7 +457,7 @@ class SyncTests {
 
         calls.undoFails = CoreException.Tracker("it's on your AniList list again already")
         vm.undo(1)
-        assertEquals(UiText.Plain("it's on your AniList list again already"), vm.state.value.message)
+        assertEquals(UiText.Plain("It’s on your AniList list again already."), vm.state.value.message)
     }
 
     @Test

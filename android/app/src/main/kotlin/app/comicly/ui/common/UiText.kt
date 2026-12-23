@@ -11,6 +11,7 @@ import app.comicly.core.CoreException
 import app.comicly.data.ChallengeGate
 import app.comicly.data.userMessageRes
 import app.comicly.ui.LocalShowMessage
+import java.util.Locale
 
 /** Text a ViewModel hands to a screen: a string resource, or words that came from the core. */
 sealed interface UiText {
@@ -38,8 +39,14 @@ fun UiText.text(): String = resolve(LocalResources.current)
 fun Throwable.uiText(): UiText = when (this) {
     is CoreException.Challenge -> UiText.res(R.string.error_challenge_host, ChallengeGate.hostOf(message.orEmpty()))
     is CoreException.Tracker, is CoreException.TrackerSignedOut ->
-        message?.takeIf { it.isNotBlank() }?.let(UiText::Plain) ?: UiText.res(userMessageRes())
+        message?.takeIf { it.isNotBlank() }?.let { UiText.Plain(it.asSentence()) } ?: UiText.res(userMessageRes())
     else -> UiText.res(userMessageRes())
+}
+
+/** The core writes its tracker errors as fragments with typewriter apostrophes. */
+private fun String.asSentence(): String {
+    val text = trim().replace('\'', '’').replaceFirstChar { it.titlecase(Locale.ROOT) }
+    return if (text.last().isLetterOrDigit() || text.last() == ')') "$text." else text
 }
 
 /** Shows a one-off message as a snackbar, then clears it. */

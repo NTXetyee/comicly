@@ -275,6 +275,8 @@ class WalkthroughTest {
                 scrollTo("Vol. 1 Chapter 2").performClick()
                 compose.waitFor(hasTestTag("reader"))
                 compose.waitUntil(20_000) { !compose.exists(hasTestTag("page_waiting")) }
+                // Where it was left, not at the start.
+                waitForPage(2)
                 Thread.sleep(1000)
             }
             step("offline_queued") {
@@ -429,8 +431,8 @@ class WalkthroughTest {
         step("upscaling_downloaded") { compose.waitFor(hasText("No downloads"), 300_000) }
         step("upscaling_title") {
             openTitle()
-            compose.waitFor(hasText("Upscaled 2×"))
-            compose.onNode(hasText("Upscaled 2×")).performScrollTo()
+            scrollTo("Vol. 1 Chapter 8")
+            compose.waitFor(hasText("Upscaled 2×", substring = true))
         }
     }
 

@@ -69,7 +69,11 @@ class ReaderViewModelTest {
         core.call { setTitleReadingMode(DEMO, key, mode) }
     }
 
-    private fun reader(chapter: Chapter? = null, page: Int? = null, saved: SavedStateHandle = SavedStateHandle(), now: () -> Long = { 0L }) =
+    /** As navigation makes it: with the reader's own arguments in it. */
+    private fun handle(chapter: Chapter? = null, page: Int? = null) =
+        SavedStateHandle(mapOf("sourceId" to DEMO, "mangaKey" to key, "chapter" to chapter?.key, "page" to (page ?: -1)))
+
+    private fun reader(chapter: Chapter? = null, page: Int? = null, saved: SavedStateHandle = handle(chapter, page), now: () -> Long = { 0L }) =
         ReaderViewModel(core, ReaderRequest(DEMO, key, chapter?.key, page), testPages(io = main.dispatcher), saved, now = now)
 
     private suspend fun progress(chapter: Chapter): ChapterProgress? = core.call { chapterProgress(DEMO, key) }.firstOrNull { it.chapterKey == chapter.key }
@@ -168,7 +172,7 @@ class ReaderViewModelTest {
     @Test
     fun `comes back to the chapter and page on screen after the system stopped the app`() = runTest {
         openTitle()
-        val saved = SavedStateHandle()
+        val saved = handle(chapters.last())
         reader(chapters.last(), saved = saved).apply {
             nextChapter()
             report(3)

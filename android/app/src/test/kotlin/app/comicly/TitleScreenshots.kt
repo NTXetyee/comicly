@@ -5,12 +5,20 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.inspector.WindowInspector
 import androidx.core.graphics.withTranslation
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,6 +38,7 @@ import app.comicly.ui.title.TitlePage
 import app.comicly.ui.title.TitleUiState
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -143,6 +152,23 @@ class TitlePhoneScreenshots : TitleShots() {
         compose.waitForIdle()
         rows[2].performClick()
         shot("phone_M4_selection_dark")
+    }
+
+    /** The bar takes the place of the rows at the bottom; the one that was held stays in view. */
+    @Test fun selectionAtTheBottom() {
+        lateinit var full: TitleUiState
+        var selected by mutableStateOf(emptySet<String>())
+        show(setup = { full = mixedState(it) }) {
+            TitlePage(full.copy(selected = selected), wide = false, TitleActions(toggle = { selected = setOf(it) }))
+        }
+        val bottom = compose.onRoot().fetchSemanticsNode().size.height
+        val rows = compose.onAllNodes(hasText("Chapter", substring = true) and hasClickAction())
+        val last = rows.fetchSemanticsNodes().indexOfLast { it.positionInRoot.y < bottom - 20 }
+        rows[last].performTouchInput { longClick(topCenter + Offset(0f, 10f)) }
+        shot("phone_M4_bottom_dark")
+        val row = compose.onNode(isOn()).fetchSemanticsNode()
+        val bar = compose.onNodeWithTag("selection_bar").fetchSemanticsNode().positionInRoot.y
+        assertTrue("the chapter ends at ${row.positionInRoot.y + row.size.height}, the bar starts at $bar", row.positionInRoot.y + row.size.height <= bar)
     }
 
     @Test fun selectionMixed() {

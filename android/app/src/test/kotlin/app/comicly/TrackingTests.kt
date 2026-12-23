@@ -337,8 +337,20 @@ class TrackerServicesTest {
         rig.tracking.signIns.password(Tracker.KITSU, "a@b.c", "nope")
         val state = rig.tracking.signIns.state.value
         assertEquals(Tracker.KITSU, state.failed)
-        assertEquals(UiText.Plain("Kitsu didn't accept that email or password"), state.error)
+        assertEquals(UiText.Plain("Kitsu didn’t accept that email or password."), state.error)
         assertNull(rig.tokens.load(Tracker.KITSU))
+    }
+
+    @Test
+    fun `saying no on the tracker's page says so and connects nothing`() {
+        val rig = rig()
+        rig.tracking.signIns.redirects.expect(Tracker.ANI_LIST)
+        rig.tracking.handle(view("comicly://auth/anilist?error=access_denied"))
+        val state = rig.tracking.signIns.state.value
+        assertEquals(Tracker.ANI_LIST, state.failed)
+        assertEquals(UiText.res(R.string.signin_refused, "AniList"), state.error)
+        assertTrue(rig.calls.signIns.isEmpty())
+        assertNull(rig.tracking.signIns.redirects.waiting())
     }
 
     @Test
@@ -370,7 +382,7 @@ class TrackerServicesTest {
         rig.calls.syncAnswer = { throw CoreException.TrackerSignedOut("Sign in to AniList again") }
         rig.tracking.sync.pull()
         assertTrue(rig.tracking.sync.state.value.signInNeeded)
-        assertEquals(UiText.Plain("Sign in to AniList again"), rig.tracking.sync.state.value.error)
+        assertEquals(UiText.Plain("Sign in to AniList again."), rig.tracking.sync.state.value.error)
         rig.calls.syncAnswer = { throw CoreException.Network("offline") }
         rig.tracking.sync.pull()
         assertFalse(rig.tracking.sync.state.value.signInNeeded)
@@ -514,7 +526,7 @@ class TrackingViewModelTest {
         rig.calls.switchFails = CoreException.Tracker("1 change is still waiting for AniList")
         val vm = TrackingViewModel(rig.tracking)
         vm.switchTo(Tracker.KITSU)
-        assertEquals(UiText.Plain("1 change is still waiting for AniList"), vm.state.value.switchError)
+        assertEquals(UiText.Plain("1 change is still waiting for AniList."), vm.state.value.switchError)
         assertFalse(vm.state.value.switched)
     }
 

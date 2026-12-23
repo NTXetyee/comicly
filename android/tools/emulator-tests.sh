@@ -9,6 +9,9 @@ RUNNER=$APP.test/$APP.ComiclyTestRunner
 DEVICE_DIR=/sdcard/Android/data/$APP/files/shots
 mkdir -p "$OUT/shots"
 
+# On a slow emulator the launcher hangs now and then, and "isn't responding" would cover the app for good.
+# Before the new size: Android reads it when the screen changes.
+adb shell settings put global hide_error_dialogs 1
 adb shell wm size "$SIZE"
 adb shell wm density "$DENSITY"
 adb shell settings put global window_animation_scale 0
@@ -27,6 +30,11 @@ adb logcat -d >"$OUT/logcat.txt" || true
 # How close upscaling comes to the reference pictures, and how long it took.
 grep -E ' (UpscaleOutput|Upscale) *:' "$OUT/logcat.txt" | cut -c1-400 || true
 
+if grep 'ANR in app\.comicly' "$OUT/logcat.txt"; then
+  echo "::error::Comicly stopped responding"
+  grep -A25 'ANR in app\.comicly' "$OUT/logcat.txt" | head -60
+  exit 1
+fi
 # "OK (n tests)" is the only good end; a crash or a hang prints something else or nothing.
 if ! grep -q '^OK (' "$OUT/tests.txt"; then
   echo "::error::instrumented tests failed"

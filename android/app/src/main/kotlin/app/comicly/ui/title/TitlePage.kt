@@ -3,6 +3,7 @@ package app.comicly.ui.title
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -49,12 +51,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,6 +128,13 @@ fun TitlePage(state: TitleUiState, wide: Boolean, actions: TitleActions, upscale
     val list = rememberLazyListState()
     // On phones the header already shows the name; the bar takes it over once that is scrolled away.
     val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    // The bar would lie over a chapter picked near the bottom of the screen.
+    LaunchedEffect(state.selecting) {
+        val picked = state.rows.indexOfFirst { it.key == state.selected.singleOrNull() }
+        if (picked < 0) return@LaunchedEffect
+        withFrameNanos { }
+        list.showAll(picked + if (wide) 1 else 2)
+    }
     Scaffold(
         containerColor = colors.surface,
         topBar = {
@@ -182,6 +193,15 @@ fun TitlePage(state: TitleUiState, wide: Boolean, actions: TitleActions, upscale
             }
         }
     }
+}
+
+/** Scrolls just far enough to show a row whose end is below the list's. */
+private suspend fun LazyListState.showAll(index: Int) {
+    fun row() = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    // Entirely below: its first line of pixels in, so that its height is known.
+    if (row() == null && index > firstVisibleItemIndex) scrollToItem(index, 1 - layoutInfo.viewportSize.height)
+    val hidden = (row() ?: return).let { it.offset + it.size } - layoutInfo.viewportEndOffset
+    if (hidden > 0) scrollBy(hidden.toFloat())
 }
 
 private fun LazyListScope.chapters(state: TitleUiState, actions: TitleActions) {
