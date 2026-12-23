@@ -256,6 +256,12 @@ class LibraryViewModel(
         )
     }
 
+    /** A folder made in the sheet joins it, ticked for every selected title. */
+    fun addFolder(folder: Folder) = _state.update { state ->
+        val choices = state.folderChoices ?: return@update state
+        state.copy(folderChoices = choices + FolderChoice(folder, Membership.NONE, Membership.ALL))
+    }
+
     fun dismissFolders() = _state.update { it.copy(folderChoices = null) }
 
     fun applyFolders() {

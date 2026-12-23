@@ -74,13 +74,11 @@ import app.comicly.ui.ReaderRequest
 import app.comicly.ui.WidthClass
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.migration.ChangeSourceSheet
 import app.comicly.ui.nav.TabNavigator
 import app.comicly.ui.settings.SettingsPage
 import app.comicly.ui.theme.ComiclyTheme
 import kotlinx.coroutines.launch
-
-/** Moving a selection to another source (M10) has no screen on Android yet. */
-private const val changeSourceAvailable = false
 
 /** What a bulk action says afterwards: failures never hide what worked. */
 fun BulkResult.text(resources: Resources): String? {
@@ -108,6 +106,7 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
     val listLayout = settings?.libraryListView == true
     var displaySheet by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    var changingSource by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val refresher = remember(core) { LibraryRefresher.of(core) }
     val refresh by refresher.state.collectAsStateWithLifecycle()
@@ -186,11 +185,11 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                                 add(BarAction(R.drawable.ic_play_arrow, stringResource(R.string.action_resume_reading)) { vm.endSelection(); resume(one) })
                             }
                         }
-                        if (changeSourceAvailable && !state.working) {
+                        if (!state.working) {
                             add(
+                                // One title gets the sheet; several their own page, and what stays is still selected on return.
                                 BarAction(R.drawable.ic_swap_horiz, stringResource(R.string.action_change_source)) {
-                                    navigator.openMoveTitles(state.selected.toList())
-                                    vm.endSelection()
+                                    if (one != null) changingSource = one.titleId else navigator.openMoveTitles(state.selected.toList())
                                 },
                             )
                         }
@@ -341,10 +340,20 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
         }
     }
 
+    changingSource?.let { id ->
+        ChangeSourceSheet(
+            titleId = id,
+            onDismiss = { changingSource = null },
+            onMoved = { _, _ ->
+                changingSource = null
+                vm.endSelection()
+            },
+        )
+    }
     if (displaySheet) {
         DisplaySheet(listLayout, state.options, onList = vm::setListLayout, onOptions = vm::setOptions, onDismiss = { displaySheet = false })
     }
-    state.folderChoices?.let { SelectionFolderSheet(it, onToggle = vm::toggleFolder, onSave = vm::applyFolders, onDismiss = vm::dismissFolders) }
+    state.folderChoices?.let { SelectionFolderSheet(it, onToggle = vm::toggleFolder, onCreated = vm::addFolder, onSave = vm::applyFolders, onDismiss = vm::dismissFolders) }
     if (confirmRemove && state.selecting) {
         RemoveDialog(
             names = state.items.filter { it.titleId in state.selected }.map { it.name },

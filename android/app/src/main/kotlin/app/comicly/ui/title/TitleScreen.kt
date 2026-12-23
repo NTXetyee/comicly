@@ -30,6 +30,7 @@ import app.comicly.ui.LocalWidthClass
 import app.comicly.ui.ReaderRequest
 import app.comicly.ui.WidthClass
 import app.comicly.ui.common.MessageEffect
+import app.comicly.ui.migration.ChangeSourceSheet
 import app.comicly.ui.nav.TabNavigator
 import kotlinx.coroutines.launch
 
@@ -49,7 +50,8 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
     val noSaver = stringResource(R.string.export_no_picker)
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     // Hooks for the sheets: ChangeSourceSheet(titleId, onDismiss, onMoved) and TrackingSheet(titleId, onDismiss).
-    var showChangeSource by rememberSaveable { mutableStateOf(false) }
+    // The id is held: the move takes the title out from under this page before the sheet reports it.
+    var changingSource by rememberSaveable { mutableStateOf<Long?>(null) }
     var showTracking by rememberSaveable { mutableStateOf(false) }
     // The chapters to write, kept while the save dialog is open.
     var exportKeys by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -96,7 +98,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
             export = ::export,
             downloadUnread = vm::downloadUnread,
             downloadAll = vm::downloadAll,
-            changeSource = { showChangeSource = true },
+            changeSource = { changingSource = state.titleId },
             remove = { confirmRemove = true },
             tracking = { showTracking = true },
         ),
@@ -119,6 +121,18 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
                 vm.removeFromLibrary()
             },
             onDismiss = { confirmRemove = false },
+        )
+    }
+    changingSource?.let { id ->
+        ChangeSourceSheet(
+            titleId = id,
+            onDismiss = { changingSource = null },
+            onMoved = { newSource, newKey ->
+                changingSource = null
+                // The same title at its new place, instead of this page.
+                navigator.back()
+                navigator.openTitle(newSource, newKey)
+            },
         )
     }
     state.export?.let { ExportDialog(it, onCancel = vm::cancelExport, onClose = vm::dismissExport) }

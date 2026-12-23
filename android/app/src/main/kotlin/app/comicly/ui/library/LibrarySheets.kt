@@ -38,6 +38,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import app.comicly.R
+import app.comicly.core.Folder
+import app.comicly.ui.migration.NewFolderField
 import app.comicly.ui.theme.ComiclyTheme
 
 /** L3 "Display": grid or list, sort and filter. Changes show at once. */
@@ -135,7 +137,13 @@ private fun SheetRow(label: Int, modifier: Modifier, control: @Composable () -> 
 
 /** Folders of the selected titles. */
 @Composable
-fun SelectionFolderSheet(choices: List<FolderChoice>, onToggle: (Long) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
+fun SelectionFolderSheet(
+    choices: List<FolderChoice>,
+    onToggle: (Long) -> Unit,
+    onCreated: (Folder) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp)) {
             Text(
@@ -170,6 +178,7 @@ fun SelectionFolderSheet(choices: List<FolderChoice>, onToggle: (Long) -> Unit, 
                     }
                 }
             }
+            NewFolderField(onCreated)
             Button(onClick = onSave, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) { Text(stringResource(R.string.save)) }
         }
     }

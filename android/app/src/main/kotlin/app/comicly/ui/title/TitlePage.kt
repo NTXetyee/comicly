@@ -87,7 +87,6 @@ import app.comicly.ui.common.text
 import app.comicly.ui.theme.ComiclyTheme
 
 // Not built yet: each switches its control on once the feature behind it exists.
-private const val changeSourceAvailable = false
 private const val trackingAvailable = false
 private const val upscalingAvailable = false
 
@@ -451,7 +450,6 @@ private fun TitleMenu(state: TitleUiState, actions: TitleActions) {
     // "Download all" only when it is more than the unread ones.
     val all = downloads && state.allToDownload > state.unreadToDownload
     val exportable = state.exportable
-    val changeSource = changeSourceAvailable && state.inLibrary
     if (unread == 0 && !all && exportable.isEmpty() && !state.inLibrary) return
     var open by remember { mutableStateOf(false) }
     Box {
@@ -473,7 +471,7 @@ private fun TitleMenu(state: TitleUiState, actions: TitleActions) {
             if (exportable.isNotEmpty()) {
                 Item(stringResource(R.string.title_export_all), R.drawable.ic_save_alt) { actions.export(exportable.map { it.key }) }
             }
-            if (changeSource) Item(stringResource(R.string.title_change_source), R.drawable.ic_swap_horiz, actions.changeSource)
+            if (state.inLibrary) Item(stringResource(R.string.title_change_source), R.drawable.ic_swap_horiz, actions.changeSource)
             if (state.inLibrary) Item(stringResource(R.string.title_remove), R.drawable.ic_delete, actions.remove)
         }
     }

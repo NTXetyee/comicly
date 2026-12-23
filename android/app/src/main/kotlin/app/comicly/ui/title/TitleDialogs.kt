@@ -17,9 +17,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,9 +41,11 @@ import app.comicly.R
 import app.comicly.core.Folder
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.text
+import app.comicly.ui.migration.NewFolderField
 import app.comicly.ui.theme.ComiclyTheme
 
 /** Folder picker sheet (M9): choose folders, then Add / Save. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FolderPicker(
     folders: List<Folder>,
@@ -51,7 +55,8 @@ internal fun FolderPicker(
     onDismiss: () -> Unit,
 ) {
     var picked by remember(initial) { mutableStateOf(initial) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // Fully open: the new-folder field at the bottom must be in reach.
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp)) {
             Text(
                 stringResource(if (inLibrary) R.string.title_edit_folders else R.string.title_pick_folders),
@@ -84,6 +89,7 @@ internal fun FolderPicker(
                     }
                 }
             }
+            NewFolderField(onCreated = { picked = picked + it.id })
             Button(
                 onClick = { onConfirm(picked) },
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp).testTag("folder_confirm"),
