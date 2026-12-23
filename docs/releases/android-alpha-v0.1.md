@@ -5,7 +5,7 @@ The first Android release: it reads, downloads, tracks and upscales like the Win
 2. Open it, and allow your browser to install apps when Android asks.
 3. Play Protect may say it doesn't know the app: choose **Install anyway**.
 
-Android 8 or newer. If you have an old test build of Comicly, uninstall it first.
+Android 8 or newer. It installs over an earlier signed test build and keeps your library. If Android refuses, uninstall the old one first.
 
 **What's in it**
 - **Reader:** right to left, left to right, vertical and long strip, two pages side by side on tablets. Tap the sides or swipe to turn, tap the middle for the bars, pinch or double-tap to zoom, long-press a page for its menu.
@@ -20,5 +20,3 @@ Android 8 or newer. If you have an old test build of Comicly, uninstall it first
 - Not tried yet: signing in to a real tracker account, and upscaling on a real phone's graphics chip.
 
 The app comes with no sources; you add a source list yourself. No accounts beyond your own tracker sign-ins, and no telemetry.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)

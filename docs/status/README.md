@@ -1,14 +1,15 @@
-# Comicly — test builds (M1)
+# Comicly — test builds
 
-M1 (sources, browse, search, title pages, library and history) is merged into `main` on all three
-platforms. Every push to `main` builds them again. Download from the newest green run on `main`. You must
-be signed in to GitHub to download artifacts. They are kept for 90 days.
-
-| Platform | Latest builds (main) | Artifact |
+| Platform | State | Get it |
 |---|---|---|
-| iOS / iPadOS | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) | `Comicly-ipa` → `Comicly.ipa` |
-| Android | [Android workflow](https://github.com/NTXetyee/comicly/actions/workflows/android.yml?query=branch%3Amain) | `comicly-android-release-apks` → `arm64-v8a` (most phones) or `universal` |
-| Windows | [Windows workflow](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml?query=branch%3Amain) | `comicly-windows-x64` / `-arm64` (zip), or `comicly-windows-x64-msix` / `-arm64-msix` (signed MSIX) |
+| Windows | beta v0.5.1 (M1–M4) | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `windows-beta-…` |
+| Android | alpha v0.1 (M1–M4), not published yet | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `android-alpha-…` |
+| iOS / iPadOS | M1 only: no reader yet | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) → `Comicly-ipa` |
+
+Builds between releases are artifacts of the workflows
+([Android](https://github.com/NTXetyee/comicly/actions/workflows/android.yml): `comicly-android-release-apks`,
+[Windows](https://github.com/NTXetyee/comicly/actions/workflows/windows.yml): `comicly-windows-x64` / `-arm64`).
+They need a GitHub sign-in and are kept for 90 days.
 
 Open a run, scroll down to **Artifacts** and click the one you need. GitHub downloads it as a zip, so
 unzip it once first.
@@ -21,9 +22,12 @@ with your Apple ID every 7 days.
 3. In AltStore/SideStore: My Apps → **+** → pick `Comicly.ipa`.
 4. The first time only: Settings → Privacy & Security → Developer Mode → on.
 
-**Android.** The APKs are now release-signed (CN=Comicly).
-1. **If the M0 build is installed, uninstall it first.** It was debug-signed, so it can't be updated in place.
-2. Copy the APK to the phone and open it. Allow "Install unknown apps" when asked.
+**Android 8+.** The APKs are signed with the Comicly key (CN=Comicly).
+1. On the phone, open the release and download `comicly-arm64-v8a.apk` (nearly every phone and tablet), or
+   `comicly-universal.apk` if that one won't install.
+2. Open it and allow the browser or Files to install apps. If Play Protect doesn't know the app: **Install anyway**.
+3. A new version installs over the old one and keeps the library. Only the very first builds (M0) and debug
+   builds have another key and must be uninstalled first.
 
 **Windows 10 1809+ / 11.**
 - Zip: unzip `comicly-windows-x64` (or `-arm64` on Snapdragon PCs) anywhere and run `Comicly.exe`.
@@ -33,21 +37,18 @@ with your Apple ID every 7 days.
   rights once to trust the Comicly test certificate (`Comicly.cer`, next to the script); after that each
   new build installs over the old one. Comicly then shows in the Start menu.
 
-## M1 test
+## A first round
 Comicly ships with no sources (decision 21), so you bring your own.
-1. Open the app. The welcome screen shows; continue to **Add sources**.
-2. Either **Install a source file** and pick an `.aix` you have, or **Add a list by URL** with any
-   Aidoku-compatible list.
-3. Browse → install a source if you added a list → open it. Check listings, search and filters.
-4. Search tab: search for a title. Results stream in per source.
-5. Open a title: details and chapters show. **Add to library** and pick a folder.
-6. Library: the title shows with its cover in that folder. Try Grid/List in the display menu.
-7. History: the title you opened is listed. Turn on incognito, open another title, and check that
-   nothing new is recorded.
-8. Check dark, light and true black, large text, and the screen reader.
+1. Go through the welcome steps. In **Add sources**, add a list by URL (any Aidoku-compatible list) or install an
+   `.aix` file you have.
+2. Browse → install a source → open it. Check listings, search and filters.
+3. Open a title, **Add to library**, then read: page turns, zoom, the four reading modes, the end of a chapter.
+4. Download a few chapters, go offline, read them.
+5. Settings › Tracking: connect a tracker (Windows and Android), then read a chapter and look at the Sync center.
+6. Settings › Upscaling: see what the device can do, switch it on, long-press a page → **Compare**.
+7. Check dark, light and true black, large text, and the screen reader.
 
-**Not in M1:** reading chapters (M2), downloads (M2), the Cloudflare/login browser (M2), trackers (M3),
-upscaling (M4) and backup import (M5).
+Not there yet: backups and import (M5). On iOS everything after M1.
 
 ## Feedback
 Send it in chat, one item per message is fine. Open decisions live in [`docs/QUESTIONS.md`](../QUESTIONS.md).

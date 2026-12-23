@@ -1,5 +1,22 @@
 # Comicly handoff
 
+## Update 2026-12-23: Android caught up with Windows, alpha v0.1 on its way
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Branch:** `claude/nice-lamport-517njk`. It started from `windows/m3` and `android/size`, so it holds all the
+  Windows work plus Android M2, M3 and M4 on core 0.22.0. No core change. Nothing is merged to `main`: the owner
+  merges, or asks for it.
+- **Not released yet:** Android alpha v0.1 goes out as the GitHub pre-release `android-alpha-v0.1` once the
+  emulator walk is green. The recipe: run the Android workflow by hand with `release_tag`.
+- **How it was tested:** by a cloud session without a phone. An emulator in CI goes through the whole app and
+  photographs every step; `docs/status/android.md` lists what is Checked and what isn't. Real tracker accounts,
+  a real phone's GPU and how it feels under a finger are the big open ones.
+- **Android UI in cloud sessions works**, unlike Windows UI: the CI emulator runs the real app, so a session can see
+  what it built. How to read its pictures is in `docs/status/android.md`.
+- **Only on Android so far:** Link titles has a section "In your library, not on X".
+- **Open items, in order:** owner feedback on Android alpha v0.1 and Windows beta v0.5.1; the Not checked lists;
+  then M5 (backups and import) on both, and iOS from M2 on.
+
 ## Update 2026-12-21 (night): beta v0.5.1 released
 **Read this section first**; the sections below it are still right except where this one differs.
 
