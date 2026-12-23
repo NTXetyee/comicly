@@ -6,15 +6,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
@@ -60,6 +62,8 @@ class WalkthroughTest {
         compose.waitForIdle()
     }
 
+    private val tablet get() = compose.activity.resources.configuration.smallestScreenWidthDp >= 600
+
     private val reader get() = compose.onNodeWithTag("reader")
     private fun tapReader(x: Float) {
         reader.performTouchInput { click(Offset(width * x, height / 2f)) }
@@ -81,7 +85,14 @@ class WalkthroughTest {
         onboarding()
         browseAndAdd()
         read()
+        download()
+        readOffline()
+        downloadInBackground()
         otherTabs()
+        library()
+        settings()
+        signIn()
+        themes()
         assertTrue(failures.joinToString("\n", prefix = "\n"), failures.isEmpty())
     }
 
@@ -173,14 +184,168 @@ class WalkthroughTest {
         step("title_selection_ended") { back() }
     }
 
+    /** Opens one of the pages that are rail tabs on tablets and icons in the Library's bar on phones. */
+    private fun openPage(name: String) {
+        if (tablet) return tapTag("nav_$name")
+        tapTag("nav_Library")
+        // A second tap on the tab goes back to its first page.
+        if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
+        tapIcon(name)
+    }
+
+    private fun openTitle() {
+        tapTag("nav_Library")
+        if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
+        tapText("The Silent Blade")
+        compose.waitFor(hasTestTag("resume_button"))
+    }
+
+    private fun selectChapters(vararg names: String) = names.forEachIndexed { i, name ->
+        val chapter = compose.onNodeWithText(name)
+        chapter.performScrollTo()
+        if (i == 0) chapter.performTouchInput { longClick() } else chapter.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun download() {
+        Device.shell("pm grant app.comicly android.permission.POST_NOTIFICATIONS")
+        step("download_queued") {
+            openTitle()
+            selectChapters("Vol. 1 Chapter 2")
+            tapText("Download")
+        }
+        step("download_done") {
+            compose.waitFor(hasContentDescription("Downloaded"), 90_000)
+        }
+        step("downloads_empty") {
+            openPage("Downloads")
+            compose.waitFor(hasText("No downloads"))
+        }
+    }
+
+    private fun readOffline() {
+        Device.network(false)
+        try {
+            Thread.sleep(3000)
+            step("offline_title") { openTitle() }
+            step("offline_reader") {
+                val chapter = compose.onNodeWithText("Vol. 1 Chapter 2")
+                chapter.performScrollTo()
+                chapter.performClick()
+                compose.waitFor(hasTestTag("reader"))
+                compose.waitUntil(20_000) { !compose.exists(hasTestTag("page_waiting")) }
+                Thread.sleep(1000)
+            }
+            step("offline_queued") {
+                back()
+                selectChapters("Vol. 1 Chapter 3")
+                tapText("Download")
+                openPage("Downloads")
+                compose.waitFor(hasText("Waiting for a connection"))
+            }
+        } finally {
+            Device.network(true)
+        }
+        step("online_again") { compose.waitFor(hasText("No downloads"), 120_000) }
+    }
+
+    /** Queues chapters, leaves the app and looks at the notification. */
+    private fun downloadInBackground() {
+        step("background_queued") {
+            openTitle()
+            selectChapters("Vol. 1 Chapter 1", "Vol. 1 Chapter 4", "Vol. 1 Chapter 5")
+            tapText("Download")
+        }
+        Device.shell("input keyevent KEYCODE_HOME")
+        Device.shell("cmd statusbar expand-notifications")
+        Thread.sleep(2500)
+        Device.shot("background_notification")
+        Thread.sleep(20_000)
+        Device.shot("background_finished")
+        Device.shell("cmd statusbar collapse")
+        Device.shell("am start -n app.comicly/.MainActivity")
+        Thread.sleep(2000)
+        step("background_returned") { compose.waitFor(hasContentDescription("Downloaded")) }
+    }
+
     private fun otherTabs() {
+        step("updates") { openPage("Updates") }
         step("history") { tapTag("nav_History") }
-        step("search") { tapTag("nav_Search") }
-        step("library") { tapTag("nav_Library") }
+        step("search_results") {
+            tapTag("nav_Search")
+            compose.onNode(hasSetTextAction()).performTextInput("blade")
+            compose.onNode(hasSetTextAction()).performImeAction()
+            compose.waitFor(hasText("The Silent Blade"))
+            Thread.sleep(1500)
+        }
+    }
+
+    private fun library() {
+        step("library") {
+            tapTag("nav_Library")
+            if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
+            Thread.sleep(1000)
+        }
+        step("library_display") { tapTag("library_display") }
+        step("library_selected") {
+            back()
+            compose.onAllNodes(hasText("The Silent Blade")).onFirst().performTouchInput { longClick() }
+            compose.waitFor(hasContentDescription("End selection"))
+        }
+        step("library_selection_ended") {
+            back()
+            compose.waitUntil(5_000) { !compose.exists(hasContentDescription("End selection")) }
+        }
+    }
+
+    private fun openSettings(route: String) {
+        tapTag("nav_Settings")
+        val row = hasTestTag("settings_$route")
+        if (!tablet && !compose.exists(row)) tapTag("nav_Settings")
+        compose.waitFor(row)
+        compose.onNode(row).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun settings() {
         step("settings") { tapTag("nav_Settings") }
-        step("settings_reader") {
-            tapTag("settings_reader")
-            compose.onNodeWithContentDescription("Back").assertIsDisplayed()
+        for (page in listOf("appearance", "library", "reader", "upscaling", "downloads", "tracking", "source_lists", "advanced", "about")) {
+            step("settings_$page") { openSettings(page) }
+        }
+    }
+
+    private fun signIn() {
+        step("sign_in_password") {
+            openSettings("tracking")
+            tapTag("tracker_action_KITSU")
+            compose.waitFor(hasTestTag("signin_user"))
+        }
+        step("sign_in_password_closed") { back() }
+        // The tracker's own page in the browser, only looked at.
+        step("sign_in_browser") {
+            compose.onNodeWithTag("connect_preferred").performClick()
+            Thread.sleep(8000)
+            assertTrue("no browser came up", "app.comicly/" !in Device.shell("dumpsys activity activities").lineSequence().first { "ResumedActivity" in it })
+        }
+        // What the tracker's page does when the user says no.
+        step("sign_in_refused") {
+            Device.shell("am start -a android.intent.action.VIEW -d comicly://auth/anilist?error=access_denied")
+            Thread.sleep(3000)
+        }
+        step("sign_in_ended") { if (compose.exists(hasText("OK"))) back() }
+    }
+
+    private fun themes() {
+        for (theme in listOf("Light", "Dark")) {
+            step("theme_$theme") {
+                openSettings("appearance")
+                tapText(theme)
+            }
+            step("theme_${theme}_library") {
+                tapTag("nav_Library")
+                if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
+            }
+            step("theme_${theme}_title") { openTitle() }
         }
     }
 }

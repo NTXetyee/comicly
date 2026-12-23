@@ -13,3 +13,5 @@
 -keep class kotlin.** { *; }
 # UpscaleOutputTest runs the engines directly.
 -keep class app.comicly.upscale.** { *; }
+-keep class app.comicly.tracking.TokenStore { *; }
+-keep class app.comicly.tracking.KeystoreCipher { *; }

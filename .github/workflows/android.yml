@@ -195,7 +195,7 @@ jobs:
         include:
           - { name: phone, api: 34, target: google_apis, profile: pixel_6, size: 1080x2400, density: 420, tests: '' }
           - { name: tablet, api: 34, target: google_apis, profile: pixel_tablet, size: 2560x1600, density: 320, tests: app.comicly.WalkthroughTest }
-          - { name: oldest, api: 26, target: default, profile: pixel, size: 1080x1920, density: 420, tests: 'app.comicly.AppLaunchTest,app.comicly.CoreBindingsTest' }
+          - { name: oldest, api: 26, target: default, profile: pixel, size: 1080x1920, density: 420, tests: 'app.comicly.AppLaunchTest,app.comicly.CoreBindingsTest,app.comicly.TokenStoreDeviceTest' }
     name: emulator (${{ matrix.name }}, API ${{ matrix.api }})
     steps:
       - uses: actions/checkout@v4
