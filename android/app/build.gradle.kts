@@ -28,7 +28,7 @@ android {
         // CI builds count up so a newer artifact installs over an older one.
         versionCode = ciRunNumber ?: 1
         versionName = "0.1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "app.comicly.ComiclyTestRunner"
     }
 
     signingConfigs {
