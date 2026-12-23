@@ -44,7 +44,7 @@
         <item quantity="one">%1$d title was removed on %2$s</item>
         <item quantity="other">%1$d titles were removed on %2$s</item>
     </plurals>
-    <string name="tracking_link_both">%1$d need a source · %2$d removed on %3$s</string>
+    <string name="tracking_link_both">%1$d without a source · %2$d removed on %3$s</string>
     <string name="tracking_matching">Finding sources for your %1$s titles: %2$d of %3$d checked, %4$d linked</string>
     <string name="tracking_sync_center">Sync center</string>
     <string name="tracking_queue_empty">Nothing waiting to be sent</string>

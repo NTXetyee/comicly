@@ -30,7 +30,7 @@
     <string name="reader_completed_title">Mark as completed?</string>
     <string name="reader_completed_text">That was the last page of %1$s. Mark every chapter read and move it to Completed?</string>
     <string name="reader_completed_text_tracker">That was the last page of %1$s. Mark every chapter read, move it to Completed and update %2$s?</string>
-    <string name="reader_completed_yes">Mark completed</string>
+    <string name="reader_completed_yes">Mark as completed</string>
     <string name="reader_completed_no">Not now</string>
     <string name="reader_completed_never">Don’t ask again</string>
     <string name="reader_completed_never_note">You can turn this back on in Settings › Reader.</string>

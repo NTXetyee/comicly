@@ -83,7 +83,7 @@ fun BrowseScreen(navigator: TabNavigator) {
             // The empty page offers both as buttons.
             if (state.installed.isNotEmpty() || state.available.isNotEmpty()) {
                 IconButton(onClick = pickFiles, enabled = "package" !in state.busy) {
-                    Icon(painterResource(R.drawable.ic_upload_file), contentDescription = stringResource(R.string.browse_install_files))
+                    Icon(painterResource(R.drawable.ic_upload_file), contentDescription = stringResource(R.string.file_install))
                 }
                 IconButton(onClick = navigator::openSourceLists) {
                     Icon(painterResource(R.drawable.ic_list_alt), contentDescription = stringResource(R.string.settings_source_lists))
@@ -102,7 +102,7 @@ fun BrowseScreen(navigator: TabNavigator) {
                     text = failed?.let { "${it.name}: ${listProblem(it.error.orEmpty())}" } ?: stringResource(R.string.browse_empty_text),
                     primaryAction = stringResource(if (state.lists.isEmpty()) R.string.browse_add_list else R.string.settings_source_lists) to
                         navigator::openSourceLists,
-                    secondaryAction = stringResource(R.string.browse_install_files) to pickFiles,
+                    secondaryAction = stringResource(R.string.file_install) to pickFiles,
                 )
             }
             return@TopLevelScaffold

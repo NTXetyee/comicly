@@ -61,7 +61,7 @@
     <string name="settings_upscaling">Upscaling</string>
     <string name="settings_downloads">Downloads</string>
     <string name="settings_tracking">Tracking</string>
-    <string name="settings_source_lists">Source Lists</string>
+    <string name="settings_source_lists">Source lists</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_about">About</string>
     <string name="settings_licenses">Open source licenses</string>
@@ -135,6 +135,7 @@
     <string name="error_folder_not_found">This folder no longer exists</string>
     <string name="error_database">Something went wrong saving your changes</string>
     <string name="error_core_open">Comicly couldn’t open its library</string>
+    <string name="error_core_open_text">Close the app and open it again. If that doesn’t help, please report this:\n%1$s</string>
 
     <!-- About (T12) -->
     <string name="about_version">Version %1$s (%2$d) · sideloaded</string>
@@ -161,7 +162,7 @@
     <string name="ob_feat_tracker">Your tracker is the hub</string>
     <string name="ob_feat_tracker_sub">Pick one tracker. Lists come in, progress goes out.</string>
     <string name="ob_feat_upscale">Sharper pages on device</string>
-    <string name="ob_feat_upscale_sub">Optional AI upscaling on your NPU or GPU.</string>
+    <string name="ob_feat_upscale_sub">Optional AI upscaling, done on this device.</string>
     <string name="ob_feat_sources">Bring your own sources</string>
     <string name="ob_feat_sources_sub">Add any Aidoku-compatible source list or source file. Comicly includes none.</string>
     <string name="ob_sources_title">Add where to read from</string>
@@ -240,8 +241,8 @@
 
     <string name="ob_installed">Installed</string>
     <string name="ob_by_url_sub">Any Aidoku-compatible source list</string>
-    <string name="file_install">Install a source file</string>
-    <string name="file_install_sub">An .aix file from your device</string>
+    <string name="file_install">Install source files</string>
+    <string name="file_install_sub">.aix files from your device</string>
     <string name="lists_empty_title">No source lists yet</string>
     <string name="lists_empty_text">Comicly doesn’t include any sources. Paste the address of an Aidoku-compatible source list below, or install a source file.</string>
     <string name="ob_list_empty">No sources in this list yet</string>
@@ -258,7 +259,7 @@
     <string name="error_source_not_installed">Install this source first.</string>
     <string name="error_invalid_list">That address isn’t a source list Comicly can read.</string>
     <string name="error_duplicate_list">That list is already added.</string>
-    <string name="error_invalid_package">That file isn’t a valid source package.</string>
+    <string name="error_invalid_package">That isn’t a source file Comicly can read.</string>
     <string name="error_title_not_found">This title couldn’t be found.</string>
     <string name="error_challenge">This site asks for a quick browser check. Try again to open it.</string>
     <string name="error_challenge_host">%1$s asks for a quick browser check. Try again to open it.</string>
@@ -277,7 +278,7 @@
     <string name="advanced_checks_sites">Sites you passed a browser check on</string>
     <string name="advanced_checks_none">None</string>
     <string name="advanced_checks_none_footer">Some sites ask for a quick browser check before they load. They are listed here once you passed it.</string>
-    <string name="advanced_checks_footer">Their cookies and the browser’s user agent let Comicly load those sites. Clearing them means the next visit asks for a check again.</string>
+    <string name="advanced_checks_footer">Their cookies let Comicly load those sites. Clearing them means the next visit asks for a check again.</string>
     <string name="advanced_clear_cookies">Clear cookies</string>
     <string name="licenses_app">App</string>
     <string name="licenses_core">Core</string>

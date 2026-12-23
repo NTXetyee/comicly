@@ -113,7 +113,7 @@ private fun CoreErrorScreen(detail: String) {
             EmptyState(
                 icon = R.drawable.ic_collections_bookmark,
                 title = stringResource(R.string.error_core_open),
-                text = detail,
+                text = stringResource(R.string.error_core_open_text, detail),
             )
         }
     }

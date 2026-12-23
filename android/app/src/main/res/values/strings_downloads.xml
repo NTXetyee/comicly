@@ -40,7 +40,7 @@
     <string name="downloads_used">Downloads use %1$s</string>
 
     <string name="downloads_storage">Storage</string>
-    <string name="downloads_location_phone">Phone storage</string>
+    <string name="downloads_location_phone">Internal storage</string>
     <string name="downloads_location_card">SD card</string>
     <string name="downloads_location_free">%1$s free</string>
     <string name="downloads_location_missing">No card inserted</string>

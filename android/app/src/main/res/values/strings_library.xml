@@ -137,7 +137,6 @@
     </plurals>
     <string name="browse_count_filtered">%1$d of %2$s</string>
     <string name="browse_none_match">No sources match.</string>
-    <string name="browse_install_files">Install source files</string>
     <plurals name="install_installed">
         <item quantity="one">%1$d source installed</item>
         <item quantity="other">%1$d sources installed</item>
