@@ -80,6 +80,15 @@ class WalkthroughTest {
         compose.waitForIdle()
     }
 
+    /** A finger reaches it: it isn't behind the system's bar at the bottom. */
+    @Suppress("DEPRECATION") // The system's own way: R8 leaves nothing of ViewCompat for a test.
+    private fun assertReachable(matcher: SemanticsMatcher) {
+        val window = compose.activity.window.decorView
+        val end = compose.onAllNodes(matcher).onFirst().fetchSemanticsNode().run { positionInWindow.y + size.height }
+        val free = window.height - window.rootWindowInsets.systemWindowInsetBottom
+        assertTrue("ends at $end, behind the system bar at $free", end <= free)
+    }
+
     private val tablet get() = compose.activity.resources.configuration.smallestScreenWidthDp >= 600
 
     private val reader get() = compose.onNodeWithTag("reader")
@@ -224,6 +233,7 @@ class WalkthroughTest {
             compose.waitFor(hasTestTag("resume_button"))
             scrollTo("Vol. 1 Chapter 2").performTouchInput { longClick() }
             compose.waitFor(hasTestTag("selection_bar"))
+            assertReachable(hasTestTag("selection_bar"))
         }
         step("title_selection_ended") { back() }
     }
@@ -334,6 +344,7 @@ class WalkthroughTest {
             back()
             compose.onAllNodes(cover).onFirst().performTouchInput { longClick() }
             compose.waitFor(hasContentDescription("End selection"))
+            assertReachable(hasText("Remove"))
         }
         step("library_selection_ended") {
             back()
@@ -362,6 +373,23 @@ class WalkthroughTest {
             compose.onNodeWithTag("browse_list").performScrollToNode(install)
             tap(install)
             compose.waitFor(hasTestTag("source_comicly.demo-ja"))
+        }
+        // Several titles at once, up to the last step before they move.
+        step("change_source_several") {
+            tapTag("nav_Library")
+            if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
+            compose.waitFor(cover)
+            compose.onAllNodes(cover).onFirst().performTouchInput { longClick() }
+            tapIcon("More options")
+            tapText("Change source")
+            compose.waitFor(hasTestTag("move_action"))
+            assertReachable(hasTestTag("move_action"))
+        }
+        step("change_source_several_found") {
+            // The one other source is picked already. "ja The Crimson Blade" is close, not the same.
+            tapTag("move_action")
+            compose.waitFor(hasText("No clear match", substring = true), 30_000)
+            assertReachable(hasTestTag("move_action"))
         }
         step("change_source_sheet") {
             openTitle()

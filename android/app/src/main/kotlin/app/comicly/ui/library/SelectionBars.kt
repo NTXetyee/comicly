@@ -5,10 +5,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -93,7 +98,8 @@ fun SelectionTopBar(count: Int, allSelected: Boolean, onClose: () -> Unit, onSel
 fun SelectionBottomBar(actions: List<BarAction>, working: Boolean) {
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.surfaceContainer) {
-        Column {
+        // On tablets nothing else keeps it clear of the system's bar at the bottom.
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
             if (working) LinearProgressIndicator(Modifier.fillMaxWidth(), color = ComiclyTheme.colors.accentText)
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 actions.forEach { action ->

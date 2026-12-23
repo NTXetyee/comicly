@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -326,7 +331,11 @@ private fun BottomAction(state: MoveTitlesUiState, vm: MoveTitlesViewModel) {
     if (state.loading || state.sources.isEmpty() || state.step == MoveStep.DONE) return
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.surfaceContainer) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // On tablets nothing else keeps it clear of the system's bar at the bottom.
+        Box(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.Center,
+        ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 val note = when (state.step) {
                     MoveStep.PICK -> if (state.targets.isEmpty()) stringResource(R.string.migration_pick_source) else null
