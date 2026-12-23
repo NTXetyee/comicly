@@ -53,6 +53,8 @@ class MainActivity : ComponentActivity(), KeyHost {
         val core = app.core
         if (core != null) Upscaler.of(this).probeSoon()
         if (savedInstanceState == null) DownloadsLink.handle(intent)
+        // A tracker's sign-in page returns here (comicly://auth/…), also after Android ended the app.
+        app.tracking?.handle(intent)
         setContent {
             if (core == null) {
                 ComiclyTheme { CoreErrorScreen(app.coreError?.message.orEmpty()) }
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity(), KeyHost {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         DownloadsLink.handle(intent)
+        (application as ComiclyApplication).tracking?.handle(intent)
     }
 }
 
@@ -94,7 +97,7 @@ fun ComiclyRoot() {
             val steps by onboarding.state.collectAsStateWithLifecycle()
             when {
                 steps.loading -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
-                !steps.finished -> OnboardingScreen(steps, onboarding::next, onboarding::skip, onboarding::back)
+                !steps.finished -> OnboardingScreen(steps, onboarding::next, onboarding::skip, onboarding::back, onboarding::addFirstSync)
                 else -> ComiclyApp()
             }
             BrowserCheckHost()

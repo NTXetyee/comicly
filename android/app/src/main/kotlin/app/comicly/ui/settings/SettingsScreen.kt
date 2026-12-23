@@ -50,6 +50,7 @@ import app.comicly.ui.downloads.DownloadSettingsPage
 import app.comicly.ui.reader.ReaderSettingsPage
 import app.comicly.ui.tracking.LinkTitlesScreen
 import app.comicly.ui.tracking.SyncCenterScreen
+import app.comicly.ui.tracking.TrackerSettingsCard
 import app.comicly.ui.tracking.TrackingSettingsPage
 import app.comicly.ui.upscale.UpscalingSettingsPage
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -234,15 +235,7 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
         return
     }
 
-    SettingsGroup {
-        SettingsRow(
-            title = stringResource(R.string.settings_tracker_none),
-            subtitle = stringResource(R.string.settings_tracker_none_sub),
-            icon = R.drawable.ic_sync,
-            selected = selected == SettingsPage.Tracking,
-            onClick = { onOpen(SettingsPage.Tracking) },
-        )
-    }
+    TrackerSettingsCard(selected = selected == SettingsPage.Tracking, onClick = { onOpen(SettingsPage.Tracking) })
     SettingsGroup {
         SwitchRow(
             title = stringResource(R.string.settings_incognito),

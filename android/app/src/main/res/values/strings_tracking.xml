@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- T7 Settings › Tracking -->
+    <string name="tracking_preferred">Preferred tracker</string>
+    <string name="tracking_not_connected">Not connected</string>
+    <string name="tracking_signed_in">Signed in as %1$s</string>
+    <string name="tracking_stopped">%1$s · the sign-in stopped working</string>
+    <string name="tracking_connect">Connect</string>
+    <string name="tracking_connect_cd">Connect %1$s</string>
+    <string name="tracking_change">Change</string>
+    <string name="tracking_change_cd">Change the preferred tracker</string>
+    <string name="tracking_sign_out">Sign out</string>
+    <string name="tracking_sign_out_cd">Sign out of %1$s</string>
+    <string name="tracking_sign_in_again">Sign in again</string>
+    <string name="tracking_sign_in_again_cd">Sign in to %1$s again</string>
+    <string name="tracking_signing_in">Signing in…</string>
+    <string name="tracking_sync_now">Sync now</string>
+    <string name="tracking_syncing">Syncing…</string>
+    <string name="tracking_valid_until">Sign-in valid until %1$s</string>
+    <plurals name="tracking_titles_listed">
+        <item quantity="one">%1$d title on your %2$s</item>
+        <item quantity="other">%1$d titles on your %2$s</item>
+    </plurals>
+    <string name="tracking_synced">Synced at %1$s. Everything matches.</string>
+    <string name="tracking_synced_parts">Synced at %1$s: %2$s</string>
+    <string name="tracking_synced_new">%1$d new</string>
+    <string name="tracking_synced_updated">%1$d updated</string>
+    <string name="tracking_synced_sent">%1$d sent</string>
+    <string name="tracking_synced_removed">%1$d removed on %2$s</string>
+    <string name="tracking_synced_waiting">%1$d waiting.</string>
+    <string name="tracking_synced_waiting_why">%1$d waiting: %2$s.</string>
+    <string name="tracking_sync_failed">Last sync didn’t finish: %1$s</string>
+
+    <string name="tracking_progress_row">Sync progress</string>
+    <string name="tracking_progress_row_sub">The list, its folders and matching each title to a source</string>
+    <string name="tracking_link_titles">Link titles</string>
+    <string name="tracking_link_nothing">Nothing on your %1$s list yet</string>
+    <string name="tracking_link_all">Every %1$s title has a source</string>
+    <plurals name="tracking_link_unlinked">
+        <item quantity="one">%1$d %2$s title needs a source</item>
+        <item quantity="other">%1$d %2$s titles need a source</item>
+    </plurals>
+    <plurals name="tracking_link_removed">
+        <item quantity="one">%1$d title was removed on %2$s</item>
+        <item quantity="other">%1$d titles were removed on %2$s</item>
+    </plurals>
+    <string name="tracking_link_both">%1$d need a source · %2$d removed on %3$s</string>
+    <string name="tracking_matching">Finding sources for your %1$s titles: %2$d of %3$d checked, %4$d linked</string>
+    <string name="tracking_sync_center">Sync center</string>
+    <string name="tracking_queue_empty">Nothing waiting to be sent</string>
+    <plurals name="tracking_queue">
+        <item quantity="one">%1$d change waiting to be sent</item>
+        <item quantity="other">%1$d changes waiting to be sent</item>
+    </plurals>
+    <string name="tracking_queue_why">%1$s: %2$s</string>
+    <string name="tracking_backup">Back up my list</string>
+    <string name="tracking_backup_sub">Saves your whole %1$s list as a file you choose</string>
+    <string name="tracking_backup_saving">Saving…</string>
+    <string name="tracking_backup_saved">Saved as %1$s</string>
+    <string name="tracking_backup_failed">The backup wasn’t saved: %1$s</string>
+    <string name="tracking_backup_file">%1$s manga list %2$s.json</string>
+    <string name="tracking_backup_no_picker">This device has no app for saving files</string>
+    <string name="tracking_info">Your %1$s list comes in on every sync. Titles join your library once they’re linked to a source. For linked titles, chapters you read, moves between tracker folders and removing them go back to %1$s. Comicly keeps a copy of your list before every sync.</string>
+
+    <string name="tracking_others">Other trackers · edited by hand</string>
+    <string name="tracking_others_footer">Edit these on a title’s tracking sheet. Sign-ins are kept encrypted on this device; passwords are never kept.</string>
+
+    <string name="tracking_sign_out_title">Sign out of %1$s?</string>
+    <string name="tracking_sign_out_text">Comicly forgets the sign-in on this device. Your list on %1$s stays as it is.</string>
+
+    <!-- T13 -->
+    <string name="tracking_picker_text">The preferred tracker syncs both ways. The others are edited by hand on a title’s tracking sheet.</string>
+    <string name="tracking_choice_current">Preferred now</string>
+    <string name="tracking_choice_connected">Connected</string>
+    <string name="tracking_choice_disconnected">Not connected · you’ll sign in first</string>
+    <string name="tracking_switch_title">Make %1$s your preferred tracker?</string>
+    <string name="tracking_switch_text">Comicly will pull your %1$s lists into your library and send your reading there from now on. %2$s stays connected, but only updates when you edit it by hand. Nothing is deleted on either tracker.</string>
+    <string name="tracking_switch_text_unconnected">Comicly will pull your %1$s lists into your library and send your reading there from now on. Nothing is deleted on either tracker.</string>
+    <string name="tracking_switch_button">Switch to %1$s</string>
+    <string name="tracking_still_on">Still on %1$s</string>
+    <string name="tracking_ok">OK</string>
+
+    <!-- Sign-in -->
+    <string name="signin_title">Connect %1$s</string>
+    <string name="signin_email">Email</string>
+    <string name="signin_email_hint">The email on your Kitsu account</string>
+    <string name="signin_username">Username</string>
+    <string name="signin_username_hint">Your MangaUpdates username</string>
+    <string name="signin_password">Password</string>
+    <string name="signin_show_password">Show password</string>
+    <string name="signin_hide_password">Hide password</string>
+    <string name="signin_note">Comicly sends these to %1$s once to sign in. The password isn’t kept.</string>
+    <string name="signin_button">Sign in</string>
+    <string name="signin_failed_title">%1$s sign-in didn’t finish</string>
+    <string name="signin_no_browser">Signing in needs a web browser, and Comicly couldn’t open one.</string>
+
+    <!-- O5 -->
+    <string name="progress_title">Bringing in your %1$s</string>
+    <string name="progress_intro">Your lists become library folders. Each title is matched to your preferred source first, then your other sources.</string>
+    <string name="progress_pulled">Lists pulled</string>
+    <string name="progress_pulling">Pulling…</string>
+    <plurals name="progress_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="progress_folders">Folders created</string>
+    <string name="progress_matching">Matching to sources</string>
+    <string name="progress_matching_count">%1$d / %2$d</string>
+    <string name="progress_done_cd">Done</string>
+    <string name="progress_linked">Linked</string>
+    <string name="progress_need_a_look">Need a look</string>
+    <string name="progress_waiting">Waiting</string>
+    <string name="progress_reading">Reading your %1$s list and saving a backup first…</string>
+    <string name="progress_searching">Searching your sources…</string>
+    <plurals name="progress_left">
+        <item quantity="one">%1$d title waits to be matched. It’s matched once you add a source that has it, or from Link titles.</item>
+        <item quantity="other">%1$d titles wait to be matched. They’re matched once you add sources that have them, or from Link titles.</item>
+    </plurals>
+    <string name="progress_all_done">All done. Your library follows your list from now on.</string>
+    <string name="progress_failed">Comicly couldn’t read your %1$s list. Try again from Settings › Tracking.</string>
+    <string name="progress_note">Titles without a sure match wait in Settings › Tracking › Link titles.</string>
+    <string name="progress_background">Continue in the background</string>
+    <string name="progress_done">Done</string>
+
+    <!-- O2 -->
+    <string name="ob_tracker_title">Pick your preferred tracker</string>
+    <string name="ob_tracker_text">Changes you make there show up here. Chapters you read and titles you add go there. Other trackers can still be edited by hand.</string>
+    <string name="ob_tracker_anilist">Signs in on AniList’s page.</string>
+    <string name="ob_tracker_mal">Signs in on MyAnimeList’s page.</string>
+    <string name="ob_tracker_kitsu">Signs in with your Kitsu email and password.</string>
+    <string name="ob_tracker_mu">Signs in with your MangaUpdates username and password. Its lists have no covers.</string>
+    <string name="ob_tracker_others">The trackers you don’t pick, and MangaBaka, are edited by hand from a title’s tracking sheet. Connect them in Settings › Tracking.</string>
+    <string name="ob_tracker_continue">Continue with %1$s</string>
+    <string name="tracking_card">Preferred tracker · %1$s</string>
+</resources>

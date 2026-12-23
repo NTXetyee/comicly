@@ -15,9 +15,13 @@ data class OnboardingUiState(
     /** Steps pending when the app started; the flow walks through them in order. */
     val steps: List<OnboardingStep> = emptyList(),
     val index: Int = 0,
+    /** A tracker was connected in setup: the first sync (O5) is shown last. Not a step of the core's. */
+    val firstSync: Boolean = false,
 ) {
     val current: OnboardingStep? get() = steps.getOrNull(index)
-    val finished: Boolean get() = !loading && current == null
+    val showsFirstSync: Boolean get() = firstSync && index == steps.size
+    val pages: Int get() = steps.size + if (firstSync) 1 else 0
+    val finished: Boolean get() = !loading && current == null && !showsFirstSync
 }
 
 /**
@@ -41,11 +45,14 @@ class OnboardingViewModel(private val core: CoreGateway) : ViewModel() {
     /** Skip / Later: the step counts as seen and is not shown again. */
     fun skip() = completeCurrent()
 
+    fun addFirstSync() = _state.update { it.copy(firstSync = true) }
+
     fun back() = _state.update { if (it.index > 0) it.copy(index = it.index - 1) else it }
 
     private fun completeCurrent() {
-        val step = _state.value.current ?: return
+        val step = _state.value.current
+        if (step == null && !_state.value.showsFirstSync) return
         _state.update { it.copy(index = it.index + 1) }
-        viewModelScope.launch { runCatching { core.completeOnboardingStep(step) } }
+        if (step != null) viewModelScope.launch { runCatching { core.completeOnboardingStep(step) } }
     }
 }

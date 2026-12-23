@@ -10,7 +10,9 @@ import app.comicly.core.CoreConfig
 import app.comicly.data.CoreGateway
 import app.comicly.data.DevSettings
 import app.comicly.downloads.DownloadsRuntime
+import app.comicly.library.LibraryRefresher
 import app.comicly.library.installLibraryRefresh
+import app.comicly.tracking.Tracking
 import app.comicly.upscale.installUpscaling
 
 class ComiclyApplication : Application() {
@@ -18,6 +20,9 @@ class ComiclyApplication : Application() {
     var core: CoreGateway? = null
         private set
     var coreError: Throwable? = null
+        private set
+    /** Tracker tokens, sign-ins and syncs; null when the core didn't open. */
+    var tracking: Tracking? = null
         private set
 
     override fun onCreate() {
@@ -33,6 +38,12 @@ class ComiclyApplication : Application() {
             installLibraryRefresh(this, core!!)
             installUpscaling(this, core!!)
             DownloadsRuntime.start(this, core!!)
+            tracking = Tracking(this, core!!).also {
+                it.restoreTokens()
+                it.watch(this)
+            }
+            // A library refresh reads the tracker's list first.
+            LibraryRefresher.of(core!!).trackerPull = { force -> tracking?.sync?.sync(force) }
         } catch (t: Throwable) {
             coreError = t
             Log.e("Comicly", "Could not open the core", t)

@@ -77,8 +77,12 @@ fun OnboardingScreen(
     onNext: () -> Unit,
     onSkip: () -> Unit,
     onBack: () -> Unit,
+    onTrackerConnected: () -> Unit = {},
 ) {
-    val step = state.current ?: return
+    val step = state.current
+    if (step == null && !state.showsFirstSync) return
+    // A step's own name for Continue ("Continue with AniList", "Done").
+    var continueLabel by remember(state.index) { mutableStateOf<String?>(null) }
     BackHandler(enabled = state.index > 0, onBack = onBack)
     val snackbar = remember { SnackbarHostState() }
     val showMessage = rememberShowMessage(snackbar)
@@ -109,8 +113,9 @@ fun OnboardingScreen(
                 ) {
                     CompositionLocalProvider(LocalShowMessage provides showMessage) {
                     when (step) {
+                        null -> FirstSyncStep(onContinueLabel = { continueLabel = it })
                         OnboardingStep.WELCOME -> WelcomeStep()
-                        OnboardingStep.TRACKER -> TrackerStep()
+                        OnboardingStep.TRACKER -> TrackerStep({ continueLabel = it }, onTrackerConnected)
                         OnboardingStep.SOURCES -> SourcesStep()
                         OnboardingStep.UPSCALING -> UpscalingStep()
                     }
@@ -118,7 +123,7 @@ fun OnboardingScreen(
                 }
                 Column(Modifier.padding(bottom = 16.dp)) {
                     Button(onClick = onNext, modifier = Modifier.fillMaxWidth().testTag("onboarding_next")) {
-                        Text(stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_get_started else R.string.ob_continue))
+                        Text(continueLabel ?: stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_get_started else R.string.ob_continue))
                     }
                 }
             }
@@ -127,8 +132,8 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun TopRow(state: OnboardingUiState, step: OnboardingStep, onBack: () -> Unit, onSkip: () -> Unit) {
-    val progress = stringResource(R.string.ob_progress, state.index + 1, state.steps.size)
+private fun TopRow(state: OnboardingUiState, step: OnboardingStep?, onBack: () -> Unit, onSkip: () -> Unit) {
+    val progress = stringResource(R.string.ob_progress, state.index + 1, state.pages)
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp)) {
             if (state.index > 0) {
@@ -141,7 +146,7 @@ private fun TopRow(state: OnboardingUiState, step: OnboardingStep, onBack: () ->
             Modifier.weight(1f).semantics { contentDescription = progress },
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
-            state.steps.indices.forEach { i ->
+            repeat(state.pages) { i ->
                 Box(
                     Modifier
                         .size(width = if (i == state.index) 20.dp else 8.dp, height = 8.dp)
@@ -150,11 +155,14 @@ private fun TopRow(state: OnboardingUiState, step: OnboardingStep, onBack: () ->
                 )
             }
         }
-        AccentTextButton(
-            stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_skip else R.string.ob_later),
-            onSkip,
-            modifier = Modifier.testTag("onboarding_skip"),
-        )
+        // The first sync has nothing to skip: it goes on either way.
+        if (step != null) {
+            AccentTextButton(
+                stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_skip else R.string.ob_later),
+                onSkip,
+                modifier = Modifier.testTag("onboarding_skip"),
+            )
+        }
     }
 }
 
