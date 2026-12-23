@@ -35,39 +35,6 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Renders the M0 screens to app/build/screenshots so they can be compared with the mockups
- * (design screens L12, T1, T2, T3, T12) in dark, light and true black.
- */
-abstract class ScreenshotBase {
-    @get:Rule val compose = createComposeRule()
-
-    protected fun launch(
-        theme: Theme = Theme.DARK,
-        trueBlack: Boolean = false,
-        setup: suspend (app.comicly.data.CoreGateway) -> Unit = {},
-    ) {
-        val core = testCore()
-        runBlocking {
-            core.createFolder("Weekend")
-            setup(core)
-        }
-        compose.setContent {
-            ComiclyTheme(theme = theme, trueBlack = trueBlack) {
-                CompositionLocalProvider(LocalCoreGateway provides core) { ComiclyApp() }
-            }
-        }
-        compose.waitForIdle()
-    }
-
-    protected fun shot(name: String) {
-        compose.waitForIdle()
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File("build/screenshots").apply { mkdirs() }
-        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-}
-
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi", application = Application::class)
@@ -99,7 +66,7 @@ class PhoneScreenshots : ScreenshotBase() {
     }
 
     @Test fun onboarding() {
-        val state = OnboardingUiState(loading = false, steps = listOf(OnboardingStep.WELCOME, OnboardingStep.SOURCES))
+        val state = OnboardingUiState(loading = false, steps = OnboardingStep.entries.sortedBy { listOf(OnboardingStep.WELCOME, OnboardingStep.TRACKER, OnboardingStep.SOURCES, OnboardingStep.UPSCALING).indexOf(it) })
         compose.setContent {
             ComiclyTheme(theme = Theme.DARK) {
                 CompositionLocalProvider(LocalCoreGateway provides testCore()) {
@@ -109,16 +76,9 @@ class PhoneScreenshots : ScreenshotBase() {
             }
         }
         shot("phone_O1_dark")
-        compose.onNodeWithTag("onboarding_next").performClick()
-        shot("phone_O4_dark")
-    }
-
-    /** Six demo titles in the library, the first one opened (history). */
-    private suspend fun stock(core: app.comicly.data.CoreGateway) {
-        core.browse(DEMO, null, null, emptyList(), 1).items.take(6).forEach {
-            core.mangaWithChapters(DEMO, it.key)
-            core.recordOpened(DEMO, it.key)
-            core.addToLibrary(DEMO, it.key, emptyList())
+        listOf("O2", "O4", "O6").forEach {
+            compose.onNodeWithTag("onboarding_next").performClick()
+            shot("phone_${it}_dark")
         }
     }
 

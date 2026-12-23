@@ -44,7 +44,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "DEV_TOOLS", "true")
+        }
         release {
+            // Demo sources and other developer switches (Settings › Advanced): never in releases.
+            buildConfigField("boolean", "DEV_TOOLS", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -54,6 +59,7 @@ android {
         // code: an R8 break (JNA/UniFFI reflection) fails CI instead of a phone.
         create("minified") {
             initWith(getByName("release"))
+            buildConfigField("boolean", "DEV_TOOLS", "true")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             proguardFile("proguard-minified-rules.pro")
@@ -84,6 +90,7 @@ android {
         unitTests.all {
             // Host build of the core from core/scripts/build-android.sh (target/release).
             it.systemProperty("jna.library.path", coreHostLibDir)
+            it.maxParallelForks = 2
             // Live network test only on request (-Pcomicly.live=true).
             if (!liveTests) it.exclude("**/LiveSourceTest*")
         }
@@ -110,6 +117,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)
+    // Downloads and library refresh in the background; tracker sign-in in the user's browser.
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.browser)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
@@ -127,6 +137,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.work.testing)
     // Unit tests run the real core (host build) through desktop JNA.
     testImplementation(libs.jna)
     testImplementation(libs.androidx.test.junit)

@@ -37,7 +37,7 @@ class LibraryViewModel(private val core: CoreGateway) : ViewModel() {
         viewModelScope.launch {
             core.events.collect { event ->
                 when (event) {
-                    CoreEvent.FOLDERS_CHANGED, CoreEvent.LIBRARY_CHANGED, CoreEvent.SETTINGS_CHANGED, CoreEvent.HISTORY_CHANGED -> reload()
+                    CoreEvent.FoldersChanged, CoreEvent.LibraryChanged, CoreEvent.SettingsChanged, CoreEvent.HistoryChanged -> reload()
                     else -> Unit
                 }
             }

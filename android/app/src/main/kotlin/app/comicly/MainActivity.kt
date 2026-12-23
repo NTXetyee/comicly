@@ -24,6 +24,7 @@ import app.comicly.core.Theme
 import app.comicly.ui.ComiclyApp
 import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.browser.BrowserCheckHost
 import app.comicly.ui.common.EmptyState
 import app.comicly.ui.onboarding.OnboardingScreen
 import app.comicly.ui.onboarding.OnboardingViewModel
@@ -76,6 +77,7 @@ fun ComiclyRoot() {
                 !steps.finished -> OnboardingScreen(steps, onboarding::next, onboarding::skip, onboarding::back)
                 else -> ComiclyApp()
             }
+            BrowserCheckHost()
         }
     }
 }

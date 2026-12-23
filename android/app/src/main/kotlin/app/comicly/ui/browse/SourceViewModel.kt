@@ -45,7 +45,7 @@ class SourceViewModel(private val core: CoreGateway, private val sourceId: Strin
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.LIBRARY_CHANGED) refreshInLibrary() }
+            core.events.collect { if (it == CoreEvent.LibraryChanged) refreshInLibrary() }
         }
         viewModelScope.launch {
             val name = runCatching { core.installedSources().firstOrNull { it.id == sourceId }?.name }.getOrNull() ?: sourceId

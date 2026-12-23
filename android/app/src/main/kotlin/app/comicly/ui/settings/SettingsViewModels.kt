@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Current [AppSettings], kept fresh from [CoreEvent.SETTINGS_CHANGED]. Used by the activity to
+ * Current [AppSettings], kept fresh from [CoreEvent.SettingsChanged]. Used by the activity to
  * theme the whole app and by Settings › Appearance (T2) to edit them.
  */
 class AppearanceViewModel(private val core: CoreGateway) : ViewModel() {
@@ -30,7 +30,7 @@ class AppearanceViewModel(private val core: CoreGateway) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.SETTINGS_CHANGED) reload() }
+            core.events.collect { if (it == CoreEvent.SettingsChanged) reload() }
         }
         viewModelScope.launch { reload() }
     }
@@ -93,7 +93,7 @@ class FoldersViewModel(private val core: CoreGateway) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.FOLDERS_CHANGED) reload() }
+            core.events.collect { if (it == CoreEvent.FoldersChanged) reload() }
         }
         viewModelScope.launch { reload() }
     }

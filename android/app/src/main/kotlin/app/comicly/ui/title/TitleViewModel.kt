@@ -42,7 +42,7 @@ class TitleViewModel(
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.FOLDERS_CHANGED) loadFolders() }
+            core.events.collect { if (it == CoreEvent.FoldersChanged) loadFolders() }
         }
         load()
     }

@@ -1,5 +1,6 @@
 package app.comicly.ui
 
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -44,15 +46,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.comicly.R
 import app.comicly.data.CoreGateway
+import app.comicly.ui.downloads.DownloadsScreen
 import app.comicly.ui.library.LibraryScreen
+import app.comicly.ui.reader.ReaderScreen
 import app.comicly.ui.browse.BrowseScreen
 import app.comicly.ui.history.HistoryScreen
 import app.comicly.ui.nav.TabNavHost
 import app.comicly.ui.search.SearchScreen
 import app.comicly.ui.settings.AppearanceViewModel
+import app.comicly.ui.settings.SettingsPage
 import app.comicly.ui.settings.SettingsScreen
+import app.comicly.ui.updates.UpdatesScreen
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.filter
@@ -112,8 +124,65 @@ enum class Destination(
     Settings(R.string.nav_settings, R.drawable.ic_settings, R.drawable.ic_settings_fill),
 }
 
+/** Material's collapsed wide navigation rail. */
+private val RailWidth = 96.dp
+
+private const val ROUTE_MAIN = "main"
+private const val ROUTE_READER = "reader/{sourceId}/{mangaKey}?chapter={chapter}&page={page}"
+
+/** The tabs, and the reader over them (the only page that hides the navigation bar and rail). */
 @Composable
 fun ComiclyApp(modifier: Modifier = Modifier) {
+    val nav = rememberNavController()
+    NavHost(nav, startDestination = ROUTE_MAIN, modifier = modifier) {
+        composable(ROUTE_MAIN) { MainTabs(nav) }
+        composable(
+            ROUTE_READER,
+            arguments = listOf(
+                navArgument("sourceId") { type = NavType.StringType },
+                navArgument("mangaKey") { type = NavType.StringType },
+                navArgument("chapter") { type = NavType.StringType; nullable = true },
+                navArgument("page") { type = NavType.IntType; defaultValue = -1 },
+            ),
+        ) { entry ->
+            val args = entry.arguments
+            ReaderScreen(
+                request = ReaderRequest(
+                    sourceId = args?.getString("sourceId").orEmpty(),
+                    mangaKey = args?.getString("mangaKey").orEmpty(),
+                    chapterKey = args?.getString("chapter"),
+                    page = args?.getInt("page", -1)?.takeIf { it >= 0 },
+                ),
+                onClose = { nav.popBackStack(ROUTE_MAIN, inclusive = false) },
+            )
+        }
+    }
+}
+
+private fun NavHostController.openReader(request: ReaderRequest) {
+    val query = listOfNotNull(
+        request.chapterKey?.let { "chapter=${Uri.encode(it)}" },
+        request.page?.let { "page=$it" },
+    ).joinToString("&", prefix = "?").takeIf { it.length > 1 }.orEmpty()
+    navigate("reader/${Uri.encode(request.sourceId)}/${Uri.encode(request.mangaKey)}$query") { launchSingleTop = true }
+}
+
+/** Shows messages one at a time (the newest wins) in [host]. */
+@Composable
+fun rememberShowMessage(host: SnackbarHostState): (String) -> Unit {
+    val scope = rememberCoroutineScope()
+    return remember(host, scope) {
+        { message ->
+            scope.launch {
+                host.currentSnackbarData?.dismiss()
+                host.showSnackbar(message)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainTabs(appNav: NavHostController) {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val widthClass = widthClassOf(windowWidth)
     val wide = widthClass != WidthClass.Compact
@@ -130,38 +199,42 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
     val current = if (!wide && selected.wideOnly) Destination.Library else selected
 
     val snackbar = remember { SnackbarHostState() }
+    val showMessage = rememberShowMessage(snackbar)
     val scope = rememberCoroutineScope()
-    val showMessage: (String) -> Unit = remember(snackbar, scope) {
-        { message ->
-            scope.launch {
-                snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar(message)
-            }
-        }
-    }
     val stateHolder = rememberSaveableStateHolder()
     val reselect = remember { MutableSharedFlow<Destination>(extraBufferCapacity = 1) }
     val resumeLabel = stringResource(R.string.nav_resume)
     val showResume = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value?.resumeButton ?: true
     val nothingToResume = stringResource(R.string.nothing_to_resume)
     val core = LocalCoreGateway.current
-    // Rail Resume: switch to Library and open the last opened title there (replay 1 so the
-    // Library tab gets it after it composes).
+    // Replay 1, so a tab that isn't composed yet gets its request once it is.
     val openInLibrary = remember { MutableSharedFlow<Pair<String, String>>(replay = 1) }
+    val openInSettings = remember { MutableSharedFlow<SettingsPage>(replay = 1) }
+    val navigator = remember(appNav) {
+        object : AppNavigator {
+            override fun openReader(request: ReaderRequest) = appNav.openReader(request)
+            override fun openSettings(page: SettingsPage) {
+                selected = Destination.Settings
+                openInSettings.tryEmit(page)
+            }
+            override fun openTitle(sourceId: String, key: String) {
+                selected = Destination.Library
+                openInLibrary.tryEmit(sourceId to key)
+            }
+            override fun openTab(destination: Destination) {
+                selected = destination
+            }
+        }
+    }
+    // Rail Resume: straight into the reader where the last read title was left.
     val resume: () -> Unit = {
         scope.launch {
             val last = runCatching { core.history(1, 0).firstOrNull() }.getOrNull()
-            if (last == null) {
-                showMessage(nothingToResume)
-            } else {
-                selected = Destination.Library
-                openInLibrary.emit(last.sourceId to last.key)
-            }
+            if (last == null) showMessage(nothingToResume) else appNav.openReader(ReaderRequest(last.sourceId, last.key))
         }
     }
 
     NavigationSuiteScaffold(
-        modifier = modifier,
         navigationSuiteType = suiteType,
         navigationItems = {
             Destination.entries.filter { wide || !it.wideOnly }.forEach { destination ->
@@ -185,7 +258,12 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
         },
         primaryActionContent = {
             if (wide) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The rail lines its header up with the expanded items; collapsed, the button is centred.
+                Column(
+                    Modifier.then(if (railExpanded) Modifier else Modifier.width(RailWidth)),
+                    horizontalAlignment = if (railExpanded) Alignment.Start else Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     IconButton(onClick = { railExpanded = !railExpanded }) {
                         Icon(
                             painterResource(R.drawable.ic_menu),
@@ -214,6 +292,7 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
                 LocalShowMessage provides showMessage,
+                LocalAppNavigator provides navigator,
                 LocalTabReselect provides reselect,
                 LocalWidthClass provides widthClass,
             ) {
@@ -222,12 +301,12 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                         Destination.Library -> TabNavHost(Destination.Library, openRequests = openInLibrary) { nav ->
                             LibraryScreen(nav, onBrowse = { selected = Destination.Browse })
                         }
-                        Destination.Updates -> app.comicly.ui.common.SimpleEmptyTab(Destination.Updates, R.string.updates_empty_title, R.string.updates_empty_text)
-                        Destination.Downloads -> app.comicly.ui.common.SimpleEmptyTab(Destination.Downloads, R.string.downloads_empty_title, R.string.downloads_empty_text)
+                        Destination.Updates -> TabNavHost(Destination.Updates) { UpdatesScreen(it, onBack = null) }
+                        Destination.Downloads -> TabNavHost(Destination.Downloads) { DownloadsScreen(it, onBack = null) }
                         Destination.Browse -> TabNavHost(Destination.Browse) { BrowseScreen(it) }
                         Destination.History -> TabNavHost(Destination.History) { HistoryScreen(it) }
                         Destination.Search -> TabNavHost(Destination.Search) { SearchScreen(it) }
-                        Destination.Settings -> SettingsScreen()
+                        Destination.Settings -> SettingsScreen(openRequests = openInSettings)
                     }
                 }
             }

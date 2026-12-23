@@ -37,7 +37,9 @@ class AppSmokeTest {
 
         compose.onNodeWithTag("nav_Settings").performClick()
         compose.onNodeWithTag("settings_appearance").performClick()
-        compose.onNodeWithText("True black").assertIsDisplayed()
+        compose.onNodeWithText("Library grid").assertIsDisplayed()
+        // W2: only offered while the app is dark, and this test runs in light mode.
+        compose.onNodeWithText("True black").assertDoesNotExist()
         // F1: re-tapping the current tab pops back to its root.
         compose.onNodeWithTag("nav_Settings").performClick()
         compose.onNodeWithText("Search settings").assertIsDisplayed()

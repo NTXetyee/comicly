@@ -17,6 +17,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,55 +40,77 @@ import app.comicly.ui.LocalWidthClass
 import app.comicly.ui.OnTabReselected
 import app.comicly.ui.WidthClass
 import app.comicly.ui.common.EmptyState
-import app.comicly.ui.common.PageScaffold
 import app.comicly.ui.common.PillSearchField
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
 import app.comicly.ui.common.TopLevelScaffold
+import app.comicly.ui.browse.SourceListsPage
+import app.comicly.ui.downloads.DownloadSettingsPage
+import app.comicly.ui.reader.ReaderSettingsPage
+import app.comicly.ui.tracking.LinkTitlesScreen
+import app.comicly.ui.tracking.SyncCenterScreen
+import app.comicly.ui.tracking.TrackingSettingsPage
+import app.comicly.ui.upscale.UpscalingSettingsPage
+import kotlinx.coroutines.flow.MutableSharedFlow
 
-/**
- * Settings pages. [milestone] is set for pages that are not built yet; they open a
- * "Coming in M<n>" page (M0 task, item 6).
- */
+/** Settings pages, in the order of the root list. */
 enum class SettingsPage(
     val route: String,
     @StringRes val title: Int,
     @DrawableRes val icon: Int,
-    val milestone: String? = null,
 ) {
     Appearance("appearance", R.string.settings_appearance, R.drawable.ic_palette),
     Library("library", R.string.settings_library, R.drawable.ic_collections_bookmark),
-    Reader("reader", R.string.settings_reader, R.drawable.ic_menu_book, "M2"),
-    Upscaling("upscaling", R.string.settings_upscaling, R.drawable.ic_wand_stars, "M4"),
-    Downloads("downloads", R.string.settings_downloads, R.drawable.ic_download, "M2"),
-    Tracking("tracking", R.string.settings_tracking, R.drawable.ic_sync, "M3"),
+    Reader("reader", R.string.settings_reader, R.drawable.ic_menu_book),
+    Upscaling("upscaling", R.string.settings_upscaling, R.drawable.ic_wand_stars),
+    Downloads("downloads", R.string.settings_downloads, R.drawable.ic_download),
+    Tracking("tracking", R.string.settings_tracking, R.drawable.ic_sync),
     SourceLists("source_lists", R.string.settings_source_lists, R.drawable.ic_list_alt),
-    Backups("backups", R.string.settings_backups, R.drawable.ic_archive, "M5"),
-    Advanced("advanced", R.string.settings_advanced, R.drawable.ic_build, "M2"),
+    Advanced("advanced", R.string.settings_advanced, R.drawable.ic_build),
     About("about", R.string.settings_about, R.drawable.ic_info),
-    Licenses("licenses", R.string.settings_licenses, R.drawable.ic_code, "a later version"),
+    Licenses("licenses", R.string.settings_licenses, R.drawable.ic_code),
 }
 
 private const val ROUTE_ROOT = "root"
 private const val ROUTE_FOLDERS = "folders"
+private const val ROUTE_SYNC_CENTER = "sync_center"
+private const val ROUTE_LINK_TITLES = "link_titles"
 
 private val GeneralPages = listOf(SettingsPage.Appearance, SettingsPage.Library, SettingsPage.Reader, SettingsPage.Upscaling, SettingsPage.Downloads)
-private val SyncPages = listOf(SettingsPage.Tracking, SettingsPage.SourceLists, SettingsPage.Backups)
+private val SyncPages = listOf(SettingsPage.Tracking, SettingsPage.SourceLists)
 private val OtherPages = listOf(SettingsPage.Advanced, SettingsPage.About)
 
 /** T1. Phones: one pane with a back stack. Tablets (expanded width): list–detail. */
 @Composable
-fun SettingsScreen() {
-    if (LocalWidthClass.current == WidthClass.Expanded) TwoPaneSettings() else SinglePaneSettings()
+fun SettingsScreen(openRequests: MutableSharedFlow<SettingsPage>? = null) {
+    if (LocalWidthClass.current == WidthClass.Expanded) TwoPaneSettings(openRequests) else SinglePaneSettings(openRequests)
+}
+
+/** Opens pages asked for from other tabs ([app.comicly.ui.AppNavigator.openSettings]). */
+@Composable
+private fun OpenRequests(requests: MutableSharedFlow<SettingsPage>?, open: (SettingsPage) -> Unit) {
+    if (requests == null) return
+    LaunchedEffect(requests) {
+        requests.collect {
+            requests.resetReplayCache()
+            open(it)
+        }
+    }
 }
 
 @Composable
-private fun SinglePaneSettings() {
+private fun SinglePaneSettings(openRequests: MutableSharedFlow<SettingsPage>?) {
     val nav = rememberNavController()
     val rootScroll = rememberScrollState()
     OnTabReselected(Destination.Settings) {
         if (nav.previousBackStackEntry != null) nav.popBackStack(ROUTE_ROOT, inclusive = false) else rootScroll.animateScrollTo(0)
+    }
+    OpenRequests(openRequests) { page ->
+        nav.navigate(page.route) {
+            popUpTo(ROUTE_ROOT)
+            launchSingleTop = true
+        }
     }
     NavHost(nav, startDestination = ROUTE_ROOT) {
         composable(ROUTE_ROOT) {
@@ -112,7 +135,7 @@ private fun SinglePaneSettings() {
 }
 
 @Composable
-private fun TwoPaneSettings() {
+private fun TwoPaneSettings(openRequests: MutableSharedFlow<SettingsPage>?) {
     val nav = rememberNavController()
     var selected by rememberSaveable { mutableStateOf(SettingsPage.Appearance) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -120,6 +143,14 @@ private fun TwoPaneSettings() {
     OnTabReselected(Destination.Settings) {
         if (nav.previousBackStackEntry != null) nav.popBackStack(selected.route, inclusive = false) else listScroll.animateScrollTo(0)
     }
+    val open: (SettingsPage) -> Unit = { page ->
+        selected = page
+        nav.navigate(page.route) {
+            popUpTo(nav.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+    OpenRequests(openRequests, open)
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(400.dp).fillMaxHeight()) {
             TopAppBar(
@@ -133,13 +164,7 @@ private fun TwoPaneSettings() {
                     .padding(bottom = 24.dp),
             ) {
                 PillSearchField(query, { query = it }, stringResource(R.string.settings_search))
-                SettingsRootList(query = query, selected = selected) { page ->
-                    selected = page
-                    nav.navigate(page.route) {
-                        popUpTo(nav.graph.id) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
+                SettingsRootList(query = query, selected = selected, onOpen = open)
             }
         }
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -160,14 +185,23 @@ private fun androidx.navigation.NavGraphBuilder.settingsPages(nav: NavHostContro
                 SettingsPage.Appearance -> AppearancePage(onBack)
                 SettingsPage.Library -> LibrarySettingsPage(onBack, onEditFolders = { nav.navigate(ROUTE_FOLDERS) })
                 SettingsPage.About -> AboutPage(onBack, onOpenLicenses = { nav.navigate(SettingsPage.Licenses.route) })
-                SettingsPage.Licenses -> ComingSoonPage(page, back)
-                SettingsPage.SourceLists -> app.comicly.ui.browse.SourceListsPage(onBack)
-                SettingsPage.Advanced -> if (app.comicly.BuildConfig.DEBUG) AdvancedPage(onBack) else ComingSoonPage(page, onBack)
-                else -> ComingSoonPage(page, onBack)
+                SettingsPage.Reader -> ReaderSettingsPage(onBack)
+                SettingsPage.Upscaling -> UpscalingSettingsPage(onBack)
+                SettingsPage.Downloads -> DownloadSettingsPage(onBack)
+                SettingsPage.Tracking -> TrackingSettingsPage(
+                    onBack,
+                    onOpenSyncCenter = { nav.navigate(ROUTE_SYNC_CENTER) },
+                    onLinkTitles = { nav.navigate(ROUTE_LINK_TITLES) },
+                )
+                SettingsPage.SourceLists -> SourceListsPage(onBack)
+                SettingsPage.Advanced -> AdvancedPage(onBack)
+                SettingsPage.Licenses -> LicensesPage(back)
             }
         }
     }
     composable(ROUTE_FOLDERS) { EditFoldersPage(onBack = back) }
+    composable(ROUTE_SYNC_CENTER) { SyncCenterScreen(onBack = back, onLinkTitles = { nav.navigate(ROUTE_LINK_TITLES) }) }
+    composable(ROUTE_LINK_TITLES) { LinkTitlesScreen(onBack = back) }
 }
 
 /** The root list (T1): tracker card, incognito, then General / Sync & data / Other. */
@@ -223,18 +257,5 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
     SettingsGroup(header = stringResource(R.string.settings_other)) {
         OtherPages.forEach { PageRow(it) }
         // Donate is hidden until a payment platform is chosen (owner decision #2).
-    }
-}
-
-@Composable
-private fun ComingSoonPage(page: SettingsPage, onBack: (() -> Unit)?) {
-    val title = stringResource(page.title)
-    val milestone = page.milestone ?: ""
-    PageScaffold(title = title, onBack = onBack) {
-        EmptyState(
-            icon = page.icon,
-            title = stringResource(R.string.coming_in, milestone),
-            text = stringResource(R.string.coming_soon_text, title, milestone),
-        )
     }
 }

@@ -65,7 +65,8 @@ import app.comicly.core.Folder
 import app.comicly.core.MangaDetails
 import app.comicly.core.MangaStatus
 import app.comicly.ui.LocalCoreGateway
-import app.comicly.ui.LocalShowMessage
+import app.comicly.ui.LocalAppNavigator
+import app.comicly.ui.ReaderRequest
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
 import app.comicly.ui.common.MessageEffect
@@ -79,8 +80,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
     val vm: TitleViewModel = viewModel(key = "title-$sourceId-$key") { TitleViewModel(core, sourceId, key) }
     val state by vm.state.collectAsStateWithLifecycle()
     MessageEffect(state.message, vm::messageShown)
-    val show = LocalShowMessage.current
-    val readerComing = stringResource(R.string.reader_coming)
+    val app = LocalAppNavigator.current
     val uriHandler = LocalUriHandler.current
     val colors = MaterialTheme.colorScheme
 
@@ -126,7 +126,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
                     )
                 }
                 items(state.chapters) { chapter ->
-                    ChapterRow(chapter) { show(readerComing) }
+                    ChapterRow(chapter) { app.openReader(ReaderRequest(sourceId, key, chapter.key)) }
                     HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(start = 16.dp))
                 }
             }

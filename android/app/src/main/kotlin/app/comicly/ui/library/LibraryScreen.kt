@@ -55,7 +55,10 @@ import app.comicly.core.AppSettings
 import app.comicly.core.CoverTitle
 import app.comicly.core.LibraryItem
 import app.comicly.ui.Destination
+import app.comicly.ui.LocalAppNavigator
 import app.comicly.ui.LocalAppearance
+import app.comicly.ui.ReaderRequest
+import app.comicly.ui.settings.SettingsPage
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.LocalShowMessage
 import app.comicly.ui.LocalWidthClass
@@ -93,17 +96,18 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
         if (listState.layoutInfo.totalItemsCount > 0) listState.animateScrollToItem(0)
     }
 
-    val updatesComing = stringResource(R.string.sources_coming)
-    val trackersComing = stringResource(R.string.trackers_coming)
-    val importComing = stringResource(R.string.import_coming)
+    val app = LocalAppNavigator.current
     val open: (LibraryItem) -> Unit = { navigator.openTitle(it.sourceId, it.key) }
 
     TopLevelScaffold(
         title = stringResource(R.string.nav_library),
         actions = {
             if (compact) {
-                IconButton(onClick = { show(updatesComing) }) {
+                IconButton(onClick = navigator::openUpdates) {
                     Icon(painterResource(R.drawable.ic_notifications), contentDescription = stringResource(R.string.library_updates))
+                }
+                IconButton(onClick = navigator::openDownloads) {
+                    Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.nav_downloads))
                 }
             }
             Box {
@@ -144,9 +148,8 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                             icon = R.drawable.ic_collections_bookmark,
                             title = stringResource(R.string.library_empty_title),
                             text = stringResource(R.string.library_empty_text),
-                            primaryAction = stringResource(R.string.library_connect_tracker) to { show(trackersComing) },
+                            primaryAction = stringResource(R.string.library_connect_tracker) to { app.openSettings(SettingsPage.Tracking) },
                             secondaryAction = stringResource(R.string.library_browse_sources) to onBrowse,
-                            linkAction = stringResource(R.string.library_import_backup) to { show(importComing) },
                         )
                     } else {
                         EmptyState(
@@ -175,7 +178,7 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
             val resumeLabel = resume?.let { stringResource(R.string.resume_cd, it.title) }.orEmpty()
             if (compact && resume != null && settings?.resumeButton != false && state.items.isNotEmpty()) {
                 ExtendedFloatingActionButton(
-                    onClick = { navigator.openTitle(resume.sourceId, resume.key) },
+                    onClick = { app.openReader(ReaderRequest(resume.sourceId, resume.key)) },
                     icon = { Icon(painterResource(R.drawable.ic_play_arrow_fill), contentDescription = null) },
                     text = { Text(stringResource(R.string.nav_resume)) },
                     modifier = Modifier

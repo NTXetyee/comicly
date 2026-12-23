@@ -28,7 +28,7 @@ class HistoryViewModel(private val core: CoreGateway) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.HISTORY_CHANGED || it == CoreEvent.SETTINGS_CHANGED) reload() }
+            core.events.collect { if (it == CoreEvent.HistoryChanged || it == CoreEvent.SettingsChanged) reload() }
         }
         viewModelScope.launch { reload() }
     }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.comicly.core.OnboardingStep
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,7 +21,7 @@ class AppLaunchTest {
     @Test
     fun launchesWithCoreAndSwitchesTabs() {
         // First launch: skip the onboarding steps.
-        repeat(2) {
+        repeat(OnboardingStep.entries.size) {
             if (compose.onAllNodesWithTag("onboarding_skip").fetchSemanticsNodes().isNotEmpty()) {
                 compose.onNodeWithTag("onboarding_skip").performClick()
                 compose.waitForIdle()

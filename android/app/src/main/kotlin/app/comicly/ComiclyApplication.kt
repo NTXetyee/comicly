@@ -19,8 +19,8 @@ class ComiclyApplication : Application() {
         // Opening is a quick local SQLite open + migration; everything after this runs off the
         // main thread through CoreGateway.
         try {
-            // Demo sources only in debug builds, behind Settings › Advanced › Developer.
-            val demo = BuildConfig.DEBUG && DevSettings.demoSources(this)
+            // Demo sources only in debug and test builds, behind Settings › Advanced › Developer.
+            val demo = BuildConfig.DEV_TOOLS && DevSettings.demoSources(this)
             core = CoreGateway(Core(CoreConfig(dataDir = filesDir.absolutePath, demoSources = demo)))
         } catch (t: Throwable) {
             coreError = t

@@ -135,10 +135,15 @@ class OnboardingViewModelTest {
     fun `walks the core's pending steps and completes them`() = runTest {
         val core = testCore(main.dispatcher)
         val vm = OnboardingViewModel(core)
-        assertEquals(listOf(OnboardingStep.WELCOME, OnboardingStep.SOURCES), vm.state.value.steps)
+        assertEquals(
+            listOf(OnboardingStep.WELCOME, OnboardingStep.TRACKER, OnboardingStep.SOURCES, OnboardingStep.UPSCALING),
+            vm.state.value.steps,
+        )
         vm.next()
-        assertEquals(OnboardingStep.SOURCES, vm.state.value.current)
+        assertEquals(OnboardingStep.TRACKER, vm.state.value.current)
         vm.back()
+        vm.next()
+        vm.skip()
         vm.next()
         vm.skip()
         assertTrue(vm.state.value.finished)

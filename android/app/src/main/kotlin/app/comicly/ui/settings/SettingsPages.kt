@@ -74,6 +74,7 @@ import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
 import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.theme.isDark
 
 // ---------------------------------------------------------------------------------------------
 // T2 · Appearance
@@ -123,35 +124,15 @@ fun AppearancePage(onBack: (() -> Unit)?) {
                     }
                 }
             }
-            SwitchRow(
-                title = stringResource(R.string.appearance_true_black),
-                subtitle = stringResource(R.string.appearance_true_black_sub),
-                checked = s.trueBlack,
-                onCheckedChange = vm::setTrueBlack,
-            )
-        }
-
-        SettingsGroup(header = stringResource(R.string.appearance_accent)) {
-            val selectedLabel = stringResource(R.string.selected)
-            SettingsRow(
-                title = stringResource(R.string.appearance_lime),
-                subtitle = stringResource(R.string.appearance_lime_sub),
-                leading = { Swatch(filled = true) },
-                trailing = {
-                    Icon(
-                        painterResource(R.drawable.ic_check),
-                        contentDescription = selectedLabel,
-                        tint = ComiclyTheme.colors.accentText,
-                    )
-                },
-            )
-            SettingsRow(
-                title = stringResource(R.string.appearance_custom_accent),
-                subtitle = stringResource(R.string.coming_later),
-                leading = { Swatch(filled = false) },
-                value = stringResource(R.string.later),
-                enabled = false,
-            )
+            // Only while the app is dark: light mode never uses it (W2).
+            if (s.theme.isDark()) {
+                SwitchRow(
+                    title = stringResource(R.string.appearance_true_black),
+                    subtitle = stringResource(R.string.appearance_true_black_sub),
+                    checked = s.trueBlack,
+                    onCheckedChange = vm::setTrueBlack,
+                )
+            }
         }
 
         SettingsGroup(header = stringResource(R.string.appearance_grid)) {
@@ -182,31 +163,16 @@ fun AppearancePage(onBack: (() -> Unit)?) {
     }
 }
 
-@Composable
-private fun Swatch(filled: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .then(
-                if (filled) {
-                    Modifier.background(colors.primary)
-                } else {
-                    Modifier.border(2.dp, colors.outline, CircleShape)
-                },
-            ),
-    )
-}
-
 /** Row with a dropdown value (md kit .m-ldd). */
 @Composable
-private fun MenuRow(title: String, value: String, options: List<String>, onSelect: (String) -> Unit) {
+fun MenuRow(title: String, value: String, options: List<String>, onSelect: (String) -> Unit, subtitle: String? = null, enabled: Boolean = true) {
     var open by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Box {
         SettingsRow(
             title = title,
+            subtitle = subtitle,
+            enabled = enabled,
             onClick = { open = true },
             trailing = {
                 Row(
@@ -610,15 +576,6 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.about_placeholder_icon),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
             }
         }
         SettingsGroup {
@@ -643,7 +600,7 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
     }
 }
 
-/** Placeholder icon: lime squircle with the dark "C" arc and spark, drawn from theme tokens. */
+/** App icon: lime squircle with the dark "C" arc and spark, drawn from theme tokens. */
 @Composable
 fun AppLogo(size: androidx.compose.ui.unit.Dp = 72.dp) {
     Box(

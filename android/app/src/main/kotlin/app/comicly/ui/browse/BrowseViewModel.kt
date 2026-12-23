@@ -36,7 +36,7 @@ class BrowseViewModel(private val core: CoreGateway) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.SOURCES_CHANGED) reload() }
+            core.events.collect { if (it == CoreEvent.SourcesChanged) reload() }
         }
         viewModelScope.launch {
             reload()

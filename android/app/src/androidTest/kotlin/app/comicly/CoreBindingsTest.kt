@@ -42,7 +42,7 @@ class CoreBindingsTest {
             }
         })
         val folder = core.createFolder("Weekend")
-        assertTrue(events.contains(CoreEvent.FOLDERS_CHANGED))
+        assertTrue(events.contains(CoreEvent.FoldersChanged))
 
         try {
             core.createFolder("weekend")
@@ -57,7 +57,7 @@ class CoreBindingsTest {
         assertEquals(Theme.LIGHT, back.theme)
         assertEquals(CoverTitle.HIDDEN, back.coverTitle)
         assertEquals(folder.id, back.defaultFolderId)
-        assertTrue(events.contains(CoreEvent.SETTINGS_CHANGED))
+        assertTrue(events.contains(CoreEvent.SettingsChanged))
         assertTrue(app.comicly.core.coreVersion().isNotBlank())
     }
 

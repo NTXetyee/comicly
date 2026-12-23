@@ -6,10 +6,12 @@
 -keep class app.comicly.core.** { *; }
 -keep interface app.comicly.core.** { *; }
 
-# Our implementations of core callback interfaces (EventListener, SearchListener) are called from
+# Our implementations of core callback interfaces (EventListener, PageUpscaler…) are called from
 # native code through the generated vtables; keep them whole.
 -keep class * implements app.comicly.core.EventListener { *; }
 -keep class * implements app.comicly.core.SearchListener { *; }
+-keep class * implements app.comicly.core.ExportProgress { *; }
+-keep class * implements app.comicly.core.PageUpscaler { *; }
 
 # JNA: Native, Pointer, Structure field order, Callback dispatch and library loading.
 -keep class com.sun.jna.** { *; }

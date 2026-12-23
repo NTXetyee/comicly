@@ -26,14 +26,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.comicly.R
 import app.comicly.core.OnboardingStep
@@ -51,6 +49,8 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.LocalShowMessage
+import app.comicly.ui.rememberShowMessage
 import app.comicly.ui.browse.AddListField
 import app.comicly.ui.browse.AvailableSourceRow
 import app.comicly.ui.browse.BrowseViewModel
@@ -67,9 +67,8 @@ import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.RowIcon
 import app.comicly.ui.settings.AppLogo
 import app.comicly.ui.theme.ComiclyTheme
-import kotlinx.coroutines.launch
 
-/** O1 Welcome and O4 Sources, one step at a time; centered panel on wide screens. */
+/** First-launch setup (O1, O2, O4, O6), one step at a time; centered panel on wide screens. */
 @Composable
 fun OnboardingScreen(
     state: OnboardingUiState,
@@ -80,8 +79,7 @@ fun OnboardingScreen(
     val step = state.current ?: return
     BackHandler(enabled = state.index > 0, onBack = onBack)
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val importComing = stringResource(R.string.import_coming)
+    val showMessage = rememberShowMessage(snackbar)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -107,28 +105,18 @@ fun OnboardingScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 16.dp),
                 ) {
+                    CompositionLocalProvider(LocalShowMessage provides showMessage) {
                     when (step) {
                         OnboardingStep.WELCOME -> WelcomeStep()
+                        OnboardingStep.TRACKER -> TrackerStep()
                         OnboardingStep.SOURCES -> SourcesStep()
+                        OnboardingStep.UPSCALING -> UpscalingStep()
+                    }
                     }
                 }
                 Column(Modifier.padding(bottom = 16.dp)) {
                     Button(onClick = onNext, modifier = Modifier.fillMaxWidth().testTag("onboarding_next")) {
                         Text(stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_get_started else R.string.ob_continue))
-                    }
-                    if (step == OnboardingStep.WELCOME) {
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(importComing) } },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.library_import_backup)) }
-                        Text(
-                            stringResource(R.string.ob_import_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        )
                     }
                 }
             }
@@ -169,7 +157,7 @@ private fun TopRow(state: OnboardingUiState, step: OnboardingStep, onBack: () ->
 }
 
 @Composable
-private fun StepHeader(title: String, text: String) {
+internal fun StepHeader(title: String, text: String) {
     Text(
         title,
         style = MaterialTheme.typography.headlineSmall,
@@ -258,7 +246,7 @@ private fun SourceInstallRow(source: app.comicly.core.SourceInfo, busy: Set<Stri
 }
 
 @Composable
-private fun OptionCard(@DrawableRes icon: Int, title: Int, sub: Int, selected: Boolean, tag: String, onClick: () -> Unit) {
+internal fun OptionCard(@DrawableRes icon: Int, title: Int, sub: Int, selected: Boolean, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier

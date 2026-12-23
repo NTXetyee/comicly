@@ -21,6 +21,7 @@ import app.comicly.core.SearchListener
 import app.comicly.core.SourceInfo
 import app.comicly.core.SourceList
 import app.comicly.core.SourceResults
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +41,9 @@ class CoreGateway(
     /** Fetch source lists that were never refreshed (first launch). Off in unit tests (no network). */
     val autoRefreshLists: Boolean = true,
 ) {
-    private val _events = MutableSharedFlow<CoreEvent>(extraBufferCapacity = 64)
+    // Roomy: downloads report every page, and a slow collector must not lose a "changed" event.
+    private val _events = MutableSharedFlow<CoreEvent>(extraBufferCapacity = 1024)
+    private val listeners = CopyOnWriteArrayList<(CoreEvent) -> Unit>()
 
     /** Change notifications. Emitted from core threads; collectors run in their own context. */
     val events: Flow<CoreEvent> = _events.asSharedFlow()
@@ -48,6 +51,7 @@ class CoreGateway(
     init {
         core.subscribe(object : EventListener {
             override fun onEvent(event: CoreEvent) {
+                listeners.forEach { it(event) }
                 _events.tryEmit(event)
             }
         })
@@ -55,7 +59,40 @@ class CoreGateway(
 
     val coreVersion: String by lazy { app.comicly.core.coreVersion() }
 
-    private suspend fun <T> call(block: Core.() -> T): T = withContext(io) { core.block() }
+    /**
+     * Runs [block] on the core, off the main thread. Any core call without a named wrapper below goes
+     * through here: `core.call { trackerSync(tracker, true) }`. Throws [CoreException].
+     */
+    suspend fun <T> call(block: Core.() -> T): T = withContext(io) { core.block() }
+
+    /**
+     * Called on the core's own thread, before the call that caused the event returns. For services
+     * that must not miss one (a refreshed tracker token); screens collect [events].
+     */
+    fun addListener(listener: (CoreEvent) -> Unit) {
+        listeners += listener
+    }
+
+    /** Shows the browser check (B6). Set by the UI while it is on screen; null in the background. */
+    @Volatile
+    var browserCheck: (suspend (url: String) -> WebSessionData?)? = null
+
+    /** One browser check at a time, shared by source calls and page images. */
+    val challenges = ChallengeGate(
+        prompt = { url -> browserCheck?.invoke(url) },
+        store = { url, session -> call { setWebSession(url, session.cookies, session.userAgent) } },
+    )
+
+    /**
+     * Like [call], for calls that load from a source: when the site asks for a browser check, it is
+     * shown and the call runs once more. Closing the browser fails the call with the original error.
+     */
+    suspend fun <T> sourceCall(block: Core.() -> T): T = try {
+        call(block)
+    } catch (e: CoreException.Challenge) {
+        challenges.pass(e.message.orEmpty()) ?: throw e
+        call(block)
+    }
 
     // Folders & library
     suspend fun folders(): List<Folder> = call { folders() }
@@ -89,10 +126,10 @@ class CoreGateway(
     /** Sideloads a source file (.aix) picked by the user. */
     suspend fun installSourcePackage(data: ByteArray): SourceInfo = call { installSourcePackage(data) }
     suspend fun setPreferredSource(id: String?) = call { setPreferredSource(id) }
-    suspend fun sourceListings(sourceId: String): List<Listing> = call { sourceListings(sourceId) }
-    suspend fun sourceFilters(sourceId: String): List<Filter> = call { sourceFilters(sourceId) }
+    suspend fun sourceListings(sourceId: String): List<Listing> = sourceCall { sourceListings(sourceId) }
+    suspend fun sourceFilters(sourceId: String): List<Filter> = sourceCall { sourceFilters(sourceId) }
     suspend fun browse(sourceId: String, listingId: String?, query: String?, filters: List<FilterValue>, page: Int): MangaPage =
-        call { browse(sourceId, listingId, query, filters, page.toUInt()) }
+        sourceCall { browse(sourceId, listingId, query, filters, page.toUInt()) }
 
     /** Results arrive per source on [onResults] (from worker threads) as each source finishes. */
     suspend fun globalSearch(query: String, onResults: (SourceResults) -> Unit): List<SourceResults> = call {
@@ -105,7 +142,7 @@ class CoreGateway(
     }
 
     // Titles & history
-    suspend fun mangaWithChapters(sourceId: String, key: String): MangaWithChapters = call { mangaWithChapters(sourceId, key) }
+    suspend fun mangaWithChapters(sourceId: String, key: String): MangaWithChapters = sourceCall { mangaWithChapters(sourceId, key) }
     suspend fun recordOpened(sourceId: String, key: String) = call { recordOpened(sourceId, key) }
     suspend fun history(limit: Int, offset: Int): List<HistoryEntry> = call { history(limit.toUInt(), offset.toUInt()) }
     suspend fun removeHistory(entryId: Long) = call { removeHistory(entryId) }
@@ -131,8 +168,9 @@ fun CoreException.messageRes(): Int = when (this) {
     is CoreException.DuplicateSourceList -> R.string.error_duplicate_list
     is CoreException.InvalidPackage -> R.string.error_invalid_package
     is CoreException.TitleNotFound -> R.string.error_title_not_found
-    // New core errors (e.g. Challenge in 0.2.8) fall back to a generic message until handled.
-    else -> R.string.error_source
+    is CoreException.Challenge -> R.string.error_challenge
+    is CoreException.Tracker -> R.string.error_tracker
+    is CoreException.TrackerSignedOut -> R.string.error_tracker_signed_out
 }
 
 /** Message for any failure in a core call (core errors, or anything unexpected). */
