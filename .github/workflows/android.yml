@@ -49,7 +49,53 @@ jobs:
 
       - name: Build, unit test, lint
         working-directory: android
-        run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
+        run: ./gradlew --stacktrace assembleDebug assembleMinified assembleMinifiedAndroidTest testMinifiedUnitTest lint
+
+      - name: Test summary and screenshots
+        if: always()
+        run: |
+          for f in android/app/build/test-results/testMinifiedUnitTest/*.xml; do
+            grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
+          done
+          # Screenshots as base64 so they can be reviewed from the log as well as the artifact.
+          for p in android/app/build/screenshots/*.png; do
+            echo "SHOT $(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
+          done
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Instrumented tests on the minified (R8) build
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: android
+          script: |
+            adb logcat -c || true
+            ./gradlew --stacktrace connectedMinifiedAndroidTest || true
+            adb logcat -d -b crash | head -150 || true
+            adb logcat -d | grep -E -A25 "FATAL EXCEPTION|UnsatisfiedLink|JNA|ClassNotFound|NoSuchMethod|NoSuchField" | head -150 || true
+
+      - name: Instrumented test summary (fails on any failed or missing test)
+        if: always()
+        run: |
+          shopt -s globstar nullglob
+          files=(android/app/build/outputs/androidTest-results/connected/**/TEST-*.xml)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::no instrumented test results"; exit 1; }
+          for f in "${files[@]}"; do
+            grep -o '<testsuite [^>]*>' "$f"
+            grep -o '<testcase name="[^"]*" classname="[^"]*"' "$f"
+            sed -n '/<failure/,/<\/failure>/p' "$f" | grep -vE "^\s+at (java|kotlin|android\.|androidx\.test|org\.junit|dalvik)" | head -60
+          done
+          if grep -lE 'failures="[1-9]|errors="[1-9]' "${files[@]}"; then echo "::error::instrumented tests failed"; exit 1; fi
+          grep -q 'classname="app.comicly.CoreBindingsTest"' "${files[@]}" || { echo "::error::CoreBindingsTest did not run"; exit 1; }
 
       - name: Live source check (network, informational; skipped without the secrets)
         continue-on-error: true
@@ -60,8 +106,8 @@ jobs:
           COMICLY_LIVE_QUERY: ${{ secrets.COMICLY_LIVE_QUERY }}
           COMICLY_LIVE_CHAPTERS: ${{ secrets.COMICLY_LIVE_CHAPTERS }}
         run: |
-          ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
-          f=app/build/test-results/testDebugUnitTest/TEST-app.comicly.LiveSourceTest.xml
+          ./gradlew testMinifiedUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
+          f=app/build/test-results/testMinifiedUnitTest/TEST-app.comicly.LiveSourceTest.xml
           [ -f "$f" ] && sed -e 's/&#10;/\n/g' "$f" | grep -E "LIVE:|<skipped|<failure|testsuite " | head -20
 
       - name: Build signed release APKs
@@ -86,17 +132,6 @@ jobs:
             grep -q "CN=Comicly" /tmp/certs.txt || { echo "::error::$f is not signed with the Comicly key"; exit 1; }
           done
 
-      - name: Test summary and screenshots
-        if: always()
-        run: |
-          for f in android/app/build/test-results/testDebugUnitTest/*.xml; do
-            grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
-          done
-          # Screenshots as base64 so they can be reviewed from the log as well as the artifact.
-          for p in android/app/build/screenshots/*.png; do
-            echo "SHOT $(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
-          done
-
       - name: Collect APKs
         run: |
           mkdir -p dist
@@ -113,12 +148,31 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+      - name: APK size report
+        if: hashFiles('android/release.p12') != ''
+        run: |
+          for f in dist-release/*.apk; do
+            dex=$(unzip -l "$f" | awk '/classes[0-9]*\.dex$/ {s+=$1} END {print s}')
+            so=$(unzip -l "$f" | awk '/libcomicly_core\.so$/ {s+=$1} END {print s}')
+            total=$(unzip -l "$f" | tail -1 | awk '{print $1}')
+            printf "SIZE %-28s apk=%6.1f MB  unpacked=%6.1f MB  dex=%5.1f MB  core.so=%5.1f MB\n" "$(basename "$f")" \
+              "$(echo "$(stat -c %s "$f")/1048576" | bc -l)" "$(echo "$total/1048576" | bc -l)" "$(echo "${dex:-0}/1048576" | bc -l)" "$(echo "${so:-0}/1048576" | bc -l)"
+          done
+
       - name: Upload release APKs
         if: hashFiles('android/release.p12') != ''
         uses: actions/upload-artifact@v4
         with:
           name: comicly-android-release-apks
           path: dist-release/*.apk
+          if-no-files-found: error
+
+      - name: Upload R8 mapping
+        if: hashFiles('android/app/build/outputs/mapping/release/mapping.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-android-r8-mapping
+          path: android/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
 
       - name: Upload reports
@@ -129,5 +183,7 @@ jobs:
           path: |
             android/app/build/reports/
             android/app/build/test-results/
+            android/app/build/outputs/androidTest-results/
+            android/app/build/reports/androidTests/
             android/app/build/screenshots/
           if-no-files-found: ignore
