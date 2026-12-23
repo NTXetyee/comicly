@@ -1,6 +1,7 @@
 # Android status
 
-Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) (2026-12-23) · Branch: `claude/nice-lamport-517njk` · Workflow: `.github/workflows/android.yml` · Core 0.22.0
+Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) (2026-12-23)  
+Branch: `claude/nice-lamport-517njk` · Workflow: `.github/workflows/android.yml` · Core 0.22.0
 
 Android has what Windows beta v0.5.1 has (M1–M4). It was built in a cloud session without a phone, so
 "Checked" means seen on an emulator in CI, never on real hardware.

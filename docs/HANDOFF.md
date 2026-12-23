@@ -10,6 +10,8 @@
   <https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1>, tag `android-alpha-v0.1` on
   `1910d1d`, CI green. The recipe: raise `versionName`, write `docs/releases/<tag>.md`, run the Android workflow by
   hand with `release_tag`. It tests, signs and publishes by itself.
+  Get the notes right first: a cloud session may not edit a release afterwards. The page of alpha v0.1 still lacks the
+  line about untried sources that `docs/releases/android-alpha-v0.1.md` has; the owner can paste it in.
 - **How it was tested:** by a cloud session without a phone. An emulator in CI goes through the whole app and
   photographs every step; `docs/status/android.md` lists what is Checked and what isn't. Real tracker accounts,
   a real phone's GPU and how it feels under a finger are the big open ones.
