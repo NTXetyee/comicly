@@ -24,20 +24,51 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** The real animevideov3 on this device, against the original ONNX model, and the device's own test. */
+@RunWith(AndroidJUnit4::class)
+class UpscaleOutputTest : UpscaleOutput() {
+    @Test
+    fun animevideov3_matches_the_original_model() {
+        AnimeVideo { LiteRtModel.open(app, it, UpscaleDevice.CPU) }.use { engine -> for (scale in 2..4) compare(engine, "animevideov3", scale) }
+    }
+
+    /** The test of the device in its own process, as the app runs it. */
+    @Test
+    fun the_device_test_finds_something_that_upscales() {
+        val upscaler = Upscaler.of(app)
+        runBlocking { upscaler.ensureProbed() }
+        val status = upscaler.status.value
+        Log.i("UpscaleOutput", "Probe: ${status.probe}")
+        assertNotNull("animevideov3 runs on every device's CPU", status.device)
+        assertNotNull(status.pageMs(UpscaleModel.ANIME_VIDEO_V3))
+    }
+}
+
+/** Anime4K against the original shaders. Needs OpenGL ES 3.1, which not every emulator has. */
+@RunWith(AndroidJUnit4::class)
+class Anime4KOutputTest : UpscaleOutput() {
+    @Test
+    fun anime4k_matches_the_original_shaders() {
+        Anime4K.open(app.assets).use { engine ->
+            Log.i("UpscaleOutput", "Graphics: ${engine.deviceName}")
+            for (scale in 2..4) compare(engine, "anime4k", scale)
+        }
+    }
+}
+
 /**
  * The real models on this device against pictures made with the original ones
  * (`android/tools/upscale_references.py`): the ONNX model and the reference shaders.
  */
-@RunWith(AndroidJUnit4::class)
-class UpscaleOutputTest {
-    private val app = InstrumentationRegistry.getInstrumentation().targetContext
+abstract class UpscaleOutput {
+    protected val app = InstrumentationRegistry.getInstrumentation().targetContext
     private val assets = InstrumentationRegistry.getInstrumentation().context.assets
 
     private fun picture(name: String): Bitmap = assets.open("upscale/$name.webp").use {
         requireNotNull(BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }))
     }
 
-    private fun compare(engine: PageEngine, name: String, scale: Int) {
+    internal fun compare(engine: PageEngine, name: String, scale: Int) {
         val page = ByteArrayOutputStream().also { picture("page").compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         val (png, time) = measureTimedValue { PageImage.enlarge(page, engine, scale) {} }
         val ours = requireNotNull(BitmapFactory.decodeByteArray(png, 0, png.size))
@@ -60,29 +91,5 @@ class UpscaleOutputTest {
         val share = far * 100.0 / (count * 3)
         Log.i("UpscaleOutput", "$name ${scale}x: largest difference $largest, ${"%.3f".format(share)} % over 2, in $time")
         assertTrue("$name ${scale}x differs by up to $largest, $share % over 2", largest <= 8 && share < 0.5)
-    }
-
-    @Test
-    fun animevideov3_matches_the_original_model() {
-        AnimeVideo { LiteRtModel.open(app, it, UpscaleDevice.CPU) }.use { engine -> for (scale in 2..4) compare(engine, "animevideov3", scale) }
-    }
-
-    @Test
-    fun anime4k_matches_the_original_shaders() {
-        Anime4K.open(app.assets).use { engine ->
-            Log.i("UpscaleOutput", "Graphics: ${engine.deviceName}")
-            for (scale in 2..4) compare(engine, "anime4k", scale)
-        }
-    }
-
-    /** The test of the device in its own process, as the app runs it. */
-    @Test
-    fun the_device_test_finds_something_that_upscales() {
-        val upscaler = Upscaler.of(app)
-        runBlocking { upscaler.ensureProbed() }
-        val status = upscaler.status.value
-        Log.i("UpscaleOutput", "Probe: ${status.probe}")
-        assertNotNull("animevideov3 runs on every device's CPU", status.device)
-        assertNotNull(status.pageMs(UpscaleModel.ANIME_VIDEO_V3))
     }
 }

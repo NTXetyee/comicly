@@ -5,12 +5,15 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
@@ -57,6 +61,16 @@ class WalkthroughTest {
 
     private fun tapTag(tag: String) = tap(hasTestTag(tag))
     private fun tapText(text: String) = tap(hasText(text))
+    /** A title's cover, which reads out its name, badges and all; on the other source the name starts with "ja". */
+    private val cover = hasContentDescription(TITLE, substring = true)
+
+    /** Brings a row of the screen's list into view; the list holds only the rows near the screen. */
+    private fun scrollTo(name: String) = compose.onNodeWithText(name).also {
+        compose.waitFor(hasScrollToNodeAction())
+        compose.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(name))
+        compose.waitForIdle()
+    }
+
     private fun tapIcon(description: String) = tap(hasContentDescription(description))
     private fun back() {
         Espresso.pressBack()
@@ -81,22 +95,36 @@ class WalkthroughTest {
         tapText(name)
     }
 
+    /** A part of the walk. It starts in the app, wherever a step that went wrong left it. */
+    private fun part(name: String, block: () -> Unit) {
+        try {
+            // Not isAtLeast(RESUMED): Back on the app's first page leaves it.
+            if (compose.activity.lifecycle.currentState != Lifecycle.State.RESUMED) {
+                Device.shell("am start -n app.comicly/.MainActivity")
+                Thread.sleep(2000)
+            }
+            block()
+        } catch (e: Throwable) {
+            failures += "$name stopped: $e"
+        }
+    }
+
     @Test
     fun walk() {
-        onboarding()
-        browseAndAdd()
-        read()
-        download()
-        readOffline()
-        downloadInBackground()
-        otherTabs()
-        library()
-        trackingSheet()
-        changeSource()
-        settings()
-        upscaling()
-        signIn()
-        themes()
+        part("onboarding", ::onboarding)
+        part("browse", ::browseAndAdd)
+        part("read", ::read)
+        part("download", ::download)
+        part("offline", ::readOffline)
+        part("background", ::downloadInBackground)
+        part("tabs", ::otherTabs)
+        part("library", ::library)
+        part("tracking", ::trackingSheet)
+        part("change source", ::changeSource)
+        part("settings", ::settings)
+        part("upscaling", ::upscaling)
+        part("sign-in", ::signIn)
+        part("themes", ::themes)
         assertTrue(failures.joinToString("\n", prefix = "\n"), failures.isEmpty())
     }
 
@@ -114,12 +142,12 @@ class WalkthroughTest {
         step("browse") { tapTag("nav_Browse") }
         step("source") {
             tapTag("source_comicly.demo")
-            compose.waitFor(hasText("The Silent Blade"))
+            compose.waitFor(cover)
             // Covers come over the network.
             Thread.sleep(3000)
         }
         step("title") {
-            tapText("The Silent Blade")
+            tap(cover)
             compose.waitFor(hasTestTag("resume_button"))
             Thread.sleep(1500)
         }
@@ -161,7 +189,8 @@ class WalkthroughTest {
         }
         step("reader_end") {
             back()
-            repeat(12) { if (!compose.exists(hasText("Finished"))) tapReader(0.95f) }
+            // It is there, beside the screen, from the page before on.
+            repeat(12) { if (!compose.onNodeWithText("Finished").isDisplayed()) tapReader(0.95f) }
             compose.onNodeWithText("Finished").assertIsDisplayed()
         }
         step("reader_next_chapter") {
@@ -180,9 +209,7 @@ class WalkthroughTest {
         step("title_selection") {
             back()
             compose.waitFor(hasTestTag("resume_button"))
-            val chapter = compose.onNodeWithText("Vol. 1 Chapter 2")
-            chapter.performScrollTo()
-            chapter.performTouchInput { longClick() }
+            scrollTo("Vol. 1 Chapter 2").performTouchInput { longClick() }
             compose.waitFor(hasTestTag("selection_bar"))
         }
         step("title_selection_ended") { back() }
@@ -200,14 +227,12 @@ class WalkthroughTest {
     private fun openTitle() {
         tapTag("nav_Library")
         if (!compose.exists(hasTestTag("library_display"))) tapTag("nav_Library")
-        // Its name differs on the other source.
-        tap(hasText("The Silent Blade", substring = true))
+        tap(cover)
         compose.waitFor(hasTestTag("resume_button"))
     }
 
     private fun selectChapters(vararg names: String) = names.forEachIndexed { i, name ->
-        val chapter = compose.onNodeWithText(name)
-        chapter.performScrollTo()
+        val chapter = scrollTo(name)
         if (i == 0) chapter.performTouchInput { longClick() } else chapter.performClick()
         compose.waitForIdle()
     }
@@ -234,9 +259,7 @@ class WalkthroughTest {
             Thread.sleep(3000)
             step("offline_title") { openTitle() }
             step("offline_reader") {
-                val chapter = compose.onNodeWithText("Vol. 1 Chapter 2")
-                chapter.performScrollTo()
-                chapter.performClick()
+                scrollTo("Vol. 1 Chapter 2").performClick()
                 compose.waitFor(hasTestTag("reader"))
                 compose.waitUntil(20_000) { !compose.exists(hasTestTag("page_waiting")) }
                 Thread.sleep(1000)
@@ -258,7 +281,7 @@ class WalkthroughTest {
     private fun downloadInBackground() {
         step("background_queued") {
             openTitle()
-            selectChapters("Vol. 1 Chapter 1", "Vol. 1 Chapter 4", "Vol. 1 Chapter 5")
+            selectChapters("Vol. 1 Chapter 4", "Vol. 1 Chapter 5", "Vol. 1 Chapter 7")
             tapText("Download")
         }
         Device.shell("input keyevent KEYCODE_HOME")
@@ -280,7 +303,7 @@ class WalkthroughTest {
             tapTag("nav_Search")
             compose.onNode(hasSetTextAction()).performTextInput("blade")
             compose.onNode(hasSetTextAction()).performImeAction()
-            compose.waitFor(hasText("The Silent Blade"))
+            compose.waitFor(cover)
             Thread.sleep(1500)
         }
     }
@@ -294,7 +317,7 @@ class WalkthroughTest {
         step("library_display") { tapTag("library_display") }
         step("library_selected") {
             back()
-            compose.onAllNodes(hasText("The Silent Blade")).onFirst().performTouchInput { longClick() }
+            compose.onAllNodes(cover).onFirst().performTouchInput { longClick() }
             compose.waitFor(hasContentDescription("End selection"))
         }
         step("library_selection_ended") {
@@ -328,7 +351,7 @@ class WalkthroughTest {
         step("change_source_sheet") {
             openTitle()
             tapTag("title_menu")
-            tapText("Change source…")
+            tapText("Change source")
             compose.waitFor(hasText("% match", substring = true), 30_000)
         }
         step("change_source_moved") {
@@ -386,7 +409,7 @@ class WalkthroughTest {
             back()
             back()
             compose.waitFor(hasTestTag("resume_button"))
-            selectChapters("Vol. 1 Chapter 6")
+            selectChapters("Vol. 1 Chapter 8")
             tap(hasText("Download upscaled", substring = true))
             openPage("Downloads")
         }
@@ -431,5 +454,10 @@ class WalkthroughTest {
             }
             step("theme_${theme}_title") { openTitle() }
         }
+    }
+
+    private companion object {
+        /** The demo source's second title: twelve chapters of seven pages. */
+        const val TITLE = "The Crimson Blade"
     }
 }

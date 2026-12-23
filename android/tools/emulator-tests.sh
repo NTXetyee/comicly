@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the instrumented tests on the emulator that is up, without Gradle: installs the APKs built
 # earlier, runs them and fetches the screenshots the tests took.
-# Usage: emulator-tests.sh <apk dir> <out dir> <WxH> <density> [class,class…]
+# Usage: emulator-tests.sh <apk dir> <out dir> <WxH> <density> [am instrument options, such as "-e class a,b"]
 set -uo pipefail
 APKS=$1; OUT=$2; SIZE=$3; DENSITY=$4; TESTS=${5:-}
 APP=app.comicly
@@ -17,7 +17,7 @@ adb shell settings put secure show_ime_with_hard_keyboard 0
 for apk in $(find "$APKS" -name '*.apk' | sort); do adb install -r -t "$apk" || exit 1; done
 
 adb logcat -c || true
-args=(); [ -n "$TESTS" ] && args=(-e class "$TESTS")
+read -ra args <<<"$TESTS"
 timeout 1500 adb shell am instrument -w "${args[@]}" "$RUNNER" 2>&1 | tee "$OUT/tests.txt"
 adb pull "$DEVICE_DIR/." "$OUT/shots" || true
 adb logcat -d -b crash >"$OUT/crash.txt" || true

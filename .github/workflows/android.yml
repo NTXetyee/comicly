@@ -28,10 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: built
         with:
-          key: android-core-${{ hashFiles('core/**') }}
+          key: android-core-2-${{ hashFiles('core/**') }}
           path: |
             android/core/src/main/jniLibs
             android/core/src/main/kotlin/app/comicly/core
@@ -59,6 +59,16 @@ jobs:
         run: |
           cargo install cargo-ndk --locked || cargo install cargo-ndk
           core/scripts/build-android.sh
+
+      # Right away: rust-cache's own last step deletes the host library from target/.
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.built.outputs.cache-primary-key }}
+          path: |
+            android/core/src/main/jniLibs
+            android/core/src/main/kotlin/app/comicly/core
+            core/target/release/libcomicly_core.so
 
       - uses: actions/upload-artifact@v4
         with:
@@ -230,9 +240,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: phone, api: 34, target: google_apis, profile: pixel_6, size: 1080x2400, density: 420, tests: '' }
-          - { name: tablet, api: 34, target: google_apis, profile: pixel_tablet, size: 2560x1600, density: 320, tests: app.comicly.WalkthroughTest }
-          - { name: oldest, api: 26, target: default, profile: pixel, size: 1080x1920, density: 420, tests: 'app.comicly.AppLaunchTest,app.comicly.CoreBindingsTest,app.comicly.TokenStoreDeviceTest' }
+          # Anime4K needs OpenGL ES 3.1. The usual software renderer has 3.0, the one of "graphics" more.
+          - { name: phone, api: 34, target: google_apis, profile: pixel_6, size: 1080x2400, density: 420, gpu: swiftshader_indirect, tests: '-e notClass app.comicly.Anime4KOutputTest' }
+          - { name: tablet, api: 34, target: google_apis, profile: pixel_tablet, size: 2560x1600, density: 320, gpu: swiftshader_indirect, tests: '-e class app.comicly.WalkthroughTest' }
+          - { name: oldest, api: 26, target: default, profile: pixel, size: 1080x1920, density: 420, gpu: swiftshader_indirect, tests: '-e class app.comicly.AppLaunchTest,app.comicly.CoreBindingsTest,app.comicly.TokenStoreDeviceTest' }
+          - { name: graphics, api: 34, target: google_apis, profile: pixel_6, size: 1080x2400, density: 420, gpu: 'swangle -feature GLESDynamicVersion', tests: '-e class app.comicly.Anime4KOutputTest' }
     name: emulator (${{ matrix.name }}, API ${{ matrix.api }})
     steps:
       - uses: actions/checkout@v4
@@ -258,7 +270,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: android/tools/emulator-tests.sh apks out '${{ matrix.size }}' '${{ matrix.density }}' '${{ matrix.tests }}'
 
       - name: Results and screenshots
