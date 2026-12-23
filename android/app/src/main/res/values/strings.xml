@@ -22,7 +22,6 @@
     <string name="save">Save</string>
     <string name="create">Create</string>
     <string name="delete">Delete</string>
-    <string name="rename">Rename</string>
 
     <!-- Library (L1 / L12) -->
     <string name="library_all">All</string>
@@ -120,7 +119,10 @@
     <string name="folders_rename_cd">Rename %1$s</string>
     <string name="folders_delete_cd">Delete %1$s</string>
     <string name="folders_locked_cd">Locked</string>
-    <string name="folders_titles">%1$d titles</string>
+    <plurals name="folders_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
     <string name="folders_move_up">Move up</string>
     <string name="folders_move_down">Move down</string>
     <string name="folders_reorder_cd">Reorder %1$s</string>

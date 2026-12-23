@@ -1,6 +1,7 @@
 package app.comicly
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -56,6 +57,17 @@ abstract class ScreenshotBase {
                 .coroutineContext(Dispatchers.Unconfined)
                 .build()
         }
+    }
+
+    /**
+     * Robolectric resolves some file calls on first use, holding its one class loader lock. When that
+     * happened on a page-loading thread while the main thread loaded a class, both waited forever.
+     */
+    @Before
+    fun resolveFileCalls() {
+        val file = File.createTempFile("warm", ".png").apply { writeBytes(ByteArray(8)) }
+        BitmapFactory.decodeFile(file.path)
+        file.delete()
     }
 
     /** The whole app on a fresh in-memory core with the demo source and one custom folder. */

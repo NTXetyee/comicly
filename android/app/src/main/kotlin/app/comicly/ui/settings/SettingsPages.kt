@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -490,7 +491,7 @@ private fun CustomFolderRow(
 ) {
     SettingsRow(
         title = folder.name,
-        subtitle = stringResource(R.string.folders_titles, folder.titleCount.toInt()),
+        subtitle = folder.titleCount.toInt().let { pluralStringResource(R.plurals.folders_titles, it, it) },
         icon = R.drawable.ic_folder,
         onClick = { onRename(folder) },
         modifier = modifier,
