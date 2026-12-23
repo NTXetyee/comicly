@@ -12,6 +12,8 @@ mkdir -p "$OUT/shots"
 adb shell wm size "$SIZE"
 adb shell wm density "$DENSITY"
 adb shell settings put global window_animation_scale 0
+# Android's own "Viewing full screen" notice waits for a tap the first time an app hides the bars.
+adb shell settings put secure immersive_mode_confirmations confirmed
 # No keyboard over the screenshots.
 adb shell settings put secure show_ime_with_hard_keyboard 0
 for apk in $(find "$APKS" -name '*.apk' | sort); do adb install -r -t "$apk" || exit 1; done

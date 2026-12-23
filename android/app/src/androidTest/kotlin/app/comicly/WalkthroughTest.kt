@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -46,6 +47,8 @@ class WalkthroughTest {
         try {
             block()
             compose.waitForIdle()
+            // Idle comes before the last frames are on the screen.
+            Thread.sleep(400)
             Device.shot(name)
         } catch (e: Throwable) {
             failures += "$name: ${e.message?.lineSequence()?.take(6)?.joinToString(" | ") ?: e.toString()}"
@@ -95,7 +98,7 @@ class WalkthroughTest {
         tapText(name)
     }
 
-    /** A part of the walk. It starts in the app, wherever a step that went wrong left it. */
+    /** A part of the walk. It starts in the app where the tabs are, whatever a step that went wrong left open. */
     private fun part(name: String, block: () -> Unit) {
         try {
             // Not isAtLeast(RESUMED): Back on the app's first page leaves it.
@@ -103,11 +106,21 @@ class WalkthroughTest {
                 Device.shell("am start -n app.comicly/.MainActivity")
                 Thread.sleep(2000)
             }
+            // Onboarding has no tabs yet, and Back would leave the app.
+            var tries = if (name == "onboarding") 6 else 0
+            while (tries++ < 6 && !atTabs()) {
+                Device.shell("input keyevent KEYCODE_BACK")
+                Thread.sleep(700)
+            }
             block()
         } catch (e: Throwable) {
             failures += "$name stopped: $e"
         }
     }
+
+    /** One window and the tabs in it: no reader, no sheet, no dialog. */
+    private fun atTabs() =
+        compose.exists(hasTestTag("nav_Library")) && compose.onAllNodes(isRoot()).fetchSemanticsNodes().size == 1
 
     @Test
     fun walk() {

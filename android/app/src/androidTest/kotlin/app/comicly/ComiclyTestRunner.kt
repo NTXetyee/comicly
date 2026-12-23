@@ -6,13 +6,14 @@ import androidx.test.runner.AndroidJUnitRunner
 
 /** Starts every run like a first launch, with the built-in demo sources on (see DevSettings). */
 class ComiclyTestRunner : AndroidJUnitRunner() {
-    override fun callApplicationOnCreate(app: Application) {
-        listOf(app.filesDir, app.cacheDir, app.noBackupFilesDir, app.getExternalFilesDir(null)).forEach { dir ->
+    // Not in callApplicationOnCreate(): WorkManager starts before that and has its database open by then.
+    override fun newApplication(cl: ClassLoader, className: String, context: Context): Application {
+        listOf(context.filesDir, context.cacheDir, context.noBackupFilesDir, context.getExternalFilesDir(null)).forEach { dir ->
             dir?.listFiles()?.forEach { it.deleteRecursively() }
         }
-        app.dataDir.resolve("shared_prefs").list()?.forEach { app.deleteSharedPreferences(it.removeSuffix(".xml")) }
+        context.dataDir.resolve("shared_prefs").list()?.forEach { context.deleteSharedPreferences(it.removeSuffix(".xml")) }
         // By name, not through DevSettings: R8 may have inlined that in the app.
-        app.getSharedPreferences("dev", Context.MODE_PRIVATE).edit().putBoolean("demo_sources", true).commit()
-        super.callApplicationOnCreate(app)
+        context.getSharedPreferences("dev", Context.MODE_PRIVATE).edit().putBoolean("demo_sources", true).commit()
+        return super.newApplication(cl, className, context)
     }
 }
