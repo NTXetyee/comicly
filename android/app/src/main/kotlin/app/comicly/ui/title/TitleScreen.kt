@@ -1,12 +1,9 @@
 package app.comicly.ui.title
 
 import android.content.ActivityNotFoundException
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +27,7 @@ import app.comicly.ui.LocalWidthClass
 import app.comicly.ui.ReaderRequest
 import app.comicly.ui.WidthClass
 import app.comicly.ui.common.MessageEffect
+import app.comicly.ui.common.exportDestination
 import app.comicly.ui.migration.ChangeSourceSheet
 import app.comicly.ui.nav.TabNavigator
 import app.comicly.ui.tracking.TrackingSheet
@@ -62,7 +60,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
 
     val createDocument = rememberLauncherForActivityResult(CreateExportDocument()) { uri ->
         if (uri != null) {
-            vm.export(exportKeys, context.applicationContext.destination(uri), context.cacheDir)
+            vm.export(exportKeys, context.applicationContext.exportDestination(uri), context.cacheDir)
         }
     }
     fun export(keys: List<String>) {
@@ -159,24 +157,5 @@ internal class CreateExportDocument : ActivityResultContracts.CreateDocument(CBZ
     companion object {
         const val CBZ = "application/vnd.comicbook+zip"
         fun mimeOf(name: String) = if (name.endsWith(".zip", ignoreCase = true)) "application/zip" else CBZ
-    }
-}
-
-private fun Context.destination(uri: Uri): ExportDestination {
-    val resolver: ContentResolver = contentResolver
-    return ExportDestination(
-        name = runCatching { resolver.placeOf(uri) }.getOrNull() ?: uri.lastPathSegment.orEmpty(),
-        open = { resolver.openOutputStream(uri, "wt") ?: throw java.io.IOException() },
-        discard = { DocumentsContract.deleteDocument(resolver, uri) },
-    )
-}
-
-/** "Documents/Comics/Name.cbz" on the device's storage, else just the file name. */
-private fun ContentResolver.placeOf(uri: Uri): String? {
-    if (uri.authority == "com.android.externalstorage.documents") {
-        DocumentsContract.getDocumentId(uri).substringAfter(':', "").takeIf { it.isNotEmpty() }?.let { return it }
-    }
-    return query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-        if (c.moveToFirst()) c.getString(0) else null
     }
 }

@@ -70,7 +70,7 @@
     <string name="action_download">Download</string>
     <string name="action_download_unread">Download unread</string>
     <string name="action_remove">Remove</string>
-    <string name="action_change_source">Change source…</string>
+    <string name="action_change_source">Change source</string>
     <string name="action_open_details">Open details</string>
     <string name="action_resume_reading">Resume reading</string>
     <string name="action_open_title">Open title</string>

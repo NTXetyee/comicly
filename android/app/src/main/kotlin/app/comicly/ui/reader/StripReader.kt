@@ -7,7 +7,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
@@ -203,9 +202,11 @@ fun StripReader(
             }
         }.collect { if (it != null) vm.report(it) }
     }
+    // Fingers, a mouse wheel and a screen reader's scroll action; not the slider's jump.
+    val jumping = remember(list) { booleanArrayOf(false) }
     LaunchedEffect(list) {
-        list.interactionSource.interactions.collect {
-            if (it is DragInteraction.Start) {
+        snapshotFlow { list.isScrollInProgress }.collect {
+            if (it && !jumping[0]) {
                 scrolled = true
                 turned()
             }
@@ -228,7 +229,14 @@ fun StripReader(
             override fun goTo(page: Int) {
                 scrolled = false
                 vm.report(page)
-                scope.launch { list.scrollToItem(latest.indexOfFirst { it.page == page }.coerceAtLeast(0)) }
+                scope.launch {
+                    jumping[0] = true
+                    try {
+                        list.scrollToItem(latest.indexOfFirst { it.page == page }.coerceAtLeast(0))
+                    } finally {
+                        jumping[0] = false
+                    }
+                }
             }
             override fun zoomAt(position: Offset) = zoom.toggle(position)
             override fun pageAt(position: Offset): Int? {

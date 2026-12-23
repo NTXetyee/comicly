@@ -41,6 +41,7 @@ import app.comicly.ui.tracking.logDetail
 import app.comicly.ui.tracking.logTitle
 import app.comicly.ui.tracking.scoreText
 import app.comicly.ui.tracking.statusesFor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -73,8 +74,12 @@ class SyncCalls(core: CoreGateway) : FakeCalls(core) {
         asked += "update $status $progress $score"
     }
 
+    /** Holds a search back until it is completed. */
+    var searchWaits: CompletableDeferred<Unit>? = null
+
     override suspend fun search(tracker: Tracker, query: String): List<TrackerSearchResult> {
         asked += "search ${tracker.name} $query"
+        searchWaits?.await()
         return found
     }
 
@@ -383,6 +388,25 @@ class SyncTests {
         assertNull(vm.state.value.manual)
         // The preferred tracker's search is its own.
         assertTrue(vm.state.value.search.results.isEmpty())
+    }
+
+    @Test
+    fun `a search cut short by another tracker's page runs again on the way back`() = runTest {
+        signedIn()
+        val info = manualTracker(Tracker.MY_ANIME_LIST)
+        calls.others = listOf(info)
+        calls.searchWaits = CompletableDeferred()
+        val (_, vm) = sheet()
+        vm.load()
+        assertTrue(vm.state.value.search.searching)
+        vm.openManual(info)
+        calls.searchWaits = null
+        val before = calls.asked.toList()
+        vm.load()
+        assertEquals(before, calls.asked)
+        vm.closeManual()
+        assertFalse(vm.state.value.search.searching)
+        assertEquals(1, vm.state.value.search.results.size)
     }
 
     @Test

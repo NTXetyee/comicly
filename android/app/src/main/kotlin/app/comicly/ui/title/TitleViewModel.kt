@@ -13,13 +13,13 @@ import app.comicly.core.MangaDetails
 import app.comicly.core.ResumePoint
 import app.comicly.data.CoreGateway
 import app.comicly.tracking.TrackerCalls
+import app.comicly.ui.common.ExportDestination
 import app.comicly.ui.common.UiText
 import app.comicly.ui.common.uiText
 import app.comicly.ui.tracking.TitleTracking
 import app.comicly.ui.tracking.loadTitleTracking
 import java.io.File
 import java.io.IOException
-import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -44,15 +44,6 @@ sealed interface ExportState {
     data class Done(override val name: String) : ExportState
     data class Failed(override val name: String, val reason: UiText) : ExportState
 }
-
-/** The document the user picked for an export. */
-class ExportDestination(
-    /** Where it is, in words for the user. */
-    val name: String,
-    val open: () -> OutputStream,
-    /** Removes the document again when nothing was written to it. */
-    val discard: () -> Unit,
-)
 
 data class TitleUiState(
     val sourceId: String = "",

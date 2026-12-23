@@ -49,6 +49,9 @@ class TrackerSync(
     private var last: Job? = null
     private var lastForced = false
 
+    /** The running sync is for an account that is no longer the preferred one. */
+    private var lastStale = false
+
     /**
      * Starts a sync in the app's scope, so leaving a screen doesn't stop it. One that is already
      * running and does at least as much is joined instead.
@@ -56,8 +59,9 @@ class TrackerSync(
     @Synchronized
     fun start(force: Boolean): Job {
         val previous = last?.takeIf { it.isActive }
-        if (previous != null && (lastForced || !force)) return previous
+        if (previous != null && !lastStale && (lastForced || !force)) return previous
         lastForced = force
+        lastStale = false
         return scope.launch {
             previous?.join()
             run(force)
@@ -70,7 +74,9 @@ class TrackerSync(
     suspend fun pull() = sync(force = true)
 
     /** Signed out of the preferred tracker, or another one became preferred. */
+    @Synchronized
     fun reset() {
+        lastStale = true
         _state.value = SyncState()
     }
 

@@ -3,17 +3,21 @@ package app.comicly
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeDown
@@ -91,6 +95,22 @@ class ReaderViewModelTest {
         // Turning back past a chapter's first page lands on the last page before it.
         vm.nextChapter()
         vm.previousChapterEnd()
+        assertEquals(vm.state.value.pages.lastIndex, vm.page.value)
+    }
+
+    @Test
+    fun `trying again after a chapter failed to open keeps the page that was asked for`() = runTest {
+        openTitle()
+        val vm = reader(chapters[chapters.lastIndex - 1])
+        vm.report(2)
+        core.uninstallSource(DEMO)
+        // Turning back past the first page asks for the chapter before, at its end.
+        vm.previousChapterEnd()
+        assertNotNull(vm.state.value.error)
+        core.installSource(DEMO)
+        vm.retry()
+        assertNull(vm.state.value.error)
+        assertEquals(chapters.last().key, vm.state.value.chapter?.key)
         assertEquals(vm.state.value.pages.lastIndex, vm.page.value)
     }
 
@@ -383,6 +403,28 @@ class ReaderScreenTest : ScreenshotBase() {
         shot("phone_R2_end")
         val state = runBlocking { core.call { chapterProgress(DEMO, key) } }
         assertTrue(state.any { it.chapterKey == chapters.last().key && it.read })
+    }
+
+    @Test fun `long strip keeps its place when a wheel or a screen reader scrolls`() {
+        val core = open(TitleReadingMode.WEBTOON)
+        assertEquals(0, onPage(core))
+        compose.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> scroll(0f, 6_000f).let {} }
+        settle()
+        assertTrue(onPage(core) > 0)
+    }
+
+    @Test
+    @Config(qualifiers = "+iw-ldrtl")
+    fun `a right-to-left phone language turns no page the wrong way`() {
+        open(TitleReadingMode.LEFT_TO_RIGHT)
+        pageShown(1)
+        tapAt(0.9f)
+        pageShown(2)
+        tapAt(0.1f)
+        pageShown(1)
+        reader.performTouchInput { swipeLeft() }
+        settle()
+        pageShown(2)
     }
 
     @Test fun `a page that fails says so and can be tried again`() {

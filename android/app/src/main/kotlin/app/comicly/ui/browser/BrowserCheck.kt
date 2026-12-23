@@ -59,8 +59,10 @@ class BrowserCheckViewModel(private val core: CoreGateway) : ViewModel() {
     private val _request = MutableStateFlow<Request?>(null)
     val request: StateFlow<Request?> = _request.asStateFlow()
 
+    private val handler: suspend (String) -> WebSessionData? = ::run
+
     init {
-        core.browserCheck = ::run
+        core.browserCheck = handler
     }
 
     /** One at a time: [ChallengeGate] holds back the others. */
@@ -80,7 +82,8 @@ class BrowserCheckViewModel(private val core: CoreGateway) : ViewModel() {
     }
 
     override fun onCleared() {
-        core.browserCheck = null
+        // The app opened again before this one was gone: the new one shows the checks now.
+        if (core.browserCheck === handler) core.browserCheck = null
         finish(null)
     }
 }

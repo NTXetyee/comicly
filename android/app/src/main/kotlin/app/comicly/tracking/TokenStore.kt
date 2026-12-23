@@ -3,15 +3,26 @@ package app.comicly.tracking
 import android.content.Context
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
 import app.comicly.core.Tracker
+import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+/** The key is gone, and with it everything encrypted with it. */
+class KeyLostException : GeneralSecurityException()
+
+/** Whether what was encrypted can't be read any more, now or later. */
+private val Exception.isLoss: Boolean
+    get() = this is KeyLostException || this is KeyPermanentlyInvalidatedException ||
+        this is BadPaddingException || this is IllegalArgumentException
 
 /** Encrypts the stored tokens. Both calls throw when the key can't be used. */
 interface TokenCipher {
@@ -30,7 +41,7 @@ class KeystoreCipher(private val alias: String = "comicly.trackers") : TokenCiph
 
     override fun decrypt(sealed: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        val key = checkNotNull(key()) { "no key" }
+        val key = key() ?: throw KeyLostException()
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
         return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
     }
@@ -64,14 +75,15 @@ class TokenStore(private val prefs: SharedPreferences, private val cipher: Token
     constructor(context: Context, cipher: TokenCipher = KeystoreCipher()) :
         this(context.getSharedPreferences(FILE, Context.MODE_PRIVATE), cipher)
 
-    /** The token, or null. One that can't be decrypted (key lost, restored phone) is deleted. */
+    /** The token, or null. One that can never be decrypted (key lost, restored phone) is deleted. */
     @Synchronized
     fun load(tracker: Tracker): String? {
         val stored = prefs.getString(keyFor(tracker), null) ?: return null
         return try {
             String(cipher.decrypt(Base64.decode(stored, Base64.NO_WRAP)), Charsets.UTF_8)
         } catch (e: Exception) {
-            delete(tracker)
+            // The Keystore can also be out of reach for a moment: then the token stays for the next start.
+            if (e.isLoss) delete(tracker)
             null
         }
     }
@@ -82,7 +94,10 @@ class TokenStore(private val prefs: SharedPreferences, private val cipher: Token
      */
     @Synchronized
     fun save(tracker: Tracker, token: String): Boolean = try {
-        val sealed = Base64.encodeToString(cipher.encrypt(token.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+        val plain = token.toByteArray(Charsets.UTF_8)
+        // Once more before giving up: the old token is no good after this either way.
+        val bytes = runCatching { cipher.encrypt(plain) }.getOrElse { cipher.encrypt(plain) }
+        val sealed = Base64.encodeToString(bytes, Base64.NO_WRAP)
         prefs.edit(commit = true) { putString(keyFor(tracker), sealed) }
         true
     } catch (e: Exception) {

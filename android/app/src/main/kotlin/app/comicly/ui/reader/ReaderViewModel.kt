@@ -139,6 +139,9 @@ class ReaderViewModel(
     private val recordOrder = Mutex()
     private var recordedPage = -1
     private var pendingPage = -1
+
+    /** The page the open chapter was asked to start at. */
+    private var wantedPage = 0
     private var lastRecorded = Long.MIN_VALUE / 2
 
     init {
@@ -233,7 +236,8 @@ class ReaderViewModel(
     /** Try again after a chapter failed to load. */
     fun retry() {
         val chapter = _state.value.chapter
-        if (chapter == null) open() else load(chapter, _page.value)
+        // Where it was asked to open: [page] is still the last chapter's while nothing has loaded.
+        if (chapter == null) open() else load(chapter, wantedPage)
     }
 
     private fun load(chapter: Chapter, page: Int?) {
@@ -253,6 +257,7 @@ class ReaderViewModel(
         reloaded.clear()
         recordedPage = -1
         pendingPage = -1
+        wantedPage = startPage
         _state.update {
             it.copy(chapter = chapter, previous = null, next = null, pages = emptyList(), wide = emptySet(), loading = true, error = null)
         }

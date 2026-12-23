@@ -17,7 +17,7 @@ import app.comicly.ui.history.groupByDay
 import app.comicly.ui.title.ChapterActions
 import app.comicly.ui.title.ChapterRow
 import app.comicly.ui.title.CreateExportDocument
-import app.comicly.ui.title.ExportDestination
+import app.comicly.ui.common.ExportDestination
 import app.comicly.ui.title.ExportState
 import app.comicly.ui.title.TitleUiState
 import app.comicly.ui.title.TitleViewModel

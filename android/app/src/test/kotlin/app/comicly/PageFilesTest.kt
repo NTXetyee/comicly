@@ -1,6 +1,7 @@
 package app.comicly
 
 import app.comicly.core.Page
+import app.comicly.data.ChallengeGate
 import app.comicly.data.HttpPageFetcher
 import app.comicly.data.PageException
 import app.comicly.data.PageFetcher
@@ -8,11 +9,13 @@ import app.comicly.data.PageFiles
 import app.comicly.data.WebSessionData
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -27,6 +30,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 1, 2, 3)
+
+private val CHECK = "<title>Just a moment...</title>".toByteArray()
 
 private fun page(url: String, headers: Map<String, String> = emptyMap()) = Page(0u, url, null, headers, null, null)
 
@@ -160,13 +165,63 @@ class HttpPageFetcherTest {
     @Test
     fun `a browser check is shown once and the page asked for again with its session`() = runTest {
         answer = {
-            if (it.requestHeaders.getFirst("Cookie") == "pass=1; b=2") it.reply(200, PNG) else it.reply(403, "check".toByteArray(), "Server" to "cloudflare")
+            if (it.requestHeaders.getFirst("Cookie") == "pass=1; b=2") it.reply(200, PNG) else it.reply(403, CHECK, "Server" to "cloudflare")
         }
         var shown = 0
         val fetcher = HttpPageFetcher({ shown++; WebSessionData(listOf("pass=1; Path=/", "b=2"), "Browser/1") })
         fetcher.fetch(url, mapOf("User-Agent" to "Mozilla/5.0", "cookie" to "old=1"), into)
         assertEquals(1, shown)
         assertEquals("Browser/1", asked.last()["user-agent"])
+        assertArrayEquals(PNG, into.readBytes())
+    }
+
+    @Test
+    fun `later pages use the session that passed, whatever headers their chapter came with`() = runTest {
+        var valid = "pass=1"
+        answer = {
+            if (it.requestHeaders.getFirst("Cookie") == valid) it.reply(200, PNG) else it.reply(403, CHECK, "Server" to "cloudflare")
+        }
+        var shown = 0
+        val gate = ChallengeGate({ shown++; WebSessionData(listOf(valid), "Browser/1") }, { _, _ -> })
+        val fetcher = HttpPageFetcher(gate::pass, gate::known)
+        val stale = mapOf("User-Agent" to "Mozilla/5.0", "Cookie" to "pass=0")
+        repeat(3) { fetcher.fetch(url, stale, into) }
+        assertEquals(1, shown)
+        // The first page: refused, then with the session. The others: at once.
+        assertEquals(listOf("pass=0", "pass=1", "pass=1", "pass=1"), asked.map { it["cookie"] })
+
+        // The chapter's own headers can also be the newer ones.
+        valid = "pass=2"
+        fetcher.fetch(url, mapOf("Cookie" to "pass=2"), into)
+        assertEquals(1, shown)
+        // And when neither works any more, the check comes back.
+        valid = "pass=3"
+        fetcher.fetch(url, stale, into)
+        assertEquals(2, shown)
+    }
+
+    @Test
+    fun `a plain refusal from behind a protected host shows no check`() = runTest {
+        answer = { it.reply(403, "<h1>Hotlinking not allowed</h1>".toByteArray(), "Server" to "cloudflare") }
+        val fetcher = HttpPageFetcher({ throw AssertionError("nothing to check") })
+        try {
+            fetcher.fetch(url, emptyMap(), into)
+            fail("403 is no page")
+        } catch (_: PageException) {
+        }
+    }
+
+    @Test
+    fun `a packed answer arrives unpacked even when the source asks for packing itself`() = runTest {
+        answer = {
+            if (it.requestHeaders.getFirst("Accept-Encoding").orEmpty().contains("gzip")) {
+                val packed = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { zip -> zip.write(PNG) } }.toByteArray()
+                it.reply(200, packed, "Content-Encoding" to "gzip")
+            } else {
+                it.reply(200, PNG)
+            }
+        }
+        HttpPageFetcher({ null }).fetch(url, mapOf("accept-encoding" to "gzip, deflate, br"), into)
         assertArrayEquals(PNG, into.readBytes())
     }
 

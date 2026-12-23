@@ -305,6 +305,29 @@ class UpscalerTest {
     }
 
     @Test
+    fun `a test that was lost is tried again at the next starts, three times at most`() = runBlocking {
+        val store = Kept(null)
+        var asked = 0
+        var answer = ProbeResult(problem = ProbeProblem.CRASHED)
+        val prober = object : Prober {
+            override suspend fun probe(kind: ProbeKind): ProbeResult {
+                if (kind == ProbeKind.ANIME4K) asked++
+                return answer
+            }
+        }
+        suspend fun start() = Upscaler(prober, store, FakeEngines()).apply { ensureProbed(); ensureProbed() }
+        repeat(5) { start() }
+        assertEquals(3, asked)
+
+        store.probe = null
+        start()
+        answer = ProbeResult(5.0, name = "GPU")
+        assertEquals(5.0, start().status.value.probe!!.anime4k!!.ms!!, 0.0)
+        start()
+        assertEquals(5, asked)
+    }
+
+    @Test
     fun `tall and huge pages are left as they are`() = runBlocking {
         val upscaler = fakeUpscaler(FakeEngines()).apply { ensureProbed() }
         assertEquals(Upscaler.Outcome.Skipped, upscaler.upscale(png(20, 401), ANIME_VIDEO_V3, 2, 400))

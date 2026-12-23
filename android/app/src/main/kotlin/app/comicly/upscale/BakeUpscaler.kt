@@ -15,6 +15,8 @@ import app.comicly.data.CoreGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -46,21 +48,29 @@ internal class BakeUpscaler(private val upscaler: Upscaler) : PageUpscaler {
 fun installUpscaling(app: Application, core: CoreGateway) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     scope.launch { core.call { setPageUpscaler(BakeUpscaler(Upscaler.of(app))) } }
-    val power = app.getSystemService(PowerManager::class.java)
-    fun report() {
-        val battery = ContextCompat.registerReceiver(app, null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
-        val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        val saving = power.isPowerSaveMode
-        scope.launch { core.call { setPowerState(onBattery = plugged == 0, batterySaver = saving) } }
+    val manager = app.getSystemService(PowerManager::class.java)
+    val battery = ContextCompat.registerReceiver(app, null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+    val power = MutableStateFlow(
+        Power(plugged = battery != null && battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0, saving = manager.isPowerSaveMode),
+    )
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = power.update {
+            when (intent.action) {
+                // The event itself: the battery's own state can still be the old one at this point.
+                Intent.ACTION_POWER_CONNECTED -> it.copy(plugged = true)
+                Intent.ACTION_POWER_DISCONNECTED -> it.copy(plugged = false)
+                else -> it.copy(saving = manager.isPowerSaveMode)
+            }
+        }
     }
-    report()
     val changes = IntentFilter().apply {
         addAction(Intent.ACTION_POWER_CONNECTED)
         addAction(Intent.ACTION_POWER_DISCONNECTED)
         addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
     }
-    val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = report()
-    }
     ContextCompat.registerReceiver(app, receiver, changes, ContextCompat.RECEIVER_NOT_EXPORTED)
+    // One after the other, so the last state is the one the core ends with.
+    scope.launch { power.collect { core.call { setPowerState(onBattery = !it.plugged, batterySaver = it.saving) } } }
 }
+
+private data class Power(val plugged: Boolean, val saving: Boolean)

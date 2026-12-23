@@ -2,7 +2,6 @@ package app.comicly.ui.tracking
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -57,6 +56,7 @@ import app.comicly.ui.common.PageScaffold
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.displayName
+import app.comicly.ui.common.exportDestination
 import app.comicly.ui.common.text
 import app.comicly.ui.theme.ComiclyTheme
 import kotlinx.coroutines.Dispatchers
@@ -501,14 +501,11 @@ private fun rememberBackUp(vm: TrackingViewModel, preferred: Tracker): () -> Uni
     val name = stringResource(R.string.tracking_backup_file, preferred.displayName, LocalDate.now().toString())
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val document = context.exportDestination(uri)
         vm.backUp(
-            name = uri.displayName(context) ?: name,
-            write = { json ->
-                withContext(Dispatchers.IO) {
-                    checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(json.toByteArray()) }
-                }
-            },
-            discard = { withContext(Dispatchers.IO) { DocumentsContract.deleteDocument(context.contentResolver, uri) } },
+            name = document.name.substringAfterLast('/'),
+            write = { json -> withContext(Dispatchers.IO) { document.open().use { it.write(json.toByteArray()) } } },
+            discard = { withContext(Dispatchers.IO) { document.discard() } },
         )
     }
     return {
@@ -521,8 +518,3 @@ private fun rememberBackUp(vm: TrackingViewModel, preferred: Tracker): () -> Uni
 }
 
 /** The name the user gave the file. */
-private fun Uri.displayName(context: android.content.Context): String? = runCatching {
-    context.contentResolver.query(this, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-        if (it.moveToFirst()) it.getString(0) else null
-    }
-}.getOrNull()

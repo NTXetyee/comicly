@@ -292,14 +292,14 @@ internal class PrefsProbeStore(context: Context) : ProbeStore {
                     name = if (it.has("name")) it.getString("name") else null,
                 )
             }
-            UpscaleProbe(result("gpu"), result("cpu"), result("anime4k"), json.getDouble("overhead"))
+            UpscaleProbe(result("gpu"), result("cpu"), result("anime4k"), json.getDouble("overhead"), json.optInt("tries", 1))
         }.getOrNull()
     }
 
     override fun write(probe: UpscaleProbe) {
         fun json(result: ProbeResult?) = result?.let { JSONObject().putOpt("ms", it.ms).putOpt("problem", it.problem?.name).putOpt("name", it.name) }
         val json = JSONObject().putOpt("gpu", json(probe.gpu)).putOpt("cpu", json(probe.cpu)).putOpt("anime4k", json(probe.anime4k))
-            .put("overhead", probe.overheadMs)
+            .put("overhead", probe.overheadMs).put("tries", probe.tries)
         prefs.edit { putString("version", version).putString("probe", json.toString()) }
     }
 }

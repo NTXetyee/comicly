@@ -11,6 +11,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -33,12 +34,14 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.comicly.R
 import app.comicly.core.PageScaling
@@ -146,27 +149,33 @@ fun PagedReader(
             onForward = vm::nextChapter,
         )
     }
-    HorizontalPager(
-        state = pager,
-        reverseLayout = rightToLeft,
-        beyondViewportPageCount = 1,
-        key = { index -> spreads.getOrNull(index)?.first ?: "end" },
-        modifier = Modifier
-            .fillMaxSize()
-            .edgePull(pull),
-    ) { index ->
-        val spread = spreads.getOrNull(index)
-        if (spread == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { end(Modifier) }
-        } else {
-            val zoom = remember(spread, rightToLeft) { ZoomState(rightToLeft) }
-            DisposableEffect(index, zoom) {
-                zooms[index] = zoom
-                onDispose { if (zooms[index] === zoom) zooms.remove(index) }
+    // Left and right are the reading mode's here, not those of the phone's language.
+    val direction = LocalLayoutDirection.current
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        HorizontalPager(
+            state = pager,
+            reverseLayout = rightToLeft,
+            beyondViewportPageCount = 1,
+            key = { index -> spreads.getOrNull(index)?.first ?: "end" },
+            modifier = Modifier
+                .fillMaxSize()
+                .edgePull(pull),
+        ) { index ->
+            val spread = spreads.getOrNull(index)
+            if (spread == null) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { end(Modifier) }
+                }
+            } else {
+                val zoom = remember(spread, rightToLeft) { ZoomState(rightToLeft) }
+                DisposableEffect(index, zoom) {
+                    zooms[index] = zoom
+                    onDispose { if (zooms[index] === zoom) zooms.remove(index) }
+                }
+                val settled = pager.settledPage == index
+                LaunchedEffect(settled) { if (!settled) zoom.reset() }
+                SpreadView(spread, state, vm.store, zoom, surround)
             }
-            val settled = pager.settledPage == index
-            LaunchedEffect(settled) { if (!settled) zoom.reset() }
-            SpreadView(spread, state, vm.store, zoom, surround)
         }
     }
 }

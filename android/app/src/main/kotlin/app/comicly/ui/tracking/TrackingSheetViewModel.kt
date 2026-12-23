@@ -158,7 +158,8 @@ class TrackingSheetViewModel(private val tracking: Tracking, private val titleId
                     )
                 }
                 val s = _state.value
-                if (s.searching && !s.search.searched) search(name)
+                // Not while another tracker's page is open: that one has its own search.
+                if (s.manual == null && s.searching && !s.search.searched) search(name)
             }
         }.also { loading = it }
     }
@@ -286,6 +287,8 @@ class TrackingSheetViewModel(private val tracking: Tracking, private val titleId
     fun openManual(info: ManualTracker) {
         searching?.cancel()
         val entry = info.entry
+        // A search that didn't finish starts again when the user comes back.
+        _state.update { if (it.search.searching) it.copy(search = it.search.copy(searching = false, searched = false)) else it }
         _state.update {
             val form = entry?.let { e -> prefill(e, info) } ?: EntryForm(TrackerStatus.READING, "0", "0")
             it.copy(manual = ManualPage(info, entry, form, SearchState(query = it.title)), error = null)

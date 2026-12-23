@@ -84,13 +84,13 @@ class Upscaler internal constructor(
 
     private suspend fun test() {
         val kept = withContext(Dispatchers.IO) { store.read() }
-        if (kept != null) {
+        if (kept != null && (!kept.unlucky || kept.tries >= MAX_TRIES)) {
             _status.update { it.copy(probe = kept) }
             return
         }
         _status.update { it.copy(probing = true) }
         try {
-            val probe = prober.probeDevice()
+            val probe = prober.probeDevice().copy(tries = (kept?.tries ?: 0) + 1)
             Log.i(TAG, "This device: $probe")
             withContext(Dispatchers.IO) { store.write(probe) }
             _status.update { it.copy(probe = probe) }
@@ -168,6 +168,9 @@ class Upscaler internal constructor(
         private const val MAX_SIDE = 16383
 
         private const val MAX_FAILURES = 10
+
+        /** A device whose test keeps failing isn't tested again at every start. */
+        private const val MAX_TRIES = 3
 
         /** The first screen comes first. */
         private const val PROBE_DELAY_MS = 2_000L

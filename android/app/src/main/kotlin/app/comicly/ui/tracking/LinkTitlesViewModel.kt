@@ -129,7 +129,7 @@ class LinkTitlesViewModel(private val tracking: Tracking) : ViewModel() {
                 tracking.core.globalSearch(query) { source ->
                     // On the core's thread, maybe after the user searched again.
                     if (mine == generation) {
-                        val found = source.items.take(PER_SOURCE).map {
+                        val found = source.items.distinctBy { it.key }.take(PER_SOURCE).map {
                             LinkCandidate(it.sourceId, it.key, it.title, it.coverUrl, source.sourceName)
                         }
                         updateLink { it.copy(results = it.results + found) }

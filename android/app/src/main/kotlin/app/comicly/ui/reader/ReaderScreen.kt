@@ -254,7 +254,12 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
             Pane.Chapters -> ChaptersSheet(state, vm, onDismiss = { pane = Pane.None })
         }
         menuPage?.let { page -> PageMenu(page, state, vm, onCompare = { comparePage = page }, onDismiss = { menuPage = null }) }
-        comparePage?.let { page -> CompareView(page, vm.store, state.upscale.model, onClose = { comparePage = null }) }
+        comparePage?.let { page ->
+            // The original is on the left whatever the phone's language.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                CompareView(page, vm.store, state.upscale.model, onClose = { comparePage = null })
+            }
+        }
     }
     state.askCompleted?.let { CompletedDialog(state.mangaTitle, vm) }
 }

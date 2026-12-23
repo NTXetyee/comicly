@@ -1,6 +1,7 @@
 package app.comicly.data
 
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,7 +22,7 @@ class ChallengeGate(
     private class Answer(val seq: Long, val session: WebSessionData?)
 
     private val one = Mutex()
-    private val answers = HashMap<String, Answer>()
+    private val answers = ConcurrentHashMap<String, Answer>()
     private val seq = AtomicLong()
 
     /** The session that passed, or null when the user closed the browser. */
@@ -37,6 +38,9 @@ class ChallengeGate(
             session
         }
     }
+
+    /** The session of the last check for the URL's host, if it passed. */
+    fun known(url: String): WebSessionData? = answers[hostOf(url)]?.session
 
     companion object {
         /** The host without "www.", as the core keys its sessions. */

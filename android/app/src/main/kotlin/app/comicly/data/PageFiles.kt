@@ -157,7 +157,7 @@ class PageFiles(
 
         /** The app's page cache (its folder is the system's to clear when storage runs low). */
         fun of(context: Context, core: CoreGateway): PageFiles = synchronized(this) {
-            shared ?: PageFiles(File(context.cacheDir, "pages"), HttpPageFetcher(core.challenges::pass)).also { shared = it }
+            shared ?: PageFiles(File(context.cacheDir, "pages"), HttpPageFetcher(core.challenges::pass, core.challenges::known)).also { shared = it }
         }
 
         /** JPEG, PNG, GIF, WebP, BMP, or AVIF/HEIF by their first bytes (hosts sometimes send HTML with 200). */
@@ -184,23 +184,30 @@ class PageFiles(
 
 /**
  * Loads page images with the source's headers. When the image host asks for a browser check (B6) it
- * is shown once and the page is asked for again with that session; a host whose check was closed
- * isn't asked again for a while.
+ * is shown once, and this page and the later ones are asked for with that session; a host whose
+ * check was closed isn't asked again for a while.
  */
 class HttpPageFetcher(
     private val passCheck: suspend (url: String) -> WebSessionData?,
+    /** The session of the last check passed for the URL's host. */
+    private val known: (url: String) -> WebSessionData? = { null },
     private val client: Call.Factory = defaultClient,
     private val now: () -> Long = System::currentTimeMillis,
 ) : PageFetcher {
     private val declined = HashMap<String, Long>()
 
     override suspend fun fetch(url: String, headers: Map<String, String>, into: File) {
-        val first = send(url, headers, into)
-        if (first == Answer.Ok) return
-        if (first == Answer.Challenge) {
+        // STUB (CORE_REQUESTS #17): a chapter's headers were made before a check passed meanwhile, so
+        // the session goes in here; the core should hand out fresh ones. The headers as they are may
+        // be the newer ones, and another page's check may have passed while this one was asked for.
+        val tried = HashSet<WebSessionData?>()
+        var answer = Answer.Challenge
+        for (session in sequence { yield(known(url)); yield(null); yield(known(url)) }) {
+            if (answer == Answer.Challenge && tried.add(session)) answer = send(url, withSession(headers, session), into)
+        }
+        if (answer == Answer.Ok) return
+        if (answer == Answer.Challenge) {
             val session = pass(url) ?: throw PageException("The browser check was closed")
-            // STUB (CORE_REQUESTS #17): these headers were made before the check, so the new session
-            // goes in here; the core should hand out fresh ones.
             if (send(url, withSession(headers, session), into) == Answer.Ok) return
         } else if (headers.keys.any { it.equals(USER_AGENT, ignoreCase = true) }) {
             // Some image hosts turn away a browser's user agent that a source sets: once more as Comicly.
@@ -220,7 +227,9 @@ class HttpPageFetcher(
     private suspend fun send(url: String, headers: Map<String, String>, into: File): Answer {
         val request = runCatching {
             Request.Builder().url(url).apply {
-                headers.forEach { (name, value) -> runCatching { header(name, value) } }
+                // OkHttp unpacks an answer only when it asked for the packing itself.
+                headers.filterKeys { !it.equals("Accept-Encoding", ignoreCase = true) }
+                    .forEach { (name, value) -> runCatching { header(name, value) } }
                 if (headers.keys.none { it.equals(USER_AGENT, ignoreCase = true) }) header(USER_AGENT, APP_USER_AGENT)
             }.build()
         }.getOrElse { throw PageException("Bad address", it) }
@@ -241,6 +250,7 @@ class HttpPageFetcher(
     companion object {
         private const val USER_AGENT = "User-Agent"
         private const val DECLINED_MS = 5 * 60_000L
+        private val CHECK_MARKS = listOf("challenge-platform", "just a moment", "cf-chl", "checking your browser", "ddos-guard")
         private val APP_USER_AGENT = "Comicly/${BuildConfig.VERSION_NAME} (Android)"
 
         private val defaultClient by lazy {
@@ -251,11 +261,15 @@ class HttpPageFetcher(
         fun isChallenge(response: Response): Boolean {
             if (response.header("cf-mitigated").orEmpty().contains("challenge", ignoreCase = true)) return true
             val server = response.header("Server").orEmpty().lowercase()
-            return response.code in setOf(403, 429, 503) && ("cloudflare" in server || "ddos-guard" in server)
+            if (response.code !in setOf(403, 429, 503) || ("cloudflare" !in server && "ddos-guard" !in server)) return false
+            // Those hosts also just refuse; only a check has one of these on its page.
+            val page = runCatching { response.peekBody(16 * 1024).string() }.getOrDefault("").lowercase()
+            return CHECK_MARKS.any { it in page }
         }
 
         /** The headers with the session's cookies (name=value parts) and user agent. */
-        fun withSession(headers: Map<String, String>, session: WebSessionData): Map<String, String> {
+        fun withSession(headers: Map<String, String>, session: WebSessionData?): Map<String, String> {
+            if (session == null) return headers
             val cookies = session.cookies.map { it.substringBefore(';').trim() }.filter { '=' in it }
             val kept = headers.filterKeys {
                 !it.equals("Cookie", ignoreCase = true) && !(session.userAgent != null && it.equals(USER_AGENT, ignoreCase = true))

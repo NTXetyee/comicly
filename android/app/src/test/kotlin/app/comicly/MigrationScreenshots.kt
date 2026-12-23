@@ -163,7 +163,7 @@ class MigrationPhoneScreenshots : MigrationShots() {
         })
         compose.onAllNodesWithContentDescription(name, substring = true)[0].performTouchInput { longClick() }
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Change source…").performClick()
+        compose.onNodeWithText("Change source").performClick()
         settle()
         pickFirst()
         compose.onNodeWithTag("switch_source").performClick()

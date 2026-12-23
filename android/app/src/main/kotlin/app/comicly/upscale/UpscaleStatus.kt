@@ -31,8 +31,14 @@ data class UpscaleProbe(
     val anime4k: ProbeResult? = null,
     /** What the reference page costs besides animevideov3: decoding, cutting and joining tiles, the PNG. */
     val overheadMs: Double = 0.0,
+    /** How many times the device was tested. */
+    val tries: Int = 1,
 ) {
     val gpuName: String? get() = anime4k?.name
+
+    /** A test was lost or took too long, which also happens when the system was busy or short of memory. */
+    val unlucky: Boolean
+        get() = listOf(gpu, cpu, anime4k).any { it?.problem == ProbeProblem.CRASHED || it?.problem == ProbeProblem.TIMED_OUT }
 }
 
 /** That upscaling is slow here: about [pageMs] for a page. [noGpu]: because no GPU can do it. */

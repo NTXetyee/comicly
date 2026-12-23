@@ -47,6 +47,7 @@ import app.comicly.ui.tracking.SyncProgressViewModel
 import app.comicly.ui.tracking.TrackingSettingsPage
 import app.comicly.ui.tracking.TrackingViewModel
 import app.comicly.ui.tracking.describeSync
+import javax.crypto.AEADBadTagException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestDispatcher
@@ -68,7 +69,7 @@ class FakeCipher(var key: Byte = 42) : TokenCipher {
     override fun encrypt(plain: ByteArray) = byteArrayOf(key) + ByteArray(plain.size) { (plain[it].toInt() xor 0x5a).toByte() }
 
     override fun decrypt(sealed: ByteArray): ByteArray {
-        check(sealed.isNotEmpty() && sealed[0] == key) { "wrong key" }
+        if (sealed.isEmpty() || sealed[0] != key) throw AEADBadTagException("wrong key")
         return ByteArray(sealed.size - 1) { (sealed[it + 1].toInt() xor 0x5a).toByte() }
     }
 }
@@ -223,6 +224,22 @@ class TokenStoreTest {
         }
         assertFalse(TokenStore(prefs, broken).save(Tracker.ANI_LIST, "token"))
         assertTrue(prefs.all.isEmpty())
+    }
+
+    @Test
+    fun `a Keystore that is busy for a moment costs no token`() {
+        store.save(Tracker.KITSU, "token")
+        var failures = 1
+        val busy = object : TokenCipher {
+            private fun <T> answer(block: () -> T): T = if (failures-- > 0) throw java.security.ProviderException("busy") else block()
+            override fun encrypt(plain: ByteArray) = answer { cipher.encrypt(plain) }
+            override fun decrypt(sealed: ByteArray) = answer { cipher.decrypt(sealed) }
+        }
+        assertNull(TokenStore(prefs, busy).load(Tracker.KITSU))
+        assertEquals("token", TokenStore(prefs, busy).load(Tracker.KITSU))
+        failures = 1
+        assertTrue(TokenStore(prefs, busy).save(Tracker.KITSU, "newer"))
+        assertEquals("newer", store.load(Tracker.KITSU))
     }
 
     @Test
@@ -389,6 +406,26 @@ class TrackerServicesTest {
         assertNull(rig.tracking.sync.state.value.result)
         assertNull(rig.tokens.load(Tracker.ANI_LIST))
         assertEquals(listOf(Tracker.ANI_LIST), rig.calls.signedOut)
+    }
+
+    @Test
+    fun `a sync asked for after the account changed doesn't settle for the old account's`() = runTest {
+        val rig = rig()
+        rig.signedIn(Tracker.ANI_LIST)
+        rig.signedIn(Tracker.KITSU)
+        val answer = CompletableDeferred<TrackerSyncResult>()
+        rig.calls.syncAnswer = { answer.await() }
+        rig.tracking.sync.start(force = true)
+        rig.calls.chosen = Tracker.KITSU
+        rig.tracking.sync.reset()
+        rig.tracking.sync.start(force = true)
+        rig.tracking.sync.start(force = true)
+        // One after the other, and the second request joined the first one for the new account.
+        assertEquals(listOf(Tracker.ANI_LIST to true), rig.calls.syncs)
+        answer.complete(result(added = 1))
+        assertEquals(listOf(Tracker.ANI_LIST to true, Tracker.KITSU to true), rig.calls.syncs)
+        assertEquals(Tracker.KITSU, rig.tracking.sync.state.value.tracker)
+        assertFalse(rig.tracking.sync.state.value.busy)
     }
 
     @Test
