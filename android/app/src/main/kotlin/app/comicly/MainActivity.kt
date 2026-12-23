@@ -2,6 +2,7 @@ package app.comicly
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
@@ -22,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.core.Theme
 import app.comicly.ui.ComiclyApp
+import app.comicly.ui.KeyHost
 import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.browser.BrowserCheckHost
@@ -32,7 +34,11 @@ import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.theme.isDark
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), KeyHost {
+    override var keyHandler: ((KeyEvent) -> Boolean)? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = keyHandler?.invoke(event) == true || super.dispatchKeyEvent(event)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

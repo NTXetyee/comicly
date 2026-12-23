@@ -4,14 +4,17 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.core.graphics.withTranslation
 import app.comicly.core.Theme
 import app.comicly.data.CoreGateway
 import app.comicly.ui.ComiclyApp
@@ -99,8 +102,18 @@ abstract class ScreenshotBase {
     /** The topmost window (a sheet, dialog or menu over the app). */
     protected fun shotTop(name: String) {
         compose.waitForIdle()
-        val roots = compose.onAllNodes(isRoot())
-        save(name, capture(roots[roots.fetchSemanticsNodes().lastIndex]))
+        // Below them all, the activity. captureToImage() draws that one whichever root it is asked for.
+        val image = capture(compose.onAllNodes(isRoot())[0]).let { it.copy(Bitmap.Config.ARGB_8888, true) }
+        val canvas = Canvas(image)
+        compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            .map { (it.root as ViewRootForTest).view.rootView }
+            .filter { ((it.layoutParams as? WindowManager.LayoutParams)?.type ?: 0) != WindowManager.LayoutParams.TYPE_BASE_APPLICATION }
+            .forEach { window ->
+                val at = IntArray(2).also(window::getLocationOnScreen)
+                canvas.drawColor(Color.argb(82, 0, 0, 0))
+                canvas.withTranslation(at[0].toFloat(), at[1].toFloat()) { window.draw(this) }
+            }
+        save(name, image)
     }
 
     private fun save(name: String, bitmap: Bitmap) {

@@ -1,0 +1,104 @@
+package app.comicly.ui.reader
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import app.comicly.core.PageLayout
+import app.comicly.core.PageScaling
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** What the paged modes show at once: one page, or two side by side. */
+data class Spread(val first: Int, val second: Int? = null) {
+    val last: Int get() = second ?: first
+    operator fun contains(page: Int) = page == first || page == second
+}
+
+/**
+ * Pairs pages: the first page (cover) alone, then two by two. A page in [alone] (wide, or text)
+ * stands alone, and so does the page before it.
+ */
+fun buildSpreads(count: Int, doublePage: Boolean, alone: Set<Int>): List<Spread> = buildList {
+    var i = 0
+    while (i < count) {
+        val pair = doublePage && i > 0 && i + 1 < count && i !in alone && i + 1 !in alone
+        add(Spread(i, if (pair) i + 1 else null))
+        i += if (pair) 2 else 1
+    }
+}
+
+/** Two pages side by side: Settings › Page layout, and for Auto a window with room for two. */
+fun PageLayout.isDouble(roomForTwo: Boolean): Boolean = when (this) {
+    PageLayout.SINGLE -> false
+    PageLayout.DOUBLE -> true
+    PageLayout.AUTO -> roomForTwo
+}
+
+/** Height a page of a spread is drawn at. Pages of a spread share it; widths follow their own proportions. */
+fun spreadHeight(pages: List<IntSize>, viewport: Size, scaling: PageScaling): Float {
+    val aspect = pages.sumOf { it.width.toDouble() / it.height }.toFloat()
+    return when (scaling) {
+        PageScaling.FIT_WIDTH -> viewport.width / aspect
+        PageScaling.FIT_HEIGHT -> viewport.height
+        PageScaling.ORIGINAL -> pages.maxOf { it.height }.toFloat()
+        PageScaling.FIT_SCREEN -> min(viewport.height, viewport.width / aspect)
+    }
+}
+
+/** Where each page of a spread goes, left to right, in a box that starts at 0,0. */
+fun spreadRects(pages: List<IntSize>, height: Float, rightToLeft: Boolean): List<Rect> {
+    var x = 0f
+    val placed = (if (rightToLeft) pages.reversed() else pages).map { size ->
+        val width = height * size.width / size.height
+        Rect(x, 0f, x + width, height).also { x += width }
+    }
+    return if (rightToLeft) placed.reversed() else placed
+}
+
+/**
+ * The strips a page's image is decoded and drawn in. Long strip pages can be 15000 px tall, more
+ * than a phone's GPU takes in one piece, and only the strips near the screen need memory.
+ */
+fun tileRows(size: IntSize): List<IntRect> {
+    if (size.height <= MAX_TILE) return listOf(IntRect(0, 0, size.width, size.height))
+    val count = (size.height + TILE - 1) / TILE
+    return List(count) { IntRect(0, it * TILE, size.width, min(size.height, (it + 1) * TILE)) }
+}
+
+private const val MAX_TILE = 3072
+private const val TILE = 2048
+
+/** The largest power of two that still leaves the image at least as sharp as it is drawn. */
+fun sampleFor(size: IntSize, drawnWidth: Float): Int {
+    var sample = 1
+    while (size.width / (sample * 2) >= drawnWidth) sample *= 2
+    // Whatever the zoom, stay within what a GPU texture and memory allow.
+    while (size.width / sample > MAX_WIDTH || size.width.toLong() / sample * (size.height / sample) > MAX_PIXELS) sample *= 2
+    return sample
+}
+
+private const val MAX_WIDTH = 4096
+private const val MAX_PIXELS = 24_000_000L
+
+/** Rows of whole pixels: tile edges are rounded so that neighbours touch. */
+fun rowEdges(rows: List<IntRect>, imageHeight: Int, drawnHeight: Float): List<Int> =
+    listOf(0) + rows.map { (it.bottom.toFloat() / imageHeight * drawnHeight).roundToInt() }
+
+/** Where content of a size sits in a viewport: centred when smaller, never leaving a gap when bigger. */
+fun clampOffset(offset: Offset, content: Size, viewport: Size): Offset {
+    fun axis(value: Float, content: Float, viewport: Float) =
+        if (content <= viewport) (viewport - content) / 2 else value.coerceIn(viewport - content, 0f)
+    return Offset(axis(offset.x, content.width, viewport.width), axis(offset.y, content.height, viewport.height))
+}
+
+/** The offset after scaling by [factor] so that the point under [centroid] stays there. */
+fun zoomOffset(offset: Offset, centroid: Offset, factor: Float): Offset = centroid - (centroid - offset) * factor
+
+/** Average height of a page at a width, from the pages known so far (a manga page's 3:2 until then). */
+fun estimatedHeight(known: Collection<IntSize>, width: Int): Int {
+    val ratio = if (known.isEmpty()) 1.5f else known.sumOf { it.height.toDouble() / it.width }.toFloat() / known.size
+    return max(1, (width * ratio).roundToInt())
+}

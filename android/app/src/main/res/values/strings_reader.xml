@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chapter_volume">Vol. %1$s</string>
+    <string name="chapter_short">Ch. %1$s</string>
+    <string name="chapter_untitled">Untitled chapter</string>
+
+    <string name="reader_no_chapters">This title has no chapters yet.</string>
+    <string name="reader_no_pages">This chapter has no pages.</string>
+    <string name="reader_page_failed">This page couldn’t be loaded.</string>
+    <string name="reader_page">Page %1$d</string>
+    <string name="reader_page_of">Page %1$d of %2$d</string>
+    <string name="reader_chip">%1$s · %2$d%%</string>
+    <string name="reader_chapters">Chapters</string>
+    <string name="reader_current">Reading now</string>
+    <string name="reader_previous_chapter">Previous chapter</string>
+    <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_show_controls">Show or hide controls</string>
+    <string name="reader_next_page">Next page</string>
+    <string name="reader_previous_page">Previous page</string>
+    <string name="reader_page_options">Page options</string>
+    <string name="reader_slider">Page</string>
+
+    <string name="reader_finished">Finished</string>
+    <string name="reader_next">Next</string>
+    <string name="reader_continue">Continue</string>
+    <string name="reader_keep_swiping">or swipe to keep reading</string>
+    <string name="reader_latest">That’s the latest chapter.</string>
+    <string name="reader_return">Return to title</string>
+    <string name="reader_mark_downloaded">Downloaded</string>
+    <string name="reader_mark_upscaled">Upscaled %1$d×</string>
+
+    <string name="reader_completed_title">Mark as completed?</string>
+    <string name="reader_completed_text">That was the last page of %1$s. Mark every chapter read and move it to Completed?</string>
+    <string name="reader_completed_text_tracker">That was the last page of %1$s. Mark every chapter read, move it to Completed and update %2$s?</string>
+    <string name="reader_completed_yes">Mark completed</string>
+    <string name="reader_completed_no">Not now</string>
+    <string name="reader_completed_never">Don’t ask again</string>
+    <string name="reader_completed_never_note">You can turn this back on in Settings › Reader.</string>
+
+    <string name="reader_settings">Reader settings</string>
+    <string name="reader_mode_title">Reading mode · this title</string>
+    <string name="reader_mode">Reading mode</string>
+    <string name="reader_mode_rtl">Right to left</string>
+    <string name="reader_mode_ltr">Left to right</string>
+    <string name="reader_mode_vertical">Vertical</string>
+    <string name="reader_mode_strip">Long strip</string>
+    <string name="reader_mode_default">Default</string>
+    <string name="reader_mode_automatic">Automatic</string>
+    <string name="reader_mode_auto">Auto</string>
+    <string name="reader_mode_auto_note">Auto picks right to left for manga, and long strip for manhwa, manhua and webtoons.</string>
+    <string name="reader_defaults">Defaults</string>
+    <string name="reader_display">Display</string>
+    <string name="reader_controls">Controls</string>
+    <string name="reader_pages">Pages</string>
+    <string name="reader_every_title">Display and controls apply to every title.</string>
+    <string name="reader_layout">Page layout</string>
+    <string name="reader_layout_auto">Auto</string>
+    <string name="reader_layout_auto_note">Auto shows two pages side by side on tablets in landscape.</string>
+    <string name="reader_layout_single">Single</string>
+    <string name="reader_layout_double">Two pages</string>
+    <string name="reader_scaling">Scaling</string>
+    <string name="reader_scaling_screen">Fit screen</string>
+    <string name="reader_scaling_width">Fit width</string>
+    <string name="reader_scaling_height">Fit height</string>
+    <string name="reader_scaling_original">Original size</string>
+    <string name="reader_background">Background</string>
+    <string name="reader_background_black">Black</string>
+    <string name="reader_background_gray">Gray</string>
+    <string name="reader_background_white">White</string>
+    <string name="reader_gaps">Gaps between long strip pages</string>
+    <string name="reader_tap_edges">Tap the sides to turn pages</string>
+    <string name="reader_tap_swap">Swap the sides</string>
+    <string name="reader_volume_keys">Volume keys turn pages</string>
+    <string name="reader_hide_bars">Hide bars while reading</string>
+    <string name="reader_keep_on">Keep screen on</string>
+    <string name="reader_preload">Pages to load ahead</string>
+    <string name="reader_ask_completed">Ask to mark as completed</string>
+    <string name="reader_ask_completed_sub">After the last page of a title’s last chapter</string>
+
+    <string name="reader_save">Save image</string>
+    <string name="reader_share">Share</string>
+    <string name="reader_copy">Copy</string>
+    <string name="reader_reload">Reload page</string>
+    <string name="reader_saved">Saved to Pictures/Comicly</string>
+    <string name="reader_saved_file">Image saved</string>
+    <string name="reader_save_failed">The image couldn’t be saved.</string>
+    <string name="reader_copied">Image copied</string>
+</resources>

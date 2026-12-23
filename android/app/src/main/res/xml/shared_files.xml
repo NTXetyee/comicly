@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copies of pages that the user shares or copies. Nothing else is readable by other apps. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>
