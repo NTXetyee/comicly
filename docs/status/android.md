@@ -1,186 +1,97 @@
 # Android status
 
-Branch: `android/m0` · Workflow: `.github/workflows/android.yml` (job **build**)
+Branch: `claude/nice-lamport-517njk` · Workflow: `.github/workflows/android.yml` · Core 0.22.0
 
-## M0 — done
-- **Project**: Gradle 9.9.4 wrapper, AGP 9.5.3 (built-in Kotlin, Kotlin 2.5.0), Compose BOM 2026.12.00
-  (Material 3 1.5.0, adaptive navigation suite 1.5.0), minSdk 26, target/compile 37, id `app.comicly`.
-  Modules `:core` (UniFFI Kotlin + `jniLibs`, JNA 5.19.1 `@aar`, generated in CI, git-ignored) and `:app`.
-- **Core linked**: `ComiclyApplication` opens `Core(CoreConfig(filesDir))`; all calls go through
-  `CoreGateway` on `Dispatchers.IO`; `EventListener` → `SharedFlow`, collected on the main thread.
-  If the core fails to open, a clear error screen shows instead of a crash.
-- **Navigation** (design 2.2 / ch. 9): `NavigationSuiteScaffold` — short navigation bar with
-  Library · Browse · History · Search · Settings below 600 dp; wide navigation rail (menu toggle to
-  expand labels + Resume FAB) with Updates and Downloads added at ≥ 600 dp. Edge-to-edge,
-  predictive back (`enableOnBackInvokedCallback`, Navigation Compose back stacks).
-- **Library (L1/L12)**: folder tab row (`PrimaryScrollableTabRow`) = All + `core.folders()` with
-  counts, refreshed on `FoldersChanged`; L12 empty state (Connect a tracker / Browse sources / Import
-  a backup). A minimal cover grid is wired for when `library()` returns titles.
-- **Empty states**: Browse, History, Search (with search field), Updates, Downloads.
-- **Theme**: lime M3 schemes for dark, light and true black from design 6.2 / the md kit; dynamic
-  colour off; accent text token (`#4C6700` on light). Colours live only in `ui/theme/Theme.kt`.
-  System bar icons follow the app theme. Re-themes live on `SettingsChanged`.
-- **Settings**: T1 root (tracker card, incognito, General / Sync & data / Other, search filter);
-  list–detail on expanded widths. T2 Appearance (System/Light/Dark segmented, true black, lime accent,
-  portrait columns 2–5 via the core). T3 Library + Edit folders (create / rename / delete custom
-  folders, tracker folders locked, `CoreError` messages in the dialog or a snackbar). T12 About
-  (app version, `coreVersion()`, GPL-3.0, placeholder icon, links). Every other row opens a
-  "Coming in M<n>" page.
-- **Icon**: adaptive placeholder (lime background, dark "C" arc + spark) with themed monochrome layer.
-- **Accessibility**: TalkBack labels on icon buttons, switch rows read as one switch, headings
-  marked, all text in sp (font scale), rows grow with text.
-- **Tests**: JVM unit tests for `LibraryViewModel`, `FoldersViewModel`, `AppearanceViewModel`
-  against a fake core with the same rules; Robolectric UI smoke test (launch + tab switching +
-  open Appearance), plus Robolectric screenshot tests rendering L12, T1, T2, T3, T12 on phone
-  (412×915) and tablet (1280×800) in dark / light / true black (20 JVM tests, all green). The
-  PNGs are in the `android-reports` artifact (`screenshots/`) and printed base64 in the
-  "Test summary and screenshots" step log. On-device smoke test `AppLaunchTest` (real core) is
-  compiled in CI, not run.
-- **CI artifact**: `comicly-android-apks` → `comicly-arm64-v8a.apk`, `comicly-armeabi-v7a.apk`,
-  `comicly-x86_64.apk`, `comicly-universal.apk` (debug-signed; QUESTIONS #4).
+Android has what Windows beta v0.5.1 has (M1–M4). It was built in a cloud session without a phone, so
+"Checked" means seen on an emulator in CI, never on real hardware.
 
-## M1 Phase A — done (branch `android/m1-a`)
-- **F1**: re-tapping the selected tab (bar or rail) pops it to its root (Settings back stack,
-  tablet detail pane) and, at the root, scrolls to the top (all tabs).
-- **F2**: no large/collapsing titles: `TopLevelScaffold` uses a small `TopAppBar` with the actions;
-  the tablet Settings list pane has a small bar too.
-- **Decisions**: Donate hidden everywhere (#2); tracker folders always shown (#12); no Android
-  setting is platform-inapplicable, so nothing to hide for #13; incognito stays a real toggle (#14).
-- **Release signing prepared** (#4): `app/build.gradle.kts` signs release builds with
-  `android/release.p12` (PKCS12, alias `comicly`) only when that file and `ANDROID_KEYSTORE_PASSWORD`
-  exist; CI then also builds `assembleRelease` and uploads `comicly-android-release-apks`. Until then
-  only the debug-signed artifact is produced.
-- **Onboarding shell**: first launch shows the pending steps from `CoreGateway.pendingOnboardingSteps()`
-  — O1 Welcome (Get started, Import a backup → "Coming in M5", Skip) and O4 Add where to read from
-  (clearly marked preview stub, Later), with step dots, back and system back. STUB: steps are kept
-  in memory (`InMemoryOnboarding`) until core 0.2.0's `onboarding_state()` lands, so onboarding shows
-  again after the process restarts.
+## Checked, on an emulator with the demo sources
+The app ran shrunk, as it is released, on Android 14 as a phone and as a tablet. Every picture was looked at.
+- **Start:** onboarding, installing a source. On Android 8 only the launch, the core and the Keystore.
+- **Browse, title, library:** a source's covers, adding with the folder picker, Continue, selecting chapters,
+  Updates (empty), History, Search over sources and library, Display, selecting in the library, badges, Resume.
+- **Reader:** all four modes, turning by tap and swipe, the page menu, the chapter list, the end page, the next chapter,
+  coming back to the page that was left, both from Continue and from the chapter list. Two pages side by side on a tablet.
+- **Downloads:** queueing, the finished mark, reading without a network, waiting for a connection and going on by
+  itself, going on in the background with the progress and "finished" notifications.
+- **Change source:** one title to a second source, with its read chapters. For several titles at once the search and
+  the review, not the move itself.
+- **Trackers without an account:** the tracking sheet, the settings page, the password form, the browser opening for
+  sign-in, and saying no there.
+- **Upscaling on the processor:** the speed test, turning it on, Compare, a chapter downloaded upscaled.
+- **Upscaled pictures** against references: animevideov3 against the ONNX original (largest difference 1 of 255),
+  Anime4K against the upstream shader (largest difference 2 of 255), both at 2×, 3× and 4×.
+- **Settings:** every page opens; light and dark in the app. True black, large text and right-to-left phone languages
+  only in Robolectric screenshots.
 
-## M1 Phase B — in progress (branch `android/m1-b`, core 0.2.0)
-- `CoreGateway` is now a thin class over the generated `Core` (all M1 calls on `Dispatchers.IO`).
-  Unit tests run the **real core** (host `libcomicly_core.so` via desktop JNA, `Core.inMemory()` with
-  the demo source) instead of a fake.
-- Onboarding uses `onboarding_state()` / `complete_onboarding_step()`; O4 offers "Add a list by URL" and
-  "Install a source file" (system file picker → install_source_package), then the added lists' sources.
-- Settings › Source Lists (T9): starts empty (owner decision 21: Comicly ships and names no
-  sources) with an empty state; add by URL, remove, refresh, per-list errors, install a source file.
-- Browse (B1): installed sources (preferred first) with update / make preferred / uninstall, and
-  available sources by language with install. Source page (B2–B4): listings, search, filters
-  (Sort, Check, Select, MultiSelect, Text, Note, Range) in a bottom sheet, infinite paging.
-- Search (S1): `global_search_streaming`, rows fill in per source as they answer.
-- Title page (M1): cover, details, tags, chapters; Add to library uses `default_folder_id` or a
-  folder picker; in the library the same sheet edits folders or removes the title.
-- Library (L1/L2): covers through Coil with `image_request()` headers, badges, cover title mode,
-  portrait/landscape columns, grid/list (Display menu), Resume button (last opened title).
-- History (H1): grouped by day, remove, clear all; incognito banner (the core records nothing).
-- Per-tab back stacks: the title and source pages open inside Library, Browse, Search and History; F1
-  re-tap pops to the tab root.
-- Debug builds: Settings › Advanced › Developer › Demo sources (restart to apply).
-- Core 0.2.2 runs real Aidoku sources (WASM); errors show as friendly messages.
+## Checked by unit tests only, with the real core or a stand-in for the tracker
+Two-way sync, the sync center with undo, Link titles, the preferred tracker's switch, moving several titles to
+another source, exporting chapters, sorting and filters, zooming, a page or chapter that fails to load, the browser
+check's decision when to show.
 
-## Handover (2026-12-15, cloud sessions paused)
-**Merged to main:** M0, M1 Phase A + B (sources, browse, search, title page, library, history,
-onboarding, decision 21: no sources shipped or named), M2 plan + core-error fallback (`android/m2-prep`).
-main's Android workflow is green after the M1 merge.
+## Not checked
+- **Real tracker accounts:** signing in, syncing, editing an entry. Sessions never sign in; needs the owner.
+- **A real phone:** how page turns, zoom, scrolling and the Compare handle feel; haptics; battery.
+- **Upscaling on a real graphics chip:** which way the speed test picks, how fast and how it looks.
+- **Real sites:** a browser check passed by hand, unusual image hosts.
+- TalkBack, a keyboard or D-pad, foldables, the SD card, a file picked with the phone's own picker, Save image and
+  Share into other apps, tapping a notification, pulling to refresh, more than a few hundred titles.
+- Android 15 and newer on a device: the time limit on background downloads is handled, but never reached in a test.
 
-**In progress — `android/size` (WIP, not merged):** R8 + resource shrinking for release, compressed
-native libs, `minified` test build type, R8 mapping artifact, instrumented tests on an emulator.
-- Done and verified in CI: release APKs 20.7 → 6.0 MB (arm64), table below; JVM tests green as
-  `testMinifiedUnitTest`; release still signed CN=Comicly; mapping uploaded.
-- Not yet verified: the emulator run of `CoreBindingsTest` + `AppLaunchTest` on the shrunk build.
-  The first attempts crashed the test runner (androidx.tracing removed from the app by R8); the fix
-  (`app/proguard-minified-rules.pro`, minified-only keeps for libraries the test APK shares) is pushed,
-  but its CI runs hit Maven Central HTTP 429 (rate limit) on `compose-group-mapping`; a re-run of
-  run 49562077036 was in progress at handover. CI now fails if the instrumented results are missing
-  or failed, so a green run proves the shrunk JNA/UniFFI paths work.
-- Re-run result (run 49562077036, head b8a594e): **CoreBindingsTest 4/4 passed on the shrunk build**
-  (events, typed errors, streaming-search callback, byte arrays, records/enums: the JNA/UniFFI keep
-  rules work). **AppLaunchTest failed**: `NoSuchMethodError mutableIntObjectMapOf` because R8 removed
-  `androidx.collection` from the app, and the Compose test library uses the app's copy. Next step:
-  add `-keep class androidx.collection.** { *; }` to `app/proguard-minified-rules.pro` (minified-only,
-  release unaffected) and re-run.
-- Do not merge before the instrumented step is green.
+## How it behaves, where Android differs from Windows
+- **Reader.** Tapping the left or right third turns the page, the middle shows or hides the bars; swiping turns
+  too. Tap zones are only Edges and Off: with "Halves" nothing would be left to bring the bars back. In long strip
+  any tap toggles the bars. Edge taps act at once; double-tap zoom works in the middle, where a single tap waits
+  for the second. The system bars hide while reading.
+- "Hide bars" off means the bars go only by a tap, not by themselves. Right to left mirrors the whole bottom bar.
+- Swiping past the end page opens the next chapter, swiping back before the first page the previous one, only when
+  the swipe starts there.
+- Long-pressing a page opens Save, Share, Copy, Reload and Compare. "Show original while held" isn't there (it's
+  the same gesture), nor "Upscale again with".
+- Volume keys turn pages: Settings › Reader, off by default, kept on the device and not in the core.
+- **Selecting** (chapters, library): a long press starts it, the bar shows what applies, Back ends it.
+- **Updates and Downloads** are pages of the Library tab on phones, rail tabs on tablets.
+- **Downloads** run in the core; a WorkManager foreground service keeps the process alive while there is a queue.
+  Without a network the queue waits and goes on by itself. Android asks for the notification permission at the first
+  download. Only pauses the app made itself are lifted by themselves.
+- **Trackers** sign in in the phone's browser and return through `comicly://auth/…`. A link counts only while a
+  sign-in waits for it. Tokens are encrypted with a Keystore key and stay out of backups.
+- **Upscaling** uses LiteRT (animevideov3, on the GPU, else the processor) and OpenGL ES 3.1 compute shaders
+  (Anime4K). The first start after an update measures the phone in a process of its own, so a driver that crashes
+  can't take the app along. Decisions 28, 29, 31 and 32 apply as on Windows. No NPU: see QUESTIONS 34.
 
-**Open items (not started):**
-- W2 true black: show the "True black" switch only when the app is actually dark (Theme Dark, or
-  System while the OS is dark) — hide it otherwise and react live (Appearance page,
-  `ui/settings/SettingsPages.kt`; use `Theme.isDark()` from `ui/theme/Theme.kt`).
-- Multi-file "Install a source file": `OpenMultipleDocuments`, install each via
-  `install_source_package`, one summary ("Installed 12 sources, 1 failed: <name>: <error>")
-  (`ui/browse/SourceListsPage.kt` `rememberSourceFilePicker`, `BrowseViewModel.installPackage`).
-- Core .so (10.2 MB arm64) is now most of the APK; shrinking it is a core/ matter.
+## How it is built
+- `CoreGateway` is the only door to the core; calls run on `Dispatchers.IO`. Unit tests use the real core with its
+  demo sources.
+- Build types: `debug`, `release` (R8), `minified` (R8 with the debug key; the one that is tested).
+- The models come from `windows/Comicly/Assets/Models`, converted by `android/tools/onnx_to_litert.py`; the shaders
+  from upstream Anime4K by `android/tools/anime4k_to_gles.py`. `android/tools/upscale_references.py` makes the
+  pictures `UpscaleOutputTest` compares with.
 
-## App size (branch `android/size`)
-Release builds use R8 + resource shrinking (`app/proguard-rules.pro`: UniFFI bindings, JNA, our
-callback implementations) and store native libraries compressed (`jniLibs.useLegacyPackaging`).
-A `minified` build type (release R8 setup, debug-signed) is the `testBuildType`: CI runs the
-instrumented tests (`CoreBindingsTest`: events, typed errors, streaming search callback, byte arrays,
-records/enums; `AppLaunchTest`) on an emulator against shrunk code, and the JVM tests as
-`testMinifiedUnitTest` (AGP 9 creates host tests only for the test build type). The R8 mapping is the
-`comicly-android-r8-mapping` artifact.
+## CI
+`.github/workflows/android.yml` runs on every push that touches `android/`, `core/` or the workflow.
+- **core**: the core for four ABIs and its bindings, cached while `core/` stays the same.
+- **test**: unit tests and Robolectric screenshots on the shrunk build, with the real core, and lint.
+- **apks**, **test-build**: the signed APKs with their sizes, and the build the emulators use.
+- **emulator**: phone (API 34, all device tests), tablet (API 34, the walkthrough), oldest (API 26: launch, core and
+  Keystore), graphics (API 34 with OpenGL ES 3.1, only `Anime4KOutputTest`). `WalkthroughTest` uses the app like a
+  reader and photographs every step. The pictures are in the job's log as base64 (`SHOT name` … `ENDSHOT`).
+- **release**: run the workflow by hand with `release_tag` = `android-alpha-vX.Y`. It needs
+  `docs/releases/<tag>.md`, waits for the other jobs, and publishes the signed APKs as a pre-release. Raise
+  `versionName` in `android/app/build.gradle.kts` first; the version code is the run number.
+- Building in a cloud session needs `dl.google.com` in the environment's allowed hosts.
 
-| Release APK | Before | After | dex before → after |
-|---|---|---|---|
-| arm64-v8a | 20.7 MB | 6.0 MB | 27.4 → 3.3 MB |
-| armeabi-v7a | 17.9 MB | 5.5 MB | 27.4 → 3.3 MB |
-| x86_64 | 20.4 MB | 6.0 MB | 27.4 → 3.3 MB |
-| universal | 39.0 MB | 13.5 MB | 27.4 → 3.3 MB |
-The core .so (10.2 MB arm64 unpacked) is now the largest part; shrinking it is a core/ matter
-(e.g. `opt-level = "z"`, `panic = "abort"`).
+## App size
+The `SIZE` lines of the **apks** job.
 
-## M2 plan (reader + downloads) — not started
-Based on R1–R8, design chapter 9 and the core's `pages()` (0.2.5). UI only after the M2 brief.
+| APK | Download | Installed files | Code (dex) | Core library |
+|---|---|---|---|---|
+| `comicly-arm64-v8a.apk` (nearly every phone) | 15.8 MB | 31.7 MB | 4.7 MB | 12.3 MB |
+| `comicly-armeabi-v7a.apk` (old 32-bit phones) | 14.5 MB | 25.2 MB | 4.7 MB | 9.1 MB |
+| `comicly-x86_64.apk` (emulators, Chromebooks) | 16.9 MB | 34.7 MB | 4.7 MB | 12.3 MB |
+| `comicly-universal.apk` (all of them) | 34.4 MB | 74.0 MB | 4.7 MB | 33.6 MB |
 
-**Reader screen** (`ui/reader/`), full screen over the tabs, opened from a chapter row or Resume:
-- `ReaderViewModel(sourceId, key, chapter)` loads `pages()` off the main thread, keeps the chapter
-  list for next/previous, reports progress to the core (`reader_progress`, expected in the M2 API)
-  and lets the core mark read / write history (incognito is the core's job).
-- Modes from the per-title setting (R3): paged LTR/RTL (`HorizontalPager`, `reverseLayout` for
-  RTL), vertical paged (`VerticalPager`) and long strip (`LazyColumn`, R2). Tablets in landscape show
-  two pages (R1 wide) for paged modes.
-- Images: Coil with the page's `headers`; zoom with pinch/double-tap (a small transform modifier,
-  no extra dependency); preload N pages ahead (setting "Pages to preload"). Text pages render the
-  Markdown as plain styled text.
-- Chrome (R1): tap the middle zone toggles top/bottom bars (edge-to-edge, system bars hidden with
-  `WindowInsetsControllerCompat` while reading); tap zones per setting; slider + page counter;
-  previous/next chapter; volume keys turn pages (Android-only setting).
-- Sheets: settings (R3) as `ModalBottomSheet` on phones, side sheet on tablets; chapter list (R4);
-  page grid (R6); page long-press actions (R7: save/share/copy/reload; compare/upscale wait for M4).
-- End of chapter (R5): transition page with the next chapter; tracker lines arrive with M3.
-- Reader background follows its own setting (black/white/gray), not the app theme; keep screen on.
-
-**Downloads** (L11 queue, M3/M4 actions): the core owns the queue and CBZ files; Android adds a
-`WorkManager` worker that drives the core's download calls with a progress notification
-(foreground service type dataSync), and the Downloads tab/sheet lists the queue with pause/cancel.
-
-**Also in M2**: chapter read state on the title page, History rows with chapter labels, Updates (L10)
-if the core exposes it, Settings › Reader (T4) and Downloads (T6) wired to core settings.
-
-**Core needs** (will go to CORE_REQUESTS when the M2 API draft lands): `reader_progress` /
-mark read, per-title reader settings, download queue API with events, B6 web session
-(`CoreError::Challenge` + `set_web_session`, 0.2.8) — Android shows a WebView sheet for the challenge.
-
-## Next (M1)
-- Browse: source lists + installed sources, source home/search once the core exposes sources.
-- Library: real cover grid (image loading), badges, Display menu, pull to refresh.
-- Run `AppLaunchTest` on an emulator in CI (or a nightly job).
-
-Latest green run: https://github.com/ntxetyee/comicly/actions/runs/49455803197 (artifact
-`comicly-android-apks`). Install `comicly-arm64-v8a.apk` on a modern phone, or the universal APK.
-
-## Blockers / notes
-- Live source test (`LiveSourceTest`) reads COMICLY_LIVE_LIST / COMICLY_LIVE_SOURCE (+ optional
-  COMICLY_LIVE_QUERY / COMICLY_LIVE_CHAPTERS) from env or system properties and is skipped without
-  them; CI passes repo secrets of the same names in a non-blocking step.
-- Google Maven (dl.google.com) is blocked in the agent sandbox, so nothing builds locally; CI is
-  the only build. Versions were pinned from Google Maven metadata fetched in CI.
-- Core 0.1.1 merged: T2/T3 settings (landscape columns, cover title, default folder, show "All",
-  badges, tap on cover, resume button, Wi-Fi only / skip completed refresh, incognito) are live and
-  stored in the core; the "All" tab shows `library_count()`. CI calls `build-android.sh` again.
-  Core 0.1.2 adds the last three refresh options (refresh on open, skip unstarted, new-chapter
-  notifications); every T3 row is now live.
-- L6 Edit folders: custom folders reorder by dragging the handle (TalkBack: Move up / Move down
-  actions); the order is saved with `reorder_folders`.
-- `android.yml` also builds on pushes to `main`.
-- Tablet rail has no divider line to the content as in the mockup (NavigationSuiteScaffold draws
-  none); cosmetic, revisit in M1.
+## Known gaps
+- A failed download is tried again on the Downloads page, not from the title's chapter list (as on Windows).
+- Tracker error texts come from the core and some name internals (CORE_REQUESTS 20).
+- Not ported from Windows: the upscaling chip in the reader's top bar, the upscaled badge on library covers.
