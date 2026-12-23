@@ -91,9 +91,10 @@ class ZoomState(private val rightToLeft: Boolean) {
                 initialValue = Offset.Zero,
                 initialVelocity = Offset(velocity.x, velocity.y),
             ).animateDecay(exponentialDecay(frictionMultiplier = 2f)) {
-                val left = panBy(value - last)
+                val step = value - last
                 last = value
-                if (left.getDistance() > 1f && left == value - last) cancelAnimation()
+                // Stopped at the edge.
+                if (step.getDistance() > 1f && panBy(step) == step) cancelAnimation()
             }
         }
     }

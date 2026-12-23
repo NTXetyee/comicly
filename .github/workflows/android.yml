@@ -263,4 +263,4 @@ jobs:
           [ -f "$notes" ] || { echo "::error::$notes is missing"; exit 1; }
           (cd apks && sha256sum *.apk | tee SHA256SUMS.txt)
           gh release create "$TAG" apks/*.apk apks/SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" \
-            --title "Comicly for Android ${TAG#android-}" --notes-file "$notes"
+            --title "Comicly for Android — $(sed 's/^android-//; s/-/ /' <<<"$TAG")" --notes-file "$notes"
