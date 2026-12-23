@@ -1,13 +1,15 @@
 # Comicly handoff
 
-## Update 2026-12-23: Android caught up with Windows, alpha v0.1 on its way
+## Update 2026-12-23: Android caught up with Windows, alpha v0.1 released
 **Read this section first**; the sections below it are still right except where this one differs.
 
 - **Branch:** `claude/nice-lamport-517njk`. It started from `windows/m3` and `android/size`, so it holds all the
   Windows work plus Android M2, M3 and M4 on core 0.22.0. No core change. Nothing is merged to `main`: the owner
   merges, or asks for it.
-- **Not released yet:** Android alpha v0.1 goes out as the GitHub pre-release `android-alpha-v0.1` once the
-  emulator walk is green. The recipe: run the Android workflow by hand with `release_tag`.
+- **Released:** Android alpha v0.1 (app 0.1.0, version code 59, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1>, tag `android-alpha-v0.1` on
+  `1910d1d`, CI green. The recipe: raise `versionName`, write `docs/releases/<tag>.md`, run the Android workflow by
+  hand with `release_tag`. It tests, signs and publishes by itself.
 - **How it was tested:** by a cloud session without a phone. An emulator in CI goes through the whole app and
   photographs every step; `docs/status/android.md` lists what is Checked and what isn't. Real tracker accounts,
   a real phone's GPU and how it feels under a finger are the big open ones.

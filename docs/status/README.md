@@ -3,7 +3,7 @@
 | Platform | State | Get it |
 |---|---|---|
 | Windows | beta v0.5.1 (M1–M4) | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `windows-beta-…` |
-| Android | alpha v0.1 (M1–M4), not published yet | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `android-alpha-…` |
+| Android | alpha v0.1 (M1–M4) | [Releases](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) → `comicly-arm64-v8a.apk` |
 | iOS / iPadOS | M1 only: no reader yet | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) → `Comicly-ipa` |
 
 Builds between releases are artifacts of the workflows
