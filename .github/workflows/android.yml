@@ -2,11 +2,18 @@ name: Android
 
 on:
   push:
-    branches: ['main', 'android/**']
+    branches: ['main', 'android/**', 'claude/**']
     paths: ['android/**', 'core/**', '.github/workflows/android.yml']
   pull_request:
     paths: ['android/**', 'core/**', '.github/workflows/android.yml']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Publish the signed APKs as a pre-release with this tag, once every job passed (empty: just build)'
+        default: ''
+
+permissions:
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -62,40 +69,15 @@ jobs:
             echo "SHOT $(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
           done
 
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Instrumented tests on the minified (R8) build
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: Upload the test build for the emulator jobs
+        uses: actions/upload-artifact@v4
         with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          working-directory: android
-          script: |
-            adb logcat -c || true
-            ./gradlew --stacktrace connectedMinifiedAndroidTest || true
-            adb logcat -d -b crash | head -150 || true
-            adb logcat -d | grep -E -A25 "FATAL EXCEPTION|UnsatisfiedLink|JNA|ClassNotFound|NoSuchMethod|NoSuchField" | head -150 || true
-
-      - name: Instrumented test summary (fails on any failed or missing test)
-        if: always()
-        run: |
-          shopt -s globstar nullglob
-          files=(android/app/build/outputs/androidTest-results/connected/**/TEST-*.xml)
-          [ ${#files[@]} -gt 0 ] || { echo "::error::no instrumented test results"; exit 1; }
-          for f in "${files[@]}"; do
-            grep -o '<testsuite [^>]*>' "$f"
-            grep -o '<testcase name="[^"]*" classname="[^"]*"' "$f"
-            sed -n '/<failure/,/<\/failure>/p' "$f" | grep -vE "^\s+at (java|kotlin|android\.|androidx\.test|org\.junit|dalvik)" | head -60
-          done
-          if grep -lE 'failures="[1-9]|errors="[1-9]' "${files[@]}"; then echo "::error::instrumented tests failed"; exit 1; fi
-          grep -q 'classname="app.comicly.CoreBindingsTest"' "${files[@]}" || { echo "::error::CoreBindingsTest did not run"; exit 1; }
+          name: android-emulator-apks
+          path: |
+            android/app/build/outputs/apk/minified/app-x86_64-minified.apk
+            android/app/build/outputs/apk/androidTest/minified/*.apk
+          retention-days: 3
+          if-no-files-found: error
 
       - name: Live source check (network, informational; skipped without the secrets)
         continue-on-error: true
@@ -187,3 +169,85 @@ jobs:
             android/app/build/reports/androidTests/
             android/app/build/screenshots/
           if-no-files-found: ignore
+
+  # The shrunk (R8) build on real Android, side by side: a phone, a tablet and the oldest version
+  # the app supports. Screenshots are printed to the log as well as kept in the artifact.
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone, api: 34, target: google_apis, profile: pixel_6, size: 1080x2400, density: 420, tests: '' }
+          - { name: tablet, api: 34, target: google_apis, profile: pixel_tablet, size: 2560x1600, density: 320, tests: app.comicly.WalkthroughTest }
+          - { name: oldest, api: 26, target: default, profile: pixel, size: 1080x1920, density: 420, tests: 'app.comicly.AppLaunchTest,app.comicly.CoreBindingsTest' }
+    name: emulator (${{ matrix.name }}, API ${{ matrix.api }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-emulator-apks
+          path: apks
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: ${{ matrix.profile }}
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: android/tools/emulator-tests.sh apks out '${{ matrix.size }}' '${{ matrix.density }}' '${{ matrix.tests }}'
+
+      - name: Results and screenshots
+        if: always()
+        run: |
+          cat out/tests.txt || true
+          for p in out/shots/*.jpg; do
+            [ -f "$p" ] || continue
+            echo "SHOT ${{ matrix.name }}_$(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator-${{ matrix.name }}
+          path: out
+          if-no-files-found: ignore
+
+  # Only by hand ("Run workflow" with a tag), and only when the build and every emulator passed.
+  release:
+    needs: [build, emulator]
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: comicly-android-release-apks
+          path: apks
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$TAG" =~ ^android-[a-z]+-v[0-9.]+$ ]] || { echo "::error::tag must look like android-alpha-v0.1"; exit 1; }
+          notes="docs/releases/$TAG.md"
+          [ -f "$notes" ] || { echo "::error::$notes is missing"; exit 1; }
+          (cd apks && sha256sum *.apk | tee SHA256SUMS.txt)
+          gh release create "$TAG" apks/*.apk apks/SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" \
+            --title "Comicly for Android ${TAG#android-}" --notes-file "$notes"

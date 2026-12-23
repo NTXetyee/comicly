@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Runs the instrumented tests on the emulator that is up, without Gradle: installs the APKs built
+# earlier, runs them and fetches the screenshots the tests took.
+# Usage: emulator-tests.sh <apk dir> <out dir> <WxH> <density> [class,class…]
+set -uo pipefail
+APKS=$1; OUT=$2; SIZE=$3; DENSITY=$4; TESTS=${5:-}
+APP=app.comicly
+RUNNER=$APP.test/$APP.ComiclyTestRunner
+DEVICE_DIR=/sdcard/Android/data/$APP/files/shots
+mkdir -p "$OUT/shots"
+
+adb shell wm size "$SIZE"
+adb shell wm density "$DENSITY"
+adb shell settings put global window_animation_scale 0
+# No keyboard over the screenshots.
+adb shell settings put secure show_ime_with_hard_keyboard 0
+for apk in $(find "$APKS" -name '*.apk' | sort); do adb install -r -t "$apk" || exit 1; done
+
+adb logcat -c || true
+args=(); [ -n "$TESTS" ] && args=(-e class "$TESTS")
+timeout 1500 adb shell am instrument -w "${args[@]}" "$RUNNER" 2>&1 | tee "$OUT/tests.txt"
+adb pull "$DEVICE_DIR/." "$OUT/shots" || true
+adb logcat -d -b crash >"$OUT/crash.txt" || true
+adb logcat -d >"$OUT/logcat.txt" || true
+
+# "OK (n tests)" is the only good end; a crash or a hang prints something else or nothing.
+if ! grep -q '^OK (' "$OUT/tests.txt"; then
+  echo "::error::instrumented tests failed"
+  head -150 "$OUT/crash.txt"
+  grep -E -A25 'FATAL EXCEPTION|UnsatisfiedLink|ClassNotFound|NoSuchMethod|NoSuchField|ANR in' "$OUT/logcat.txt" | head -150
+  exit 1
+fi
