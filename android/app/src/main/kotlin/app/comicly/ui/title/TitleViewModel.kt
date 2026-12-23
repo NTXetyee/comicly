@@ -12,8 +12,11 @@ import app.comicly.core.Folder
 import app.comicly.core.MangaDetails
 import app.comicly.core.ResumePoint
 import app.comicly.data.CoreGateway
+import app.comicly.tracking.TrackerCalls
 import app.comicly.ui.common.UiText
 import app.comicly.ui.common.uiText
+import app.comicly.ui.tracking.TitleTracking
+import app.comicly.ui.tracking.loadTitleTracking
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -78,6 +81,7 @@ data class TitleUiState(
     /** Chapter keys picked for the selection bar; empty when not selecting. */
     val selected: Set<String> = emptySet(),
     val export: ExportState? = null,
+    val tracking: TitleTracking = TitleTracking(),
     val error: UiText? = null,
     val message: UiText? = null,
 ) {
@@ -114,6 +118,7 @@ class TitleViewModel(
     private val core: CoreGateway,
     private val sourceId: String,
     private val key: String,
+    private val calls: TrackerCalls = TrackerCalls(core),
     private val runExport: ExportRun = { source, manga, keys, dest, progress -> exportCbz(source, manga, keys, dest, progress) },
 ) : ViewModel() {
     private val _state = MutableStateFlow(TitleUiState(sourceId))
@@ -131,8 +136,13 @@ class TitleViewModel(
                     CoreEvent.LibraryChanged -> {
                         refreshLibraryState()
                         refreshProgress()
+                        loadTracking()
                     }
-                    CoreEvent.HistoryChanged, CoreEvent.TrackersChanged -> refreshProgress()
+                    CoreEvent.HistoryChanged -> refreshProgress()
+                    CoreEvent.TrackersChanged -> {
+                        refreshProgress()
+                        loadTracking()
+                    }
                     CoreEvent.DownloadsChanged -> refreshDownloads()
                     is CoreEvent.ChapterDownloaded -> if (event.sourceId == sourceId && event.mangaKey == key) refreshDownloads()
                     is CoreEvent.DownloadProgress -> onDownloadProgress(event)
@@ -169,6 +179,7 @@ class TitleViewModel(
         // Needs the stored title (manga_with_chapters stores it). Incognito: the core records nothing.
         runCatching { core.recordOpened(sourceId, key) }
         loadFolders()
+        loadTracking()
         pullTracker()
     }
 
@@ -189,6 +200,18 @@ class TitleViewModel(
             )
         }
         loadFolders()
+        loadTracking()
+    }
+
+    /** The tracker line and tile; also after the tracking sheet closes. */
+    fun reloadTracking() {
+        viewModelScope.launch { loadTracking() }
+    }
+
+    private suspend fun loadTracking() {
+        val id = _state.value.titleId
+        val tracking = if (id == null) TitleTracking() else runCatching { loadTitleTracking(calls, id) }.getOrNull() ?: return
+        _state.update { it.copy(tracking = tracking) }
     }
 
     private suspend fun installedName() = runCatching { core.installedSources() }.getOrNull()?.firstOrNull { it.id == sourceId }?.name

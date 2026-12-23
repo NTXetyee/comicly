@@ -74,7 +74,7 @@ class FakeCipher(var key: Byte = 42) : TokenCipher {
 }
 
 /** Answers for the trackers: signing in and syncing need real accounts and the network. */
-class FakeCalls(core: CoreGateway) : TrackerCalls(core) {
+open class FakeCalls(core: CoreGateway) : TrackerCalls(core) {
     val accounts = mutableMapOf<Tracker, TrackerAccount>()
     var chosen = Tracker.ANI_LIST
     val syncs = mutableListOf<Pair<Tracker, Boolean>>()
@@ -150,11 +150,15 @@ fun trackedTitle(id: Long, titleId: Long?, removed: Boolean = false) = TrackedTi
 fun queued(error: String? = null) = SyncQueueItem(1, Tracker.ANI_LIST, 1, "Title 1", SyncKind.PROGRESS, "4", 1u, error)
 
 /** The tracker services on the real core, with a fake cipher and fake trackers. */
-class Rig(val core: CoreGateway, dispatcher: TestDispatcher, val cipher: FakeCipher = FakeCipher()) {
+class Rig(
+    val core: CoreGateway,
+    dispatcher: TestDispatcher,
+    val cipher: FakeCipher = FakeCipher(),
+    val calls: FakeCalls = FakeCalls(core),
+) {
     val context: Context = ApplicationProvider.getApplicationContext()
     val prefs = context.getSharedPreferences("tracking-test-${next++}", Context.MODE_PRIVATE)
     val tokens = TokenStore(prefs, cipher)
-    val calls = FakeCalls(core)
     val tracking = Tracking(core, tokens, prefs, calls, CoroutineScope(dispatcher))
 
     /** Signed in, with a token on this device. */

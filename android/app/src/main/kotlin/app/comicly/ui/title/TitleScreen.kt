@@ -32,13 +32,16 @@ import app.comicly.ui.WidthClass
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.migration.ChangeSourceSheet
 import app.comicly.ui.nav.TabNavigator
+import app.comicly.ui.tracking.TrackingSheet
+import app.comicly.ui.tracking.tracking
 import kotlinx.coroutines.launch
 
 /** M1–M5 title page. */
 @Composable
 fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
     val core = LocalCoreGateway.current
-    val vm: TitleViewModel = viewModel(key = "title-$sourceId-$key") { TitleViewModel(core, sourceId, key) }
+    val calls = tracking().calls
+    val vm: TitleViewModel = viewModel(key = "title-$sourceId-$key") { TitleViewModel(core, sourceId, key, calls = calls) }
     val state by vm.state.collectAsStateWithLifecycle()
     MessageEffect(state.message, vm::messageShown)
     val app = LocalAppNavigator.current
@@ -134,6 +137,13 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
                 navigator.openTitle(newSource, newKey)
             },
         )
+    }
+    val trackedId = state.titleId
+    if (showTracking && trackedId != null) {
+        TrackingSheet(trackedId, onDismiss = {
+            showTracking = false
+            vm.reloadTracking()
+        })
     }
     state.export?.let { ExportDialog(it, onCancel = vm::cancelExport, onClose = vm::dismissExport) }
 }

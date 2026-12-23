@@ -83,11 +83,13 @@ import app.comicly.ui.LocalShowMessage
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.common.displayName
 import app.comicly.ui.common.text
 import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.tracking.labelRes
+import app.comicly.ui.tracking.trackerLine
 
 // Not built yet: each switches its control on once the feature behind it exists.
-private const val trackingAvailable = false
 private const val upscalingAvailable = false
 
 /** What the page can ask for. */
@@ -244,6 +246,9 @@ private fun Header(state: TitleUiState, actions: TitleActions, wide: Boolean) {
             }
             // Without the source only its internal id is left, which says nothing.
             if (state.sourceName.isNotEmpty() && !state.sourceMissing) Text(state.sourceName, style = secondary, color = colors.onSurfaceVariant)
+            trackerLine(state.tracking)?.takeIf { state.inLibrary }?.let {
+                Text(it, style = secondary, color = ComiclyTheme.colors.accentText, modifier = Modifier.testTag("tracker_line"))
+            }
         }
     }
     if (wide) {
@@ -258,17 +263,29 @@ private fun Header(state: TitleUiState, actions: TitleActions, wide: Boolean) {
     }
     Spacer(Modifier.height(16.dp))
     Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val tracked = state.tracking.tracked.takeIf { state.inLibrary }
         Tile(
             icon = if (state.inLibrary) R.drawable.ic_bookmark_added else R.drawable.ic_bookmark_add,
-            label = stringResource(if (state.inLibrary) R.string.title_in_library else R.string.title_add),
+            label = tracked?.let { stringResource(it.status.labelRes) }
+                ?: stringResource(if (state.inLibrary) R.string.title_in_library else R.string.title_add),
             description = stringResource(if (state.inLibrary) R.string.title_in_library_cd else R.string.title_add_to_library),
             active = state.inLibrary,
             enabled = !state.busy,
             onClick = actions.library,
             modifier = Modifier.testTag("library_button"),
         )
-        if (trackingAvailable && state.inLibrary) {
-            Tile(R.drawable.ic_sync, stringResource(R.string.settings_tracking), stringResource(R.string.settings_tracking), onClick = actions.tracking)
+        if (state.inLibrary) {
+            val name = tracked?.tracker?.displayName
+            Tile(
+                R.drawable.ic_sync,
+                name ?: stringResource(R.string.settings_tracking),
+                tracked?.let {
+                    stringResource(R.string.title_tracking_cd, it.tracker.displayName, stringResource(it.status.labelRes), it.progress.toInt())
+                } ?: stringResource(R.string.settings_tracking),
+                onClick = actions.tracking,
+                active = tracked != null,
+                modifier = Modifier.testTag("tracking_button"),
+            )
         }
         details?.url?.takeIf { it.isNotBlank() }?.let { url ->
             Tile(
