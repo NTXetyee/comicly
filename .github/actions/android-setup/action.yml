@@ -1,0 +1,30 @@
+name: Android setup
+description: Java, Gradle and the core built by the "core" job
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 21
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: android-core
+        path: .
+
+    - uses: gradle/actions/setup-gradle@v4
+
+    # Maven Central answers 404 for files it has often enough to fail a build (2026-12-23: 10 of 24
+    # requests for one file). Google's mirror of it is asked first; Central stays behind it.
+    - name: Ask Google's mirror of Maven Central first
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cat > ~/.gradle/init.d/central-mirror.gradle.kts <<'KTS'
+        val mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+        beforeSettings {
+            pluginManagement.repositories.maven { url = uri(mirror) }
+            dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
+        }
+        KTS

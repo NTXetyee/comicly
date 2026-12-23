@@ -116,7 +116,7 @@ private fun chapter(key: String, number: Float?) = Chapter(
     scanlators = emptyList(), lang = null, url = null, thumbnail = null, locked = false,
 )
 
-/** Queues the first demo title's chapters; the demo pages can't be reached, so they fail. */
+/** Queues the first demo title's chapters; unit tests have no network (build.gradle.kts), so they fail. */
 private suspend fun enqueueDemo(core: CoreGateway, count: Int = 2): Pair<String, List<Chapter>> {
     val manga = core.browse(DEMO, null, null, emptyList(), 1).items.first()
     val chapters = core.mangaWithChapters(DEMO, manga.key).chapters.take(count)

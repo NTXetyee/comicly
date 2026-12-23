@@ -92,7 +92,15 @@ android {
             it.systemProperty("jna.library.path", coreHostLibDir)
             it.maxParallelForks = 2
             // Live network test only on request (-Pcomicly.live=true).
-            if (!liveTests) it.exclude("**/LiveSourceTest*")
+            if (!liveTests) {
+                it.exclude("**/LiveSourceTest*")
+                // The core gets no network in the other tests: downloads fail the same way on every
+                // machine, instead of depending on whether the demo's image host answers.
+                it.environment("HTTPS_PROXY", "http://127.0.0.1:9")
+                it.environment("https_proxy", "http://127.0.0.1:9")
+                it.environment("NO_PROXY", "localhost,127.0.0.1")
+                it.environment("no_proxy", "localhost,127.0.0.1")
+            }
         }
     }
     lint {
