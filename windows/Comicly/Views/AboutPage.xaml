@@ -3,11 +3,12 @@
     x:Class="Comicly.Views.AboutPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AboutPage">
 
-    <!-- T12 About (Donate is hidden until a payment platform is chosen, owner decision #2): version, core version, license, credits. Placeholder icon. -->
-    <Grid>
+    <!-- T12 About (Donate is hidden until a payment platform is chosen, owner decision #2): version, core version, license, credits. -->
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -18,10 +19,11 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 x:Name="Rows"
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <Border
                     Padding="24"
@@ -43,8 +45,8 @@
                             Text="Comicly" />
                         <TextBlock
                             HorizontalAlignment="Center"
+                            x:Name="VersionText"
                             AutomationProperties.AutomationId="AppVersion"
-                            Tapped="OnVersionTapped"
                             IsTextSelectionEnabled="True"
                             Style="{StaticResource SecondaryBodyTextStyle}"
                             Text="{x:Bind ViewModel.VersionLine}" />
@@ -64,18 +66,6 @@
                             IsOpen="False"
                             Message="Developer options are on: Settings › Advanced."
                             Severity="Success" />
-                        <Border
-                            Margin="0,8,0,0"
-                            Padding="10,3"
-                            HorizontalAlignment="Center"
-                            BorderBrush="{ThemeResource ComiclyStrokeBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10">
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Placeholder icon" />
-                        </Border>
                     </StackPanel>
                 </Border>
 
@@ -87,16 +77,6 @@
                     Tag="https://github.com/ntxetyee/comicly">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE774;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                </toolkit:SettingsCard>
-                <toolkit:SettingsCard
-                    Click="OnComingSoonClick"
-                    Description="From GitHub Releases"
-                    Header="Check for updates"
-                    IsClickEnabled="True"
-                    Tag="Check for updates">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE72C;" />
                     </toolkit:SettingsCard.HeaderIcon>
                 </toolkit:SettingsCard>
 
@@ -124,11 +104,12 @@
                     Tag="https://github.com/bloc97/Anime4K" />
                 <toolkit:SettingsCard
                     Click="OnLinkClick"
-                    Description="GPL-3.0 for Comicly; MIT for the Windows App SDK and Community Toolkit"
+                    Description="GPL-3.0 for Comicly; MIT for the Windows App SDK, Community Toolkit, ONNX Runtime and Vortice"
                     Header="Open source licenses"
                     IsClickEnabled="True"
                     Tag="https://www.gnu.org/licenses/gpl-3.0.html" />
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

@@ -2,8 +2,393 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## Beta v0.5.1 released (2026-12-21)
+
+App 0.5.1, core 0.22.0, <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.1> (tag on
+c0f2ebc, windows CI green). The zip is the CI build repackaged.
+**Checked:** the zip's files are identical to the CI build's; its `Comicly.exe` is 0.5.1.7; unzipped and
+launched with fresh data, the UI smoke test passes (onboarding, Library, Settings, History). Not checked:
+the W8 fixes in the CI-built copy (same commit), updating from v0.5 with existing data.
+
+## W8: owner feedback on beta v0.5 (2026-12-21)
+
+Reported on a whiteboard, reproduced on the released v0.5 with demo pages (SUMR, 2560×1440, 200 Hz, dark).
+
+1. **Wheel jumps beside the page.** Smooth scrolling was attached to the 900 px page column; over the margins
+   the ScrollViewer scrolled by itself (steps up to 74 px, distance lost). It now covers the whole viewer, in
+   the paged modes too. **Checked:** steps up to 27 px over the margin; 198–200 FPS there in full screen.
+2. **Taskbar over full screen.** From the W7 fix: Windows doesn't see a framed window as full screen. The
+   window is now marked with `ITaskbarList2.MarkFullscreenWindow`. **Checked:** taskbar behind the page after
+   the button, F11 and opening Start (v0.5 failed with the button and Start); 195–200 FPS over the page.
+3. **Return to title** after the last chapter, in the strip and paged modes. **Checked:** from the title page
+   (strip) and resumed from Library (right to left); "Mark as completed?" still comes first. Not checked: Updates.
+4. **Esc (and F11) dead in the reader.** A click on a page moved focus out of the reader, which only heard keys
+   itself. Keys now come from the whole window and a click leaves focus on the page. A tooltip no longer blocks
+   Esc on other pages either. **Checked:** Esc after a click, in full screen, with the settings pane open
+   (closes only the pane) and in the question. Not checked: the tooltip case.
+5. **Covers per row follow the width** (`CoverGrid`, cells up to 200 px), in Library and source pages; Ctrl zoom
+   changes it. The two "Covers per row" settings are gone on Windows; the core still has them. **Checked:**
+   maximized 7 with the width limit below, more when zoomed out, fewer when zoomed in; windows of
+   1700/1200/568 px 7/5/3.
+6. **Content width limited** like the Claude app (owner: "Limit the width"): covers, lists and the title page
+   stop at 1400 px and stay centred (`Services/ContentWidth.cs`), Settings and Browse keep 1000 px with their
+   heading now over the cards. The limit is measured on screen, so Ctrl zoom still changes covers per row.
+   **Checked** (dark, 2560×1440): all pages maximized, the wheel over both margins, windows from 2400 to 568 px,
+   the title page wide → narrow → wide. Not checked: Search with results, Updates and Downloads with rows.
+
+Also fixed: a loading ring that never stopped under text pages. Unit tests: 111 pass. Not checked: real
+chapters, a touchpad over the margins, light theme and white reader background, several monitors, Windows 10.
+
+## Beta v0.5 released (2026-12-21)
+
+App 0.5.0, core 0.22.0, <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5> (tag on
+459c73f, windows CI green). The zip is the CI build repackaged, see the recipe in `docs/HANDOFF.md`.
+**Checked:** the release zip unzipped and launched with fresh data: onboarding, Library, Settings, About
+"Version beta v0.5 · 0.5.0 (6)", Core 0.22.0. Not checked: full screen in the CI-built copy (same code as
+the build measured in W7), updating from v0.4 with existing data.
+
+## W7: long strip slow in full screen (owner feedback, 2026-12-21)
+
+Report: in long strip, scrolling drops to about 15 FPS in full screen, once the bars hide.
+
+Reproduced on SUMR (RX 9060 XT, 2560×1440 at 200 Hz) with demo pages and no upscaling: 200 FPS in a normal
+or maximized window, 13 FPS in full screen, on and off, usually 2–4 s into scrolling (all 6 baseline cycles).
+Turned off one at a time in full screen: the chip's acrylic, the bars' acrylic, Mica, and a window one pixel
+taller or shorter than the screen. All still dropped. Only a window with a normal frame kept its speed, so
+the trigger is WinUI's `FullScreenPresenter` (a frameless window). Why Windows slows it down isn't known.
+
+Fix: `Services/FullScreenWindow.cs` keeps a framed window and puts the frame just outside the screen.
+Also fixed: a grey 16 px band along the top of the reader (the closed "closed unexpectedly" InfoBar kept its
+margin). `COMICLY_INPUT_LOG=1` now logs the reader's FPS every second.
+
+- **Checked** (dark, demo pages): 196–200 FPS in full screen in long strip (22 s), vertical, both paged modes
+  (turning pages and scrolling a zoomed page), and long strip with upscaling on and the bars hidden (14 s).
+- **Checked:** content reaches all four screen edges; F11, Esc, the button and the back button leave full
+  screen; a normal or maximized window comes back as it was; minimize and back stays full screen.
+- **Checked:** unit tests, 107 pass.
+- Not checked: real chapters, a white reader background, more than one monitor (a one-pixel line could show
+  on a monitor above), display scaling other than 100%, a resolution change in full screen, Windows 10,
+  other GPUs, and Windows' "Optimizations for windowed games" setting (on for this PC) as a cause.
+
+## Upscaler benchmark on an RX 9060 XT (2026-12-21)
+
+SUMR desktop (Radeon RX 9060 XT, no NPU), build of 795d531 (app 0.4.0, core 0.22.0), one synthetic
+1200×1700 line-art page (not the same image as the laptop's), 3 runs after a warm-up, two rounds:
+
+| | 2× | 3× | 4× |
+|---|---|---|---|
+| animevideov3 | 344 / 366 ms | 408 / 397 ms | 509 / 508 ms |
+| Anime4K | 77 / 65 ms | 239 / 247 ms | 198 / 173 ms |
+
+- **Checked:** the probe picks the GPU; page estimates are 381 / 342 ms (animevideov3) and 46 / 41 ms
+  (Anime4K), close to the measured 2× times. Every scale is under 600 ms.
+- **Checked:** both rounds give identical files. By eye at 2×: the whole animevideov3 page and crops of
+  both models show no tile seams, with sharper lines and text than bicubic.
+- **Checked:** unit tests, 107 pass. Three in `UpscaleChoiceTests` failed on this PC because they expected
+  "11.9 s" and Turkish Windows writes "11,9 s"; the tests now fix their culture. The app is unchanged.
+- Not checked: the 3× and 4× images by eye, real pages, and upscaling in the app (T5, reader, Download
+  upscaled); the owner is testing that in the app on this PC.
+
+## Beta v0.4 released; MangaDex removed (2026-12-18)
+
+Owner decision 30. Core 0.22.0 leaves MangaDex off the tracking sheet and refuses manual edits for it;
+the Windows app drops its Settings card and API-client sign-in, its mentions in onboarding and the
+preferred-tracker picker, and deletes a stored MangaDex token on start. App 0.4.0, "beta v0.4",
+released as <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.4> (tag on 6fbd6ee,
+core and windows CI green). Checked in the app (dark): Settings › Tracking without MangaDex, the
+picker text, the tracking sheet's other trackers (MyAnimeList, Kitsu, MangaUpdates, MangaBaka), About
+"Version beta v0.4 · 0.4.0 (5)", Core 0.22.0. Not checked: the released zip itself launched (same
+build as the checked one), light theme, onboarding's tracker step text.
+
+## MangaBaka in the app (2026-12-18)
+
+Core 0.21.0 and the Settings › Tracking card (2fa6fc8, 990a6ab). The owner signed in to the
+MangaBaka test account in the app's sign-in window; then, on the published build, data `manual1`:
+
+- **Checked:** the account is the test account (MangaBaka's userinfo; it has no display name, so the
+  card says "Signed in as Anonymous User").
+- **Checked:** Track: the search lists MangaBaka series with cover, format, year and chapters; Track
+  adds it as Reading at the chapters read in Comicly (Ch. 5), seen on MangaBaka's API.
+- **Checked:** Edit: On hold, 7 chapters, score 85 → MangaBaka has paused, 7, rating 85.
+- **Checked:** backup: `tracker-backups/mangabaka-first-…json` and `mangabaka-…json` written before
+  the first change was sent (the list as it was: empty).
+- **Checked:** the sign-in survives a restart; the sheet then reads On hold, 7, 85 from MangaBaka.
+- **Checked:** Stop tracking with "Also remove it from my list there": the entry is gone on MangaBaka
+  and the sheet offers Track again.
+- Not checked: the token refresh in the app (covered by a core test; the token lasts longer than this
+  session), sign-out, a sign-in that's cancelled, light theme.
+
+## Upscaling: the fastest device when none meets the limit (owner decision 29, 2026-12-18)
+
+1ede8a3. Within 600 ms a page the order stays GPU, NPU; otherwise the fastest device that works, with
+the "slow" warning. The check uses a whole-page estimate: tile × tiles plus decode, tile copies and PNG,
+which the probe measures on a line-art page after the GPU and NPU probes (79–89 ms on the dev VM).
+UpscaleChoice holds the choice and the wording, with 8 tests on made-up times. Checked on the VM (CPU
+case, dark): T5 CPU "about 11.2 s a page · In use", the full warning and the new footnote. Not checked:
+a slow GPU or NPU on real hardware, O6 and R3 with the new wording, light theme.
+
+## Upscaling speed outside the model (2026-12-18)
+
+Finding 1 of the GPU run below: most of a page's time was outside the model. The bench now splits
+each page into stages (decode, tiles in, model, tiles out, Anime4K, PNG). Measured on the dev VM
+(Ryzen 7 7800X3D, CPU path; one synthetic 1200×1700 page, 3 runs after a warm-up), per page:
+
+| | tiles out (averaging) | PNG | decode + tiles in |
+|---|---|---|---|
+| animevideov3 2× | 172 → 30 ms | 112 → 26 ms | 13 → 10 ms |
+| animevideov3 3× | 358 → 56 ms | 245 → 51 ms | 13 → 8 ms |
+| animevideov3 4× | 403 → 60 ms | 471 → 103 ms | 12 → 9 ms |
+| Anime4K 2× / 3× / 4× | (readback, waits on the GPU) | 89 / 200 / 349 → 22 / 39 / 55 ms | |
+
+- Tiles out: the averaging weights are worked out once per scale instead of for every pixel, and
+  rows run on every core, summing in the same order (bit-identical).
+- Tiles in: a lookup table instead of a divide per channel, rows in parallel.
+- PNG: `FastPng` compresses strips on every core at zlib's default level (Windows' encoder runs on
+  one thread). Files within 1–5% of the old size. The row filter setting of Windows' encoder made
+  no difference (all five tried).
+- Output: all six bench pages (two models × 2×, 3×, 4×) decode to exactly the same pixels as before.
+
+On the owner's PC (RTX 5060 Laptop, plugged in, same synthetic page, 59f95f6, measured by the
+owner's session, two runs; all six outputs pixel-identical to the old build's):
+
+| | before | after (run 1 / run 2) |
+|---|---|---|
+| animevideov3 2× / 3× / 4× | 987 / 1671 / 2339 ms | 500 / 513, 557 / 543, 628 / 615 ms |
+| Anime4K 2× / 3× / 4× | 237 / 730 / 1069 ms | 79 / 72, 296 / 275, 287 / 300 ms |
+
+Stages, run 1 (decode / tiles in / model / tiles out / PNG): animevideov3 2× 8 / 5 / 414 / 34 / 38,
+3× 8 / 5 / 430 / 51 / 62, 4× 8 / 4 / 435 / 56 / 120. Anime4K (decode / upload / readback / whole
+run / PNG): 2× 8 / 7 / 38 / 46 / 25, 3× 7 / 32 / 147 / 239 / 50, 4× 8 / 31 / 152 / 188 / 91.
+Probe: animevideov3 tile 8.9–9.0 ms (page estimate 427–432 ms); Anime4K 3.4–3.5 ms (41–42 ms).
+The model is now over 80% of a 2× animevideov3 page. No more speed work needed for now.
+
+The 600 ms check now uses tile × tiles + measured overhead (decision 29, section above).
+
+Not checked: real pages; the reader and Download upscaled with
+the new encoder in the app (the published build is still the previous one while the MangaBaka sign-in
+window is open). Not changed: the 600 ms check (waits for the GPU rerun), Anime4K 3× (runs 4× and
+scales down, so it costs more than 4×).
+
+## Upscaling: GPU first, then NPU, then the CPU with a warning (owner decision, 2026-12-18)
+
+Decision 28 in `docs/QUESTIONS.md`. The probe tries the GPU, then the NPU; the CPU is probed and used
+only when neither is fast enough (and is exempt from the 600 ms budget). Off by default. Where it is
+turned on, plain text says how slow, with this PC's measured time: T5 "Upscale while reading" and
+"Saved format" (Download upscaled), O6 under the switch ("Runs on the CPU"), R3 under "Upscale this
+title", and the tooltip of "Download upscaled" in the chapter menu and selection bar. The wording:
+"Slow on this PC: about 11.9 s a page. There's no GPU or NPU that can upscale, so the CPU does it."
+The hidden developer switch now forces the CPU even on a PC with a GPU or NPU and lets Anime4K run in
+software. T5 lists GPU, NPU, CPU in that order. Design doc (product, specs 5, O1, O6, T5) updated.
+The developer benchmark from `windows/bench-upscaler` (SUMR) is merged; bench.txt is now written after
+each result. Also core 0.20.1: an installed source without an icon shows its list entry's (the Demo
+source's blank icon in Browse).
+
+Checked (VM, no GPU: the CPU path, developer switch off):
+- T5: "animevideov3 runs on the CPU", CPU card "about 11.1 s a page · In use", the warning on both
+  cards; dark and light. O1 "Optional AI upscaling on this PC"; O6 "Runs on the CPU" with the
+  warning, upscaling off (light, fresh data). R3 shows the warning in place of "Runs on the CPU".
+  The chapter menu's "Download upscaled" tooltip shows it.
+- The reader stays responsive while the CPU upscales at 4×: pages turn within 0.3 s.
+- Installed Demo source shows its icon in Browse.
+
+Measured on the owner's PC (2026-12-18, at 27ee05e, by the owner's session): Ryzen 7 260, RTX 5060
+Laptop, Radeon 780M, AMD NPU (VEN_1022 DEV_1502, driver 32.0.203.257), Windows 26H2, plugged in.
+Release x64 `--bench-upscaler`, one synthetic 1200×1700 page, average of 3 runs after a warm-up.
+- Probe chose the RTX 5060. animevideov3 tile 8.5 ms (page estimate 408 ms); Anime4K tile 6.1 ms
+  (estimate 73 ms). NPU: "No NPU found".
+- Whole page, decode + upscale + PNG: animevideov3 2× 987 ms, 3× 1671 ms, 4× 2339 ms; Anime4K
+  2× 237 ms, 3× 730 ms, 4× 1069 ms. That is 2.4–3.2× the estimate at 2×.
+- Output sizes right (2400×3400, 4800×6800), no tile seams, both sharper than plain enlargement.
+  animevideov3 has cleaner lines but a faint colour tint around fine black-and-white detail (mean
+  channel spread 1.95, 99th percentile 17; Anime4K 0).
+
+Findings from that run (not acted on yet; the owner decides where speed work goes in the order):
+1. The 600 ms check uses only the tile estimate, so animevideov3 passes although a real page takes
+   longer. Time grows with scale though the model always runs at 4×, so much of it is outside the
+   model. Suspects, from reading the code, not profiled: the single-threaded averaging loop in
+   `UpscalePixels` and the PNG encode.
+2. Windows sees the AMD NPU as a working compute accelerator, but ONNX Runtime doesn't list it; no AMD
+   NPU execution provider package is installed (only Microsoft.WinML.AMD.GPU.EP and NVIDIA.TRT-RTX).
+   Whether Windows ML supports this NPU generation is unknown.
+3. `core/scripts/build-windows.ps1` stops when ARM64 can't build (no clang) before it generates the
+   bindings; the x64 steps were run by hand.
+
+Not checked:
+- The app's own screens on a GPU, Download upscaled on a GPU, real pages (only a synthetic one).
+- The NPU path on real hardware; a GPU too slow for animevideov3 but fine for Anime4K (the warning
+  then follows the chosen model).
+- The developer switch forcing the CPU on a PC with a GPU.
+- Running the benchmark (needs a GPU; SUMR's numbers: animevideov3 ~341 ms, Anime4K ~55 ms a page
+  estimated from one tile on an RX 9060 XT).
+
+## Portrait windows and UI zoom (owner request, 2026-12-17) — in alpha v0.3
+
+Portrait (design: compact window, 600 × 900 epx): below 760 epx the title page stacks the details
+over the chapters in one scroll (the details become the chapter list's header, so the list stays
+virtualized). The library uses "Covers per row (portrait)" (core `grid_columns_portrait`, 2–5,
+default 3) whenever the page is taller than it is wide, and Appearance shows both rows as in the
+mockup. A source's grid shows 3 per row in portrait. The reader was already single-page there.
+
+UI zoom: Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0 scale the pages from 50% to 200% like a
+browser; the title bar and navigation pane stay. While it isn't 100% a "125%" button in the title
+bar shows it and opens − / + / Reset for the mouse. Kept per device (windows-ui.json). In the
+reader the same keys zoom the comic page (Ctrl+wheel already did).
+
+Checked (640 × 1000 and 1368 × 1000 windows, dark):
+- Library 3 per row in portrait, 5 in landscape; setting portrait to 4 shows 4.
+- Title page stacked in portrait (wheel scrolls it all, Ctrl+A selection bar fits as icons,
+  right-click menus), two columns again in landscape. Tracking, Change source, In library menu,
+  Browse, source page, Updates, Downloads, History, Search and every Settings page fit in portrait.
+- Zoom: Ctrl+plus to 125%, the title-bar button, its + and Reset, Ctrl+0; the level survives a
+  restart; context menus near the window bottom open upward at 125%. Reader: Ctrl+plus zooms the
+  page, Ctrl+0 resets it, the button hides.
+
+Checked later (2026-12-18): Ctrl+wheel with real input events (`windows/tools/vm-testing/ctrlwheel.ps1`):
+one notch is one step both ways, a plain wheel doesn't zoom; light theme at 110% (indicator, flyout,
+Settings, Browse).
+
+Not checked:
+- Ctrl+minus and the numpad-less plus key on other keyboard layouts.
+- Dialogs and menus keep their normal size under zoom (they're separate windows).
+
+## Export as CBZ (owner request, 2026-12-17)
+
+"Export as CBZ…" in a chapter's right-click menu (M3), "Export as CBZ" in the selection bar, and an
+export button in the reader's top bar (R1). A save dialog asks where; one chapter is saved as
+`Title - Vol. 1 Ch. 5.cbz`, several as `Title - N chapters.zip` with one CBZ per chapter in reading
+order. Downloaded chapters come from disk (upscaled pages included), the others from the source;
+each CBZ has a ComicInfo.xml. Progress, Cancel and then "Exported · Show in folder" show in one bar
+at the bottom right; it closes on its own only when you go to another page. Core 0.20.0.
+
+Checked (in the app, demo source):
+- Right-click chapter 5 (downloaded, upscaled) → save dialog suggests the .cbz name → "Exported";
+  the file has 6 WebP pages + ComicInfo.xml. "Show in folder" opens Explorer with it selected.
+- Ctrl+A on all 5 chapters → "Export as CBZ" → ZIP with 5 CBZs, Ch. 1 to Ch. 5; downloaded ones
+  from disk, the rest fetched.
+- Reader top bar button → save dialog; Esc in the dialog → nothing written, reader unchanged.
+- The result bar no longer covers the reader's slider after you open the reader. Dark theme.
+- The menu offers it for locked chapters only when they're downloaded (they can't be fetched).
+
+Not checked:
+- Cancel while exporting: demo chapters export in under a second, so there was no time to press it.
+  The core test covers a stop half way (no file, no leftovers).
+- Ctrl+click selection with the mouse (the VM's input tool drops modifiers; Ctrl+A used).
+- A real source with many chapters (speed, a page that fails half way).
+
+## M4 upscaling, part 3: Anime4K (2026-12-17)
+
+Anime4K CNN x2 (M) as HLSL compute shaders on Direct3D 11 (design 5.1), GPU only. The upstream mpv
+shaders are ported mechanically by `windows/tools/anime4k_to_hlsl.py` into
+`Comicly/Assets/Shaders/Anime4K/` (weights copied, never retyped) and compiled at first use with
+Windows' own compiler (under 0.3 s for all 9 passes). Pages run in 512 px tiles with 8 px of overlap;
+3× and 4× run the network twice (3× scaled down from 4×). The capability probe gets a fourth path
+(the high-performance GPU; Microsoft's software renderer counts as none, except with the developer
+switch). Core 0.19.0 passes the model to `PageUpscaler`, so Download upscaled uses the T5 model.
+UI: T5 "Model" (with an "Anime4K" row under This device), R3 "Model" per title, R7 "Upscale again
+with Anime4K / animevideov3" for one page, About credits Anime4K again. Where only one model can
+run, that one is used and the other is disabled with the reason on hover.
+
+Checked (in the app, developer switch: Anime4K on WARP, animevideov3 on the CPU):
+- T5 shows "GPU · Anime4K · WARP (software) · about 254 ms a page · Ready"; Model box switches to
+  Anime4K and its description follows.
+- R3 Model → Anime4K: pages upscaled (1600×2400 from 800×1200), clean edges, no tile seams;
+  status "Running on the CPU · WARP (software)". 3× (2400×3600) and 4× (3200×4800, two runs, no
+  seams) checked on disk.
+- R7 "Upscale again with animevideov3" redoes that page only; the menu then offers Anime4K; the
+  compare view names the page's model.
+- Download upscaled with Anime4K: 6 pages baked as lossless WebP in about 3 s (animevideov3 on the
+  CPU took about 50 s).
+- No upscaler (fresh data, no switch): "GPU · Anime4K · No GPU found · Not available"; Model and the
+  rest disabled with the reason on hover. 99 Windows tests, 76 core tests, UI smoke test pass.
+
+Not checked:
+- A real GPU (QUESTIONS #33): speed against the 600 ms budget and how it looks; WARP is a stand-in.
+- A GPU fast enough for Anime4K but not animevideov3 (the "only Anime4K" fallback in R3, T5, O6).
+- A lost GPU device mid-page (driver reset): it should fail that page and reopen on the next.
+
+## M4 upscaling, part 2: Download upscaled (2026-12-17)
+
+Core 0.18.0 bakes after a download (design 5.2): the chapter is readable offline at once, then the
+core's bake thread upscales each page through the platform's `PageUpscaler` (Windows: the same
+Windows ML pipeline as live reading) and saves WebP lossless (libwebp; about a third smaller than
+PNG, the pure-Rust encoder came out 25% larger) or PNG; the manifest switches over and the
+originals go only when every page is done. Pause, cancel, resume after pause (keeps finished pages),
+waits while the device can't upscale, power rules from Windows' PowerManager. Windows: "Download
+upscaled" in M3 (chapter menu), M4 (selection bar), the title's Download menu and L4 ("Download
+unread upscaled"), each shown only when the device can upscale and it changes something; L11 shows
+"Upscaling 4 of 6 pages · 2×" / "Downloaded · waiting to upscale" / "Waiting · then upscaled 2×";
+"Upscaled 2×" badge in the chapter row (M1); reader chip "Upscaled 2×" and no live upscaling on such
+a chapter; T5 › Download upscaled (Saved format, Only while charging — hidden on a PC without a
+battery —, Pause in energy saver). The finished notice counts each chapter once.
+
+Checked (in the app, CPU developer switch, demo source, light and dark):
+- M3 Download upscaled on one chapter: downloaded, then "Upscaling 1 of 6 pages · 2×" in L11, then
+  6 × `0001.x2.webp` (RIFF/WEBP) in the folder, originals gone, badge "Upscaled 2×", menu then offers
+  neither Download nor Download upscaled; reader shows the WebP pages, chip "Upscaled 2×", nothing
+  added to the live cache.
+- M4 selection bar with two chapters (Download, Download upscaled, Mark read): one upscaling while the
+  other downloads; cancelling the one upscaling keeps its downloaded originals and leaves no partial
+  files; Pause all mid-bake keeps the 4 pages done, Resume finishes the rest (PNG format that time).
+- Title Download menu and L4 "Download unread upscaled" ("3 chapters added to Downloads": two to
+  download and upscale, one already downloaded to upscale only); Cancel all empties the queue.
+- No upscaler (fresh data folder): no upscaled entries in any menu; T5 section disabled with the reason
+  on hover.
+- Fixed while there: the title's Download menu offered "Delete downloaded chapters" with nothing
+  downloaded; it now shows only when something is.
+- 76 core tests (+ clippy), 99 Windows tests pass.
+
+Not checked:
+- Real NPU / GPU (QUESTIONS #33); "Only while charging" and energy saver on a laptop (this VM has no
+  battery; the core rule is unit-tested); a chapter with pages too tall to upscale (skipped pages keep
+  the original — unit-tested only).
+- L5 library multi-select has no Download on Windows yet, so no Download upscaled there either.
+- The "serious thermal state" pause from the design isn't done (Windows has no simple thermal API).
+
+## M4 upscaling, part 1 (2026-12-17, after the overnight session)
+
+Owner asked to move on to upscaling. Built: core 0.17.0 (upscale settings, per-title choice,
+look-ahead order, LRU disk cache, O6 step) and on Windows the real upscaler replacing the preview
+stub: Real-ESRGAN AnimeVideo v3 as ONNX (converted from the official weights with
+`windows/tools/export_animevideov3.py`, 2.5 MB, BSD-3 notice next to it) through Windows ML
+(`Microsoft.WindowsAppSDK.ML`, ONNX Runtime 1.28 + DirectML, about +43 MB). Capability probe in child
+processes (`Comicly.exe --probe-upscaler npu|gpu|cpu …`) so a driver that fails hard can't take the
+app down; result cached in `upscale-probe.json` until the app changes. 256 px tiles, 16 px overlap,
+fixed tile shape for NPUs, 4× model output averaged down to 2× / 3×. Reader: original first, then the
+page on screen and N ahead, swapped in as they finish (paged and strip); chip shows `2× · GPU`;
+hold for original; R8 compare uses the real result; R3 switch disabled with the reason when the
+device can't. New T5 Settings › Upscaling, O6 onboarding step, developer switch "Upscale on the CPU".
+
+Checked (in the app on this VM, light theme, normal window):
+- O6 on a fresh data folder: 4 steps, "No NPU or GPU that can upscale" (true here: no NPU; the
+  WARP DirectML adapter makes the probe child crash, which the app reports as "The driver stopped
+  while testing" and survives).
+- T5 unavailable state: rows disabled, reason shown on hover; with the CPU switch: "Ready · CPU,
+  about 11.1 s a page", rows enabled.
+- Reader with the CPU switch: R3 switch on → chip `2× · CPU`; the page on screen and 3 ahead were
+  upscaled 800×1200 → 1600×2400 (about 5–6 s each) into the core's cache; R8 compare shows
+  "Original · 800 px | animevideov3 2× · 1600 px"; Esc closes compare and the pane; turning it off
+  removes the chip; right to left spread; the choice is still there after leaving and reopening.
+- 98 Windows tests, 74 core tests (+ clippy) pass.
+
+Not checked:
+- Real NPU / GPU speed and image quality (no accelerator on this VM). QUESTIONS #33.
+- Dark theme and a maximized window on T5 / O6; hold-for-original and "Original" scaling with an
+  upscaled page; the 10-failed-tiles stop (no way to make tiles fail here).
+- 150 ms cross-fade when the upscaled page arrives: not built (the page swaps at once).
+- Download upscaled, Anime4K: not built, not shown. QUESTIONS #32.
+
+## Where things stand (2026-12-18, overnight session on `windows/m3`)
+- **M3:** sync test plan run on AniList (S1–S9 Checked, S10 needs the owner) and MyAnimeList (S1, S3, S5, S6, S9 Checked). Title-page and F5 pulls added (core 0.15.0). Details and the owner list in `docs/status/windows-test-2026-12-17.md`.
+- **L10 Updates feed (M2 gap) built:** core 0.16.0 `refresh_library` / `chapter_updates`; F5 on Library or Updates and the Refresh button pull the tracker and check sources; app-open refresh, metered-network skip and the new-chapters notification follow Settings › Library. Updates groups new chapters by day; click reads, the row button downloads, right-click marks read/unread. Not done: L10's "Mark all read".
+- **Fixes from the 2026-12-17 test:** B1, B2, B3–B9, B12–B16, B19–B20, B22–B25, U1–U3, U5, U8 (see the report for which are Checked in the app).
+- **Next:** owner answers (B10, B18, U10, S10, MangaBaka, MangaDex); remaining U items (U4, U6, U7, U9, U11–U17); then M4.
+
 ## Where things stand (2026-12-15, handoff to local work)
 - **Done and on `main`:** M0, M1 (Phase A + B), app-size cut, signed MSIX with `Install-Comicly.ps1`, owner feedback W1–W3, multi-file source install. Last green `windows.yml` runs are linked in the sections below.
+- **On `windows/feedback-3` (PR #1, not merged):** fixes for the 2026-12-15 test pass (W4) and the owner's source-list testing (W5–W12, `docs/status/windows-feedback-w5.md`).
+- **Alpha v0.1 (owner request, 2026-12-15):** a deliberately simple reader ahead of M2. Tapping a chapter opens its pages (core `pages`) in one vertical, zoomable strip with previous / next chapter, Esc and F11 (full screen). No reading progress, history per chapter, paged modes or downloads yet; those stay M2. About shows "alpha v0.1". Released as a zip of the x64 build on GitHub (tag `windows-alpha-v0.1`).
+- **Alpha v0.2 (owner request, 2026-12-16):** the M2 reader (paged and strip modes, progress, resume, settings), downloads, library sort and filter, crash reports, and AniList sign-in, two-way sync and automatic linking (M3 slices 1–3a). Zip of the x64 build on GitHub, tag `windows-alpha-v0.2` on `windows/m3`; app 0.2.0, core 0.5.0.
+- **Alpha v0.2.1 (owner request, 2026-12-16):** Change source (M10) as a button on the title page, in its In library menu and in each library title's menu; library Select mode (Ctrl+A selects all, Esc leaves) with Change source for the selection, moving each title to its clear name match on one source (core 0.6.0 `migrate_titles`). Middle click in the reader no longer turns pages (only a left press does). The AniList account row hides when signed out.
 - **Open:**
   - **M2** (reader + downloads): plan below; waits for the M2 core API (read state / page position / history chapter, download queue + progress events).
   - **Core 0.2.8** (B6 browser check): `CoreError::Challenge` + `set_web_session` → WebView2 pane; `CoreHost.Translate` has a default branch, so it builds before the explicit case is added.
@@ -73,7 +458,94 @@ then runs `Add-AppxPackage` for the current user.
 - **Errors:** core errors read as plain sentences (network, source, invalid or duplicate list …); a source that needs the WASM runtime says it arrives in a later update.
 - **Tests:** 38 view-model tests against `Core.in_memory()` and its demo source (lists, install/update/uninstall/preferred, listings and paging, filters, streaming global search, title → add to folder → library → history, default folder, incognito, onboarding in the core). The screenshot tour walks onboarding → Browse → demo source → title → add to folder → Library → History → Search.
 
-## M2 plan (reader + downloads) — not started
+## M2 plan (reader + downloads) — in progress on `windows/m2` (started 2026-12-15)
+Core 0.2.11 merged (migrations 4–6; a 0.2.7 database upgrades cleanly, history kept). Slice order:
+1. progress on the alpha reader (`record_progress`, `resume_point`, `adjacent_chapters` instead of the app's own
+   chapter order), title page read state + Continue, Library Resume;
+2. B6 browser check (WebView2; friendly message when the runtime is missing; image hosts too);
+3. reading modes, chrome, keyboard, panes; 4. downloads.
+Every slice ends with VM tests, a tour step and a status note.
+
+**Slice 1 done (reading progress):** the reader reports the page on screen (middle of the viewport; the bottom
+of the strip = last page) to `record_progress`, at most once a second plus the last page at once and a flush on
+leaving or changing chapter; it opens on the saved page; previous / next come from `adjacent_chapters` (the app's
+own order guess is gone). Title page: read chapters dimmed, "Page 5 of 12" for chapters in progress, a
+Start / Continue button from `resume_point`, right-click Mark as read / unread / previous as read. Library: Tap on
+cover = Resume reading works, "Resume reading" in the cover menu, and the floating Resume button (Settings ›
+Library) continues the title read last (newest history entry with a chapter). Downloaded pages (`file://`) load from
+disk. Tests: 5 new VM tests (order, throttle, read on last page, resume page, mark read, incognito, Library resume);
+the tour scrolls a chapter to its end and checks Continue.
+
+**Slice 3a done (reader rebuild, owner feedback W13–W17; moved ahead of B6 on the owner's request):** core 0.2.12
+adds the reader settings and a per-title mode choice (Default / Automatic / LTR / RTL / Vertical / Long strip).
+The reader now has: paged right-to-left and left-to-right (one spread at a time; two pages side by side in a wide
+window or with Page layout = Double, the cover and wide pages alone; scaling fit screen / width / height /
+original), vertical (gaps) and long strip; an end-of-chapter page (R5) with what comes next, and turning back from
+page 1 opens the previous chapter on its last page; bars that float over the pages and hide while reading (mouse
+near the top or bottom brings them back) with a "Ch. 5 · 34 %" chip; a page slider; the per-title mode menu in the
+top bar (W17). Input: Ctrl+wheel zooms at once around the pointer (W14); right-drag pans, a still right click
+opens Save image / Copy image / Reload page (W15, R7); clicks on the left / right half turn pages, mirrored by
+the direction, per Settings › Tap zones (W16, see QUESTIONS #22); the wheel turns pages in paged modes at fit
+size; ← → (by direction), Space / Shift+Space, Page Up / Down, Home / End, [ ], F11, Esc. W13: the navigation
+pane is hidden in the reader and full screen hides the title bar too. Pages are cached in memory (256 MB) and
+preloaded (Settings › Pages to preload); a page that fails shows Try again. Keep screen on while reading.
+Background black / gray / white. Tests: spreads, paged turns + end page + chapter edges, per-title mode, reopening
+a finished chapter, preload (56 unit tests). Tour: strip, mode menu, paged, end page (not run locally this time:
+the owner was using the PC; CI runs it).
+**Slice 3b (owner: "R1 to R8, no need for R6"; prepare the upscaling UI now):** R3 pane on the right (mode
+tiles for this title plus Default / Automatic; Upscaling; Display: page layout, scaling, background, strip gaps;
+Controls: click zones, swap, hide bars, keep screen on), R4 chapter pane (read state, opens a chapter), R7 adds
+Share (Windows share sheet) and, with upscaling on, Compare with original / Upscale again with the other model,
+R8 compare view (drag the divider; a hidden slider moves it by keyboard and screen reader), hold a page to see
+the original, the upscale chip in the top bar and the mini chip. Upscaling is a STUB: plain resize labelled
+"preview", choices in memory per title (CORE_REQUESTS #15); paged modes only, the strip shows originals. Text
+pages are never paired in a spread. Hidden bars fade but stay reachable by Tab and screen readers.
+Owner feedback W19–W28 fixed (see windows-feedback-w5.md); the band above the reader was the closed startup
+InfoBar's margin.
+
+**Slice 4 — T4 Settings › Reader:** reading mode default (Auto / the four modes), page layout, background,
+scaling, click zones + swap, hide bars, pages to preload (0–10), strip gaps, keep screen on; all core settings
+the reader and its R3 pane already use. Left out per decision 13: volume keys and double tap (phone only); crop
+borders, split wide images, "mark read at" and skip duplicate chapters wait for the core (CORE_REQUESTS #15 for
+crop borders). Read = last page, said under the list.
+
+**Slice 5 — B6 browser check (core 0.2.8):** `CoreHost` runs every source call (listings, filters, browse, details,
+pages, reading mode, add to library) through `RetryAfterChallenge`: a `Challenge` opens the in-app browser
+(`Services/BrowserCheck`, a `WebView2` in a dialog over the window, with a banner, the host, Reload, Done and
+Cancel). When a page loads without a challenge (or on Done) its cookies (`CookieManager`, HttpOnly included) and
+`navigator.userAgent` go to `set_web_session`, the dialog closes and the call runs once more; the core decides
+whether that worked. `ChallengeGate` keeps it to one browser at a time, and calls challenged on the same host
+share it. Closing it fails the call with "<host> asks for a quick browser check. Try again to open it."
+Global search shows "Asks for a quick browser check. Open this source to do it." Reader page images detect
+checks themselves (`cf-mitigated: challenge`, or 403/429/503 from Cloudflare / DDoS-Guard), open the browser
+and retry with the new session (STUB header merge, CORE_REQUESTS #17); covers never open it. A closed image
+check isn't asked again for 5 minutes. WebView2 profile: `<data dir>\WebView2` (`WEBVIEW2_USER_DATA_FOLDER`).
+Missing runtime: a message and a link to the WebView2 Runtime. Settings › Advanced lists the sites and clears
+their cookies (core + the WebView2 profile, on its next open). Unit-tested with a fake browser (gate sharing,
+retry once, closed browser); **not yet tried on a real site** (the demo source has no check).
+Later: B4 source settings with "Log in through browser" (needs a mode that doesn't close by itself).
+
+**Slice 6 — downloads (core 0.2.10, finishes M2):** the core owns the queue, the worker and the files; the app
+shows them. L11 Downloads lists the queue in the core's order, with "Downloading", "Waiting" and "Failed" sections.
+Each row has pages done of total with a progress bar, and Cancel / Retry. A row whose error is a challenge URL gets
+"Open check" (B6 browser, then retry and resume). Right-click moves a row to the top, up or down (no drag yet).
+Pause all / Resume all sits in the header, and the space used is in the footer. Title page: "Download" (unread / all /
+delete downloaded), a mark per chapter (downloaded, queued, failed), and Download / Delete download on right-click.
+Library right-click: "Download unread" (oldest first), with a tip that links to Downloads. T6 Settings › Downloads:
+location (FolderPicker; old downloads stay put), Open, and space used. A Windows notification fires once the queue
+empties ("3 chapters of X ready to read offline"); clicking it opens Downloads. The reader reads downloaded
+chapters from disk (`file://`, already handled by `ImageLoader`). Unit-tested on the demo source (download, read
+from disk, delete; pause, cancel, resume; library "Download unread"). Not built: Wi-Fi only, parallel downloads,
+automatic downloads, delete after reading and CBZ (T6 rows). The core has no settings for them (CORE_REQUESTS #18),
+so the page leaves them out (QUESTIONS #26). L10 "download from Updates" waits for library refresh (CORE_REQUESTS #12).
+Offline: when the source can't be reached, the title page lists the chapters the core stored (`stored_chapters`)
+with a note, so downloaded chapters still open; the reader already prefers stored chapters. Not built vs. the
+mockups: per-row pause (the core pauses the whole queue), drag to reorder (menu instead), M4 multi-select.
+Not yet checked by hand: reading with the network off, the notification on a real install, the queue rows on
+screen (the UI smoke test now shoots the title page and L11 after "Download unread").
+L3 sort and filter (owner test, 2026-12-16): Display › Sort by (last read, title, unread count, reverse) and
+Filter (unread, downloaded), an app-side STUB kept in windows-ui.json until the core has them (CORE_REQUESTS #19).
+**M2 features are in on Windows; waiting on the owner's test pass.**
 Based on design R1–R8, L10/L11, T4/T6 and chapter 10 (Windows). UI only after the M2 core API lands.
 
 **Reader (R1/R2)** — a full-content `ReaderPage` in the frame (back returns to the title), dark reader background
@@ -112,6 +584,139 @@ the end-of-chapter page and toggles full screen.
 **Needs from the core** (to request when the M2 API is drafted): read-state / page-position / history-chapter calls
 and events, the download queue API with progress events, and `Challenge` + `set_web_session` (0.2.8).
 
+## M3 plan (trackers, AniList first) — started 2026-12-16 on `windows/m3`
+Owner decision 25: AniList only to start, using real accounts, with the list backed up first. Sync is shared
+behaviour, so it is built in the core (core 0.3.0+), and the Windows UI sits on top.
+- **Slice 1 (core 0.3.0, done; nothing writes to AniList):**
+  - AniList implicit-grant sign-in in an in-app WebView2. It stops at `comicly://auth/anilist` and hands the
+    fragment to the core, so nothing is registered with Windows.
+  - The token goes to PasswordVault (`TokenStore`, resource "Comicly"), and the core keeps it in memory only.
+  - Settings › Tracking (T7): Connect, account, "Check list" (read only), "Back up my list" (JSON file),
+    Sign out.
+  - AniList client id 60281 (registered by the owner 2026-12-16, redirect `comicly://auth/anilist`) is built
+    into the core (0.3.1). Owner decision: one built-in id, so users only press Connect and log in.
+- **Slice 2 (core 0.4.0, done 2026-12-16):** two-way sync.
+  - The core pulls on start and when the window comes back (at most every 5 minutes), and on "Sync now".
+  - Every sync first saves the list to `%LOCALAPPDATA%\Comicly\tracker-backups` (the first one is kept for
+    good), and nothing is sent before a backup exists.
+  - Reading, tracker folder moves and removing a linked title (decision 24) are sent 3 s later.
+  - Settings › Tracking: Sync now, Waiting to send, List backups, and Link titles. That page lists AniList
+    titles without a source: Link… searches the sources and adds the title to the library in its AniList
+    folder with AniList's progress. It also lists titles removed on AniList (Keep / Remove).
+  - Linked titles can be re-linked (Change source…) or unlinked without touching AniList.
+  - The queries were checked against AniList's live schema without a token (nothing written).
+  - Not verified on the owner's real list yet. Adding a title from a source doesn't create an AniList entry
+    yet (that needs matching, slice 3). QUESTIONS #27: unread on a linked title doesn't lower AniList.
+  - Known flake: core test `download_queue_order` failed once in four runs (the worker can start before
+    the pause); not from M3.
+- **Slice 3a (core 0.5.0, done 2026-12-16): automatic matching (3.4).** After a sync, unlinked titles are
+  searched for in the installed sources and clear matches link by themselves. Progress shows in Settings ›
+  Tracking and on Link titles. Adding a title from a source links it to the AniList entry with its name. The
+  score is the name alone (no authors or years in the list query), with a strict threshold.
+- **Slice 4 (core 0.7.0 + Windows, done 2026-12-16):**
+  - Sync center (L8) from the library's sync line, with AniList state, Sync now, Needs your attention, and
+    recent activity with Undo.
+  - Tracking sheet (M6/M8) from the title page's AniList tile, for status, chapters and score; it can also
+    find and track an untracked title, or remove it.
+  - Title page rebuilt as the M1 mockup in two columns.
+  - Library tracker badge.
+  - Unread lowers AniList (QUESTIONS #27).
+  - Adding a title creates the AniList entry when the match is confident.
+  - Cover fallback (CORE_REQUESTS #14).
+  - Checked on the owner's real list (2026-12-16 morning): the Sync center showed 41 real pulled updates
+    with Undo; the title page and sheet show "Ch. 56 synced".
+  - Not yet done: a sheet save round-trip against real AniList (backup in
+    `%LOCALAPPDATA%\Comicly-backup-20261216-m3night`).
+- **Slice 5a (core 0.8.0 + Windows, 2026-12-16): MyAnimeList, edited by hand (3.3).**
+  - Settings › Tracking › MyAnimeList: Connect (PKCE in the in-app web view) and Sign out.
+  - The token is a JSON blob in PasswordVault, stored in parts because Credential Manager caps passwords at
+    2560 bytes. The core refreshes it and the app saves the new one (`TrackerTokenChanged`).
+  - The tracking sheet lists MyAnimeList with Connect / Track / Edit and "N chapters behind".
+    - Track (M8) searches MAL. A title already on the list is linked as it is; otherwise it is added.
+    - Edit (M7) re-reads the entry, then prefills status, chapters (Comicly's progress when ahead) and
+      score 0–10. It sends only on Save. "Stop tracking", optionally also removing the title from the list.
+  - Core tests use a fake MAL. Not checked live yet: it needs the owner to sign in.
+- **MyAnimeList checked live (2026-12-16 13:35, owner's account, build `pub-m3-c`):**
+  - The owner signed in, so the redirect works.
+  - Track on "Bus for Two": search found "Futari Bus", and tracking added it to the MAL list as Reading,
+    Ch. 56. The list was backed up first (`myanimelist-2026-12-16.json`, holding the one entry already
+    there).
+  - Edit read the entry back. Setting score 7 and saving round-tripped. "Stop tracking" with "also remove"
+    took it off the list, and the search confirmed it's gone, so the list is back as it was.
+  - After restarting Comicly, MyAnimeList was still signed in. The token is 1617 characters, stored in two
+    Credential Manager parts.
+- **Open bugs:**
+  - Fixed in core 0.8.2: the sync line said "41 updated" on every sync, because titles where AniList was
+    ahead of the source's chapters were marked again each pull. Checked live: "Everything matches".
+  - Fixed: the Settings home page "Preferred tracker" card said "Connect" even while signed in. It now
+    shows "AniList · Preferred tracker · Signed in as … · <last sync>" (checked live).
+- **Slice 5b (core 0.10.0 + Windows, 2026-12-16): Kitsu, edited by hand.**
+  - Settings › Tracking › Kitsu: Connect opens a Comicly dialog (email or username + password; the
+    password goes to Kitsu once through the core and is never kept), and Sign out. The token goes to
+    Credential Manager under `kitsu`.
+  - The tracking sheet lists Kitsu with Connect / Track / Edit, like MyAnimeList. The score steps by 0.5.
+  - Core tests use a fake Kitsu. **Not yet checked against the real Kitsu** (build `pub-m3-kitsu`).
+    Unverified API details: JSON token request without a client id/secret, and the library-entry filters.
+  - First live try (owner): the username was refused ("didn't accept that email or password"). Kitsu's
+    password sign-in takes the email, so the field now says Email and the error explains it (core 0.10.1,
+    build `pub-m3-kitsu2`). A sign-in through kitsu.app's own web page is possible by reading the site's
+    session, but Kitsu doesn't document that; the owner chose to keep the email form.
+- **Cloud session, 2026-12-16 evening (owner travelling).** Built and pushed on `windows/m3`; nothing was
+  tried against the real trackers (no Windows or tracker access in the cloud). CI: core tests + clippy,
+  Windows build, unit tests and UI smoke.
+  - **W6.1 fixed:** the Tracking tile's tooltip sits on a wrapper, since WinUI shows none on a disabled
+    button: "Add to library first" outside the library, "Tracking" inside it.
+  - **MangaUpdates (core 0.11.0), edited by hand.** Settings › Tracking › MangaUpdates: Connect opens the
+    password dialog (username, not email; the password is sent once and never kept), Sign out. The session
+    token goes to Credential Manager under `mangaupdates`; there is no refresh, so a dead session shows as
+    signed out. The sheet lists it with Connect / Track / Edit. Statuses are its five lists (Re-reading
+    isn't offered: MangaUpdates has no such list), the score is the user's own 1–10 rating. Every list
+    (default and custom) is backed up before the first write each day. API shapes were checked against an
+    open-source reader's MangaUpdates client, since mangaupdates.com isn't reachable from the cloud.
+  - **MangaDex (core 0.12.0), edited by hand with a personal client.** MangaDex has no app sign-in; each
+    user creates a personal API client on mangadex.org (Settings › API clients) and waits for approval.
+    The dialog asks for client id, client secret, username and password; the client stays in Credential
+    Manager with the token (`mangadex`), never in the repo. MangaDex keeps a status and a 1–10 rating but
+    no chapter count, so the edit form hides chapters and the sheet shows only the status. Statuses and
+    ratings are backed up before the first write each day. Shapes checked against MangaDex's OpenAPI spec.
+  - **Onboarding O2 (core 0.13.0).** A tracker step between Welcome and Sources: AniList as the preferred
+    tracker with Connect (same sign-in and first sync as Settings), and a line saying the other trackers
+    are edited by hand. Skipped automatically when AniList is signed in already; existing users who aren't
+    see it once. O5 is built now (see below).
+  - **MangaBaka:** built and checked since (section at the top). Older note: not built. It needs a client the owner registers (QUESTIONS #28). The sheet still says
+    "Coming soon".
+  - **W6.2 / T13: any preferred tracker (core 0.14.0).** Settings › Tracking's preferred card follows the
+    chosen tracker and has **Change**: a picker (AniList, MyAnimeList, Kitsu, MangaUpdates), T13's
+    confirmation, a sign-in when that tracker isn't connected, then the switch. The old tracker's linked
+    titles become entries edited by hand; AniList gets its own card under "Other trackers" when it isn't
+    preferred and can be tracked by hand from the sheet. Sync center, Link titles, the tracking sheet, the
+    title page line and the library badges say the preferred tracker's name. QUESTIONS #30.
+  - **Sync progress screen (O5, also in Settings).** "Bringing in your <tracker>": lists pulled, folders,
+    matching N / total with a bar, Linked · Need a look · Waiting, and a status line; "Continue in the
+    background" (it says "Done" when everything is matched). Counts come from the core's
+    `tracker_overview`, refreshed on every matching step. In onboarding it comes after O4 when a tracker
+    was connected in O2 (O2 now lets the user pick the tracker). In Settings it opens after Connect and
+    after a switch, and from the new "Sync progress" row.
+- **Owner, to test live when back** (newest green CI build of `windows/m3`):
+  1. Kitsu: sign in with the **email** (not yet confirmed working). If it fails, see HANDOFF for suspects.
+  2. MangaUpdates: Connect with username + password; Track a title, Edit (status, chapters, score), Stop
+     tracking with "also remove". Check `%LOCALAPPDATA%\Comicly\tracker-backups\mangaupdates-*.json`
+     appears before the first change.
+  3. MangaDex: create a personal API client on mangadex.org first; then Connect with client id/secret,
+     username and password; Track, Edit (status, score), Stop tracking. Backup `mangadex-*.json`.
+  4. Onboarding: with a fresh data folder the steps are O1 → O2 → O4; pick a tracker and Connect in O2,
+     then O5 shows the first sync after O4 (add a source in O4 so matching has somewhere to look).
+  7. Change the preferred tracker (Settings › Tracking › Change) to MyAnimeList and back: the progress
+     screen, the library folders, AniList under "Other trackers", the sheet. A backup
+     `myanimelist-*.json` appears before anything is sent.
+  5. W6.1: hover the Tracking tile on a title outside the library, then inside it.
+  6. Still open from before: a sheet save round-trip against real AniList.
+- **Still to do in M3:**
+  - MangaBaka once the owner has registered a client (QUESTIONS #28).
+  - M3 acceptance against the real trackers (list above).
+  - Android and iOS: the core's new `Tracker` cases and `OnboardingStep.Tracker` need arms there when
+    they take this core (their tests assert `[Welcome, Sources]`).
+
 ## App size (branch `windows/size`)
 | | x64 before | x64 after | ARM64 before | ARM64 after |
 |---|---|---|---|---|
@@ -129,6 +734,19 @@ and events, the download queue API with progress events, and `Challenge` + `set_
 | W1 | The spark in the logo touches the “C”; on the other platforms it doesn't. | Fixed, merged to main: icon, window logo and MSIX tiles redrawn from the Android vector (`ic_launcher_foreground.xml`): same arc and spark, with a gap. (The iOS AppIcon also overlaps; passed to the orchestrator.) |
 | W2 | True black can be switched on in light mode; it should disappear there. | Fixed, merged to main: the row shows only when the app is dark (Dark, or System while Windows is dark). Cross-platform: passed to the orchestrator for iOS and Android. |
 | W3 | Side navigation: grey highlights on tabs I'm not on; the page I'm on doesn't get the lime bar. | Fixed, merged to main: switching tabs re-synced the selection while the old page was still on the back stack, so the previous tab was re-selected (and selection flipped under the click). Selection now syncs after the back stack is cleared; the smoke test checks the selected item. |
+| W4 | Full test pass on 2026-12-15 with several source lists added (report: `docs/status/windows-test-2026-12-15.md`, bugs B1–B26, UX items U1–U22). "Fix all." | Branch `windows/feedback-3`, not merged. The report has a status per item: "Checked" ones were seen working in the app, "Built" ones are built and tested but not clicked through. Among the checked: covers (User-Agent, non-image answers), overlapping searches, maximized layout, Turkish-locale library match, developer unlock, source page state on Back, Enter to add a list, 404 message, Browse filters, rows that stay put after install, Library right-click, Search "See all", incognito icon, "Soon" tags. Open: B19 title-bar double-click, B24 wedge (not reproduced), U3 install from O4, U7 library refresh, one image host's 403 (core requests 11, 12), U18 startup time. Design choices in QUESTIONS 16–20. View-model tests 46/46; UI smoke test and tour pass on a Release publish. |
+| W5 | Feedback round, 2026-12-16 (M3 test build). Notes only for now; the fixes come once the round is done. | Collecting |
+| W5.1 | The chapter list header is a mess while chapters are selected, since the two-column title page. The selection bar ("4 chapters selected · Download · Mark read · …") sits over "62 chapters", and in the narrower right column most actions fall into the "…" menu. The "N chapters selected" text is also cut off at the top. | Fixed: the selection bar takes the header's place (count and Download hide); plain buttons, no "…" overflow. Checked live. |
+| W5.2 | Remove the play (▷ "read") buttons from chapter rows. Double-clicking a chapter already opens it. | Fixed: play buttons removed; double click or Enter opens a chapter. Checked live. |
+| W5.3 | Clicking anywhere outside the chapter list (empty space in the left column, for example) should clear the chapter selection. Today the selection stays until Esc or Clear selection. Then remove the "Clear selection" button from the selection bar (Esc stays). | Fixed: a press anywhere outside the chapter rows clears the selection: the rest of the page, the navigation pane, the title bar (its empty caption area too) and empty space in the list. Clear selection removed (Esc still clears). Title bar and navigation pane checked live. |
+| W5.4 | "Mark as completed" on the title page. When the reader is at the last chapter, a button laid out like Continue does three things: marks every chapter read, moves the series to the Completed folder, and sends that to the preferred tracker (status Completed, progress = last chapter). This is shared behaviour, so it needs one core call (`mark_title_completed`, CORE_REQUESTS). Open question: for an ongoing series the newest chapter isn't the end. Default: show it only when the source says Completed, or when everything is read. Confirm before building. | Fixed: "Mark as completed" under Continue, through the core's `mark_title_completed`. Shows when everything is read and the title isn't in Completed, or when the source says Completed and Continue is at the last chapter. Unit-tested; not clicked on the real library. |
+| W5.5 | Leaving the reader on the last page of the last chapter asks "Mark as completed?" with Yes / No / Don't ask again. Yes does what W5.4 does. "Don't ask again" shows a second note: "You can turn this back on in Settings › Reader". Add that toggle to Settings › Reader ("Ask to mark as completed after the last chapter", on by default). | Fixed: going back from the last page of the last chapter asks (library titles not in Completed; skipped when the source says Ongoing / On hiatus). "Don't ask again" notes the setting; Settings › Reader › Ask to mark as completed. Not tried live. |
+| W5.6 | The selection bar shows every action whatever is selected. Example: "Delete download" shows with only non-downloaded chapters selected. Show an action only when it applies to at least one selected chapter: Download when one isn't downloaded, Delete download when one is, Mark read when one is unread, Mark unread when one is read. The chapter right-click menu has the same problem: on a downloaded chapter (✓) it offers both Download and Delete download, and both Mark as read and Mark as unread. Apply the same rule there, for the clicked chapter or the selection. | Fixed: selection bar and right-click menu show only actions that apply. Checked live. |
+| W5.7 | In the Change source dialog, Esc should work like Cancel. | Fixed: Esc closes it from the search box and the list too, and never reaches the page behind an open dialog or menu. |
+| W5.8 | Library selection: a click outside the covers should end it, like the title page. | Fixed: a press anywhere but a cover, the toolbar or a scroll bar ends selecting (header, title bar, navigation pane checked live). |
+| W6 | Feedback round, 2026-12-16 evening (Kitsu build `pub-m3-kitsu2`). Notes only for now; the fixes come once the round is done. | Collecting |
+| W6.1 | Title page, Tracking tile: for a title not in the library, hovering it should say "Add to library first". It says nothing. The hint only appears once the title *is* in the library, where it's wrong. Cause: the tooltip is fixed text ("Tracking (add the title to your library first)", TitlePage.xaml:168), and WinUI shows no tooltip on a disabled button. Fix: put the tooltip on a wrapper (or keep the tile enabled and explain on click) while not in the library; use a plain "Tracking" tooltip once it is. | Fixed (cloud, 2026-12-16): the tooltip sits on a wrapper bound to the view model: "Add to library first" outside the library, "Tracking" inside. Not tried live. |
+| W6.2 | Later, once every tracker is added: let the user change the preferred tracker. Today it is fixed to AniList (decision 25, `require_preferred`). The owner said "preferred source", read here as the preferred tracker. | Built (core 0.14.0): Settings › Tracking › Change (T13), and a tracker choice in onboarding O2; the sync progress screen opens after the switch. Not tested live. |
 
 ## M1 follow-ups
 - **Several source files at once** (merged to main): “Install source files” in Browse and onboarding O4 uses `PickMultipleFilesAsync`, installs each `.aix` with `install_source_package` and shows one summary, e.g. “Installed 12 sources, 1 failed: broken.aix: …” (success or warning InfoBar in Browse, text in O4).

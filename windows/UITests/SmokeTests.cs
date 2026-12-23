@@ -93,13 +93,19 @@ public sealed class SmokeTests
             Assert.Equal("Comicly", window.Title);
             Resize(window, 1440, 900);
 
-            // O1 → O4 → Library.
+            // O1 → O2 → O4 → O6 → Library.
             Find(window, "OnboardingPrimary");
             Shot(window, "O1-desktop");
             Activate(Find(window, "OnboardingPrimary"));
+            Find(window, "OnboardingConnectTracker");
+            Shot(window, "O2-desktop");
+            Activate(Find(window, "OnboardingSkip"));
             Find(window, "OnboardingAddList");
             Shot(window, "O4-desktop");
             Activate(Find(window, "OnboardingSkip"));
+            Find(window, "OnboardingUpscaleDevice");
+            Shot(window, "O6-desktop");
+            Activate(Find(window, "OnboardingPrimary"));
 
             // L12: empty library with "All" + six tracker folders under Library.
             Find(window, "LibraryEmptyState");
@@ -132,6 +138,15 @@ public sealed class SmokeTests
             // T1 → T12 About shows the core version.
             Activate(Find(window, "Nav_settings"));
             Shot(window, "T1-dark-desktop");
+
+            // W29: the Incognito switch lives in the navigation pane, above Settings; its icon is a
+            // vector shape (not a font glyph) and must draw.
+            Activate(Find(window, "Nav_incognito"));
+            Thread.Sleep(500);
+            Assert.EndsWith("on", Find(window, "Nav_incognito").Name);
+            Shot(window, "T1-incognito-desktop");
+            Activate(Find(window, "Nav_incognito"));
+
             Activate(Find(window, "Settings_about"));
             var core = Find(window, "CoreVersion");
             Assert.StartsWith("Core ", core.Name);
@@ -140,12 +155,17 @@ public sealed class SmokeTests
             // F1: invoking Settings again on a sub page pops back to the Settings root.
             Activate(Find(window, "Nav_settings"));
             Find(window, "Settings_appearance");
+            // T6: Settings › Downloads.
+            Activate(Find(window, "Nav_settings"));
+            Activate(Find(window, "Settings_downloads"));
+            Find(window, "DownloadLocation");
+            Shot(window, "T6-dark-desktop");
 
-            // T1 → "Coming in M2" for a row that isn't built yet.
+            // T4: Settings › Reader.
             Activate(Find(window, "Nav_settings"));
             Activate(Find(window, "Settings_reader"));
-            Find(window, "ComingSoonState");
-            Shot(window, "coming-soon-dark-desktop");
+            Find(window, "DefaultReadingMode");
+            Shot(window, "T4-dark-desktop");
 
             // T3: create a custom folder; it appears under Library in the pane.
             Activate(Find(window, "Nav_settings"));
@@ -199,6 +219,90 @@ public sealed class SmokeTests
             Find(window, "TitleName");
             Thread.Sleep(1000);
             Shot(window, "M2-desktop");
+
+            // Alpha reader: open the first chapter, see its pages, come back.
+            var chapter = Retry.WhileNull(() => Find(window, "Chapters").FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout).Result
+                ?? throw new InvalidOperationException("The title has no chapters.");
+            if (chapter.Patterns.ScrollItem.TryGetPattern(out var into))
+            {
+                into.ScrollIntoView();
+                Thread.Sleep(300);
+            }
+            // W35: a click selects (the selection bar shows); a double click opens the chapter.
+            chapter.Click();
+            Find(window, "ChapterSelectionBar");
+            Shot(window, "M4-selection-desktop");
+            chapter.DoubleClick();
+            // The first demo title is a webtoon: Automatic opens it as a long strip.
+            var strip = Find(window, "ReaderPages");
+            Thread.Sleep(2500);
+            Shot(window, "R1-strip-desktop");
+            // Scrolling to the end of the strip reports the last page (marks the chapter read).
+            if (strip.Patterns.Scroll.TryGetPattern(out var scroll))
+            {
+                // Pages grow as they load: scroll to the bottom again once they have.
+                scroll.SetScrollPercent(-1, 100);
+                Thread.Sleep(1500);
+                scroll.SetScrollPercent(-1, 100);
+                Thread.Sleep(1000);
+            }
+            Shot(window, "R1-end-desktop");
+            // W17: the title's reading mode, from the reader's top bar.
+            Mouse.MoveTo(window.BoundingRectangle.Left + window.BoundingRectangle.Width / 2, window.BoundingRectangle.Top + 120);
+            Activate(Find(window, "ReadingMode"));
+            Thread.Sleep(600);
+            Shot(window, "R3-mode-desktop");
+            var paged = Retry.WhileNull(() => window.Automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("Right to left")), Timeout).Result
+                ?? throw new InvalidOperationException("No Right to left item.");
+            Activate(paged);
+            Find(window, "ReaderSpread");
+            // R3: the settings pane; upscaling (preview stand-in) from there.
+            Activate(Find(window, "ReaderSettings"));
+            Activate(Find(window, "UpscaleTitle"));
+            Thread.Sleep(800);
+            Shot(window, "R3-desktop");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            Thread.Sleep(2500);
+            Shot(window, "R1-desktop");
+            // R4: chapters without leaving the reader.
+            Activate(Find(window, "ReaderChapters"));
+            Find(window, "ReaderChapterPane");
+            Thread.Sleep(800);
+            Shot(window, "R4-desktop");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            Thread.Sleep(400);
+            // R7 page menu, then R8 compare.
+            var spread = Find(window, "ReaderSpread");
+            Mouse.MoveTo(spread.BoundingRectangle.Center());
+            Mouse.Click(MouseButton.Right);
+            Thread.Sleep(600);
+            Shot(window, "R7-desktop");
+            var compare = Retry.WhileNull(() => window.Automation.GetDesktop().FindFirstDescendant(cf => cf.ByName("Compare with original")), Timeout).Result;
+            if (compare is not null)
+            {
+                Activate(compare);
+                // The compare Grid itself has no UI Automation element; its close button does.
+                Find(window, "CloseCompare");
+                Thread.Sleep(1500);
+                Shot(window, "R8-desktop");
+                Keyboard.Press(VirtualKeyShort.ESCAPE);
+                Thread.Sleep(400);
+            }
+            // End, then one more turn: the end-of-chapter page (R5).
+            Keyboard.Press(VirtualKeyShort.END);
+            Thread.Sleep(800);
+            Keyboard.Press(VirtualKeyShort.SPACE);
+            // The end page is a panel (no UIA element of its own): look for its text.
+            Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByName("Finished")), Timeout, throwOnTimeout: true);
+            Thread.Sleep(600);
+            Shot(window, "R5-desktop");
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            Find(window, "TitleName");
+            // M2: the title page offers to continue where reading stopped.
+            Find(window, "ResumeReading");
+            Thread.Sleep(800);
+            Shot(window, "M2-continue-desktop");
+
             Activate(Find(window, "AddToLibrary"));
             Find(window, "FolderPicker");
             var box = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByControlType(ControlType.CheckBox)), Timeout).Result
@@ -208,6 +312,27 @@ public sealed class SmokeTests
             Keyboard.Press(VirtualKeyShort.ENTER);
             Find(window, "InLibrary");
             Shot(window, "M1-desktop");
+
+            // M2 downloads: queue the unread chapters, then see the marks and the queue (L11).
+            Activate(Find(window, "TitleDownload"));
+            if (Find(window, "DownloadUnread", optional: true) is { } downloadUnread)
+            {
+                Activate(downloadUnread);
+                Thread.Sleep(3000);
+                Shot(window, "M3-downloads-desktop");
+                Activate(Find(window, "Nav_downloads"));
+                Find(window, "DownloadsPage");
+                Thread.Sleep(500);
+                Shot(window, "L11-desktop");
+                Keyboard.Press(VirtualKeyShort.ESCAPE);
+                Find(window, "TitleName");
+            }
+            else
+            {
+                // Menu flyouts can sit outside the window's tree; note it without failing the run.
+                Shot(window, "note-download-menu-not-found");
+                Keyboard.Press(VirtualKeyShort.ESCAPE);
+            }
             Activate(Find(window, "Nav_library"));
             Retry.WhileNull(() => Find(window, "LibraryGrid").FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem)), Timeout, throwOnTimeout: true);
             Thread.Sleep(1500);
@@ -288,7 +413,12 @@ public sealed class SmokeTests
     private static void PassOnboarding(Window window)
     {
         Activate(Find(window, "OnboardingPrimary")); // O1 Get started
+        Find(window, "OnboardingConnectTracker");
+        Activate(Find(window, "OnboardingSkip"));    // O2 Skip
+        Find(window, "OnboardingAddList");
         Activate(Find(window, "OnboardingSkip"));    // O4 Later
+        Find(window, "OnboardingUpscaleDevice");
+        Activate(Find(window, "OnboardingPrimary")); // O6 Finish
     }
 
     // In compact mode Settings is reached through Ctrl+5.

@@ -3,12 +3,21 @@
     x:Class="Comicly.Views.LibraryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:controls="using:Comicly.Controls"
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="LibraryPage">
 
+    <Page.KeyboardAccelerators>
+        <!-- Ctrl+A selects every title shown; Esc leaves selection. -->
+        <KeyboardAccelerator Key="A" Invoked="OnSelectAllInvoked" Modifiers="Control" />
+        <KeyboardAccelerator Key="Escape" Invoked="OnEscapeInvoked" />
+        <!-- Library refresh (design: sync triggers): F5 pulls the whole list from the preferred tracker. -->
+        <KeyboardAccelerator Key="F5" Invoked="OnRefreshInvoked" />
+    </Page.KeyboardAccelerators>
+
     <!-- L1 Library (grid) / L12 Empty library. -->
-    <Grid>
+    <Grid services:ContentWidth.FollowsZoom="True" services:ContentWidth.Max="{StaticResource PageMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -20,37 +29,53 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock
-                    AutomationProperties.HeadingLevel="Level1"
-                    Style="{StaticResource PageTitleTextStyle}"
-                    Text="Library" />
-                <TextBlock
-                    Style="{StaticResource PageSubtitleTextStyle}"
-                    Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}" />
-            </StackPanel>
+            <BreadcrumbBar
+                VerticalAlignment="Center"
+                AutomationProperties.HeadingLevel="Level1"
+                ItemClicked="OnCrumbClicked"
+                ItemsSource="{x:Bind ViewModel.Crumbs, Mode=OneWay}" />
             <CommandBar
+                x:Name="LibraryCommands"
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Background="Transparent"
                 DefaultLabelPosition="Right"
                 IsDynamicOverflowEnabled="True">
                 <AppBarButton
-                    AutomationProperties.AutomationId="LibraryUpdates"
-                    Click="OnUpdatesClick"
-                    Label="Updates"
-                    Visibility="{x:Bind ViewModel.ShowGrid, Mode=OneWay}">
+                    x:Name="MoveSelectedButton"
+                    AutomationProperties.AutomationId="LibraryChangeSource"
+                    Click="OnMoveSelectedClick"
+                    IsEnabled="False"
+                    Label="Change source…"
+                    Visibility="Collapsed">
                     <AppBarButton.Icon>
-                        <FontIcon Glyph="&#xEA8F;" />
+                        <FontIcon Glyph="&#xE8AB;" />
                     </AppBarButton.Icon>
                 </AppBarButton>
+                <AppBarButton
+                    x:Name="SelectAllButton"
+                    Click="OnSelectAllClick"
+                    Label="Select all"
+                    Visibility="Collapsed">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8B3;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarToggleButton
+                    x:Name="SelectButton"
+                    AutomationProperties.AutomationId="LibrarySelect"
+                    Click="OnSelectClick"
+                    Label="Select">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE762;" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
                 <AppBarButton AutomationProperties.AutomationId="LibraryDisplay" Label="Display">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE9E9;" />
                     </AppBarButton.Icon>
                     <AppBarButton.Flyout>
-                        <MenuFlyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <RadioMenuFlyoutItem
                                 x:Name="GridLayoutItem"
                                 Click="OnGridLayoutClick"
@@ -71,35 +96,82 @@
                                 </RadioMenuFlyoutItem.Icon>
                             </RadioMenuFlyoutItem>
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Click="OnDisplayMoreClick" Text="Sort and filter…" />
+                            <!-- L3 sort and filter (app-side stub until the core has them, CORE_REQUESTS #19). -->
+                            <MenuFlyoutSubItem AutomationProperties.AutomationId="LibrarySortMenu" Text="Sort by">
+                                <MenuFlyoutSubItem.Icon>
+                                    <FontIcon Glyph="&#xE8CB;" />
+                                </MenuFlyoutSubItem.Icon>
+                                <RadioMenuFlyoutItem x:Name="SortLastReadItem" Click="OnSortClick" GroupName="Sort" Tag="LastRead" Text="Last read" />
+                                <RadioMenuFlyoutItem x:Name="SortTitleItem" Click="OnSortClick" GroupName="Sort" Tag="Title" Text="Title" />
+                                <RadioMenuFlyoutItem x:Name="SortUnreadItem" Click="OnSortClick" GroupName="Sort" Tag="UnreadCount" Text="Unread count" />
+                                <MenuFlyoutSeparator />
+                                <ToggleMenuFlyoutItem x:Name="ReverseItem" Click="OnSortClick" Text="Reverse order" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSubItem AutomationProperties.AutomationId="LibraryFilterMenu" Text="Filter">
+                                <MenuFlyoutSubItem.Icon>
+                                    <FontIcon Glyph="&#xE71C;" />
+                                </MenuFlyoutSubItem.Icon>
+                                <ToggleMenuFlyoutItem x:Name="FilterUnreadItem" Click="OnSortClick" Text="Unread" />
+                                <ToggleMenuFlyoutItem x:Name="FilterDownloadedItem" Click="OnSortClick" Text="Downloaded" />
+                            </MenuFlyoutSubItem>
                         </MenuFlyout>
                     </AppBarButton.Flyout>
                 </AppBarButton>
             </CommandBar>
         </Grid>
 
-        <InfoBar
-            Grid.Row="1"
-            Margin="36,0,36,12"
-            IsClosable="False"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Severity="Error" />
+        <StackPanel Grid.Row="1" Margin="36,0,36,0">
+            <!-- L8: the sync line under the header opens the Sync center. -->
+            <HyperlinkButton
+                Margin="-12,-14,0,8"
+                Padding="12,4"
+                AutomationProperties.AutomationId="LibrarySyncLine"
+                AutomationProperties.Name="{x:Bind Sync.LineText, Mode=OneWay}"
+                Click="OnSyncLineClick"
+                ToolTipService.ToolTip="Open the Sync center"
+                Visibility="{x:Bind ViewModel.IsSignedIn, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="12" Glyph="&#xE895;" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Sync.LineText, Mode=OneWay}" />
+                </StackPanel>
+            </HyperlinkButton>
+            <InfoBar
+                Margin="0,0,0,12"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                Severity="Error" />
+        </StackPanel>
 
         <controls:EmptyState
             x:Name="Empty"
             Grid.Row="2"
             AutomationProperties.AutomationId="LibraryEmptyState"
             Glyph="&#xE8F1;"
-            LinkClick="OnImportBackupClick"
-            LinkText="Import a backup"
-            PrimaryClick="OnConnectTrackerClick"
-            PrimaryText="Connect a tracker"
-            SecondaryClick="OnBrowseSourcesClick"
-            SecondaryText="Browse sources"
-            Text="Connect a tracker to bring your lists over, or browse sources and add titles yourself."
+            PrimaryClick="OnBrowseSourcesClick"
+            PrimaryText="Browse sources"
+            SecondaryClick="OnConnectTrackerClick"
+            SecondaryText="Connect a tracker"
+            Text="Browse your sources and add titles, or connect a tracker and link your list to your sources."
             Title="Your library is empty"
             Visibility="{x:Bind ViewModel.ShowEmptyState, Mode=OneWay}" />
+
+        <!-- B2: a folder can be empty while the library isn't. -->
+        <controls:EmptyState
+            Grid.Row="2"
+            AutomationProperties.AutomationId="LibraryFolderEmpty"
+            Glyph="&#xE8B7;"
+            Text="Titles you move to this folder show up here."
+            Title="This folder is empty"
+            Visibility="{x:Bind ViewModel.FolderEmpty, Mode=OneWay}" />
+
+        <controls:EmptyState
+            Grid.Row="2"
+            AutomationProperties.AutomationId="LibraryNoMatches"
+            Glyph="&#xE71C;"
+            Text="No titles here pass the filters. Change them under Display › Filter."
+            Title="Nothing matches"
+            Visibility="{x:Bind ViewModel.NothingMatches, Mode=OneWay}" />
 
         <GridView
             x:Name="Grid"
@@ -110,6 +182,7 @@
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
             ItemsSource="{x:Bind ViewModel.Items}"
+            SelectionChanged="OnSelectionChanged"
             SelectionMode="None"
             SizeChanged="OnGridSizeChanged"
             Visibility="{x:Bind ViewModel.ShowGridLayout, Mode=OneWay}">
@@ -136,13 +209,52 @@
                         Title="{x:Bind Name}"
                         TitleHidden="{x:Bind TitleHidden}"
                         TitleOnCover="{x:Bind TitleOnCover}"
-                        Unread="{x:Bind UnreadBadge}" />
+                        TrackerFlag="{x:Bind TrackerFlag}"
+                        Unread="{x:Bind UnreadBadge}">
+                        <!-- U6: right-click / Shift+F10 on a title. -->
+                        <controls:CoverCard.ContextFlyout>
+                            <MenuFlyout Opening="OnCardMenuOpening">
+                                <MenuFlyoutItem Click="OnResumeItemClick" Tag="{x:Bind}" Text="Resume reading">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE768;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnOpenItemClick" Tag="{x:Bind}" Text="Open">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8A7;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE896;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUnreadUpscaled" Click="OnDownloadUnreadUpscaledItemClick" Tag="{x:Bind}" Text="Download unread upscaled">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE945;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8AB;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Click="OnRemoveItemClick" Tag="{x:Bind}" Text="Remove from library">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </controls:CoverCard.ContextFlyout>
+                    </controls:CoverCard>
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>
 
         <!-- L2: list layout -->
         <ListView
+            x:Name="List"
             Grid.Row="2"
             Padding="36,0,36,36"
             AutomationProperties.AutomationId="LibraryList"
@@ -150,11 +262,47 @@
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
             ItemsSource="{x:Bind ViewModel.Items}"
+            SelectionChanged="OnSelectionChanged"
             SelectionMode="None"
             Visibility="{x:Bind ViewModel.ShowListLayout, Mode=OneWay}">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:LibraryCard">
                     <Grid Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}" ColumnSpacing="14">
+                        <Grid.ContextFlyout>
+                            <MenuFlyout Opening="OnCardMenuOpening">
+                                <MenuFlyoutItem Click="OnResumeItemClick" Tag="{x:Bind}" Text="Resume reading">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE768;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnOpenItemClick" Tag="{x:Bind}" Text="Open">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8A7;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE896;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUnreadUpscaled" Click="OnDownloadUnreadUpscaledItemClick" Tag="{x:Bind}" Text="Download unread upscaled">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE945;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8AB;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Click="OnRemoveItemClick" Tag="{x:Bind}" Text="Remove from library">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Grid.ContextFlyout>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="52" />
                             <ColumnDefinition Width="*" />
@@ -169,16 +317,40 @@
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind SourceName}" />
                         </StackPanel>
-                        <Border
+                        <StackPanel
                             Grid.Column="2"
                             VerticalAlignment="Center"
-                            Style="{StaticResource UnreadBadgeStyle}"
-                            Visibility="{x:Bind ShowUnread}">
-                            <TextBlock Style="{StaticResource UnreadBadgeTextStyle}" Text="{x:Bind UnreadText}" />
-                        </Border>
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource TertiaryCaptionTextStyle}"
+                                Text="{x:Bind TrackerFlag}" />
+                            <Border Style="{StaticResource UnreadBadgeStyle}" Visibility="{x:Bind ShowUnread}">
+                                <TextBlock Style="{StaticResource UnreadBadgeTextStyle}" Text="{x:Bind UnreadText}" />
+                            </Border>
+                        </StackPanel>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+
+        <!-- Resume button (Settings › Library): continues the title read last. -->
+        <Button
+            Grid.Row="2"
+            Margin="0,0,36,28"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            AutomationProperties.AutomationId="LibraryResume"
+            Click="OnResumeButtonClick"
+            CornerRadius="20"
+            Padding="18,10"
+            Style="{StaticResource AccentButtonStyle}"
+            Visibility="{x:Bind ViewModel.ShowResumeButton, Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon FontSize="14" Glyph="&#xE768;" />
+                <TextBlock MaxWidth="260" Text="{x:Bind ViewModel.ResumeButtonText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Button>
     </Grid>
 </Page>

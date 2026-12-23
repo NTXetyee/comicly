@@ -49,19 +49,17 @@ public sealed class ViewModelTests
     });
 
     [Fact]
-    public void Library_follows_grid_settings() => UiThread.Run(async _core =>
+    public void Library_follows_the_title_setting() => UiThread.Run(async _core =>
     {
         var vm = new LibraryViewModel(_core);
         await vm.LoadAsync(null);
-        Assert.Equal(5, vm.Columns);
         Assert.True(vm.TitleOnCover);
 
         var changed = new TaskCompletionSource();
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.CoverTitle)) changed.TrySetResult(); };
-        await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { GridColumnsLandscape = 8, CoverTitle = CoverTitle.Below });
+        await _core.SetSettingsAsync((await _core.GetSettingsAsync()) with { CoverTitle = CoverTitle.Below });
         await changed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-        Assert.Equal(8, vm.Columns);
         Assert.True(vm.TitleBelowCover);
     });
 
@@ -86,22 +84,29 @@ public sealed class ViewModelTests
         await vm.LoadAsync();
         Assert.Equal(0, vm.ThemeIndex);
         Assert.False(vm.TrueBlack);
-        Assert.Equal(5, vm.GridColumns);
         Assert.Equal(0, vm.CoverTitleIndex);
 
         vm.ThemeIndex = 2;
         vm.TrueBlack = true;
-        vm.GridColumns = 8;
         vm.CoverTitleIndex = 1;
         await vm.PendingSave;
 
         var s = await _core.GetSettingsAsync();
         Assert.Equal(Theme.Dark, s.Theme);
         Assert.True(s.TrueBlack);
-        Assert.Equal(8, s.GridColumnsLandscape);
         Assert.Equal(CoverTitle.Below, s.CoverTitle);
-        Assert.Equal(3, s.GridColumnsPortrait); // untouched
     });
+
+    [Theory]
+    [InlineData(100, 2)]   // never one huge cover
+    [InlineData(496, 3)]
+    [InlineData(1000, 5)]
+    [InlineData(2168, 11)] // maximized on a 2560-wide screen
+    public void Covers_per_row_follow_the_width(double width, int columns)
+    {
+        Assert.Equal(columns, CoverGrid.Columns(width));
+        Assert.True(CoverGrid.CellWidth(width) * columns <= Math.Max(width, 160));
+    }
 
     [Fact]
     public void True_black_shows_only_for_dark() => UiThread.Run(async _core =>
@@ -116,6 +121,41 @@ public sealed class ViewModelTests
         vm.ThemeIndex = 2;
         Assert.True(vm.ShowTrueBlack);  // Dark
         await vm.PendingSave;
+    });
+
+    [Fact]
+    public void Upscale_settings_save_and_clamp() => UiThread.Run(async core =>
+    {
+        var vm = new UpscaleSettingsViewModel(core);
+        await vm.LoadAsync();
+        Assert.False(vm.WhileReading);
+        Assert.Equal((0, 3.0, 1, 1), (vm.ScaleIndex, vm.PagesAhead, vm.SkipIndex, vm.CacheIndex));
+        Assert.Equal("Empty", vm.CacheUsedText);
+
+        await vm.SetWhileReadingAsync(true);
+        await vm.SetScaleIndexAsync(1);
+        await vm.SetPagesAheadAsync(42);
+        await vm.SetSkipIndexAsync(3);
+        await vm.SetCacheIndexAsync(2);
+
+        var s = await core.GetUpscaleSettingsAsync();
+        Assert.Equal((true, 3u, 10u, 0u, 1000u), (s.WhileReading, s.Scale, s.PagesAhead, s.SkipTallerThan, s.CacheLimitMb));
+        Assert.True(s.ShowOriginalWhileHeld);
+
+        // Download upscaled: WebP by default, pause in energy saver on.
+        Assert.Equal((0, false, true), (vm.FormatIndex, vm.OnlyWhileCharging, vm.PauseInBatterySaver));
+        await vm.SetFormatIndexAsync(1);
+        await vm.SetOnlyWhileChargingAsync(true);
+        await vm.SetPauseInBatterySaverAsync(false);
+        s = await core.GetUpscaleSettingsAsync();
+        Assert.Equal((BakeFormat.Png, true, false), (s.BakeFormat, s.OnlyWhileCharging, s.PauseInBatterySaver));
+        Assert.Equal(3u, s.Scale);
+
+        // Model: animevideov3 by default, Anime4K kept.
+        Assert.Equal(0, vm.ModelIndex);
+        await vm.SetModelIndexAsync(1);
+        s = await core.GetUpscaleSettingsAsync();
+        Assert.Equal((UpscaleModel.Anime4K, 1, BakeFormat.Png), (s.Model, vm.ModelIndex, s.BakeFormat));
     });
 
     [Fact]
@@ -209,6 +249,42 @@ public sealed class ViewModelTests
     });
 
     [Fact]
+    public void ReaderSettings_writes_defaults_to_the_core() => UiThread.Run(async _core =>
+    {
+        var vm = new ReaderSettingsViewModel(_core);
+        await vm.LoadAsync();
+        Assert.Equal(0, vm.ModeIndex);
+
+        vm.ModeIndex = 4;
+        vm.LayoutIndex = 1;
+        vm.BackgroundIndex = 2;
+        vm.ScalingIndex = 1;
+        vm.ZonesIndex = 1;
+        vm.InvertZones = true;
+        vm.HideBars = false;
+        vm.PreloadPages = 25;
+        vm.StripGaps = true;
+        vm.KeepScreenOn = false;
+        await vm.PendingSave;
+
+        var s = await _core.GetSettingsAsync();
+        Assert.Equal(ReadingMode.Webtoon, s.ReaderDefaultMode);
+        Assert.Equal(PageLayout.Single, s.ReaderPageLayout);
+        Assert.Equal(ReaderBackground.White, s.ReaderBackground);
+        Assert.Equal(PageScaling.FitWidth, s.ReaderScaling);
+        Assert.Equal(TapZones.Edges, s.ReaderTapZones);
+        Assert.True(s.ReaderInvertTapZones);
+        Assert.False(s.ReaderHideBars);
+        Assert.Equal(10, s.ReaderPreloadPages);
+        Assert.True(s.ReaderStripGaps);
+        Assert.False(s.ReaderKeepScreenOn);
+
+        vm.ModeIndex = 0;
+        await vm.PendingSave;
+        Assert.Null((await _core.GetSettingsAsync()).ReaderDefaultMode);
+    });
+
+    [Fact]
     public void LibrarySettings_reorders_custom_folders() => UiThread.Run(async _core =>
     {
         var vm = new LibrarySettingsViewModel(_core);
@@ -227,9 +303,9 @@ public sealed class ViewModelTests
     });
 
     [Fact]
-    public void SettingsRoot_toggles_incognito() => UiThread.Run(async _core =>
+    public void Incognito_switch_writes_to_the_core() => UiThread.Run(async _core =>
     {
-        var vm = new SettingsRootViewModel(_core);
+        var vm = new IncognitoViewModel(_core);
         await vm.LoadAsync();
         Assert.False(vm.Incognito);
         vm.Incognito = true;
@@ -282,27 +358,44 @@ public sealed class ViewModelTests
     {
         var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
         Assert.Equal(
-            ["Preferred tracker", "Incognito mode", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
-             "Tracking", "Source Lists", "Backups & Import", "Advanced", "About"],
+            ["Preferred tracker", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
+             "Tracking", "Source Lists", "Advanced", "About"],
             titles);
         Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());
         Assert.All(SettingsCatalog.AllRows.Where(r => r.Target == SettingsTarget.ComingSoon), r => Assert.StartsWith("M", r.Milestone));
     }
 
     [Fact]
+    public void Library_sorts_and_filters()
+    {
+        LibraryEntry E(long id, string name, uint unread, uint downloaded) => new(id, name, null, "s", "k" + id, unread, downloaded);
+        var items = new[] { E(1, "beta", 0, 2), E(2, "Alpha", 5, 0), E(3, "gamma", 2, 1) };
+        var rank = new Dictionary<long, int> { [3] = 0, [1] = 1 };
+        static string[] Names(IEnumerable<LibraryEntry> e) => e.Select(i => i.Name).ToArray();
+
+        Assert.Equal(["gamma", "beta", "Alpha"], Names(new LibraryViewOptions().Apply(items, rank)));
+        Assert.Equal(["Alpha", "beta", "gamma"], Names(new LibraryViewOptions(LibrarySort.Title).Apply(items, rank)));
+        Assert.Equal(["gamma", "beta", "Alpha"], Names(new LibraryViewOptions(LibrarySort.Title, Reversed: true).Apply(items, rank)));
+        Assert.Equal(["Alpha", "gamma", "beta"], Names(new LibraryViewOptions(LibrarySort.UnreadCount).Apply(items, rank)));
+        Assert.Equal(["gamma", "Alpha"], Names(new LibraryViewOptions(OnlyUnread: true).Apply(items, rank)));
+        Assert.Equal(["gamma"], Names(new LibraryViewOptions(OnlyUnread: true, OnlyDownloaded: true).Apply(items, rank)));
+    }
+
+    [Fact]
     public void ComingSoon_names_the_milestone()
     {
-        var info = ComingSoonInfo.From(SettingsCatalog.Find("reader")!);
-        Assert.Equal("Coming in M2", info.Heading);
-        Assert.Equal("Reader", info.Title);
+        // No row is unbuilt now (no placeholder UI); the page stays for rows that will be.
+        var info = new ComingSoonInfo("Upscaling", "M4");
+        Assert.Equal("Coming in M4", info.Heading);
+        Assert.Equal("Upscaling", info.Title);
     }
 
     [Fact]
     public void About_shows_app_and_core_versions()
     {
         var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
-        Assert.Equal("0.1.0", vm.AppVersion);
-        Assert.Equal("Version 0.1.0 (1) · sideloaded", vm.VersionLine);
+        Assert.Equal("0.5.1", vm.AppVersion);
+        Assert.Equal("Version beta v0.5.1 · 0.5.1 (7) · sideloaded", vm.VersionLine);
         Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
         Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
         Assert.Contains("GPL-3.0", vm.License);

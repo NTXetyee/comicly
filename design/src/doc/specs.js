@@ -108,7 +108,7 @@ module.exports = (P) => {
     </div>`));
 
   // ---------------- Chapter 5: upscaling
-  pages.push(P.opener('5', 'Upscaling', 'Sharper pages on the device’s own AI hardware — NPU first, GPU as fallback, and off when neither is there. Off by default, one tap away.', 'Upscaling'));
+  pages.push(P.opener('5', 'Upscaling', 'Sharper pages on the device’s own hardware — GPU first, then NPU, and the CPU (slowly, with a warning) when neither can. Off by default, one tap away.', 'Upscaling'));
   pages.push(P.page('Upscaling', 'Models & hardware', `
     <div class="kicker">5.1 · Models and accelerators</div>
     <h2>Two models, three platforms</h2>
@@ -116,14 +116,14 @@ module.exports = (P) => {
       <div class="box lime"><h3>animevideov3 (default)</h3><p>Real-ESRGAN AnimeVideo v3 (SRVGGNetCompact, ~2.4 MB, BSD-3-Clause). Small, fast, good line-art cleanup. Converted per platform: Core ML <code>.mlpackage</code>, LiteRT <code>.tflite</code> (FP16 / INT8), ONNX for Windows ML. Runs on the <b>NPU</b>, else the <b>GPU</b>.</p></div>
       <div class="box"><h3>Anime4K</h3><p>Shader-based upscaler (MIT). Ported to Metal (iOS), Vulkan compute (Android) and HLSL compute via Direct3D (Windows). <b>GPU only</b> — the fastest option, lighter cleanup. Offered as an alternative per title and in R7 (“Upscale again with Anime4K”).</p></div>
     </div>
-    <table class="tbl" style="margin-top:16px"><tr><th style="width:150px">Platform</th><th>NPU path (used first)</th><th>GPU fallback</th><th>Anime4K</th><th>Otherwise</th></tr>
-      <tr><td><b>iOS / iPadOS</b></td><td>Core ML, <code>computeUnits = .cpuAndNeuralEngine</code> (Apple Neural Engine)</td><td>Core ML <code>.cpuAndGPU</code> / MPSGraph</td><td>Metal compute</td><td>Off</td></tr>
-      <tr><td><b>Android</b></td><td>LiteRT with NPU acceleration (Qualcomm QNN, MediaTek NeuroPilot, Google Tensor) where the device supports it</td><td>LiteRT GPU delegate (OpenCL / OpenGL ES)</td><td>Vulkan compute</td><td>Off</td></tr>
-      <tr><td><b>Windows</b></td><td>Windows ML (ONNX Runtime) with the NPU execution provider (QNN · OpenVINO · Vitis AI), Windows 11 24H2+</td><td>DirectML GPU provider (Windows 10+)</td><td>D3D11/12 compute (HLSL)</td><td>Off</td></tr>
+    <table class="tbl" style="margin-top:16px"><tr><th style="width:150px">Platform</th><th>GPU path (used first)</th><th>NPU fallback</th><th>Anime4K</th><th>Otherwise</th></tr>
+      <tr><td><b>iOS / iPadOS</b></td><td>Core ML <code>.cpuAndGPU</code> / MPSGraph</td><td>Core ML, <code>computeUnits = .cpuAndNeuralEngine</code> (Apple Neural Engine)</td><td>Metal compute</td><td>Core ML <code>.cpuOnly</code></td></tr>
+      <tr><td><b>Android</b></td><td>LiteRT GPU delegate (OpenCL / OpenGL ES)</td><td>LiteRT with NPU acceleration (Qualcomm QNN, MediaTek NeuroPilot, Google Tensor) where the device supports it</td><td>Vulkan compute</td><td>LiteRT CPU (XNNPACK)</td></tr>
+      <tr><td><b>Windows</b></td><td>DirectML GPU provider (Windows 10+)</td><td>Windows ML (ONNX Runtime) with the NPU execution provider (QNN · OpenVINO · Vitis AI), Windows 11 24H2+</td><td>D3D11/12 compute (HLSL)</td><td>ONNX Runtime CPU</td></tr>
     </table>
     <div class="cols c3" style="margin-top:16px;gap:20px">
-      <div class="box"><h3>Capability probe</h3><p>On first launch and after updates: try NPU, then GPU, on a 256×256 test tile. Cache the result and the measured time per tile; show it in T5 and O6.</p></div>
-      <div class="box"><h3>Never the CPU</h3><p>If neither path works, or a path is slower than 4× real-time budget, upscaling is shown as unavailable instead of draining the battery.</p></div>
+      <div class="box"><h3>Capability probe</h3><p>On first launch and after updates: try the GPU, then the NPU, on a 256×256 test tile, and the CPU only when neither is fast enough. Cache the result and the measured time per tile; show it in T5 and O6.</p></div>
+      <div class="box"><h3>Slow devices, with a warning</h3><p>The budget (4× real time: 600 ms for a 1200×1700 page at 2×) is checked on a whole-page estimate: every tile through the model plus decoding, copying and saving the page, measured by the probe. The GPU, then the NPU, is used when within it. When neither is, the CPU is tried too and animevideov3 runs on the fastest device that works (owner, 2026-12-18), still off by default, and T5, O6, R3 and “Download upscaled” say it is slow with this device’s estimated time a page; only the CPU with no working GPU or NPU adds that there is none. Anime4K stays GPU only and within the budget.</p></div>
       <div class="box"><h3>Inference lives in native code</h3><p>The Rust core schedules work and owns the cache; each platform implements one <code>Upscaler</code> interface with its accelerator API.</p></div>
     </div>`));
   pages.push(P.page('Upscaling', 'Pipeline', `

@@ -31,6 +31,65 @@ modelled on Aidoku's layout. The full spec is the design document in `design/` (
 - Questions for the owner go in `docs/QUESTIONS.md` — don't block on them; pick a sensible default, note it, move on.
 - Commit messages: imperative, short subject, body explaining why.
 
+## UI work: how it is done
+These rules come from the owner's feedback rounds (W1–W37, W5.x, W6.x). For UI work they replace the
+design doc's "definition of done"; a green CI run and a matching mockup are not enough.
+
+### Before building
+- Write the flow first, in a few lines: what the user is trying to do, the clicks it takes, what the
+  screen leaves out, and which existing app it behaves like. Wait for the owner's OK on anything new
+  (a screen, a dialog, a setting, a new control). Fixes to logged feedback need no OK.
+- The mockups show layout, not behaviour. Where behaviour isn't written down, follow the rules below
+  and the platform's own apps (File Explorer, Settings, a music player's track list), not a guess.
+
+### Interaction rules
+- **One way to do each thing.** No two controls that open the same pane or run the same action.
+- **No button for what a standard gesture already does** (double click or Enter opens, Esc cancels,
+  a click outside ends a selection).
+- **Remove before adding.** When something is confusing, first try taking a control, a label, an icon
+  or a step away. Don't answer a problem with a new button, banner, dialog or setting.
+- **No new setting or confirmation dialog without the owner's OK.** Confirm only what can't be undone.
+- **Menus and action bars show only what applies** to the clicked item or the selection. Never both
+  halves of a pair (Download / Delete download, Mark read / Mark unread) unless both apply.
+- **Esc always backs out one step:** closes the menu, dialog or pane, then clears the selection, then
+  goes back. It never reaches the page behind an open dialog.
+- **A click on empty space ends a selection** and closes light-dismiss panes.
+- **A button that opens a pane closes it when pressed again.**
+- **Standard selection:** click, Ctrl+click, Shift+click, Ctrl+A; one highlight block.
+- **Mouse first on Windows.** Everything reachable with a mouse alone: the wheel scrolls anything that
+  overflows (sideways rows too), right-click gives the item's menu, nothing needs Shift+wheel or a
+  hidden scroll bar.
+- **No placeholder UI.** Nothing that leads to "Coming soon". If it doesn't work yet, it isn't shown.
+- **Results stay visible.** After an action the screen shows the new state where the user is looking
+  (the added list in the list, the installed source under Installed). No message that flashes and goes.
+- **The page never contradicts itself** and never moves under the pointer: counts, sections and states
+  update together; layout doesn't jump on click.
+- **Disabled looks disabled** (less prominent than enabled) and says why on hover.
+- **Dense lists stay dense.** No decorative icons on rows; long tag lists and descriptions are clamped
+  with one expander.
+- **No animation unless it explains a change.** Selection indicators jump; scrolling and zoom answer at once.
+- **Copy says what happened in the user's words.** No parser errors, milestone names or internals.
+
+### Fixing feedback
+- Reproduce the problem in the running app before changing code. If it can't be reproduced, say so and
+  ask for a recording; don't ship a guess as a fix.
+- One report is a pattern. Look for the same problem on every other screen and fix those in the same
+  round; list where you looked.
+
+### Definition of done (UI)
+- The session launched the build and used the change with mouse and keyboard, as a user would: the main
+  path, cancel and Esc, click outside, empty and error states, normal and maximized window, dark and light.
+- Then a walk through the screens around it, looking for anything inconvenient, and fixing or logging it.
+- Report each item as **Checked** (seen working in the app) or **Not checked** (built only, with the
+  reason). Never "fixed" or "done" for something that wasn't run.
+- **Test builds always go to the same folder** (`C:\comicly-test\`, overwriting the last build), so the
+  exe path never changes and approvals given for it once keep holding. No new folder per build.
+- Drive the app through `windows/UITests` (UI Automation, screenshots) where that reaches; use
+  computer use for what it can't (how things look and feel, drag, hover, wheel).
+- **Windows UI is not built in sessions that can't run the app.** Cloud sessions do core work
+  (`cargo test`, clippy) and docs; UI changes wait for a session on a Windows machine.
+- No new feature while items from the last round are Not checked.
+
 ## Core bindings
 `core/` exports a UniFFI interface (uniffi 0.32.2, pinned for uniffi-bindgen-cs v0.12.1).
 See `docs/core-api.md` for the current surface and how each platform builds and links it.

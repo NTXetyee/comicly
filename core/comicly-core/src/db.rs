@@ -1,7 +1,8 @@
 //! SQLite storage. Only the core opens the database; native code never does.
 
 use crate::{
-    AppSettings, CoreError, CoverTapAction, CoverTitle, Folder, FolderKind, LibraryItem, Theme,
+    AppSettings, CoreError, CoverTapAction, CoverTitle, Folder, FolderKind, LibraryItem,
+    PageLayout, PageScaling, ReaderBackground, ReadingMode, TapZones, Theme,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
@@ -103,6 +104,200 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     DELETE FROM source_list WHERE official = 1
         AND NOT EXISTS (SELECT 1 FROM installed_source s WHERE s.list_url = source_list.url);
     UPDATE source_list SET official = 0;
+    "#,
+    // 4: web sessions from the in-app browser (B6): cookies and UA per host
+    r#"
+    CREATE TABLE web_session (
+        host TEXT PRIMARY KEY,
+        cookies TEXT NOT NULL,
+        user_agent TEXT,
+        updated_at INTEGER NOT NULL
+    );
+    "#,
+    // 5: M2 reader: stored chapters, progress, reading mode per title
+    r#"
+    ALTER TABLE title ADD COLUMN viewer INTEGER;
+    ALTER TABLE title ADD COLUMN reading_mode INTEGER;
+    CREATE TABLE chapter (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        key TEXT NOT NULL,
+        sort INTEGER NOT NULL,
+        name TEXT,
+        number REAL,
+        volume REAL,
+        date_uploaded INTEGER,
+        scanlators TEXT NOT NULL DEFAULT '',
+        lang TEXT,
+        url TEXT,
+        thumbnail TEXT,
+        locked INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (title_id, key)
+    );
+    CREATE TABLE chapter_progress (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        read INTEGER NOT NULL DEFAULT 0,
+        page INTEGER NOT NULL DEFAULT 0,
+        page_count INTEGER,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (title_id, chapter_key)
+    );
+    "#,
+    // 6: M2 downloads: queue and finished chapters
+    r#"
+    CREATE TABLE download (
+        id INTEGER PRIMARY KEY,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('queued', 'failed')),
+        sort INTEGER NOT NULL,
+        page_count INTEGER,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        UNIQUE (title_id, chapter_key)
+    );
+    CREATE TABLE downloaded (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        path TEXT NOT NULL,
+        page_count INTEGER NOT NULL,
+        bytes INTEGER NOT NULL,
+        downloaded_at INTEGER NOT NULL,
+        PRIMARY KEY (title_id, chapter_key)
+    );
+    "#,
+    // 7: M3 tracker sync: the user's tracker list as last pulled, linked to library titles, and
+    // the queue of changes waiting to go to the tracker.
+    r#"
+    CREATE TABLE tracker_entry (
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        entry_id INTEGER,
+        title TEXT NOT NULL,
+        alt_titles TEXT NOT NULL DEFAULT '',
+        cover_url TEXT,
+        remote_status TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        last_synced_progress INTEGER,
+        score REAL NOT NULL DEFAULT 0,
+        chapters INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        removed INTEGER NOT NULL DEFAULT 0,
+        title_id INTEGER UNIQUE REFERENCES title (id) ON DELETE SET NULL,
+        PRIMARY KEY (tracker, media_id)
+    );
+    CREATE TABLE sync_queue (
+        id INTEGER PRIMARY KEY,
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('progress', 'status', 'delete')),
+        value TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        UNIQUE (tracker, media_id, kind)
+    );
+    "#,
+    // 8: M3 matching (3.4): 0 not searched yet, 1 nothing confident, 2 linked or unlinked by hand.
+    r#"
+    ALTER TABLE tracker_entry ADD COLUMN match_state INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE tracker_entry ADD COLUMN format TEXT;
+    "#,
+    // 9: M3 slice 4: score changes in the queue, entries created here and not on the tracker yet
+    // (local_only), and the sync log behind the Sync center (L8), each row with its undo.
+    r#"
+    CREATE TABLE sync_queue_new (
+        id INTEGER PRIMARY KEY,
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('progress', 'status', 'delete', 'score')),
+        value TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        UNIQUE (tracker, media_id, kind)
+    );
+    INSERT INTO sync_queue_new SELECT id, tracker, media_id, kind, value, attempts, error, added_at FROM sync_queue;
+    DROP TABLE sync_queue;
+    ALTER TABLE sync_queue_new RENAME TO sync_queue;
+    ALTER TABLE tracker_entry ADD COLUMN local_only INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE sync_log (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        tracker TEXT NOT NULL,
+        media_id INTEGER NOT NULL,
+        title_id INTEGER,
+        title TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        value TEXT NOT NULL,
+        previous TEXT,
+        undo TEXT,
+        undone INTEGER NOT NULL DEFAULT 0
+    );
+    "#,
+    // 10: titles tracked by hand on trackers other than the preferred one (M3 slice 5).
+    r#"
+    CREATE TABLE manual_track (
+        tracker TEXT NOT NULL,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        remote_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        cover_url TEXT,
+        status TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        score REAL NOT NULL DEFAULT 0,
+        chapters INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tracker, title_id)
+    );
+    "#,
+    // 11: library refresh and the Updates feed (L10): when a library title gained a chapter, and the
+    // source status, for "Skip completed titles".
+    r#"
+    ALTER TABLE title ADD COLUMN status INTEGER;
+    CREATE TABLE chapter_update (
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        found_at INTEGER NOT NULL,
+        PRIMARY KEY (title_id, chapter_key)
+    );
+    CREATE INDEX chapter_update_found ON chapter_update (found_at);
+    "#,
+    // 12: upscaling (M4): a title's own choice (R3) and the disk cache of upscaled pages.
+    r#"
+    CREATE TABLE title_upscale (
+        title_id INTEGER PRIMARY KEY REFERENCES title (id) ON DELETE CASCADE,
+        on_ INTEGER NOT NULL,
+        model TEXT NOT NULL,
+        scale INTEGER NOT NULL
+    );
+    CREATE TABLE upscale_cache (
+        key TEXT PRIMARY KEY,
+        path TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        last_used INTEGER NOT NULL
+    );
+    "#,
+    // 13: Download upscaled (M4): a queued chapter can carry a scale to bake, a downloaded chapter
+    // knows the scale it was baked at. `bake` = downloaded, waiting to be upscaled.
+    r#"
+    CREATE TABLE download_new (
+        id INTEGER PRIMARY KEY,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        chapter_key TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('queued', 'bake', 'failed')),
+        sort INTEGER NOT NULL,
+        page_count INTEGER,
+        error TEXT,
+        added_at INTEGER NOT NULL,
+        upscale INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (title_id, chapter_key)
+    );
+    INSERT INTO download_new (id, title_id, chapter_key, state, sort, page_count, error, added_at)
+        SELECT id, title_id, chapter_key, state, sort, page_count, error, added_at FROM download;
+    DROP TABLE download;
+    ALTER TABLE download_new RENAME TO download;
+    ALTER TABLE downloaded ADD COLUMN upscaled INTEGER NOT NULL DEFAULT 0;
     "#,
 ];
 
@@ -220,7 +415,14 @@ impl Db {
 
     pub fn library(&self, folder_id: Option<i64>) -> Result<Vec<LibraryItem>, CoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.id, t.name, t.cover_url, t.source_id, l.unread_count, l.downloaded_count, t.source_key
+            "SELECT t.id, t.name,
+                    COALESCE(NULLIF(t.cover_url, ''), (SELECT e.cover_url FROM tracker_entry e WHERE e.title_id = t.id)),
+                    t.source_id,
+                    (SELECT COUNT(*) FROM chapter c WHERE c.title_id = t.id AND NOT EXISTS
+                        (SELECT 1 FROM chapter_progress p WHERE p.title_id = t.id
+                            AND p.chapter_key = c.key AND p.read = 1)),
+                    (SELECT COUNT(*) FROM downloaded d WHERE d.title_id = t.id), t.source_key,
+                    (SELECT e.removed FROM tracker_entry e WHERE e.title_id = t.id)
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",
@@ -234,6 +436,8 @@ impl Db {
                 unread_count: r.get(4)?,
                 downloaded_count: r.get(5)?,
                 key: r.get(6)?,
+                tracked: r.get::<_, Option<i64>>(7)?.is_some(),
+                tracker_removed: r.get::<_, Option<i64>>(7)? == Some(1),
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -303,6 +507,49 @@ impl Db {
             notify_new_chapters: self.get_bool("notify_new_chapters", d.notify_new_chapters)?,
             library_list_view: self.get_bool("library_list_view", d.library_list_view)?,
             incognito: self.get_bool("incognito", d.incognito)?,
+            reader_default_mode: match self.get("reader_default_mode")?.as_deref() {
+                Some("left_to_right") => Some(ReadingMode::LeftToRight),
+                Some("right_to_left") => Some(ReadingMode::RightToLeft),
+                Some("vertical") => Some(ReadingMode::Vertical),
+                Some("webtoon") => Some(ReadingMode::Webtoon),
+                _ => d.reader_default_mode,
+            },
+            reader_page_layout: match self.get("reader_page_layout")?.as_deref() {
+                Some("auto") => PageLayout::Auto,
+                Some("single") => PageLayout::Single,
+                Some("double") => PageLayout::Double,
+                _ => d.reader_page_layout,
+            },
+            reader_background: match self.get("reader_background")?.as_deref() {
+                Some("black") => ReaderBackground::Black,
+                Some("gray") => ReaderBackground::Gray,
+                Some("white") => ReaderBackground::White,
+                _ => d.reader_background,
+            },
+            reader_scaling: match self.get("reader_scaling")?.as_deref() {
+                Some("fit_screen") => PageScaling::FitScreen,
+                Some("fit_width") => PageScaling::FitWidth,
+                Some("fit_height") => PageScaling::FitHeight,
+                Some("original") => PageScaling::Original,
+                _ => d.reader_scaling,
+            },
+            reader_tap_zones: match self.get("reader_tap_zones")?.as_deref() {
+                Some("halves") => TapZones::Halves,
+                Some("edges") => TapZones::Edges,
+                Some("off") => TapZones::Off,
+                _ => d.reader_tap_zones,
+            },
+            reader_invert_tap_zones: self
+                .get_bool("reader_invert_tap_zones", d.reader_invert_tap_zones)?,
+            reader_preload_pages: self
+                .get_parsed("reader_preload_pages", d.reader_preload_pages)?
+                .min(10),
+            reader_strip_gaps: self.get_bool("reader_strip_gaps", d.reader_strip_gaps)?,
+            reader_keep_screen_on: self
+                .get_bool("reader_keep_screen_on", d.reader_keep_screen_on)?,
+            reader_hide_bars: self.get_bool("reader_hide_bars", d.reader_hide_bars)?,
+            reader_ask_mark_completed: self
+                .get_bool("reader_ask_mark_completed", d.reader_ask_mark_completed)?,
         })
     }
 
@@ -368,6 +615,63 @@ impl Db {
             ("notify_new_chapters", b(s.notify_new_chapters)),
             ("library_list_view", b(s.library_list_view)),
             ("incognito", b(s.incognito)),
+            (
+                "reader_default_mode",
+                match s.reader_default_mode {
+                    None => "auto",
+                    Some(ReadingMode::LeftToRight) => "left_to_right",
+                    Some(ReadingMode::RightToLeft) => "right_to_left",
+                    Some(ReadingMode::Vertical) => "vertical",
+                    Some(ReadingMode::Webtoon) => "webtoon",
+                }
+                .into(),
+            ),
+            (
+                "reader_page_layout",
+                match s.reader_page_layout {
+                    PageLayout::Auto => "auto",
+                    PageLayout::Single => "single",
+                    PageLayout::Double => "double",
+                }
+                .into(),
+            ),
+            (
+                "reader_background",
+                match s.reader_background {
+                    ReaderBackground::Black => "black",
+                    ReaderBackground::Gray => "gray",
+                    ReaderBackground::White => "white",
+                }
+                .into(),
+            ),
+            (
+                "reader_scaling",
+                match s.reader_scaling {
+                    PageScaling::FitScreen => "fit_screen",
+                    PageScaling::FitWidth => "fit_width",
+                    PageScaling::FitHeight => "fit_height",
+                    PageScaling::Original => "original",
+                }
+                .into(),
+            ),
+            (
+                "reader_tap_zones",
+                match s.reader_tap_zones {
+                    TapZones::Halves => "halves",
+                    TapZones::Edges => "edges",
+                    TapZones::Off => "off",
+                }
+                .into(),
+            ),
+            ("reader_invert_tap_zones", b(s.reader_invert_tap_zones)),
+            (
+                "reader_preload_pages",
+                s.reader_preload_pages.min(10).to_string(),
+            ),
+            ("reader_strip_gaps", b(s.reader_strip_gaps)),
+            ("reader_keep_screen_on", b(s.reader_keep_screen_on)),
+            ("reader_hide_bars", b(s.reader_hide_bars)),
+            ("reader_ask_mark_completed", b(s.reader_ask_mark_completed)),
         ];
         for (k, v) in pairs {
             self.conn.execute(

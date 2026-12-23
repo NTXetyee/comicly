@@ -8,20 +8,49 @@
 //! All calls are synchronous. Calls that touch a source may block on the network: call them off
 //! the UI thread.
 
+mod bake;
 mod db;
 mod db_m1;
+mod db_m2;
+mod downloads;
 mod error;
+mod export;
 mod http;
+mod kitsu;
+mod mangabaka;
+mod mangadex;
+mod mangaupdates;
+mod manual;
+mod matching;
+mod migration;
 mod model;
+mod preferred;
+mod reader;
 mod runtime;
 mod source;
+mod sync;
+mod synclog;
+mod tracker;
+mod updates;
+mod upscale;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
+pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
+pub use export::ExportProgress;
+pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
+pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
 pub use model::*;
+pub use preferred::TrackerOverview;
 use source::{demo, package, DynSource};
+pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
+pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
+pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
+pub use updates::{ChapterUpdate, LibraryRefreshResult};
+pub use upscale::{BakeFormat, TitleUpscale, UpscaleKey, UpscaleModel, UpscaleSettings};
 
 uniffi::setup_scaffolding!();
 
@@ -29,6 +58,14 @@ uniffi::setup_scaffolding!();
 #[uniffi::export]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// Previous and next chapter for the reader, in reading order (the reverse of the source's
+/// newest-first list). Other versions of the current chapter number are skipped; for the next
+/// number, the version from the same scanlator is preferred.
+#[uniffi::export]
+pub fn adjacent_chapters(chapters: Vec<Chapter>, current_key: String) -> AdjacentChapters {
+    reader::adjacent(&chapters, &current_key)
 }
 
 /// Receives change notifications. Implemented in Swift, Kotlin and C#.
@@ -62,8 +99,13 @@ pub struct MangaWithChapters {
     pub chapters: Vec<Chapter>,
 }
 
-/// Steps of the welcome setup in M1, in order.
-const ONBOARDING_STEPS: [OnboardingStep; 2] = [OnboardingStep::Welcome, OnboardingStep::Sources];
+/// Steps of the welcome setup, in the design's order (O1, O2, O4).
+const ONBOARDING_STEPS: [OnboardingStep; 4] = [
+    OnboardingStep::Welcome,
+    OnboardingStep::Tracker,
+    OnboardingStep::Sources,
+    OnboardingStep::Upscaling,
+];
 
 #[derive(uniffi::Object)]
 pub struct Core {
@@ -72,6 +114,12 @@ pub struct Core {
     /// Sources instantiated so far, by id.
     loaded: Mutex<HashMap<String, DynSource>>,
     demo: bool,
+    /// App data directory (in-memory cores use a temp folder); downloads default to a subfolder.
+    data_dir: std::path::PathBuf,
+    downloads_ctl: Arc<downloads::Ctl>,
+    sync_ctl: Arc<sync::Ctl>,
+    /// The platform's upscaler for "Download upscaled" (`set_page_upscaler`).
+    page_upscaler: Mutex<Option<Arc<dyn bake::PageUpscaler>>>,
 }
 
 #[uniffi::export]
@@ -79,14 +127,22 @@ impl Core {
     /// Opens (or creates) the database in `config.data_dir` and runs migrations.
     #[uniffi::constructor]
     pub fn new(config: CoreConfig) -> Result<Arc<Self>, CoreError> {
-        let path = std::path::Path::new(&config.data_dir).join("comicly.db");
-        Self::build(db::Db::open(&path)?, config.demo_sources)
+        let dir = std::path::PathBuf::from(&config.data_dir);
+        Self::build(
+            db::Db::open(&dir.join("comicly.db"))?,
+            config.demo_sources,
+            dir,
+        )
     }
 
     /// In-memory core for previews and tests, with the demo source installed.
     #[uniffi::constructor]
     pub fn in_memory() -> Result<Arc<Self>, CoreError> {
-        Self::build(db::Db::open_in_memory()?, true)
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir =
+            std::env::temp_dir().join(format!("comicly-in-memory-{}-{n}", std::process::id()));
+        Self::build(db::Db::open_in_memory()?, true, dir)
     }
 
     pub fn subscribe(&self, listener: Arc<dyn EventListener>) {
@@ -149,11 +205,17 @@ impl Core {
 
     // ---- onboarding ------------------------------------------------------------------------
 
-    /// Welcome-setup steps still to show. Drive the flow from this list.
+    /// Welcome-setup steps still to show. Drive the flow from this list. The tracker step is
+    /// left out while the preferred tracker is signed in.
     pub fn onboarding_state(&self) -> Result<OnboardingState, CoreError> {
         let db = self.db.lock().unwrap();
         let mut pending_steps = Vec::new();
         for s in ONBOARDING_STEPS {
+            if s == OnboardingStep::Tracker
+                && tracker::load_account(&db, preferred::preferred(&db))?.is_some()
+            {
+                continue;
+            }
             if !db.step_done(s)? {
                 pending_steps.push(s);
             }
@@ -425,6 +487,8 @@ impl Core {
             .lock()
             .unwrap()
             .add_to_library(title_id, &folder_ids)?;
+        // An AniList entry with this name links to it (3.4), taking its status and progress.
+        self.match_added_title(title_id);
         self.emit(CoreEvent::LibraryChanged);
         self.emit(CoreEvent::FoldersChanged);
         Ok(title_id)
@@ -432,6 +496,8 @@ impl Core {
 
     /// Removes a title from the library and all folders. History keeps it.
     pub fn remove_from_library(&self, title_id: i64) -> Result<(), CoreError> {
+        // Decision 24: a linked title leaves the tracker list too.
+        self.sync_before_remove(title_id);
         self.db.lock().unwrap().remove_from_library(title_id)?;
         self.emit(CoreEvent::LibraryChanged);
         self.emit(CoreEvent::FoldersChanged);
@@ -449,6 +515,7 @@ impl Core {
             .lock()
             .unwrap()
             .set_title_folders(title_id, &folder_ids)?;
+        self.sync_after_folders(title_id);
         self.emit(CoreEvent::LibraryChanged);
         self.emit(CoreEvent::FoldersChanged);
         Ok(())
@@ -457,14 +524,16 @@ impl Core {
     /// URL and headers to load a cover or page image. Titles whose source is no longer
     /// installed get the plain URL.
     pub fn image_request(&self, source_id: String, url: String) -> Result<ImageRequest, CoreError> {
-        match self.source(&source_id) {
-            Ok(src) => src.image_request(&url),
-            Err(CoreError::SourceNotInstalled(_)) => Ok(ImageRequest {
+        let mut req = match self.source(&source_id) {
+            Ok(src) => src.image_request(&url)?,
+            Err(CoreError::SourceNotInstalled(_)) => ImageRequest {
                 url,
                 headers: HashMap::new(),
-            }),
-            Err(e) => Err(e),
-        }
+            },
+            Err(e) => return Err(e),
+        };
+        with_session_headers(&req.url.clone(), &mut req.headers);
+        Ok(req)
     }
 
     /// Pages of a chapter (M2). Pass the `Chapter` as returned by `chapters()`. Each image page
@@ -475,19 +544,262 @@ impl Core {
         manga_key: String,
         chapter: Chapter,
     ) -> Result<Vec<Page>, CoreError> {
-        let src = self.source(&source_id)?;
-        let mut manga = source::bare_manga(&source_id, &manga_key);
-        if let Some((name, cover, url)) = self
-            .db
+        if let Some(p) = self.offline_pages(&source_id, &manga_key, &chapter.key)? {
+            return Ok(p);
+        }
+        self.remote_pages(&source_id, &manga_key, &chapter)
+    }
+
+    // ---- reader (M2) ---------------------------------------------------------------------------
+
+    /// Chapters as last fetched for a known title, source order (newest first). Works offline.
+    pub fn stored_chapters(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<Vec<Chapter>, CoreError> {
+        let db = self.db.lock().unwrap();
+        let id = db
+            .title_id(&source_id, &manga_key)?
+            .ok_or(CoreError::TitleNotFound)?;
+        db.stored_chapters(id)
+    }
+
+    /// Progress of every chapter of a title that has any.
+    pub fn chapter_progress(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<Vec<ChapterProgress>, CoreError> {
+        let db = self.db.lock().unwrap();
+        match db.title_id(&source_id, &manga_key)? {
+            Some(id) => db.progress(id),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Records the page the reader shows (0-based) out of `page_count`. The last page marks the
+    /// chapter read. Updates History. Does nothing in incognito mode. Call after `manga_details`.
+    pub fn record_progress(
+        &self,
+        source_id: String,
+        manga_key: String,
+        chapter: Chapter,
+        page: u32,
+        page_count: u32,
+    ) -> Result<(), CoreError> {
+        let became_read;
+        let title_id;
+        {
+            let db = self.db.lock().unwrap();
+            if db.settings()?.incognito {
+                return Ok(());
+            }
+            let id = db
+                .title_id(&source_id, &manga_key)?
+                .ok_or(CoreError::TitleNotFound)?;
+            title_id = id;
+            let was_read = db
+                .progress(id)?
+                .iter()
+                .any(|p| p.chapter_key == chapter.key && p.read);
+            db.set_progress(id, &chapter.key, page, page_count)?;
+            became_read = !was_read && page_count > 0 && page + 1 >= page_count;
+            db.record_history(id, Some(&chapter.key), Some(&reader::label(&chapter)))?;
+        }
+        self.emit(CoreEvent::HistoryChanged);
+        if became_read {
+            self.emit(CoreEvent::LibraryChanged);
+            self.sync_after_read(title_id);
+        }
+        Ok(())
+    }
+
+    /// Marks chapters read or unread (unread also clears their page progress).
+    pub fn mark_read(
+        &self,
+        source_id: String,
+        manga_key: String,
+        chapter_keys: Vec<String>,
+        read: bool,
+    ) -> Result<(), CoreError> {
+        let id = {
+            let mut db = self.db.lock().unwrap();
+            let id = db
+                .title_id(&source_id, &manga_key)?
+                .ok_or(CoreError::TitleNotFound)?;
+            db.mark_read(id, &chapter_keys, read)?;
+            id
+        };
+        self.emit(CoreEvent::LibraryChanged);
+        // Unread lowers the tracker when the highest chapter read goes down (decision 27).
+        if read {
+            self.sync_after_read(id);
+        } else {
+            self.sync_after_unread(id);
+        }
+        Ok(())
+    }
+
+    /// Marks a title completed (W5.4): every chapter read, the title moved to the Completed folder
+    /// (a library title only), and both sent to the preferred tracker when it's tracked there.
+    pub fn mark_title_completed(&self, title_id: i64) -> Result<(), CoreError> {
+        let in_library = {
+            let mut db = self.db.lock().unwrap();
+            let keys: Vec<String> = {
+                let mut st = db
+                    .conn
+                    .prepare("SELECT key FROM chapter WHERE title_id = ?1")?;
+                let rows = st.query_map([title_id], |r| r.get(0))?;
+                rows.collect::<Result<_, _>>()?
+            };
+            let exists = db
+                .conn
+                .query_row("SELECT 1 FROM title WHERE id = ?1", [title_id], |_| Ok(()))
+                .map(Some)
+                .or_else(|e| match e {
+                    rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                    e => Err(e),
+                })?
+                .is_some();
+            if !exists {
+                return Err(CoreError::TitleNotFound);
+            }
+            db.mark_read(title_id, &keys, true)?;
+            let in_library = sync::in_library(&db, title_id)?;
+            if in_library {
+                sync::set_status_folder(&db, title_id, TrackerStatus::Completed)?;
+            }
+            in_library
+        };
+        self.emit(CoreEvent::LibraryChanged);
+        if in_library {
+            self.emit(CoreEvent::FoldersChanged);
+        }
+        self.sync_after_read(title_id);
+        if in_library {
+            self.sync_after_folders(title_id);
+        }
+        Ok(())
+    }
+
+    /// Where Resume/Start opens: the chapter in progress most recently, else the first unread
+    /// chapter after the last read one, else the first chapter. None without stored chapters.
+    pub fn resume_point(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<Option<ResumePoint>, CoreError> {
+        let db = self.db.lock().unwrap();
+        let Some(id) = db.title_id(&source_id, &manga_key)? else {
+            return Ok(None);
+        };
+        let chapters = db.stored_chapters(id)?;
+        let progress = db.progress(id)?;
+        Ok(reader::resume(&chapters, &progress))
+    }
+
+    /// The user's reading mode for a title; None = automatic.
+    pub fn title_reading_mode(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<TitleReadingMode, CoreError> {
+        let db = self.db.lock().unwrap();
+        match db.title_id(&source_id, &manga_key)? {
+            Some(id) => Ok(db.reading_modes(id)?.0),
+            None => Ok(TitleReadingMode::Default),
+        }
+    }
+
+    /// Sets a title's reading mode choice. Call after `manga_details`.
+    pub fn set_title_reading_mode(
+        &self,
+        source_id: String,
+        manga_key: String,
+        mode: TitleReadingMode,
+    ) -> Result<(), CoreError> {
+        let db = self.db.lock().unwrap();
+        let id = db
+            .title_id(&source_id, &manga_key)?
+            .ok_or(CoreError::TitleNotFound)?;
+        db.set_reading_mode(id, mode)
+    }
+
+    /// The mode the reader should use: the title's fixed mode; for Default, Settings › Reader's
+    /// mode; for Automatic (or a Default that is automatic), what the title is (the source's
+    /// viewer, else its tags from the last details), else right to left.
+    pub fn effective_reading_mode(
+        &self,
+        source_id: String,
+        manga_key: String,
+    ) -> Result<ReadingMode, CoreError> {
+        let db = self.db.lock().unwrap();
+        let (choice, suggested) = match db.title_id(&source_id, &manga_key)? {
+            Some(id) => db.reading_modes(id)?,
+            None => (TitleReadingMode::Default, None),
+        };
+        let automatic = suggested.unwrap_or(ReadingMode::RightToLeft);
+        Ok(match choice {
+            TitleReadingMode::Default => db.settings()?.reader_default_mode.unwrap_or(automatic),
+            TitleReadingMode::Automatic => automatic,
+            TitleReadingMode::LeftToRight => ReadingMode::LeftToRight,
+            TitleReadingMode::RightToLeft => ReadingMode::RightToLeft,
+            TitleReadingMode::Vertical => ReadingMode::Vertical,
+            TitleReadingMode::Webtoon => ReadingMode::Webtoon,
+        })
+    }
+
+    // ---- in-app browser sessions (B6) -------------------------------------------------------
+
+    /// Hands the core the in-app browser's cookies and User-Agent after the user solved a
+    /// challenge or logged in at `url`. Cookies are `Set-Cookie`-style strings for that URL
+    /// ("cf_clearance=…; Path=/"; plain "name=value" works). They apply to the URL's host
+    /// (without "www.") and its subdomains, replace that host's earlier session, persist across
+    /// restarts, and are sent with source requests and returned in image request headers. Pass
+    /// the WebView's own UA: Cloudflare only accepts its cookie with the UA that earned it.
+    pub fn set_web_session(
+        &self,
+        url: String,
+        cookies: Vec<String>,
+        user_agent: Option<String>,
+    ) -> Result<(), CoreError> {
+        let parsed =
+            url::Url::parse(&url).map_err(|e| CoreError::Network(format!("invalid URL: {e}")))?;
+        let host =
+            http::session_host(&url).ok_or_else(|| CoreError::Network("URL has no host".into()))?;
+        let user_agent = user_agent.filter(|u| !u.trim().is_empty());
+        self.db
             .lock()
             .unwrap()
-            .title_by_key(&source_id, &manga_key)?
-        {
-            manga.title = name;
-            manga.cover_url = cover;
-            manga.url = url;
-        }
-        src.pages(&manga, &chapter)
+            .set_web_session(&host, &cookies, user_agent.as_deref())?;
+        http::clear_sessions(Some(&host));
+        http::set_session(
+            &host,
+            &parsed,
+            http::WebSession {
+                cookies,
+                user_agent,
+            },
+        );
+        Ok(())
+    }
+
+    /// Stored in-app browser sessions (Settings › Advanced: clear cookies).
+    pub fn web_sessions(&self) -> Result<Vec<WebSession>, CoreError> {
+        self.db.lock().unwrap().web_sessions()
+    }
+
+    /// Forgets the session for a URL's host, or all sessions when `url` is null. Also drops the
+    /// cookies sites set during normal requests.
+    pub fn clear_web_sessions(&self, url: Option<String>) -> Result<(), CoreError> {
+        let host = url.as_deref().and_then(http::session_host);
+        self.db
+            .lock()
+            .unwrap()
+            .clear_web_sessions(host.as_deref())?;
+        http::clear_sessions(host.as_deref());
+        Ok(())
     }
 
     // ---- history ---------------------------------------------------------------------------
@@ -529,17 +841,37 @@ impl Core {
 }
 
 impl Core {
-    fn build(db: db::Db, demo: bool) -> Result<Arc<Self>, CoreError> {
+    fn build(db: db::Db, demo: bool, data_dir: std::path::PathBuf) -> Result<Arc<Self>, CoreError> {
         let core = Self {
             db: Arc::new(Mutex::new(db)),
             listeners: Mutex::new(Vec::new()),
             loaded: Mutex::new(HashMap::new()),
             demo,
+            data_dir,
+            downloads_ctl: Arc::new(downloads::Ctl::default()),
+            sync_ctl: Arc::new(sync::Ctl::default()),
+            page_upscaler: Mutex::new(None),
         };
         if demo {
             core.seed_demo()?;
         }
-        Ok(Arc::new(core))
+        for s in core.db.lock().unwrap().web_sessions()? {
+            if let Ok(u) = url::Url::parse(&format!("https://{}/", s.host)) {
+                http::set_session(
+                    &s.host,
+                    &u,
+                    http::WebSession {
+                        cookies: s.cookies,
+                        user_agent: s.user_agent,
+                    },
+                );
+            }
+        }
+        let core = Arc::new(core);
+        Self::start_download_worker(&core);
+        bake::start_worker(&core);
+        sync::start_worker(&core);
+        Ok(core)
     }
 
     /// Adds the demo list and installs the main demo source at version 1 (so an update shows).
@@ -572,6 +904,7 @@ impl Core {
     fn after_install(&self, id: &str) -> Result<SourceInfo, CoreError> {
         self.loaded.lock().unwrap().remove(id);
         self.emit(CoreEvent::SourcesChanged);
+        self.sync_sources_changed();
         self.db
             .lock()
             .unwrap()
@@ -608,6 +941,31 @@ impl Core {
         Ok(src)
     }
 
+    /// Pages from the source (not from downloads), with session headers.
+    pub(crate) fn remote_pages(
+        &self,
+        source_id: &str,
+        manga_key: &str,
+        chapter: &Chapter,
+    ) -> Result<Vec<Page>, CoreError> {
+        let src = self.source(source_id)?;
+        let mut manga = source::bare_manga(source_id, manga_key);
+        if let Some((name, cover, url)) =
+            self.db.lock().unwrap().title_by_key(source_id, manga_key)?
+        {
+            manga.title = name;
+            manga.cover_url = cover;
+            manga.url = url;
+        }
+        let mut pages = src.pages(&manga, chapter)?;
+        for p in &mut pages {
+            if let Some(u) = p.url.clone() {
+                with_session_headers(&u, &mut p.headers);
+            }
+        }
+        Ok(pages)
+    }
+
     fn mark_in_library(&self, items: &mut [MangaSummary]) -> Result<(), CoreError> {
         let db = self.db.lock().unwrap();
         for i in items {
@@ -630,28 +988,46 @@ impl Core {
             known.cover_url = cover;
             known.url = url;
         }
+        let chapters_requested = chapters;
         let (mut d, ch) = src.manga(&known, details, chapters)?;
         d.source_id = source_id.to_string();
         d.key = key.to_string();
         if d.title.is_empty() {
             d.title = known.title;
         }
+        let chapters = ch.unwrap_or_default();
+        let mut stored = None;
         {
-            let db = self.db.lock().unwrap();
+            let mut db = self.db.lock().unwrap();
             if details && !d.title.is_empty() {
-                db.upsert_title(
+                let id = db.upsert_title(
                     source_id,
                     key,
                     &d.title,
                     d.cover_url.as_deref(),
                     d.url.as_deref(),
                 )?;
+                db.set_viewer(id, d.viewer, &d.tags)?;
+                db.set_status(id, d.status)?;
+            }
+            // Keep chapters of known titles for progress, unread counts and offline use.
+            if chapters_requested {
+                if let Some(id) = db.title_id(source_id, key)? {
+                    db.store_chapters(id, &chapters)?;
+                    stored = Some(id);
+                }
             }
             d.in_library = db.in_library(source_id, key)?;
         }
+        if let Some(id) = stored {
+            self.sync_after_chapters(id);
+        }
+        if chapters_requested && d.in_library.is_some() {
+            self.emit(CoreEvent::LibraryChanged);
+        }
         Ok(MangaWithChapters {
             details: d,
-            chapters: ch.unwrap_or_default(),
+            chapters,
         })
     }
 
@@ -706,6 +1082,19 @@ impl Core {
         let listeners = self.listeners.lock().unwrap().clone();
         for l in listeners {
             l.on_event(event.clone());
+        }
+    }
+}
+
+/// Adds the in-app browser session's Cookie and User-Agent for an image URL. The session UA
+/// replaces any other; cookies are added unless the source set its own Cookie header.
+fn with_session_headers(url: &str, headers: &mut HashMap<String, String>) {
+    for (k, v) in http::image_headers(url) {
+        if k == "User-Agent" {
+            headers.retain(|h, _| !h.eq_ignore_ascii_case("user-agent"));
+            headers.insert(k, v);
+        } else if !headers.keys().any(|h| h.eq_ignore_ascii_case(&k)) {
+            headers.insert(k, v);
         }
     }
 }
@@ -889,15 +1278,46 @@ mod tests {
         let core = demo();
         assert_eq!(
             core.onboarding_state().unwrap().pending_steps,
-            [OnboardingStep::Welcome, OnboardingStep::Sources]
+            [
+                OnboardingStep::Welcome,
+                OnboardingStep::Tracker,
+                OnboardingStep::Sources,
+                OnboardingStep::Upscaling
+            ]
         );
         core.complete_onboarding_step(OnboardingStep::Welcome)
             .unwrap();
+        // Signed in to AniList already: the tracker step isn't shown.
+        let account = tracker::TrackerAccount {
+            tracker: tracker::Tracker::AniList,
+            user_id: 1,
+            name: "ntx".into(),
+            avatar_url: None,
+            expires_at: None,
+        };
+        tracker::save_account(&core.db.lock().unwrap(), Some(&account), account.tracker).unwrap();
         assert_eq!(
             core.onboarding_state().unwrap().pending_steps,
-            [OnboardingStep::Sources]
+            [OnboardingStep::Sources, OnboardingStep::Upscaling]
         );
+        tracker::save_account(&core.db.lock().unwrap(), None, tracker::Tracker::AniList).unwrap();
+        assert_eq!(
+            core.onboarding_state().unwrap().pending_steps,
+            [
+                OnboardingStep::Tracker,
+                OnboardingStep::Sources,
+                OnboardingStep::Upscaling
+            ]
+        );
+        core.complete_onboarding_step(OnboardingStep::Tracker)
+            .unwrap();
         core.complete_onboarding_step(OnboardingStep::Sources)
+            .unwrap();
+        assert_eq!(
+            core.onboarding_state().unwrap().pending_steps,
+            [OnboardingStep::Upscaling]
+        );
+        core.complete_onboarding_step(OnboardingStep::Upscaling)
             .unwrap();
         assert!(core.onboarding_state().unwrap().pending_steps.is_empty());
     }
@@ -940,6 +1360,10 @@ mod tests {
         assert_eq!(installed[0].id, demo::MAIN_ID);
         assert_eq!(installed[0].version, 1);
         assert!(installed[0].update_available);
+        assert!(
+            installed[0].icon_url.is_some(),
+            "falls back to the list entry's icon"
+        );
         let avail = core.available_sources().unwrap();
         assert_eq!(avail.len(), 2);
         assert!(avail
@@ -1432,5 +1856,1027 @@ mod tests {
             let lists = core.source_lists().unwrap();
             assert_eq!(lists.len(), keep as usize, "keep = {keep}");
         }
+    }
+
+    const NET_TEST_WASM: &[u8] = include_bytes!("../tests/fixtures/net-test-source.wasm");
+
+    /// Serves `/list` behind a fake Cloudflare challenge: 503 unless the request carries
+    /// `cf_clearance=ok` and the WebView UA.
+    fn serve_challenge() -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buf = [0u8; 8192];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+                let cleared =
+                    req.contains("cf_clearance=ok") && req.contains("user-agent: webviewua/1");
+                let resp = if cleared {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nk1|Hello"
+                        .to_string()
+                } else {
+                    let body = "<html><title>Just a moment...</title><script src=\"/cdn-cgi/challenge-platform/x\"></script></html>";
+                    format!("HTTP/1.1 503 Service Unavailable\r\nServer: cloudflare\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+                };
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    #[test]
+    fn web_session_clears_challenge() {
+        use std::io::Write;
+        let base = serve_challenge();
+        let mut pkg = std::io::Cursor::new(Vec::new());
+        {
+            let mut w = zip::ZipWriter::new(&mut pkg);
+            let o = zip::write::SimpleFileOptions::default();
+            w.start_file("Payload/source.json", o).unwrap();
+            w.write_all(
+                br#"{"info":{"id":"en.nettest","name":"Net Test","version":1,"languages":["en"]}}"#,
+            )
+            .unwrap();
+            w.start_file("Payload/settings.json", o).unwrap();
+            w.write_all(
+                format!(r#"[{{"type":"text","key":"base","default":"{base}"}}]"#).as_bytes(),
+            )
+            .unwrap();
+            w.start_file("Payload/main.wasm", o).unwrap();
+            w.write_all(NET_TEST_WASM).unwrap();
+            w.finish().unwrap();
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        };
+        let core = Core::new(cfg.clone()).unwrap();
+        core.install_source_package(pkg.into_inner()).unwrap();
+        let id = "en.nettest".to_string();
+        let browse = |core: &Core| core.browse(id.clone(), None, None, vec![], 1);
+
+        let url = format!("{base}/list");
+        match browse(&core) {
+            Err(CoreError::Challenge(u)) => assert_eq!(u, url),
+            other => panic!("expected a challenge, got {other:?}"),
+        }
+        // A plain 403 from a non-Cloudflare server is not a challenge; covered in http tests.
+
+        core.set_web_session(
+            url.clone(),
+            vec!["cf_clearance=ok; Path=/".into()],
+            Some("WebViewUA/1".into()),
+        )
+        .unwrap();
+        let page = browse(&core).unwrap();
+        assert_eq!(page.items[0].title, "Hello");
+        let img = core
+            .image_request(id.clone(), format!("{base}/cover.jpg"))
+            .unwrap();
+        assert_eq!(
+            img.headers.get("User-Agent").map(String::as_str),
+            Some("WebViewUA/1")
+        );
+        assert!(img
+            .headers
+            .get("Cookie")
+            .is_some_and(|c| c.contains("cf_clearance=ok")));
+        let sessions = core.web_sessions().unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].host, "127.0.0.1");
+
+        // Sessions persist.
+        drop(core);
+        let core = Core::new(cfg).unwrap();
+        assert_eq!(core.web_sessions().unwrap().len(), 1);
+        assert_eq!(browse(&core).unwrap().items.len(), 1);
+
+        core.clear_web_sessions(None).unwrap();
+        assert!(core.web_sessions().unwrap().is_empty());
+        assert!(matches!(browse(&core), Err(CoreError::Challenge(_))));
+    }
+
+    #[test]
+    fn upscale_settings_title_choice_and_cache() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let key = "demo-4".to_string();
+        core.manga_details(id.clone(), key.clone()).unwrap();
+
+        // Off by default; a title follows the settings until it has its own choice.
+        let s = core.upscale_settings().unwrap();
+        assert!(!s.while_reading);
+        assert_eq!(
+            (s.model, s.scale, s.pages_ahead),
+            (UpscaleModel::AnimeVideoV3, 2, 3)
+        );
+        assert!(!core.title_upscale(id.clone(), key.clone()).unwrap().on);
+        core.set_title_upscale(
+            id.clone(),
+            key.clone(),
+            TitleUpscale {
+                on: true,
+                model: UpscaleModel::Anime4K,
+                scale: 9,
+            },
+        )
+        .unwrap();
+        let t = core.title_upscale(id.clone(), key.clone()).unwrap();
+        assert_eq!((t.on, t.model, t.scale), (true, UpscaleModel::Anime4K, 4));
+        assert!(core
+            .set_title_upscale(id.clone(), "nope".into(), t)
+            .is_err());
+
+        // Cache: stored pages come back; the limit drops the least recently used.
+        let mut s = core.upscale_settings().unwrap();
+        s.cache_limit_mb = 50;
+        core.set_upscale_settings(s).unwrap();
+        let k = |page| UpscaleKey {
+            source_id: id.clone(),
+            manga_key: key.clone(),
+            chapter_key: "c/1?".into(),
+            page,
+            model: UpscaleModel::AnimeVideoV3,
+            scale: 2,
+        };
+        let p0 = core.upscale_store(k(0), vec![1; 30 << 20]).unwrap();
+        assert_eq!(
+            core.upscale_cached(k(0)).unwrap().as_deref(),
+            Some(p0.as_str())
+        );
+        assert!(core.upscale_cached(k(1)).unwrap().is_none());
+        core.upscale_store(k(1), vec![2; 30 << 20]).unwrap();
+        assert!(core.upscale_cached(k(0)).unwrap().is_none());
+        assert!(core.upscale_cached(k(1)).unwrap().is_some());
+        assert_eq!(core.upscale_cache_size().unwrap(), 30 << 20);
+        core.clear_upscale_cache().unwrap();
+        assert_eq!(core.upscale_cache_size().unwrap(), 0);
+        assert_eq!(core.upscale_order(1, 3, 3, true), vec![1, 2]);
+    }
+
+    #[test]
+    fn library_refresh_finds_new_chapters() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let key = "demo-4".to_string(); // ongoing
+        let t = core
+            .add_to_library(id.clone(), key.clone(), vec![])
+            .unwrap();
+        core.add_to_library(id.clone(), "demo-3".into(), vec![])
+            .unwrap(); // completed
+
+        // The first fetch stores the list without calling it new; the completed title is skipped.
+        let r = core.refresh_library().unwrap();
+        assert_eq!(
+            (r.checked, r.skipped, r.failed, r.new_chapters),
+            (1, 1, 0, 0)
+        );
+        assert!(core.chapter_updates(50, 0).unwrap().is_empty());
+
+        // The two newest chapters weren't there at the last refresh.
+        let all = core.stored_chapters(id.clone(), key.clone()).unwrap();
+        {
+            let db = core.db.lock().unwrap();
+            for c in &all[..2] {
+                db.conn
+                    .execute(
+                        "DELETE FROM chapter WHERE title_id = ?1 AND key = ?2",
+                        rusqlite::params![t, c.key],
+                    )
+                    .unwrap();
+            }
+        }
+        let r = core.refresh_library().unwrap();
+        assert_eq!(r.new_chapters, 2);
+        assert_eq!(r.updated_titles.len(), 1);
+        let u = core.chapter_updates(50, 0).unwrap();
+        assert_eq!(u.len(), 2);
+        assert_eq!(u[0].chapter.key, all[0].key);
+        assert_eq!(
+            (u[0].title_id, u[0].read, u[0].downloaded),
+            (t, false, false)
+        );
+        core.mark_read(id.clone(), key.clone(), vec![all[0].key.clone()], true)
+            .unwrap();
+        assert!(core.chapter_updates(50, 0).unwrap()[0].read);
+        // Nothing new the second time.
+        assert_eq!(core.refresh_library().unwrap().new_chapters, 0);
+
+        // "Skip titles not started" leaves out titles with nothing read.
+        let mut s = core.settings().unwrap();
+        s.refresh_skip_unstarted = true;
+        s.refresh_ongoing_only = false;
+        core.set_settings(s).unwrap();
+        let r = core.refresh_library().unwrap();
+        assert_eq!((r.checked, r.skipped), (1, 1));
+
+        // A title removed from the library drops out of Updates.
+        core.remove_from_library(t).unwrap();
+        assert!(core.chapter_updates(50, 0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn reader_progress_unread_resume_modes() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let key = "demo-4".to_string(); // 33 chapters, webtoon viewer
+        let t = core
+            .add_to_library(id.clone(), key.clone(), vec![])
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, 0);
+        let all = core.manga_with_chapters(id.clone(), key.clone()).unwrap();
+        let n = all.chapters.len() as u32;
+        assert_eq!(n, 33);
+        assert_eq!(core.library(None).unwrap()[0].unread_count, n);
+        assert_eq!(
+            core.stored_chapters(id.clone(), key.clone()).unwrap(),
+            all.chapters
+        );
+
+        // Start → first chapter (oldest), not started.
+        let r = core.resume_point(id.clone(), key.clone()).unwrap().unwrap();
+        assert_eq!(r.chapter.number, Some(1.0));
+        assert!(!r.started);
+
+        let ch1 = all.chapters.last().unwrap().clone();
+        core.record_progress(id.clone(), key.clone(), ch1.clone(), 3, 10)
+            .unwrap();
+        let r = core.resume_point(id.clone(), key.clone()).unwrap().unwrap();
+        assert_eq!(
+            (r.chapter.key.clone(), r.page, r.started),
+            (ch1.key.clone(), 3, true)
+        );
+        assert_eq!(core.library(None).unwrap()[0].unread_count, n);
+        let h = core.history(1, 0).unwrap();
+        assert_eq!(h[0].chapter_label.as_deref(), Some("Vol. 1 Ch. 1"));
+        assert_eq!(h[0].chapter_key.as_deref(), Some(ch1.key.as_str()));
+
+        core.record_progress(id.clone(), key.clone(), ch1.clone(), 9, 10)
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, n - 1);
+        let r = core.resume_point(id.clone(), key.clone()).unwrap().unwrap();
+        assert_eq!(r.chapter.number, Some(2.0));
+        // Going back a page keeps it read.
+        core.record_progress(id.clone(), key.clone(), ch1.clone(), 2, 10)
+            .unwrap();
+        let p = core.chapter_progress(id.clone(), key.clone()).unwrap();
+        assert!(p[0].read);
+        assert_eq!(p[0].page, 2);
+
+        let keys: Vec<String> = all.chapters.iter().map(|c| c.key.clone()).collect();
+        core.mark_read(id.clone(), key.clone(), keys.clone(), true)
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, 0);
+        core.mark_read(id.clone(), key.clone(), keys[..5].to_vec(), false)
+            .unwrap();
+        assert_eq!(core.library(None).unwrap()[0].unread_count, 5);
+        assert_eq!(core.library(None).unwrap()[0].title_id, t);
+
+        let adj = adjacent_chapters(all.chapters.clone(), ch1.key.clone());
+        assert!(adj.previous.is_none());
+        assert_eq!(adj.next.unwrap().number, Some(2.0));
+
+        // Reading mode: source suggestion (webtoon), then the user's override.
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::Webtoon
+        );
+        assert_eq!(
+            core.title_reading_mode(id.clone(), key.clone()).unwrap(),
+            TitleReadingMode::Default
+        );
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::LeftToRight)
+            .unwrap();
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::LeftToRight
+        );
+        assert_eq!(
+            core.title_reading_mode(id.clone(), key.clone()).unwrap(),
+            TitleReadingMode::LeftToRight
+        );
+
+        // Default follows Settings › Reader; Automatic ignores it and uses what the title is.
+        core.set_settings(AppSettings {
+            reader_default_mode: Some(ReadingMode::Vertical),
+            ..core.settings().unwrap()
+        })
+        .unwrap();
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::Default)
+            .unwrap();
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::Vertical
+        );
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::Automatic)
+            .unwrap();
+        assert_eq!(
+            core.title_reading_mode(id.clone(), key.clone()).unwrap(),
+            TitleReadingMode::Automatic
+        );
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), key.clone())
+                .unwrap(),
+            ReadingMode::Webtoon
+        );
+        core.set_settings(AppSettings {
+            reader_default_mode: None,
+            ..core.settings().unwrap()
+        })
+        .unwrap();
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::LeftToRight)
+            .unwrap();
+        assert_eq!(
+            core.effective_reading_mode(id.clone(), "demo-5".into())
+                .unwrap(),
+            ReadingMode::RightToLeft
+        );
+        assert!(matches!(
+            core.record_progress(id.clone(), "demo-50".into(), ch1.clone(), 0, 1),
+            Err(CoreError::TitleNotFound)
+        ));
+
+        // Incognito records nothing.
+        core.set_settings(AppSettings {
+            incognito: true,
+            ..core.settings().unwrap()
+        })
+        .unwrap();
+        core.mark_read(id.clone(), key.clone(), keys.clone(), false)
+            .unwrap();
+        core.record_progress(id.clone(), key.clone(), ch1, 9, 10)
+            .unwrap();
+        assert!(core.chapter_progress(id, key).unwrap().is_empty());
+    }
+
+    /// A source whose pages point at a local image server. Chapter "bad" has a missing image.
+    struct DlSource {
+        m: source::SourceManifest,
+        base: String,
+    }
+
+    impl source::Source for DlSource {
+        fn manifest(&self) -> &source::SourceManifest {
+            &self.m
+        }
+        fn listings(&self) -> Result<Vec<Listing>, CoreError> {
+            Ok(vec![])
+        }
+        fn filters(&self) -> Result<Vec<Filter>, CoreError> {
+            Ok(vec![])
+        }
+        fn search(
+            &self,
+            _: Option<&str>,
+            _: u32,
+            _: &[FilterValue],
+        ) -> Result<MangaPage, CoreError> {
+            Ok(MangaPage {
+                items: vec![],
+                has_next: false,
+            })
+        }
+        fn listing(&self, _: &Listing, _: u32) -> Result<MangaPage, CoreError> {
+            Ok(MangaPage {
+                items: vec![],
+                has_next: false,
+            })
+        }
+        fn manga(
+            &self,
+            known: &MangaDetails,
+            _: bool,
+            chapters: bool,
+        ) -> Result<(MangaDetails, Option<Vec<Chapter>>), CoreError> {
+            let mut d = known.clone();
+            d.title = "Downloadable".into();
+            let chs = ["c2", "c1", "bad"]
+                .iter()
+                .map(|k| reader::ch(k, None, ""))
+                .collect();
+            Ok((d, chapters.then_some(chs)))
+        }
+        fn image_request(&self, url: &str) -> Result<ImageRequest, CoreError> {
+            Ok(ImageRequest {
+                url: url.into(),
+                headers: HashMap::new(),
+            })
+        }
+        fn pages(&self, _: &MangaDetails, chapter: &Chapter) -> Result<Vec<Page>, CoreError> {
+            let mut pages: Vec<Page> = (0..4)
+                .map(|i| Page {
+                    index: i,
+                    url: Some(if chapter.key == "bad" && i == 2 {
+                        format!("{}/img/missing.png", self.base)
+                    } else {
+                        format!("{}/img/{}-{i}.png", self.base, chapter.key)
+                    }),
+                    text: None,
+                    headers: HashMap::from([("Referer".into(), "x".into())]),
+                    thumbnail: None,
+                    description: None,
+                })
+                .collect();
+            pages.push(Page {
+                index: 4,
+                url: None,
+                text: Some("the end".into()),
+                headers: HashMap::new(),
+                thumbnail: None,
+                description: Some("note".into()),
+            });
+            Ok(pages)
+        }
+    }
+
+    fn serve_images() -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 4096];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let path = req.split_whitespace().nth(1).unwrap_or("/").to_string();
+                    std::thread::sleep(std::time::Duration::from_millis(30));
+                    let resp: Vec<u8> = if path.contains("missing") {
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            .to_vec()
+                    } else {
+                        let body = format!("PNG:{path}");
+                        let mut r = format!("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
+                        r.extend(body.as_bytes());
+                        r
+                    };
+                    let _ = stream.write_all(&resp);
+                });
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
+        let start = std::time::Instant::now();
+        while !f() {
+            assert!(
+                start.elapsed().as_secs() < 30,
+                "timed out waiting for {what}"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+
+    struct DlEvents(Mutex<Vec<CoreEvent>>);
+    impl EventListener for DlEvents {
+        fn on_event(&self, e: CoreEvent) {
+            self.0.lock().unwrap().push(e);
+        }
+    }
+
+    #[test]
+    fn downloads_queue_offline_pages() {
+        let base = serve_images();
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        let sid = "test.dl".to_string();
+        core.loaded.lock().unwrap().insert(
+            sid.clone(),
+            Arc::new(DlSource {
+                m: source::SourceManifest {
+                    id: sid.clone(),
+                    name: "DL".into(),
+                    version: 1,
+                    languages: vec!["en".into()],
+                    content_rating: SourceContentRating::Safe,
+                    base_url: None,
+                },
+                base,
+            }),
+        );
+        let events = Arc::new(DlEvents(Mutex::new(Vec::new())));
+        core.subscribe(events.clone());
+        let key = "m1".to_string();
+        let full = core.manga_with_chapters(sid.clone(), key.clone()).unwrap();
+        core.add_to_library(sid.clone(), key.clone(), vec![])
+            .unwrap();
+        assert_eq!(
+            core.download_dir().unwrap(),
+            dir.path().join("downloads").to_string_lossy()
+        );
+        let dl_dir = dir.path().join("elsewhere");
+        core.set_download_dir(dl_dir.to_string_lossy().into())
+            .unwrap();
+        assert!(core.set_download_dir("relative/path".into()).is_err());
+
+        let (c2, c1, bad) = (
+            full.chapters[0].clone(),
+            full.chapters[1].clone(),
+            full.chapters[2].clone(),
+        );
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![c1.clone(), c2.clone()])
+            .unwrap();
+        wait_for("two chapters", || {
+            core.downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .len()
+                == 2
+        });
+        assert!(core.downloads().unwrap().is_empty());
+        assert_eq!(core.library(None).unwrap()[0].downloaded_count, 2);
+        let ev = events.0.lock().unwrap().clone();
+        assert!(ev.iter().any(
+            |e| matches!(e, CoreEvent::ChapterDownloaded { chapter_key, .. } if chapter_key == "c1")
+        ));
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            CoreEvent::DownloadProgress {
+                pages_done: 5,
+                page_count: 5,
+                ..
+            }
+        )));
+
+        // Offline pages come from disk.
+        let pages = core.pages(sid.clone(), key.clone(), c1.clone()).unwrap();
+        assert_eq!(pages.len(), 5);
+        let u = url::Url::parse(pages[0].url.as_deref().unwrap()).unwrap();
+        assert_eq!(u.scheme(), "file");
+        let path = u.to_file_path().unwrap();
+        assert!(path.starts_with(&dl_dir));
+        assert_eq!(std::fs::read(&path).unwrap(), b"PNG:/img/c1-0.png");
+        assert!(path.to_string_lossy().ends_with("0001.png"));
+        assert!(pages[0].headers.is_empty());
+        assert_eq!(pages[4].text.as_deref(), Some("the end"));
+        assert_eq!(pages[4].description.as_deref(), Some("note"));
+        assert!(core.download_size(None, None).unwrap() > 0);
+        assert_eq!(
+            core.download_size(Some(sid.clone()), Some("other".into()))
+                .unwrap(),
+            0
+        );
+
+        // Already downloaded chapters are skipped.
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        assert!(core.downloads().unwrap().is_empty());
+
+        core.delete_downloads(sid.clone(), key.clone(), vec![c1.key.clone()])
+            .unwrap();
+        assert!(!path.exists());
+        assert_eq!(
+            core.downloaded_chapters(sid.clone(), key.clone()).unwrap(),
+            std::slice::from_ref(&c2.key)
+        );
+
+        // Pause, enqueue, see it paused, resume.
+        core.pause_downloads().unwrap();
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let q = core.downloads().unwrap();
+        assert_eq!(q.len(), 1);
+        assert_eq!(q[0].state, DownloadState::Paused);
+        assert_eq!(q[0].title, "Downloadable");
+        core.resume_downloads().unwrap();
+        wait_for("c1 again", || {
+            core.downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .len()
+                == 2
+        });
+
+        // A failing chapter ends up Failed with the error; retry and cancel.
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![bad.clone()])
+            .unwrap();
+        wait_for("bad to fail", || {
+            core.downloads()
+                .unwrap()
+                .first()
+                .is_some_and(|d| d.state == DownloadState::Failed)
+        });
+        let d = core.downloads().unwrap()[0].clone();
+        assert!(
+            d.error.as_deref().unwrap().contains("HTTP 404"),
+            "{:?}",
+            d.error
+        );
+        core.retry_download(d.id).unwrap();
+        core.cancel_download(d.id).unwrap();
+        assert!(core.downloads().unwrap().is_empty());
+        assert!(!core
+            .downloaded_chapters(sid, key)
+            .unwrap()
+            .contains(&bad.key));
+    }
+
+    struct FakeUpscaler(bool);
+    impl PageUpscaler for FakeUpscaler {
+        fn upscale(
+            &self,
+            image: Vec<u8>,
+            _model: UpscaleModel,
+            scale: u32,
+            _skip: u32,
+        ) -> BakeOutcome {
+            if !self.0 {
+                return BakeOutcome::Failed {
+                    reason: "test".into(),
+                };
+            }
+            if image.ends_with(b"-1.png") {
+                return BakeOutcome::Skipped;
+            }
+            let mut png = Vec::new();
+            {
+                let mut e = png::Encoder::new(&mut png, 4 * scale, 4 * scale);
+                e.set_color(png::ColorType::Rgb);
+                let mut w = e.write_header().unwrap();
+                w.write_image_data(&vec![200u8; (4 * scale * 4 * scale * 3) as usize])
+                    .unwrap();
+            }
+            BakeOutcome::Done { png }
+        }
+    }
+
+    #[test]
+    fn download_upscaled_bakes_after_download() {
+        let base = serve_images();
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        let sid = "test.dl".to_string();
+        core.loaded.lock().unwrap().insert(
+            sid.clone(),
+            Arc::new(DlSource {
+                m: source::SourceManifest {
+                    id: sid.clone(),
+                    name: "DL".into(),
+                    version: 1,
+                    languages: vec!["en".into()],
+                    content_rating: SourceContentRating::Safe,
+                    base_url: None,
+                },
+                base,
+            }),
+        );
+        let key = "m1".to_string();
+        let full = core.manga_with_chapters(sid.clone(), key.clone()).unwrap();
+        core.add_to_library(sid.clone(), key.clone(), vec![])
+            .unwrap();
+        let (c2, c1) = (full.chapters[0].clone(), full.chapters[1].clone());
+        let defaults = core.upscale_settings().unwrap();
+        assert_eq!(defaults.bake_format, BakeFormat::WebpLossless);
+        assert!(defaults.pause_in_battery_saver);
+
+        // No upscaler yet: the chapter downloads and waits, readable offline.
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        wait_for("c1 downloaded", || {
+            !core
+                .downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .is_empty()
+        });
+        wait_for("waiting to upscale", || {
+            core.downloads()
+                .unwrap()
+                .first()
+                .is_some_and(|d| d.state == DownloadState::WaitingToUpscale && d.upscale == 2)
+        });
+
+        // Only while charging, on battery: still waiting.
+        core.set_upscale_settings(UpscaleSettings {
+            only_while_charging: true,
+            ..defaults.clone()
+        })
+        .unwrap();
+        core.set_power_state(true, false);
+        core.set_page_upscaler(Arc::new(FakeUpscaler(true)));
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        assert_eq!(
+            core.downloads().unwrap()[0].state,
+            DownloadState::WaitingToUpscale
+        );
+        core.set_power_state(false, false);
+        wait_for("c1 baked", || core.downloads().unwrap().is_empty());
+        assert_eq!(
+            core.upscaled_chapters(sid.clone(), key.clone()).unwrap(),
+            vec![ChapterUpscaled {
+                chapter_key: c1.key.clone(),
+                scale: 2
+            }]
+        );
+        let pages = core.pages(sid.clone(), key.clone(), c1.clone()).unwrap();
+        assert_eq!(pages.len(), 5);
+        let p0 = url::Url::parse(pages[0].url.as_deref().unwrap())
+            .unwrap()
+            .to_file_path()
+            .unwrap();
+        assert!(p0.to_string_lossy().ends_with("0001.x2.webp"));
+        assert_eq!(&std::fs::read(&p0).unwrap()[..4], b"RIFF");
+        assert!(!p0.with_file_name("0001.png").exists());
+        // The skipped page keeps its original.
+        assert!(pages[1].url.as_deref().unwrap().ends_with("0002.png"));
+        assert_eq!(pages[4].text.as_deref(), Some("the end"));
+
+        // Already saved upscaled: nothing to do.
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        assert!(core.downloads().unwrap().is_empty());
+
+        // A plain download upscaled later only bakes; a failure can be retried.
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![c2.clone()])
+            .unwrap();
+        wait_for("c2 downloaded", || {
+            core.downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .len()
+                == 2
+                && core.downloads().unwrap().is_empty()
+        });
+        core.set_page_upscaler(Arc::new(FakeUpscaler(false)));
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c2.clone()])
+            .unwrap();
+        wait_for("bake failed", || {
+            core.downloads().unwrap().first().is_some_and(|d| {
+                d.state == DownloadState::Failed
+                    && d.error.as_deref() == Some("Couldn't upscale page 1")
+            })
+        });
+        core.set_page_upscaler(Arc::new(FakeUpscaler(true)));
+        let id = core.downloads().unwrap()[0].id;
+        core.retry_download(id).unwrap();
+        wait_for("c2 baked", || {
+            core.upscaled_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .len()
+                == 2
+        });
+        assert!(core.downloads().unwrap().is_empty());
+
+        // Battery saver pauses; deleting a waiting chapter takes it off the queue.
+        core.delete_downloads(sid.clone(), key.clone(), vec![c2.key.clone()])
+            .unwrap();
+        core.set_power_state(false, true);
+        core.enqueue_upscaled_downloads(sid.clone(), key.clone(), vec![c2.clone()])
+            .unwrap();
+        wait_for("c2 downloaded again", || {
+            core.downloads()
+                .unwrap()
+                .first()
+                .is_some_and(|d| d.state == DownloadState::WaitingToUpscale)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(
+            core.downloads().unwrap()[0].state,
+            DownloadState::WaitingToUpscale
+        );
+        core.delete_downloads(sid.clone(), key.clone(), vec![c2.key.clone()])
+            .unwrap();
+        assert!(core.downloads().unwrap().is_empty());
+    }
+
+    #[test]
+    fn webp_lossless_from_png() {
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 3, 2);
+            e.set_color(png::ColorType::Grayscale);
+            let mut w = e.write_header().unwrap();
+            w.write_image_data(&[0, 128, 255, 10, 20, 30]).unwrap();
+        }
+        let webp = bake::webp_lossless(&png).unwrap();
+        assert_eq!(&webp[..4], b"RIFF");
+        assert_eq!(&webp[8..12], b"WEBP");
+        assert!(bake::webp_lossless(b"nope").is_err());
+    }
+
+    struct Stop(u32);
+    impl ExportProgress for Stop {
+        fn progress(&self, done: u32, _total: u32) -> bool {
+            done < self.0
+        }
+    }
+
+    #[test]
+    fn export_cbz_one_and_many() {
+        use std::io::Read;
+        let base = serve_images();
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new(CoreConfig {
+            data_dir: dir.path().to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        let sid = "test.dl".to_string();
+        core.loaded.lock().unwrap().insert(
+            sid.clone(),
+            Arc::new(DlSource {
+                m: source::SourceManifest {
+                    id: sid.clone(),
+                    name: "DL".into(),
+                    version: 1,
+                    languages: vec!["en".into()],
+                    content_rating: SourceContentRating::Safe,
+                    base_url: None,
+                },
+                base,
+            }),
+        );
+        let key = "m1".to_string();
+        let full = core.manga_with_chapters(sid.clone(), key.clone()).unwrap();
+        let (c2, c1) = (full.chapters[0].clone(), full.chapters[1].clone());
+        let all = Arc::new(Stop(u32::MAX));
+
+        // One chapter, not downloaded: a CBZ of its 4 images (the text page has none) + ComicInfo.
+        assert_eq!(
+            core.export_file_name(sid.clone(), key.clone(), vec![c1.key.clone()])
+                .unwrap(),
+            "Downloadable - Chapter.cbz"
+        );
+        let one = dir.path().join("one.cbz");
+        assert!(core
+            .export_cbz(
+                sid.clone(),
+                key.clone(),
+                vec![c1.key.clone()],
+                one.to_string_lossy().into(),
+                all.clone()
+            )
+            .unwrap());
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&one).unwrap()).unwrap();
+        let names: Vec<String> = z.file_names().map(String::from).collect();
+        assert_eq!(
+            names,
+            ["001.png", "002.png", "003.png", "004.png", "ComicInfo.xml"]
+        );
+        let mut info = String::new();
+        z.by_name("ComicInfo.xml")
+            .unwrap()
+            .read_to_string(&mut info)
+            .unwrap();
+        assert!(
+            info.contains("<Series>Downloadable</Series>")
+                && info.contains("<PageCount>4</PageCount>")
+        );
+
+        // Two chapters, one downloaded: a ZIP with a CBZ each, in reading order.
+        core.add_to_library(sid.clone(), key.clone(), vec![])
+            .unwrap();
+        core.enqueue_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+            .unwrap();
+        wait_for("c1 downloaded", || {
+            !core
+                .downloaded_chapters(sid.clone(), key.clone())
+                .unwrap()
+                .is_empty()
+        });
+        assert_eq!(
+            core.export_file_name(
+                sid.clone(),
+                key.clone(),
+                vec![c2.key.clone(), c1.key.clone()]
+            )
+            .unwrap(),
+            "Downloadable - 2 chapters.zip"
+        );
+        let many = dir.path().join("many.zip");
+        assert!(core
+            .export_cbz(
+                sid.clone(),
+                key.clone(),
+                vec![c2.key.clone(), c1.key.clone()],
+                many.to_string_lossy().into(),
+                all
+            )
+            .unwrap());
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&many).unwrap()).unwrap();
+        let names: Vec<String> = z.file_names().map(String::from).collect();
+        assert_eq!(
+            names,
+            [
+                "Downloadable - Chapter.cbz",
+                "Downloadable - Chapter (2).cbz"
+            ]
+        );
+        let mut inner = Vec::new();
+        z.by_index(1).unwrap().read_to_end(&mut inner).unwrap();
+        assert_eq!(
+            zip::ZipArchive::new(std::io::Cursor::new(inner))
+                .unwrap()
+                .len(),
+            5
+        );
+
+        // Stopped half way: no file, no leftovers.
+        let stopped = dir.path().join("stopped.zip");
+        assert!(!core
+            .export_cbz(
+                sid.clone(),
+                key.clone(),
+                vec![c2.key.clone(), c1.key.clone()],
+                stopped.to_string_lossy().into(),
+                Arc::new(Stop(3))
+            )
+            .unwrap());
+        assert!(!stopped.exists() && !stopped.with_extension("part").exists());
+    }
+
+    #[test]
+    fn download_queue_order() {
+        let core = demo();
+        let id = demo::MAIN_ID.to_string();
+        let ch = core
+            .manga_with_chapters(id.clone(), "demo-1".into())
+            .unwrap()
+            .chapters;
+        // Pause first so nothing starts (demo pages point at the network).
+        core.pause_downloads().unwrap();
+        core.enqueue_downloads(id.clone(), "demo-1".into(), ch[..3].to_vec())
+            .unwrap();
+        let q = core.downloads().unwrap();
+        assert_eq!(q.len(), 3);
+        core.move_download(q[2].id, 0).unwrap();
+        let q2 = core.downloads().unwrap();
+        assert_eq!(q2[0].id, q[2].id);
+        assert_eq!(q2[1].id, q[0].id);
+        for d in q2 {
+            core.cancel_download(d.id).unwrap();
+        }
+        assert!(core.downloads().unwrap().is_empty());
+        assert!(matches!(
+            core.enqueue_downloads(id, "unknown".into(), ch[..1].to_vec()),
+            Err(CoreError::TitleNotFound)
+        ));
+    }
+
+    #[test]
+    fn reader_settings_round_trip_and_clamp() {
+        let core = demo();
+        let d = core.settings().unwrap();
+        assert_eq!(d.reader_default_mode, None);
+        assert_eq!(d.reader_page_layout, PageLayout::Auto);
+        assert_eq!(d.reader_tap_zones, TapZones::Halves);
+        assert_eq!(d.reader_preload_pages, 4);
+        assert!(d.reader_keep_screen_on && d.reader_hide_bars);
+        let s = AppSettings {
+            reader_default_mode: Some(ReadingMode::LeftToRight),
+            reader_page_layout: PageLayout::Double,
+            reader_background: ReaderBackground::White,
+            reader_scaling: PageScaling::FitWidth,
+            reader_tap_zones: TapZones::Edges,
+            reader_invert_tap_zones: true,
+            reader_preload_pages: 40,
+            reader_strip_gaps: true,
+            reader_keep_screen_on: false,
+            reader_hide_bars: false,
+            reader_ask_mark_completed: false,
+            ..d
+        };
+        core.set_settings(s.clone()).unwrap();
+        assert_eq!(
+            core.settings().unwrap(),
+            AppSettings {
+                reader_preload_pages: 10,
+                ..s
+            }
+        );
+    }
+
+    #[test]
+    fn automatic_reads_webtoon_tags_as_long_strip() {
+        use crate::db_m2::suggested_mode;
+        let tags = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            suggested_mode(Viewer::Unknown, &tags(&["Action", "Manhwa"])),
+            Some(ReadingMode::Webtoon)
+        );
+        assert_eq!(
+            suggested_mode(Viewer::Unknown, &tags(&["Long Strip"])),
+            Some(ReadingMode::Webtoon)
+        );
+        assert_eq!(suggested_mode(Viewer::Unknown, &tags(&["Action"])), None);
+        // The source's own viewer wins over tags.
+        assert_eq!(
+            suggested_mode(Viewer::RightToLeft, &tags(&["Manhwa"])),
+            Some(ReadingMode::RightToLeft)
+        );
     }
 }

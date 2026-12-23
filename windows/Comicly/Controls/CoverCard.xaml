@@ -38,6 +38,10 @@
                 <Border x:Name="DownloadedBadge" Style="{StaticResource DownloadedBadgeStyle}" Visibility="Collapsed">
                     <TextBlock x:Name="DownloadedText" Style="{StaticResource DownloadedBadgeTextStyle}" />
                 </Border>
+                <!-- M3: removed on the tracker (red flag) or not on the tracker list. -->
+                <Border x:Name="TrackerBadge" Style="{StaticResource TrackerBadgeStyle}" Visibility="Collapsed">
+                    <FontIcon x:Name="TrackerGlyph" FontSize="12" />
+                </Border>
             </StackPanel>
             <Border
                 x:Name="OnCoverTitle"

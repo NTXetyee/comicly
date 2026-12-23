@@ -55,12 +55,236 @@ public sealed class CoreHost : IDisposable
     public event EventHandler? SourcesChanged;
     public event EventHandler? HistoryChanged;
 
+    /// <summary>The download queue changed (added, removed, state, order).</summary>
+    public event EventHandler? DownloadsChanged;
+
+    /// <summary>Progress of the chapter downloading now (a few times a second at most).</summary>
+    public event EventHandler<CoreEvent.DownloadProgress>? DownloadProgress;
+
+    /// <summary>A chapter finished downloading.</summary>
+    public event EventHandler<CoreEvent.ChapterDownloaded>? ChapterDownloaded;
+
+    // Downloads (M2, core 0.2.10): the core owns the queue, the worker and the files. ----------
+
+    public Task<DownloadItem[]> GetDownloadsAsync() => Run(() => _core.Downloads());
+
+    public Task EnqueueDownloadsAsync(string sourceId, string key, IReadOnlyList<Chapter> chapters) =>
+        Run(() => { _core.EnqueueDownloads(sourceId, key, chapters.ToArray()); return true; });
+
+    // Download upscaled (M4, core 0.18.0): the core bakes with the platform's upscaler. ---------
+
+    public Task EnqueueUpscaledDownloadsAsync(string sourceId, string key, IReadOnlyList<Chapter> chapters) =>
+        Run(() => { _core.EnqueueUpscaledDownloads(sourceId, key, chapters.ToArray()); return true; });
+
+    /// <summary>"Title - Vol. 1 Ch. 5.cbz" or "Title - 3 chapters.zip".</summary>
+    public Task<string> GetExportFileNameAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys) =>
+        Run(() => _core.ExportFileName(sourceId, key, chapterKeys.ToArray()));
+
+    /// <summary>Writes the CBZ (or ZIP of CBZs) to <paramref name="path"/>; false when <paramref name="progress"/> stopped it.</summary>
+    public Task<bool> ExportCbzAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys, string path, ExportProgress progress) =>
+        Run(() => _core.ExportCbz(sourceId, key, chapterKeys.ToArray(), path, progress));
+
+    public Task<ChapterUpscaled[]> GetUpscaledChaptersAsync(string sourceId, string key) =>
+        Run(() => _core.UpscaledChapters(sourceId, key));
+
+    /// <summary>Called once at start; the core calls it from its bake thread.</summary>
+    public void SetPageUpscaler(PageUpscaler upscaler) => _core.SetPageUpscaler(upscaler);
+
+    public void SetPowerState(bool onBattery, bool batterySaver) => _core.SetPowerState(onBattery, batterySaver);
+
+    public Task PauseDownloadsAsync() => Run(() => { _core.PauseDownloads(); return true; });
+
+    public Task ResumeDownloadsAsync() => Run(() => { _core.ResumeDownloads(); return true; });
+
+    public Task CancelDownloadAsync(long id) => Run(() => { _core.CancelDownload(id); return true; });
+
+    public Task CancelAllDownloadsAsync() => Run(() => { _core.CancelAllDownloads(); return true; });
+
+    // Trackers (M3, core 0.3.0). Tokens come from and go to the platform's secure store. ----------
+
+    /// <summary>Signed in or out, or the list or waiting changes changed.</summary>
+    public event EventHandler? TrackersChanged;
+
+    /// <summary>Finding sources for unlinked tracker titles (3.4).</summary>
+    public event EventHandler<CoreEvent.TrackerMatching>? TrackerMatching;
+
+    /// <summary>Moving library titles to another source.</summary>
+    public event EventHandler<CoreEvent.Migrating>? Migrating;
+
+    public string TrackerSignInUrl(Tracker tracker) => _core.TrackerSignInUrl(tracker);
+
+    public string TrackerRedirectUri(Tracker tracker) => _core.TrackerRedirectUri(tracker);
+
+    public bool TrackerIsRedirect(Tracker tracker, string url) => _core.TrackerIsRedirect(tracker, url);
+
+    /// <summary>
+    /// The core refreshed a tracker's token (MyAnimeList). Raised on the core's thread so the app
+    /// can store it before anything else happens.
+    /// </summary>
+    public event EventHandler<CoreEvent.TrackerTokenChanged>? TrackerTokenChanged;
+
+    // Trackers edited by hand (M3 slice 5, core 0.8.0: M6–M8). ---------------------------------
+
+    public Task<ManualTracker[]> GetManualTrackersAsync(long titleId) => Run(() => _core.ManualTrackers(titleId));
+
+    public Task<ManualSearchResult[]> ManualSearchAsync(Tracker tracker, string query) => Run(() => _core.ManualSearch(tracker, query));
+
+    public Task<ManualEntry> ManualTrackAsync(long titleId, Tracker tracker, ManualSearchResult result, TrackerStatus? status) =>
+        Run(() => _core.ManualTrack(titleId, tracker, result, status));
+
+    public Task<ManualEntry> ManualSaveAsync(long titleId, Tracker tracker, TrackerStatus status, uint progress, double score) =>
+        Run(() => _core.ManualSave(titleId, tracker, status, progress, score));
+
+    public Task<ManualEntry?> ManualRefreshAsync(long titleId, Tracker tracker) => Run(() => _core.ManualRefresh(titleId, tracker));
+
+    public Task ManualStopAsync(long titleId, Tracker tracker, bool removeFromList) =>
+        Run(() => { _core.ManualStop(titleId, tracker, removeFromList); return true; });
+
+    public Task<TrackerSignIn> TrackerSignInAsync(Tracker tracker, string callbackUrl) => Run(() => _core.TrackerSignIn(tracker, callbackUrl));
+
+    /// <summary>Kitsu: the password goes to the core once and is never kept.</summary>
+    public Task<TrackerSignIn> TrackerSignInPasswordAsync(Tracker tracker, string username, string password) =>
+        Run(() => _core.TrackerSignInPassword(tracker, username, password));
+
+    public void TrackerUseToken(Tracker tracker, string token) => _core.TrackerUseToken(tracker, token);
+
+    public Task TrackerSignOutAsync(Tracker tracker) => Run(() => { _core.TrackerSignOut(tracker); return true; });
+
+    public Task<TrackerAccount?> GetTrackerAccountAsync(Tracker tracker) => Run(() => _core.TrackerAccount(tracker));
+
+    public Task<TrackerEntry[]> GetTrackerListAsync(Tracker tracker) => Run(() => _core.TrackerList(tracker));
+
+    public Task<string> TrackerExportAsync(Tracker tracker) => Run(() => _core.TrackerExport(tracker));
+
+    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates. ----
+
+    /// <summary>The tracker that syncs both ways. A quick database read, safe on the UI thread.</summary>
+    public Tracker Preferred => _core.PreferredTracker();
+
+    public string PreferredName => TrackerNames.Name(Preferred);
+
+    public Tracker[] PreferredChoices => _core.PreferredTrackerChoices();
+
+    /// <summary>Raised after <see cref="SetPreferredTrackerAsync"/> switched trackers.</summary>
+    public event EventHandler? PreferredChanged;
+
+    /// <summary>
+    /// Switches the preferred tracker (it must be signed in). Changes waiting for the old one are
+    /// sent first; nothing changes on either tracker. Sync the new one next.
+    /// </summary>
+    public async Task SetPreferredTrackerAsync(Tracker tracker)
+    {
+        await Run(() => { _core.SetPreferredTracker(tracker); return true; });
+        PreferredChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Counts for the sync progress screen (O5 and Settings). No network.</summary>
+    public Task<TrackerOverview> GetTrackerOverviewAsync(Tracker tracker) => Run(() => _core.TrackerOverview(tracker));
+
+    // Sync (M3 slice 2, core 0.4.0): the core pulls, applies the rules and sends the queue. ----------
+
+    public Task<TrackerSyncResult?> TrackerSyncAsync(Tracker tracker, bool force) => Run(() => _core.TrackerSync(tracker, force));
+
+    public Task<TrackedTitle[]> GetTrackedTitlesAsync(Tracker tracker) => Run(() => _core.TrackerTitles(tracker));
+
+    public Task<TrackedTitle?> GetTrackedTitleAsync(long titleId) => Run(() => _core.TrackerTitle(titleId));
+
+    /// <summary>Title page opens (core 0.15.0): pulls this title's entry; true when the title changed.</summary>
+    public Task<bool> TrackerPullTitleAsync(long titleId) => Run(() => _core.TrackerPullTitle(titleId));
+
+    /// <summary>Library refresh (core 0.16.0): new chapters for library titles. Long; network.</summary>
+    public Task<LibraryRefreshResult> RefreshLibraryAsync() => Run(() => _core.RefreshLibrary());
+
+    public Task<ChapterUpdate[]> GetChapterUpdatesAsync(uint limit, uint offset) => Run(() => _core.ChapterUpdates(limit, offset));
+
+    // Upscaling (M4) -------------------------------------------------------------------------------
+
+    public Task<UpscaleSettings> GetUpscaleSettingsAsync() => Run(() => _core.UpscaleSettings());
+
+    public Task SetUpscaleSettingsAsync(UpscaleSettings settings) => Run(() => { _core.SetUpscaleSettings(settings); return true; });
+
+    public Task<TitleUpscale> GetTitleUpscaleAsync(string sourceId, string key) => Run(() => _core.TitleUpscale(sourceId, key));
+
+    public Task SetTitleUpscaleAsync(string sourceId, string key, TitleUpscale upscale) =>
+        Run(() => { _core.SetTitleUpscale(sourceId, key, upscale); return true; });
+
+    public Task<string?> UpscaleCachedAsync(UpscaleKey key) => Run(() => _core.UpscaleCached(key));
+
+    public Task<string> UpscaleStoreAsync(UpscaleKey key, byte[] png) => Run(() => _core.UpscaleStore(key, png));
+
+    public Task<ulong> UpscaleCacheSizeAsync() => Run(() => _core.UpscaleCacheSize());
+
+    public Task ClearUpscaleCacheAsync() => Run(() => { _core.ClearUpscaleCache(); return true; });
+
+    public uint[] UpscaleOrder(uint current, uint count, uint ahead, bool forward) => _core.UpscaleOrder(current, count, ahead, forward);
+
+    public Task<long> TrackerLinkAsync(Tracker tracker, long mediaId, string sourceId, string key) =>
+        RunSource(() => _core.TrackerLink(tracker, mediaId, sourceId, key));
+
+    public Task TrackerUnlinkAsync(long titleId) => Run(() => { _core.TrackerUnlink(titleId); return true; });
+
+    public Task<MigrationCandidate[]> MigrationSearchAsync(long titleId, string sourceId, string? query) =>
+        RunSource(() => _core.MigrationSearch(titleId, sourceId, query));
+
+    public Task<MigrateResult> MigrateTitleAsync(long titleId, string sourceId, string key, MigrateOptions options) =>
+        RunSource(() => _core.MigrateTitle(titleId, sourceId, key, options));
+
+    public Task<MigrateBatchResult> MigrateTitlesAsync(IReadOnlyList<long> titleIds, string sourceId, MigrateOptions options) =>
+        Run(() => _core.MigrateTitles(titleIds.ToArray(), sourceId, options));
+
+    public Task TrackerSearchAgainAsync(Tracker tracker) => Run(() => { _core.TrackerSearchAgain(tracker); return true; });
+
+    public Task TrackerForgetAsync(Tracker tracker, long mediaId) => Run(() => { _core.TrackerForget(tracker, mediaId); return true; });
+
+    public Task<SyncQueueItem[]> GetSyncQueueAsync(Tracker? tracker = null) => Run(() => _core.SyncQueue(tracker));
+
+    public Task<uint> TrackerSendNowAsync(Tracker tracker) => Run(() => _core.TrackerSendNow(tracker));
+
+    public Task<string?> GetTrackerBackupPathAsync(Tracker tracker) => Run(() => _core.TrackerBackupPath(tracker));
+
+    public string TrackerBackupFolder() => _core.TrackerBackupFolder();
+
+    // Sync center, tracking sheet, tracking on add (M3 slice 4, core 0.7.0). ----------------------
+
+    public Task<SyncLogItem[]> GetSyncLogAsync(uint limit) => Run(() => _core.SyncLog(limit));
+
+    public Task SyncUndoAsync(long id) => Run(() => { _core.SyncUndo(id); return true; });
+
+    public Task TrackerUpdateAsync(long titleId, TrackerStatus? status, uint? progress, double? score) =>
+        Run(() => { _core.TrackerUpdate(titleId, status, progress, score); return true; });
+
+    public Task<TrackerSearchResult[]> TrackerSearchAsync(Tracker tracker, string query) => Run(() => _core.TrackerSearch(tracker, query));
+
+    public Task TrackerTrackAsync(long titleId, TrackerSearchResult result, TrackerStatus? status) =>
+        Run(() => { _core.TrackerTrack(titleId, result, status); return true; });
+
+    public Task TrackerRemoveEntryAsync(long titleId) => Run(() => { _core.TrackerRemoveEntry(titleId); return true; });
+
+    public Task<string?> GetTitleCoverFallbackAsync(long titleId) => Run(() => _core.TitleCoverFallback(titleId));
+
+    public Task RetryDownloadAsync(long id) => Run(() => { _core.RetryDownload(id); return true; });
+
+    public Task MoveDownloadAsync(long id, int toIndex) => Run(() => { _core.MoveDownload(id, (uint)Math.Max(0, toIndex)); return true; });
+
+    /// <summary>Keys of the chapters of a title that are fully downloaded.</summary>
+    public Task<string[]> GetDownloadedChaptersAsync(string sourceId, string key) => Run(() => _core.DownloadedChapters(sourceId, key));
+
+    public Task DeleteDownloadsAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys) =>
+        Run(() => { _core.DeleteDownloads(sourceId, key, chapterKeys.ToArray()); return true; });
+
+    /// <summary>Bytes on disk: everything, one source, or one title.</summary>
+    public Task<ulong> GetDownloadSizeAsync(string? sourceId = null, string? key = null) => Run(() => _core.DownloadSize(sourceId, key));
+
+    public Task<string> GetDownloadDirAsync() => Run(() => _core.DownloadDir());
+
+    public Task SetDownloadDirAsync(string path) => Run(() => { _core.SetDownloadDir(path); return true; });
+
     public Task<IReadOnlyList<FolderInfo>> GetFoldersAsync() =>
         Run<IReadOnlyList<FolderInfo>>(() => _core.Folders().Select(ToFolder).ToList());
 
     public Task<IReadOnlyList<LibraryEntry>> GetLibraryAsync(long? folderId) =>
         Run<IReadOnlyList<LibraryEntry>>(() => _core.Library(folderId)
-            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount))
+            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount, i.Tracked, i.TrackerRemoved))
             .ToList());
 
     public Task<FolderInfo> CreateFolderAsync(string name) => Run(() => ToFolder(_core.CreateFolder(name)));
@@ -117,13 +341,13 @@ public sealed class CoreHost : IDisposable
 
     public Task ReorderSourcesAsync(IReadOnlyList<string> ids) => Run(() => { _core.ReorderSources(ids.ToArray()); return true; });
 
-    public Task<Listing[]> GetListingsAsync(string sourceId) => Run(() => _core.SourceListings(sourceId));
+    public Task<Listing[]> GetListingsAsync(string sourceId) => RunSource(() => _core.SourceListings(sourceId));
 
-    public Task<Filter[]> GetFiltersAsync(string sourceId) => Run(() => _core.SourceFilters(sourceId));
+    public Task<Filter[]> GetFiltersAsync(string sourceId) => RunSource(() => _core.SourceFilters(sourceId));
 
     /// <summary><paramref name="page"/> is 1-based. A listing id ignores query and filters.</summary>
     public Task<MangaPage> BrowseAsync(string sourceId, string? listingId, string? query, IReadOnlyList<FilterValue> filters, uint page) =>
-        Run(() => _core.Browse(sourceId, listingId, string.IsNullOrWhiteSpace(query) ? null : query, filters.ToArray(), page));
+        RunSource(() => _core.Browse(sourceId, listingId, string.IsNullOrWhiteSpace(query) ? null : query, filters.ToArray(), page));
 
     /// <summary>
     /// Searches every installed source. <paramref name="onResults"/> is called on the UI thread as
@@ -136,10 +360,49 @@ public sealed class CoreHost : IDisposable
     // Titles --------------------------------------------------------------------------------
 
     public Task<MangaWithChapters> GetMangaWithChaptersAsync(string sourceId, string key) =>
-        Run(() => _core.MangaWithChapters(sourceId, key));
+        RunSource(() => _core.MangaWithChapters(sourceId, key));
+
+    // Reading progress (M2, core 0.2.9). Incognito is handled by the core: record_progress
+    // records nothing then, mark_read still works (an explicit action).
+
+    public Task<ChapterProgress[]> GetChapterProgressAsync(string sourceId, string key) =>
+        Run(() => _core.ChapterProgress(sourceId, key));
+
+    public Task RecordProgressAsync(string sourceId, string key, Chapter chapter, uint page, uint pageCount) =>
+        Run(() => { _core.RecordProgress(sourceId, key, chapter, page, pageCount); return true; });
+
+    public Task MarkReadAsync(string sourceId, string key, IReadOnlyList<string> chapterKeys, bool read) =>
+        Run(() => { _core.MarkRead(sourceId, key, chapterKeys.ToArray(), read); return true; });
+
+    /// <summary>W5.4: every chapter read, Completed folder, sent to the preferred tracker.</summary>
+    public Task MarkTitleCompletedAsync(long titleId) => Run(() => { _core.MarkTitleCompleted(titleId); return true; });
+
+    public Task<ResumePoint?> GetResumePointAsync(string sourceId, string key) =>
+        Run(() => _core.ResumePoint(sourceId, key));
+
+    public Task<Chapter[]> GetStoredChaptersAsync(string sourceId, string key) =>
+        Run(() => _core.StoredChapters(sourceId, key));
+
+    /// <summary>The mode to read a title in (title choice → Settings › Reader → automatic).</summary>
+    public Task<ReadingMode> GetEffectiveReadingModeAsync(string sourceId, string key) =>
+        RunSource(() => _core.EffectiveReadingMode(sourceId, key));
+
+    public Task<TitleReadingMode> GetTitleReadingModeAsync(string sourceId, string key) =>
+        Run(() => _core.TitleReadingMode(sourceId, key));
+
+    public Task SetTitleReadingModeAsync(string sourceId, string key, TitleReadingMode mode) =>
+        Run(() => { _core.SetTitleReadingMode(sourceId, key, mode); return true; });
+
+    /// <summary>Previous / next in reading order (pure, no database): the core skips duplicates by number.</summary>
+    public static AdjacentChapters Adjacent(IReadOnlyList<Chapter> chapters, string currentKey) =>
+        ComiclyCoreMethods.AdjacentChapters(chapters.ToArray(), currentKey);
+
+    /// <summary>Pages of a chapter with the headers to load each image (core <c>pages</c>).</summary>
+    public Task<Page[]> GetPagesAsync(string sourceId, string key, Chapter chapter) =>
+        RunSource(() => _core.Pages(sourceId, key, chapter));
 
     public Task<long> AddToLibraryAsync(string sourceId, string key, IReadOnlyList<long> folderIds) =>
-        Run(() => _core.AddToLibrary(sourceId, key, folderIds.ToArray()));
+        RunSource(() => _core.AddToLibrary(sourceId, key, folderIds.ToArray()));
 
     public Task RemoveFromLibraryAsync(long titleId) => Run(() => { _core.RemoveFromLibrary(titleId); return true; });
 
@@ -176,6 +439,55 @@ public sealed class CoreHost : IDisposable
     private static FolderInfo ToFolder(Folder f) =>
         new(f.Id, f.Name, f.Kind == FolderKind.TrackerStatus, f.StatusKey, f.TitleCount);
 
+    // B6 browser check ---------------------------------------------------------------------
+
+    private ChallengeGate? _gate;
+
+    /// <summary>
+    /// The in-app browser. When set, a source call that meets a browser check (Cloudflare and the
+    /// like) opens it, stores the session it returns and runs the call once more.
+    /// </summary>
+    public IBrowserCheck? BrowserCheck
+    {
+        set => _gate = value is null ? null : new ChallengeGate(value.RunAsync, StoreWebSession);
+    }
+
+    /// <summary>Opens the browser check for <paramref name="url"/> (image hosts); the session, or null when closed.</summary>
+    public Task<WebSessionData?> PassBrowserCheckAsync(string url) =>
+        _gate is null ? Task.FromResult<WebSessionData?>(null) : _gate.PassAsync(url);
+
+    private void StoreWebSession(string url, WebSessionData session) =>
+        _core.SetWebSession(url, session.Cookies.ToArray(), session.UserAgent);
+
+    public Task<WebSession[]> GetWebSessionsAsync() => Run(() => _core.WebSessions());
+
+    /// <summary>Forgets every site's browser-check cookies and user agent (null) or one site's.</summary>
+    public Task ClearWebSessionsAsync(string? url = null) => Run(() => { _core.ClearWebSessions(url); return true; });
+
+    /// <summary>A source call: a browser check opens the in-app browser, then the call runs once more.</summary>
+    private Task<T> RunSource<T>(Func<T> work) => RetryAfterChallenge(work, _gate);
+
+    internal static async Task<T> RetryAfterChallenge<T>(Func<T> work, ChallengeGate? gate)
+    {
+        try
+        {
+            return await Task.Run(work).ConfigureAwait(false);
+        }
+        catch (CoreException.Challenge c) when (gate is not null)
+        {
+            if (await gate.PassAsync(c.Message).ConfigureAwait(false) is null)
+            {
+                throw Translate(c);
+            }
+        }
+        catch (CoreException e)
+        {
+            throw Translate(e);
+        }
+        // The core judges the new session: a second check fails the call with the message.
+        return await Run(work).ConfigureAwait(false);
+    }
+
     private static async Task<T> Run<T>(Func<T> work)
     {
         try
@@ -195,18 +507,32 @@ public sealed class CoreHost : IDisposable
         CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, "Tracker folders follow your preferred tracker, so they can't be renamed or deleted.", e),
         CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, "This folder doesn't exist any more.", e),
         CoreException.Database => new(CoreFailureKind.Database, $"Comicly couldn't read or write its database ({e.Message}).", e),
+        CoreException.Network when HttpStatus(e) is >= 400 and < 500 and var status =>
+            new(CoreFailureKind.Network, $"The server answered, but there's nothing Comicly can use at this address (HTTP {status}). Check the address.", e),
         CoreException.Network => new(CoreFailureKind.Network, $"Couldn't reach the server. Check your connection and try again. ({Detail(e)})", e),
         CoreException.Source when e.Message.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase) =>
             new(CoreFailureKind.SourceRuntimeMissing, "This source needs the source runtime, which arrives in a later update. The demo source works already.", e),
         CoreException.Source => new(CoreFailureKind.Source, $"The source reported a problem: {Detail(e)}", e),
         CoreException.SourceNotFound => new(CoreFailureKind.Source, "This source isn't in any of your source lists.", e),
         CoreException.SourceNotInstalled => new(CoreFailureKind.Source, "This source isn't installed any more.", e),
+        // B21: parser details ("expected value at line 1 column 1") mean nothing to people.
+        CoreException.InvalidSourceList when Detail(e).Contains("line ", StringComparison.Ordinal) =>
+            new(CoreFailureKind.InvalidSourceList, "That address isn't a source list Comicly can read. Use the link to the list's index file (it usually ends in .json).", e),
         CoreException.InvalidSourceList => new(CoreFailureKind.InvalidSourceList, $"That address isn't a source list Comicly can read. ({Detail(e)})", e),
         CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, "This source list is already added.", e),
         CoreException.InvalidPackage => new(CoreFailureKind.Source, $"This source package can't be installed. ({Detail(e)})", e),
         CoreException.TitleNotFound => new(CoreFailureKind.Unknown, "This title isn't available any more.", e),
+        CoreException.Challenge => new(CoreFailureKind.ChallengeRequired,
+            $"{ChallengeGate.HostOf(e.Message)} asks for a quick browser check. Try again to open it.", e) { Url = e.Message },
         _ => new(CoreFailureKind.Unknown, e.Message, e),
     };
+
+    // The core reports non-2xx answers as "network error: HTTP 404 for <url>".
+    private static int? HttpStatus(CoreException e)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(e.Message, @"\bHTTP (\d{3})\b");
+        return m.Success ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
+    }
 
     // Flat errors carry the core's Display text ("network error: …"); keep the part after the prefix.
     private static string Detail(CoreException e)
@@ -229,6 +555,30 @@ public sealed class CoreHost : IDisposable
         if (handler is not null)
         {
             _dispatcher.Post(() => handler(this, EventArgs.Empty));
+        }
+        switch (e)
+        {
+            case CoreEvent.DownloadsChanged:
+                _dispatcher.Post(() => DownloadsChanged?.Invoke(this, EventArgs.Empty));
+                break;
+            case CoreEvent.TrackersChanged:
+                _dispatcher.Post(() => TrackersChanged?.Invoke(this, EventArgs.Empty));
+                break;
+            case CoreEvent.TrackerTokenChanged token:
+                TrackerTokenChanged?.Invoke(this, token);
+                break;
+            case CoreEvent.TrackerMatching matching:
+                _dispatcher.Post(() => TrackerMatching?.Invoke(this, matching));
+                break;
+            case CoreEvent.Migrating migrating:
+                _dispatcher.Post(() => Migrating?.Invoke(this, migrating));
+                break;
+            case CoreEvent.DownloadProgress progress:
+                _dispatcher.Post(() => DownloadProgress?.Invoke(this, progress));
+                break;
+            case CoreEvent.ChapterDownloaded done:
+                _dispatcher.Post(() => ChapterDownloaded?.Invoke(this, done));
+                break;
         }
     }
 

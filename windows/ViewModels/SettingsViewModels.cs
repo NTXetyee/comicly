@@ -8,11 +8,13 @@ public enum SettingsTarget
 {
     Appearance,
     Library,
+    Reader,
+    Upscaling,
+    Downloads,
+    Tracking,
     About,
     SourceLists,
     Advanced,
-    /// <summary>An on/off row on the root page itself (Incognito).</summary>
-    Toggle,
     /// <summary>Not built yet: opens the "Coming in M&lt;n&gt;" page.</summary>
     ComingSoon,
 }
@@ -32,29 +34,24 @@ public static class SettingsCatalog
     [
         new(null,
         [
-            new("tracker", "Preferred tracker", "Not connected · AniList, MyAnimeList, MangaUpdates, Kitsu, MangaBaka, MangaDex", "", SettingsTarget.ComingSoon, "M3"),
-        ]),
-        new(null,
-        [
-            new("incognito", "Incognito mode", "Pauses history and tracker sync", "", SettingsTarget.Toggle),
+            new("tracker", "Preferred tracker", "AniList, MyAnimeList, Kitsu or MangaUpdates", "", SettingsTarget.Tracking),
         ]),
         new("General",
         [
-            new("appearance", "Appearance", "Theme, true black, accent color", "", SettingsTarget.Appearance),
+            new("appearance", "Appearance", "Theme, true black, library grid", "", SettingsTarget.Appearance),
             new("library", "Library", "Folders, badges, library refresh", "", SettingsTarget.Library),
-            new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.ComingSoon, "M2"),
-            new("upscale", "Upscaling", "On-device upscaling with the NPU or GPU", "", SettingsTarget.ComingSoon, "M4"),
-            new("downloads", "Downloads", "Network rules, storage location", "", SettingsTarget.ComingSoon, "M2"),
+            new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.Reader),
+            new("upscaling", "Upscaling", "Where it runs, scale, cache", "", SettingsTarget.Upscaling),
+            new("downloads", "Downloads", "Storage location and space used", "", SettingsTarget.Downloads),
         ]),
         new("Sync & data",
         [
-            new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.ComingSoon, "M3"),
+            new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.Tracking),
             new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.SourceLists),
-            new("backups", "Backups & Import", "Comicly backups, Mihon, Aidoku, Paperback", "", SettingsTarget.ComingSoon, "M5"),
         ]),
         new("Other",
         [
-            new("advanced", "Advanced", "Caches, logs, resets, developer options", "", SettingsTarget.Advanced),
+            new("advanced", "Advanced", "Browser checks, developer options", "", SettingsTarget.Advanced),
             new("about", "About", "Version, licenses, credits", "", SettingsTarget.About),
         ]),
     ];
@@ -62,10 +59,24 @@ public static class SettingsCatalog
     public static IEnumerable<SettingsRow> AllRows => Groups.SelectMany(g => g.Rows);
 
     public static SettingsRow? Find(string key) => AllRows.FirstOrDefault(r => r.Key == key);
+
+    /// <summary>
+    /// The preferred tracker card (T1): while signed in, the tracker's name and the account with the
+    /// last sync, and no Connect. Otherwise it invites connecting.
+    /// </summary>
+    public static (string Title, string Description, string? Action) TrackerCard(Comicly.Core.TrackerAccount? account, string syncStatus, string preferred = "AniList") =>
+        account is { } a
+            ? (Models.TrackerNames.Name(a.Tracker), string.IsNullOrEmpty(syncStatus)
+                ? $"Preferred tracker · Signed in as {a.Name}"
+                // B26: a sign-in that stopped working doesn't say "Signed in".
+                : syncStatus.Contains("Sign in to", StringComparison.Ordinal)
+                ? $"Preferred tracker · {a.Name} · the sign-in stopped working: sign in again"
+                : $"Preferred tracker · Signed in as {a.Name} · {syncStatus}", null)
+            : ("Preferred tracker", $"{preferred} · not connected", "Connect");
 }
 
-/// <summary>Settings root (T1): the Incognito switch, stored in the core (history and sync honour it from M2/M3).</summary>
-public sealed partial class SettingsRootViewModel(CoreHost core) : SettingsEditor(core)
+/// <summary>The Incognito switch (W29: in the navigation pane), stored in the core; history and sync honour it.</summary>
+public sealed partial class IncognitoViewModel(CoreHost core) : SettingsEditor(core)
 {
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     public partial bool Incognito { get; set; }
@@ -113,7 +124,10 @@ public sealed class AboutViewModel
     public string AppVersion { get; }
     public string Build { get; }
     public string CoreVersion { get; }
-    public string VersionLine => $"Version {AppVersion} ({Build}) · sideloaded";
+    /// <summary>The release name shown to testers; the assembly version stays numeric.</summary>
+    public const string ReleaseName = "beta v0.5.1";
+
+    public string VersionLine => $"Version {ReleaseName} · {AppVersion} ({Build}) · sideloaded";
     public string CoreLine => $"Core {CoreVersion}";
     public string License => "Free and open source · GPL-3.0";
 }

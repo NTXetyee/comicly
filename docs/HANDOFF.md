@@ -1,4 +1,167 @@
-# Comicly handoff (2026-12-15)
+# Comicly handoff
+
+## Update 2026-12-21 (night): beta v0.5.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5.1 (app 0.5.1, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.1>, tag `windows-beta-v0.5.1` on
+  `c0f2ebc`, CI green. It brings the W8 fixes. Same recipe as v0.5, with two notes: the downloaded
+  artifact holds a second zip to unpack, and the release zip is made with Windows' `tar.exe -a -cf`
+  (.NET Framework's zip writer, used by PowerShell 5.1, stores backslashes in the paths).
+- **Open items, in order:** owner feedback on beta v0.5.1; the Not checked lists of W8 and W7; then M5.
+
+## Update 2026-12-21: beta v0.5 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5 (app 0.5.0, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5>, tag `windows-beta-v0.5` on
+  `459c73f`, CI green. It brings the full screen fix (W7) and removes the grey band above the reader.
+- **New release recipe:** ship the CI build, not a local one. Files built on a personal PC contain its
+  user folder's path. Bump the version as before, push, wait for the `windows` workflow, download its
+  `comicly-windows-x64` artifact, put the files in a `Comicly` folder, zip it as
+  `Comicly-beta-vX-win-x64.zip`, unzip and launch that zip, then tag the commit and `gh release create`.
+- **Upscaling (M4):** the owner used it in the reader on an RX 9060 XT ("works and looks really nice").
+  Still open: NPU hardware, Download upscaled on a GPU.
+- **Open items, in order:** owner feedback on beta v0.5; W7's Not checked list (several monitors, other
+  scaling, white background); then M5, starting with backups and import. The owner hasn't decided whether
+  1.0 is Windows only or all platforms.
+
+## Update 2026-12-18 (evening): beta v0.4 released
+**Read this section first**; the section below it is still right except where this one differs.
+
+- **Released:** beta v0.4 (app 0.4.0, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.4>, tag `windows-beta-v0.4` on
+  `6fbd6ee`, CI green. Same recipe as the alphas (see below); the release name is "beta v0.4".
+- **Trackers (M3) done on Windows:** AniList, MyAnimeList, Kitsu, MangaUpdates, MangaBaka (core 0.21.0,
+  checked live with the test account). **MangaDex is removed** (decision 30, core 0.22.0): the enum
+  value and core code stay; no platform offers it.
+- **Upscaling:** decisions 28 and 29: GPU, then NPU within 600 ms a page (whole-page estimate with a
+  measured overhead); otherwise the fastest working device with the "slow" warning. Speed work done
+  (59f95f6). M4 still needs the owner's run of this build on real GPU/NPU hardware.
+- **Open items, in order:** owner feedback on beta v0.4 (upscaling on real hardware first); the
+  Not checked lists in `docs/status/windows.md`; QUESTIONS B10, B18, U10, S10; U items (U4, U6, U7,
+  U9, U11–U17); then M5. Merging `windows/m3` to `main` is the owner's call.
+
+## Update 2026-12-18: local Windows VM session → any session
+**Read this section first**, then `CLAUDE.md`, then `docs/status/windows.md` (newest sections at the top),
+then `docs/core-api.md` (changelog). Older sections below are history; where they disagree, this one wins.
+
+**Branch:** everything is on `windows/m3`, pushed, CI green (core and windows workflows, last run on
+`fe64627`). It is far ahead of `main` and holds M2, M3 and M4. Nothing is merged to `main` yet: the owner
+merges, or asks for it. Never push to `main`.
+
+**Released:** alpha v0.3 (app 0.3.0, core 0.20.0), GitHub pre-release
+<https://github.com/NTXetyee/comicly/releases/tag/windows-alpha-v0.3>, tag `windows-alpha-v0.3` on
+`fe64627`. How alphas are made: bump `windows/Directory.Build.props` (Version, FileVersion) and
+`ReleaseName` in `windows/ViewModels/SettingsViewModels.cs` (and the About test in
+`windows/Tests/ViewModelTests.cs`); `dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-x64
+-p:Platform=x64 -o publish/release/Comicly`; zip the `Comicly` folder as
+`Comicly-alpha-vX-win-x64.zip`; tag; `gh release create <tag> <zip> --prerelease` with notes in the
+style of the earlier releases (how to run, New, Good to know). `publish/` is gitignored.
+
+**State by milestone** (details and Checked / Not checked lists in `docs/status/windows.md`):
+- **M3 trackers — done on Windows** except MangaDex: AniList, MyAnimeList, Kitsu, MangaUpdates, a
+  changeable preferred tracker, onboarding step, Updates feed. Tested live with the owner's test
+  accounts (`docs/status/windows-test-2026-12-17.md`). MangaDex's personal-client token is rejected by
+  MangaDex itself (logged as B19; no request-side fix). MangaBaka waits for an owner-registered client
+  (QUESTIONS #28).
+- **M4 upscaling — built, not accepted:** animevideov3 through ONNX Runtime (NPU / DirectML / CPU dev
+  switch), Download upscaled (bake after download), Anime4K as HLSL compute shaders on D3D11
+  (`windows/tools/anime4k_to_hlsl.py` regenerates them). Only ever run on WARP (no GPU in the VM): M4
+  counts as done only after a run on real NPU and GPU hardware. The owner should report speed from v0.3.
+- **Owner requests after M4, done and checked:** Export as CBZ (core 0.20.0 `export_cbz`), portrait
+  layouts (title page stacks below 760 epx; "Covers per row (portrait)"), UI zoom (Ctrl+wheel,
+  Ctrl +/−/0, title-bar indicator).
+- **M5 "Polish & 1.0"** is the last milestone and hasn't started: backups/imports, accessibility pass,
+  performance budgets, layout review, release workflow; done at a friends-and-us beta.
+
+**Open items, in order:**
+1. Feedback on alpha v0.3 from the owner (especially upscaling speed on real hardware).
+2. Not checked in the last round: Ctrl+wheel zoom with a real mouse, zoom in light theme, cancelling a
+   long CBZ export, Anime4K device loss. See each section's Not checked list.
+3. Small things noticed: the installed Demo source shows a blank icon in Browse (not investigated).
+4. Android and iOS are far behind (still at M1 on `main`); they catch up one platform at a time later.
+
+**Working on the test VM** (Windows 11, 1920×1080, no GPU, renders through WARP):
+- Repo at `C:\src\comicly`; test builds always go to `C:\comicly-test\` (clear it first). Helper scripts
+  are in `windows/tools/vm-testing/` (README there); copies outside the repo in
+  `C:\Users\dev\comicly-test-tools`.
+- Build: `powershell -ExecutionPolicy Bypass -File core/scripts/build-windows.ps1` after any core change,
+  then `dotnet build windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64`. Tests:
+  `dotnet test --project windows/Tests/Comicly.Tests.csproj -c Release` (99), UI smoke with
+  `COMICLY_EXE=C:\comicly-test\Comicly.exe`, core `cargo fmt/clippy -D warnings/test` (78).
+- **Disk:** each core rebuild leaves ~1.2 GB in `core/target/debug/build/comicly-core/<hash>`; they once
+  filled 31 GB of the 89 GB disk. Delete `core/target/debug` after core work; keep
+  `core/target/<triple>/release`, which the Windows build links.
+- Tracker test accounts exist for all five trackers. The owner signs in (over Remote Desktop, as pasting
+  into the VM's remote view doesn't work); sessions never type tracker passwords and use test accounts only.
+- Computer-use quirks: a hidden Claude window can catch clicks on the right side of the screen (move
+  the app to 0,0 or use `invoke.ps1`); modifiers are dropped on clicks and the wheel (`modclick.ps1`,
+  `ctrlkey.ps1`); demo data: `launch.ps1 -Data <name> -Demo`.
+- A cloud session can't run the app: it does core work and docs only, and UI changes wait for a
+  Windows session (CLAUDE.md, "Definition of done").
+
+## Update 2026-12-16 late: cloud session
+Done on `windows/m3` (core **0.13.0**): W6.1 tooltip, MangaUpdates and MangaDex (edited by hand), and the
+onboarding tracker step (O2). MangaBaka waits for an owner-registered client (QUESTIONS #28). Nothing was
+tried live; the owner's test list is in `docs/status/windows.md` › M3 plan › "Owner, to test live". Next:
+MangaBaka, then W6.2 (change the preferred tracker), then M3 acceptance. Still no merge to `main`.
+
+## Update 2026-12-16 evening: local Windows session → cloud session
+The owner is travelling. The local Windows session handed its work to a cloud session. **Read this section first**,
+then `CLAUDE.md`, then `docs/status/windows.md` (M3 plan and feedback W5/W6), then `docs/core-api.md` (changelog).
+The rest of this file (from 2026-12-15) is still right about repos, decisions and how to work.
+
+**Branch:** everything is on `windows/m3`, pushed, CI green (core + windows workflows). It is 86 commits
+ahead of `main` and contains the M2 reader too. **Owner: do not merge `windows/m3` into `main` yet ("wait").**
+Never push to `main`; no merge and no GitHub release without the owner.
+
+**Core is 0.10.1.** What M3 has so far (details in `docs/status/windows.md` › M3 plan):
+- AniList is the preferred tracker: sign-in (built-in client id), two-way sync with backups, automatic
+  matching, Sync center (L8), tracking sheet (M6–M8), library badges, entry created on add, unread lowers
+  AniList. Checked on the owner's real list. Not yet done: a save from the sheet round-tripped to real AniList.
+- MyAnimeList, edited by hand (PKCE, public client id `63b6d105203e84f45a89bf1185dddaf9`, no secret). Checked live.
+- Kitsu, edited by hand (core 0.10.0/0.10.1, `core/comicly-core/src/kitsu.rs`). Password grant **with no
+  client id/secret** (no secret in the repo, ever). The password is never stored; the token blob goes to
+  PasswordVault under `kitsu`. **Not yet working live:** the owner's first try used the username and Kitsu
+  answered `invalid_grant`. Kitsu wants the email, so the field now says Email. The owner hasn't retried yet.
+  If the email also fails, suspects in order: Kitsu may require the public client id/secret (ask the owner;
+  don't commit a secret), the JSON body vs form-encoded body, then the `filter[user_id]` / `filter[manga_id]`
+  names on library-entries. The owner chose to keep the password form over a kitsu.app web-page sign-in.
+  Kitsu's API is behind Cloudflare for plain curl: don't try to get around it.
+- Owner feedback W5 (chapter selection bar, Mark as completed, reader prompt, outside-click, Esc) is fixed.
+- Core 0.8.2 fixed "41 updated" on every sync. Core 0.10.0 makes signing in to a manual tracker as another
+  account drop the old account's manual links.
+
+**Still to do in M3, in this order unless the owner says otherwise:**
+1. Owner feedback W6.1: the Tracking tile's tooltip (`TitlePage.xaml:168`). A disabled button shows no
+   tooltip, so a title outside the library gets no "Add to library first" hint, and a library title gets
+   the wrong one.
+2. MangaUpdates (edited by hand), then MangaDex (personal client), then MangaBaka (needs a client the owner
+   registers: ask, don't block). Model each on `kitsu.rs` / `manual.rs`: a fake HTTP hook for tests, a list
+   backup before the first write each day (decision 25), tokens only in PasswordVault, and no secrets in the repo.
+3. Onboarding tracker step.
+4. After all trackers: let the user change the preferred tracker (W6.2; today `require_preferred` = AniList).
+5. M3 acceptance against the real trackers. The owner tests in the app; a cloud session can't run the
+   Windows app, so rely on `cargo test`/clippy, the Windows CI workflow (build, unit tests, UI smoke), and ask the
+   owner to try builds (CI artifacts) when back.
+
+**Local machine state (owner's PC):** the owner asked to wipe Comicly's data. The old data folder is
+`%LOCALAPPDATA%\Comicly-old-20261216-174516` (it includes the tracker list backups), and an older backup is
+`%LOCALAPPDATA%\Comicly-backup-20261216-m3night`. The Comicly sign-ins were removed from Credential Manager.
+The running test build is `pub-m3-kitsu2` (a local publish of `f3bf476`).
+
+**Working in the cloud:**
+- No Windows here: the C#/WinUI code can't be built or run locally. Keep C# changes small and careful, and
+  push to let `windows.yml` build and test. Core changes: `cd core && cargo fmt --all && cargo test -p comicly-core && cargo clippy -p comicly-core --all-targets -- -D warnings`.
+- Core rules still hold: own commit, version bump in `core/Cargo.toml`, changelog in `docs/core-api.md`.
+  When the API changes, Windows code must match the generated bindings (`windows/Core/Generated` is
+  gitignored and generated in CI).
+- Update `docs/status/windows.md` at the end of each block. Commit trailer:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Known flake: one Windows unit test failed once and passed on reruns (2026-12-16); `download_queue_order` in the core too.
+
+## Earlier handoff (2026-12-15)
 
 Until now the work ran as several cloud sessions at once: an orchestrator plus iOS, Android, Windows,
 core, sources and lab sessions. From here it continues **locally, one session at a time, starting with
@@ -54,7 +217,7 @@ Core merge order is **webview → m2-reader → m2-downloads** (migrations 4, 5,
 so merging it alone is enough. Adding `CoreError::Challenge` and the new `CoreEvent` cases breaks exhaustive
 switches. Windows and Android already have fallback branches; iOS needs the new cases.
 
-**M2 (reader, downloads, in-app browser) is on hold** by the owner's decision. Don't start it until the owner says so.
+**M2 started on 2026-12-15** (owner's go). `core/m2-downloads` is merged into `windows/m2` together with a clippy fix (core 0.2.11); it reaches `main` when that branch does.
 The Windows M2 plan is in `docs/status/windows.md`.
 
 ## 4. Decisions you must keep (full list in `docs/QUESTIONS.md`)

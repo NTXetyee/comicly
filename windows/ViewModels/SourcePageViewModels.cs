@@ -272,6 +272,7 @@ public sealed partial class SourceBrowseViewModel(CoreHost core, string sourceId
             {
                 Filters.Add(FilterViewModel.From(f));
             }
+            _defaultKeys = Filters.Select(f => f.Value).OfType<FilterValue>().Select(KeyOf).ToHashSet();
         }, busy: false);
         if (HasError)
         {
@@ -310,7 +311,15 @@ public sealed partial class SourceBrowseViewModel(CoreHost core, string sourceId
         }
     }
 
-    public IReadOnlyList<FilterValue> CurrentFilterValues() => Filters.Select(f => f.Value).OfType<FilterValue>().ToList();
+    // W12: like Aidoku, only filters the user changed are sent. Some sources can't take their
+    // own defaults (one reads a year filter's "All" id, "", as a number and fails).
+    private HashSet<string> _defaultKeys = [];
+
+    private static string KeyOf(FilterValue v) => System.Text.Json.JsonSerializer.Serialize((object)v);
+
+    /// <summary>The filter values that differ from the source's defaults.</summary>
+    public IReadOnlyList<FilterValue> CurrentFilterValues() =>
+        Filters.Select(f => f.Value).OfType<FilterValue>().Where(v => !_defaultKeys.Contains(KeyOf(v))).ToList();
 
     public async Task LoadMoreAsync()
     {
@@ -359,6 +368,9 @@ public sealed partial class SourceBrowseViewModel(CoreHost core, string sourceId
     }
 }
 
+/// <summary>Opens a source page with a search already run (Search › See all).</summary>
+public sealed record SourceSearch(string SourceId, string Query);
+
 // Global search (S1/S2) ------------------------------------------------------------------
 
 /// <summary>Results of one source (or the library) in global search.</summary>
@@ -378,8 +390,12 @@ public sealed partial class SearchSectionViewModel(string id, string name) : Obs
 
     public bool HasError => Error is not null;
     public bool ShowNoResults => !IsLoading && !HasError && Items.Count == 0;
+    public bool HasItems => Items.Count > 0;
+    /// <summary>U9: a source section links to that source's own search; the library has none.</summary>
+    public bool CanSeeAll => HasItems && Id != SearchViewModel.LibrarySectionId;
+    public string SeeAllLabel => $"See all results from {Name}";
 
-    public string StatusText => IsLoading ? "Searching…" : HasError ? Error! : Items.Count == 0 ? "No results" : $"{Items.Count} results";
+    public string StatusText => IsLoading ? "Searching…" : HasError ? Error! : Items.Count switch { 0 => "No results", 1 => "1 result", var n => $"{n} results" };
 
     public void Fill(IEnumerable<MangaSummary> items, string? error)
     {
@@ -392,6 +408,8 @@ public sealed partial class SearchSectionViewModel(string id, string name) : Obs
         IsLoading = false;
         OnPropertyChanged(nameof(ShowNoResults));
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(HasItems));
+        OnPropertyChanged(nameof(CanSeeAll));
     }
 }
 
@@ -437,6 +455,10 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
         {
             SourceInfo[] installed = [];
             await Attempt(async () => installed = await Core.GetInstalledSourcesAsync(), busy: false);
+            if (generation != _generation)
+            {
+                return; // A newer search started meanwhile and owns Sections now.
+            }
             HasSources = installed.Length > 0;
             foreach (var s in installed)
             {
@@ -449,8 +471,13 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
         // Library matches are local and instant.
         IReadOnlyList<Models.LibraryEntry> entries = [];
         await Attempt(async () => entries = await Core.GetLibraryAsync(null), busy: false);
+        if (generation != _generation)
+        {
+            return;
+        }
         library.Fill(entries
-            .Where(e => e.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            // Invariant, not current culture: in Turkish "i" and "I" are different letters.
+            .Where(e => e.Name.Contains(query, StringComparison.InvariantCultureIgnoreCase))
             .Select(e => new MangaSummary(e.SourceId, e.Key, e.Name, e.CoverUrl, e.TitleId)), null);
 
         if (sourcesSections.Count == 0)
@@ -462,9 +489,14 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
         {
             void Apply(SourceResults r)
             {
-                if (generation == _generation && sourcesSections.TryGetValue(r.SourceId, out var section))
+                if (generation == _generation && sourcesSections.TryGetValue(r.SourceId, out var section) && section.IsLoading)
                 {
                     section.Fill(r.Items, r.Error is null ? null : FriendlySourceError(r.Error));
+                    // U22: sources without results drop to the end, as one line each.
+                    if (!section.HasItems && Sections.IndexOf(section) is var i and >= 0 && i != Sections.Count - 1)
+                    {
+                        Sections.Move(i, Sections.Count - 1);
+                    }
                 }
             }
             SourceResults[] all = [];
@@ -493,7 +525,10 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
 
     /// <summary>Per-source errors come back as plain text; make the known ones friendly.</summary>
     public static string FriendlySourceError(string error) =>
-        error.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase)
+        // A browser check comes back as the challenged URL (core 0.2.8).
+        Uri.TryCreate(error, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+            ? "Asks for a quick browser check. Open this source to do it."
+            : error.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase)
             ? "This source needs the source runtime, which arrives in a later update."
             : error.StartsWith("network error", StringComparison.OrdinalIgnoreCase)
                 ? "Couldn't reach this source."

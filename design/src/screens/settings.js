@@ -69,9 +69,9 @@ const G = {
     if (f.type === 'tablet' && k.K === 'ios') dev[0] = 'iPad Air (M3)';
     if (f.type === 'tablet' && k.K === 'md') dev[0] = 'Galaxy Tab S10';
     return [
-      { header: 'This device', rows: [{ custom: `<div class="accel"><div class="accel-h"><b>${dev[0]}</b><span class="accel-ok">Ready</span></div><div class="accel-r">${k.I('cpu', { size: 18 })}<div><b>NPU</b><span>${dev[1]}</span></div><em class="lime-t">Used first</em></div><div class="accel-r">${k.I('chip', { size: 18 })}<div><b>GPU</b><span>${dev[2]}</span></div><em>Fallback</em></div><div class="accel-r dim">${k.I('close', { size: 18 })}<div><b>No accelerator</b><span>Upscaling turns off instead of using the CPU</span></div></div></div>` }] },
+      { header: 'This device', rows: [{ custom: `<div class="accel"><div class="accel-h"><b>${dev[0]}</b><span class="accel-ok">Ready</span></div><div class="accel-r">${k.I('chip', { size: 18 })}<div><b>GPU</b><span>${dev[2]}</span></div><em class="lime-t">Used first</em></div><div class="accel-r">${k.I('cpu', { size: 18 })}<div><b>NPU</b><span>${dev[1]}</span></div><em>Fallback</em></div><div class="accel-r dim">${k.I('close', { size: 18 })}<div><b>No accelerator</b><span>Runs on the CPU: much slower, says so where it’s turned on</span></div></div></div>` }] },
       { header: 'While reading', footer: 'Off by default. Turn it on per title from the reader, or for everything here.', rows: [{ title: 'Upscale while reading', toggle: false }, { title: 'Model', menu: 'animevideov3' }, { title: 'Scale', menu: '2×' }, { title: 'Pages to upscale ahead', value: '3' }, { title: 'Skip images taller than', menu: '4,000 px' }] },
-      { header: 'Models', rows: [{ icon: 'upscale', title: 'animevideov3', sub: 'Real-ESRGAN AnimeVideo v3 · 2× · NPU or GPU · 2.4 MB', check: true }, { icon: 'bolt', title: 'Anime4K', sub: 'Shader upscaler · GPU only · fastest, lighter cleanup', check: false }] },
+      { header: 'Models', rows: [{ icon: 'upscale', title: 'animevideov3', sub: 'Real-ESRGAN AnimeVideo v3 · 2× · GPU, NPU or CPU · 2.4 MB', check: true }, { icon: 'bolt', title: 'Anime4K', sub: 'Shader upscaler · GPU only · fastest, lighter cleanup', check: false }] },
       { header: 'Download upscaled', rows: [{ title: 'Saved format', menu: 'WebP (lossless)' }, { title: 'Only while charging', toggle: false }, { title: 'Pause in Low Power Mode', toggle: true }] },
       { header: 'Storage', rows: [{ title: 'Upscale cache limit', menu: '500 MB' }, { title: 'Clear upscale cache', sub: '231 MB used', tint: true }] },
     ];
@@ -127,7 +127,7 @@ module.exports = {
   setAppearance: T('T2', 'Appearance', 'appearance', 'Theme (System / Light / Dark), true black, accent (lime now; custom accent later), grid density.'),
   setLibrary: T('T3', 'Library settings', 'library', 'Folders, badges, tap behaviour, library refresh (which also pulls from the tracker).'),
   setReader: T('T4', 'Reader defaults', 'reader', 'Default reading mode per content type, layout, controls, preload, progress rules.'),
-  setUpscale: T('T5', 'Upscaling', 'upscale', 'Shows this device’s accelerators (NPU first, GPU fallback, else off). Models: animevideov3 and Anime4K. Off by default.'),
+  setUpscale: T('T5', 'Upscaling', 'upscale', 'Shows this device’s accelerators (GPU first, then NPU, then the CPU with a warning). Models: animevideov3 and Anime4K. Off by default.'),
   setDownloads: T('T6', 'Downloads', 'downloads', 'Network rules, parallelism, automatic downloads, storage location and usage.'),
   setTracking: T('T7', 'Tracking', 'tracking', 'Preferred tracker (two-way sync), sync triggers, conflict rules, match order, and manual-only other trackers.'),
   setTrackerAccount: T('T8', 'Tracker account', 'tracking', 'Preferred tracker detail: account, status → folder mapping, re-match, sign out.', { title: 'AniList', g: 'trackerAccount' }),

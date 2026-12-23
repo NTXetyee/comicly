@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.SearchPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:controls="using:Comicly.Controls"
     xmlns:core="using:Comicly.Core"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
@@ -10,7 +11,7 @@
     AutomationProperties.AutomationId="SearchPage">
 
     <!-- S2 start / S1 results: the library, then every installed source (preferred first); rows fill in as sources answer. -->
-    <Grid>
+    <Grid services:ContentWidth.FollowsZoom="True" services:ContentWidth.Max="{StaticResource PageMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -64,8 +65,20 @@
                                 AutomationProperties.LiveSetting="Polite"
                                 Style="{StaticResource TertiaryCaptionTextStyle}"
                                 Text="{x:Bind StatusText, Mode=OneWay}" />
+                            <HyperlinkButton
+                                Padding="4,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{x:Bind SeeAllLabel}"
+                                Click="OnSeeAllClick"
+                                Content="See all"
+                                Tag="{x:Bind}"
+                                Visibility="{x:Bind CanSeeAll, Mode=OneWay}" />
                         </StackPanel>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+                        <ScrollViewer
+                            HorizontalScrollBarVisibility="Visible"
+                            HorizontalScrollMode="Enabled"
+                            VerticalScrollMode="Disabled"
+                            Visibility="{x:Bind HasItems, Mode=OneWay}">
                             <ItemsRepeater ItemsSource="{x:Bind Items}">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Orientation="Horizontal" Spacing="12" />

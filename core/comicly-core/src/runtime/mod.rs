@@ -41,6 +41,8 @@ pub struct WasmEnv {
     pub defaults: UserDefaults,
     pub stdout: String,
     pub rate_limit: Option<Arc<rate::RateLimit>>,
+    /// URL of the first request in the current call that hit a browser challenge (B6).
+    pub challenge: Option<String>,
     source_id: String,
     db: Option<Arc<Mutex<Db>>>,
 }
@@ -85,6 +87,10 @@ pub trait Mem {
         let len = self.read_u32(ptr)?;
         self.read_bytes(ptr + 8, len.saturating_sub(8))
     }
+    // Clippy 1.98 suggests `as_chunks::<T::SIZE>()`, which doesn't compile for an associated
+    // constant of a generic type. `unknown_lints` keeps older toolchains (CI) quiet about the name.
+    #[allow(unknown_lints)]
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     fn read_values<T: FromLe>(&self, ptr: Ptr, len: u32) -> Result<Vec<T>> {
         let bytes = self.read_bytes(ptr, len * T::SIZE as u32)?;
         Ok(bytes.chunks_exact(T::SIZE).map(T::from_le).collect())
@@ -186,6 +192,7 @@ impl WasmSource {
             defaults,
             stdout: String::new(),
             rate_limit: None,
+            challenge: None,
             source_id: pkg.manifest.id.clone(),
             db,
         };
@@ -264,6 +271,11 @@ impl WasmSource {
         // Drop everything the call left in the descriptor store.
         store.data_mut().store = GlobalStore::new();
         drop(rids);
+        // A challenge makes the result unreliable (often empty or a parse error): report it so the
+        // app can open the URL in a WebView and retry.
+        if let Some(url) = store.data_mut().challenge.take() {
+            return Err(CoreError::Challenge(url));
+        }
         out
     }
 
@@ -616,6 +628,9 @@ impl WasmSource {
             }),
         };
         store.data_mut().store = GlobalStore::new();
+        if let Some(url) = store.data_mut().challenge.take() {
+            return Err(CoreError::Challenge(url));
+        }
         out
     }
 }

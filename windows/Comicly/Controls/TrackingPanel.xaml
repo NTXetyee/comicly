@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Comicly.Controls.TrackingPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
+    xmlns:vm="using:Comicly.ViewModels">
+
+    <!-- M6 Tracking sheet: the preferred tracker's card (or finding the title on it, M8), then the others. -->
+    <StackPanel Width="480" Spacing="12">
+        <InfoBar
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Error" />
+
+        <TextBlock
+            Style="{StaticResource SecondaryBodyTextStyle}"
+            Text="{x:Bind ViewModel.ConnectText}"
+            TextWrapping="Wrap"
+            Visibility="{x:Bind ViewModel.ShowSignIn, Mode=OneWay}" />
+
+        <!-- Preferred tracker card. -->
+        <Grid
+            Padding="14"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            RowSpacing="12"
+            Visibility="{x:Bind ViewModel.IsTracked, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="32" Height="32" Background="{ThemeResource ComiclyCard2Brush}" CornerRadius="8">
+                    <FontIcon FontSize="16" Glyph="&#xE895;" Style="{StaticResource AccentGlyphStyle}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.PreferredName}" />
+                    <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="Preferred · syncs automatically" />
+                </StackPanel>
+                <TextBlock
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="TrackingState"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    Text="{x:Bind ViewModel.StateText, Mode=OneWay}" />
+            </Grid>
+            <Grid Grid.Row="1" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ComboBox
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="TrackingStatus"
+                    Header="Status"
+                    IsEnabled="{x:Bind ViewModel.IsTracked, Mode=OneWay}"
+                    ItemsSource="{x:Bind ViewModel.Statuses}"
+                    SelectedItem="{x:Bind ViewModel.Status, Mode=TwoWay}" />
+                <NumberBox
+                    Grid.Column="1"
+                    AutomationProperties.AutomationId="TrackingChapters"
+                    Description="{x:Bind ViewModel.ChaptersText, Mode=OneWay}"
+                    Header="Chapters read"
+                    Minimum="0"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Compact"
+                    Value="{x:Bind ViewModel.Progress, Mode=TwoWay}" />
+                <NumberBox
+                    Grid.Column="2"
+                    AutomationProperties.AutomationId="TrackingScore"
+                    Description="{x:Bind ViewModel.AsOnTracker}"
+                    Header="Score"
+                    Maximum="{x:Bind ViewModel.ScoreMax}"
+                    Minimum="0"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Compact"
+                    Value="{x:Bind ViewModel.Score, Mode=TwoWay}" />
+            </Grid>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                <Button AutomationProperties.AutomationId="TrackingRemove" Content="{x:Bind ViewModel.RemoveButtonText}">
+                    <Button.Flyout>
+                        <Flyout x:Name="RemoveFlyout">
+                            <StackPanel MaxWidth="300" Spacing="10">
+                                <TextBlock Text="{x:Bind ViewModel.RemoveQuestion}" TextWrapping="Wrap" />
+                                <Button Click="OnRemoveConfirmClick" Content="{x:Bind ViewModel.RemoveText}" Style="{StaticResource AccentButtonStyle}" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Not on the preferred tracker yet: find it (M8). -->
+        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.ShowSearch, Mode=OneWay}">
+            <TextBlock Text="{x:Bind ViewModel.NotOnListText}" TextWrapping="Wrap" />
+            <AutoSuggestBox
+                x:Name="Search"
+                AutomationProperties.AutomationId="TrackingSearch"
+                AutomationProperties.Name="{x:Bind ViewModel.SearchName}"
+                PlaceholderText="{x:Bind ViewModel.SearchName}"
+                QueryIcon="Find"
+                QuerySubmitted="OnQuerySubmitted"
+                Text="{x:Bind ViewModel.TitleName}" />
+            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.SearchStatus, Mode=OneWay}" />
+            <ListView
+                Height="260"
+                AutomationProperties.AutomationId="TrackingResults"
+                AutomationProperties.Name="{x:Bind ViewModel.ResultsName}"
+                ItemsSource="{x:Bind ViewModel.Results}"
+                SelectedItem="{x:Bind ViewModel.SelectedResult, Mode=TwoWay}"
+                SelectionMode="Single">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TrackerResultRow">
+                        <Grid Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="36" Height="51" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="4">
+                                <Image services:ImageLoader.Url="{x:Bind CoverUrl}" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Detail}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <ComboBox
+                AutomationProperties.AutomationId="TrackingNewStatus"
+                Header="{x:Bind ViewModel.StatusHeader}"
+                ItemsSource="{x:Bind ViewModel.TrackStatuses}"
+                SelectedItem="{x:Bind ViewModel.TrackStatus, Mode=TwoWay}" />
+        </StackPanel>
+
+        <!-- Other trackers: changed by hand only (3.3). -->
+        <TextBlock
+            Margin="0,8,0,0"
+            AutomationProperties.HeadingLevel="Level3"
+            Style="{StaticResource BodyStrongTextBlockStyle}"
+            Text="Other trackers · edited by hand" />
+        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Others}">
+            <ItemsRepeater.Layout>
+                <StackLayout Spacing="4" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="vm:OtherTrackerRow">
+                    <Grid
+                        Padding="12,8"
+                        AutomationProperties.Name="{x:Bind AutomationName}"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        ColumnSpacing="8"
+                        CornerRadius="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{x:Bind Name}" />
+                            <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind State}" />
+                            <TextBlock
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                Text="{x:Bind Behind}"
+                                Visibility="{x:Bind HasBehind}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Bind ActionText}"
+                            Click="OnOtherClick"
+                            Content="{x:Bind ActionText}"
+                            Tag="{x:Bind}"
+                            Visibility="{x:Bind CanAct}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+    </StackPanel>
+</UserControl>

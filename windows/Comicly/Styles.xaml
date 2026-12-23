@@ -8,11 +8,18 @@
     <Thickness x:Key="PageHeaderMargin">36,14,36,10</Thickness>
     <Thickness x:Key="PageContentMargin">36,0,36,36</Thickness>
     <x:Double x:Key="SettingsMaxWidth">1000</x:Double>
+    <!-- W8.6: covers and lists stop here on a big window. -->
+    <x:Double x:Key="PageMaxWidth">1400</x:Double>
+    <!-- Chapter list header lines up with the rows (ListViewItem padding 12). -->
+    <Thickness x:Key="ChapterRowInset">12,8,0,4</Thickness>
     <x:Double x:Key="SettingsCardSpacing">4</x:Double>
 
     <!-- Breadcrumb headers inside Settings, same size as page titles (Subtitle, 20/28 Semibold). -->
     <x:Double x:Key="BreadcrumbBarItemThemeFontSize">20</x:Double>
     <x:Double x:Key="BreadcrumbBarChevronFontSize">12</x:Double>
+    <!-- The chevron sits in the middle of the line box, which is above the middle of 20px text:
+         push it down to the text's centre and give it the same room on both sides. -->
+    <Thickness x:Key="BreadcrumbBarChevronPadding">8,6,8,0</Thickness>
     <FontWeight x:Key="BreadcrumbBarItemFontWeight">SemiBold</FontWeight>
 
     <Style x:Key="PageTitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
@@ -23,6 +30,47 @@
     <Style x:Key="PageSubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+
+    <!-- W6/W7: small borderless chevron at the right end of clamped text (title page). -->
+    <Style x:Key="ExpandChevronButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+
+    <!-- W28: arrows at the ends of a row that scrolls sideways. -->
+    <Style x:Key="ListingArrowButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{ThemeResource ComiclyCard2Brush}" />
+    </Style>
+
+    <!-- Reader bars: borderless icon buttons. -->
+    <Style x:Key="SubtleIconButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+
+    <!-- Reader settings pane (R3) rows. -->
+    <Style x:Key="ReaderSettingRowStyle" TargetType="Grid">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="Background" Value="{ThemeResource ComiclyCardBrush}" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style x:Key="ReaderSwitchStyle" TargetType="ToggleSwitch" BasedOn="{StaticResource DefaultToggleSwitchStyle}">
+        <Setter Property="OnContent" Value="" />
+        <Setter Property="OffContent" Value="" />
+        <Setter Property="MinWidth" Value="0" />
     </Style>
 
     <!-- Group header above a run of SettingsCards. -->
@@ -92,6 +140,11 @@
         <Setter Property="Background" Value="{ThemeResource ComiclyDownloadedBrush}" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="6,1" />
+    </Style>
+    <Style x:Key="TrackerBadgeStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource ComiclyCard2Brush}" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="5,3" />
     </Style>
     <Style x:Key="DownloadedBadgeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
         <Setter Property="Foreground" Value="{ThemeResource ComiclyOnDownloadedBrush}" />

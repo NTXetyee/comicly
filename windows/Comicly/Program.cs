@@ -13,13 +13,27 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Upscaler capability probe (Services/Upscaler.cs): a child process per device, no UI.
+        if (args is ["--probe-upscaler", var kind, var model, var output])
+        {
+            return Upscaler.RunProbeChild(kind, model, output);
+        }
+        // Developer benchmark: times real pages through each model and scale (Services/Upscaler.cs).
+        if (args is ["--bench-upscaler", var benchOut, .. var images])
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return Upscaler.RunBenchmarkAsync(benchOut, images).GetAwaiter().GetResult();
+        }
+        CrashLog.StartSession();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception ex)
             {
-                CrashLog.Write(ex);
+                CrashLog.Write(ex, "AppDomain");
             }
         };
+        // Faulted tasks nobody awaited: not fatal, but worth knowing about.
+        TaskScheduler.UnobservedTaskException += (_, e) => CrashLog.Note("Unobserved task: " + e.Exception);
         try
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
@@ -27,7 +41,7 @@ public static class Program
             {
                 try
                 {
-                    var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                    var context = new LoggingSynchronizationContext(DispatcherQueue.GetForCurrentThread());
                     SynchronizationContext.SetSynchronizationContext(context);
                     _ = new App();
                 }

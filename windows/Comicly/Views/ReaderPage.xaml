@@ -1,0 +1,740 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.ReaderPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
+    xmlns:vm="using:Comicly.ViewModels"
+    AutomationProperties.AutomationId="ReaderPage"
+    IsTabStop="True">
+
+    <!--
+        Reader (R1/R2, chapter 10). Paged modes (right to left, left to right) show one spread at a
+        time in a zoomable viewer; vertical and long strip scroll a virtualized strip. Bars float
+        over the pages, appear when the mouse moves and hide while reading. The navigation pane is
+        hidden while the reader is open; full screen hides the title bar too (W13).
+    -->
+    <Grid
+        x:Name="Root"
+        Background="{StaticResource ReaderBackgroundBlackBrush}"
+        PointerMoved="OnRootPointerMoved"
+        Tapped="OnRootTapped">
+
+        <!-- Vertical / long strip -->
+        <ScrollViewer
+            x:Name="Strip"
+            AutomationProperties.AutomationId="ReaderPages"
+            HorizontalScrollBarVisibility="Auto"
+            HorizontalScrollMode="Auto"
+            MaxZoomFactor="4"
+            MinZoomFactor="0.25"
+            ViewChanged="OnStripViewChanged"
+            Visibility="{x:Bind ViewModel.IsStrip, Mode=OneWay}"
+            ZoomMode="Enabled">
+            <StackPanel
+                x:Name="StripContent"
+                MaxWidth="900"
+                HorizontalAlignment="Center"
+                Background="Transparent">
+                <ItemsRepeater x:Name="PageList" ItemsSource="{x:Bind ViewModel.Pages}">
+                    <ItemsRepeater.Layout>
+                        <services:StripLayout x:Name="StripLayout" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ReaderPageRow">
+                            <Grid AutomationProperties.Name="{x:Bind AutomationName}">
+                                <!-- Holds space until the image arrives, so the strip doesn't collapse. -->
+                                <Border
+                                    x:Name="PagePlaceholder"
+                                    MinHeight="400"
+                                    Visibility="{x:Bind ShowPlaceholder}">
+                                    <ProgressRing Width="32" Height="32" IsActive="True" />
+                                </Border>
+                                <StackPanel
+                                    x:Name="PageFailed"
+                                    MinHeight="400"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8"
+                                    Visibility="Collapsed">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="This page couldn't be loaded." />
+                                    <Button
+                                        HorizontalAlignment="Center"
+                                        Click="OnRetryStripPageClick"
+                                        Content="Try again" />
+                                </StackPanel>
+                                <Image
+                                    services:ImageLoader.DecodeWidth="0"
+                                    services:ImageLoader.Headers="{x:Bind Headers}"
+                                    services:ImageLoader.Url="{x:Bind ImageUrl}"
+                                    Stretch="Uniform" />
+                                <TextBlock
+                                    Margin="24"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="{x:Bind Text}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind IsText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+
+                <!-- R5 for the strip: the end of the chapter and what comes next. -->
+                <StackPanel
+                    Margin="0,32,0,96"
+                    HorizontalAlignment="Center"
+                    Spacing="8"
+                    Visibility="{x:Bind ViewModel.HasNext, Mode=OneWay}">
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Next" />
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind ViewModel.NextChapterTitle, Mode=OneWay}" />
+                    <Button
+                        HorizontalAlignment="Center"
+                        AutomationProperties.AutomationId="StripNextChapter"
+                        Click="OnNextChapterClick"
+                        Content="Continue"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+                <StackPanel
+                    Margin="0,32,0,96"
+                    HorizontalAlignment="Center"
+                    Spacing="16"
+                    Visibility="{x:Bind ViewModel.ShowSeriesEnd, Mode=OneWay}">
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="That's the latest chapter." />
+                    <Button
+                        HorizontalAlignment="Center"
+                        AutomationProperties.AutomationId="StripReturnToTitle"
+                        Click="OnReturnToTitleClick"
+                        Content="Return to title"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Right to left / left to right: one spread at a time -->
+        <ScrollViewer
+            x:Name="Paged"
+            AutomationProperties.AutomationId="ReaderSpread"
+            HorizontalScrollBarVisibility="Hidden"
+            HorizontalScrollMode="Auto"
+            MaxZoomFactor="4"
+            MinZoomFactor="0.25"
+            VerticalScrollBarVisibility="Hidden"
+            VerticalScrollMode="Auto"
+            Visibility="{x:Bind ViewModel.IsPaged, Mode=OneWay}"
+            ZoomMode="Enabled">
+            <Grid x:Name="SpreadHost" Background="Transparent">
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal">
+                    <Image x:Name="LeftImage" Stretch="Fill" />
+                    <Image x:Name="RightImage" Stretch="Fill" />
+                </StackPanel>
+                <TextBlock
+                    x:Name="TextPage"
+                    MaxWidth="640"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+                <ProgressRing
+                    x:Name="SpreadRing"
+                    Width="40"
+                    Height="40"
+                    IsActive="False" />
+                <StackPanel
+                    x:Name="SpreadFailed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="This page couldn't be loaded." />
+                    <Button
+                        HorizontalAlignment="Center"
+                        Click="OnRetrySpreadClick"
+                        Content="Try again" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- R5: end of chapter (paged). Tracker confirmations come with M3. -->
+        <StackPanel
+            x:Name="EndPage"
+            MaxWidth="480"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            AutomationProperties.AutomationId="ReaderEndPage"
+            Spacing="6"
+            Visibility="{x:Bind ViewModel.IsAtEnd, Mode=OneWay}">
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Finished" />
+            <TextBlock
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.ChapterTitle, Mode=OneWay}"
+                TextWrapping="Wrap" />
+            <Rectangle
+                Height="1"
+                Margin="0,18"
+                Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.HasNext, Mode=OneWay}">
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Next" />
+                <TextBlock
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    Text="{x:Bind ViewModel.NextChapterTitle, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <Button
+                    Margin="0,16,0,0"
+                    AutomationProperties.AutomationId="EndNextChapter"
+                    Click="OnNextChapterClick"
+                    Content="Continue"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+            <StackPanel Spacing="16" Visibility="{x:Bind NoNext(ViewModel.HasNext), Mode=OneWay}">
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="That's the latest chapter." />
+                <Button
+                    AutomationProperties.AutomationId="EndReturnToTitle"
+                    Click="OnReturnToTitleClick"
+                    Content="Return to title"
+                    Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </StackPanel>
+
+        <InfoBar
+            MaxWidth="560"
+            Margin="24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Warning" />
+
+        <!-- Top bar: back, title and chapter, reading mode (W17), full screen. -->
+        <Grid
+            x:Name="TopBar"
+            Padding="12,8"
+            VerticalAlignment="Top"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                AutomationProperties.Name="Back"
+                Click="OnBackClick"
+                Style="{StaticResource SubtleIconButtonStyle}"
+                ToolTipService.ToolTip="Back (Esc)">
+                <FontIcon FontSize="16" Glyph="&#xE72B;" />
+            </Button>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock
+                    AutomationProperties.HeadingLevel="Level1"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind ViewModel.Ref.MangaTitle}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.ChapterTitle, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <StackPanel
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="4">
+                <Border
+                    x:Name="UpscaleChip"
+                    Padding="10,4"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Upscaling on"
+                    Background="{ThemeResource ComiclyAccentFillBrush}"
+                    CornerRadius="12"
+                    Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon
+                            FontSize="12"
+                            Foreground="{ThemeResource ComiclyOnAccentBrush}"
+                            Glyph="&#xE945;" />
+                        <TextBlock
+                            Foreground="{ThemeResource ComiclyOnAccentBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            x:Name="UpscaleChipLabel" />
+                    </StackPanel>
+                </Border>
+                <Button
+                    x:Name="ModeButton"
+                    AutomationProperties.AutomationId="ReadingMode"
+                    AutomationProperties.Name="Reading mode for this title"
+                    Click="OnModeChipClick"
+                    CornerRadius="12"
+                    ToolTipService.ToolTip="Reading mode for this title">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="14" Glyph="&#xE736;" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ModeLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    AutomationProperties.AutomationId="ReaderExport"
+                    AutomationProperties.Name="Export chapter as CBZ"
+                    Click="OnExportClick"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Export chapter as CBZ">
+                    <FontIcon FontSize="16" Glyph="&#xEDE1;" />
+                </Button>
+                <Button
+                    AutomationProperties.AutomationId="ReaderChapters"
+                    AutomationProperties.Name="Chapters"
+                    Click="OnChaptersClick"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Chapters">
+                    <FontIcon FontSize="16" Glyph="&#xE8FD;" />
+                </Button>
+                <Button
+                    AutomationProperties.AutomationId="ReaderSettings"
+                    AutomationProperties.Name="Reader settings"
+                    Click="OnSettingsClick"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Reader settings">
+                    <FontIcon FontSize="16" Glyph="&#xE9E9;" />
+                </Button>
+                <Button
+                    AutomationProperties.AutomationId="ReaderFullScreen"
+                    AutomationProperties.Name="Full screen"
+                    Click="OnFullScreenClick"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Full screen (F11)">
+                    <FontIcon x:Name="FullScreenIcon" FontSize="16" Glyph="&#xE740;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Bottom bar: previous / next chapter and the page slider. -->
+        <Grid
+            x:Name="BottomBar"
+            Padding="12,8"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                AutomationProperties.Name="Previous chapter"
+                Click="OnPreviousChapterClick"
+                IsEnabled="{x:Bind ViewModel.HasPrevious, Mode=OneWay}"
+                Style="{StaticResource SubtleIconButtonStyle}"
+                ToolTipService.ToolTip="Previous chapter ([)">
+                <FontIcon FontSize="16" Glyph="&#xE892;" />
+            </Button>
+            <Slider
+                x:Name="PageSlider"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="ReaderPageSlider"
+                AutomationProperties.Name="Page"
+                IsThumbToolTipEnabled="False"
+                Minimum="0"
+                StepFrequency="1"
+                ValueChanged="OnSliderValueChanged" />
+            <TextBlock
+                Grid.Column="2"
+                MinWidth="64"
+                VerticalAlignment="Center"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PageCountText, Mode=OneWay}"
+                TextAlignment="Center" />
+            <Button
+                Grid.Column="3"
+                AutomationProperties.Name="Next chapter"
+                Click="OnNextChapterClick"
+                IsEnabled="{x:Bind ViewModel.HasNext, Mode=OneWay}"
+                Style="{StaticResource SubtleIconButtonStyle}"
+                ToolTipService.ToolTip="Next chapter (])">
+                <FontIcon FontSize="16" Glyph="&#xE893;" />
+            </Button>
+        </Grid>
+
+        <!-- R3 reader settings / R4 chapters: a pane on the right, over the pages. -->
+        <Grid
+            x:Name="SidePane"
+            Width="340"
+            HorizontalAlignment="Right"
+            Background="{ThemeResource ComiclyLayerBrush}"
+            BorderBrush="{ThemeResource ComiclyStrokeBrush}"
+            BorderThickness="1,0,0,0"
+            Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Padding="20,16,12,8">
+                <TextBlock
+                    x:Name="PaneTitle"
+                    VerticalAlignment="Center"
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    Text="Reader settings" />
+                <Button
+                    HorizontalAlignment="Right"
+                    AutomationProperties.Name="Close"
+                    Click="OnClosePaneClick"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Close (Esc)">
+                    <FontIcon FontSize="14" Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+
+            <!-- R3 -->
+            <ScrollViewer
+                x:Name="SettingsPane"
+                Grid.Row="1"
+                AutomationProperties.AutomationId="ReaderSettingsPane"
+                Padding="20,0,20,20">
+                <StackPanel Spacing="4">
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Margin="1,4,0,6" Text="Reading mode · this title" />
+                    <Grid x:Name="ModeTiles" ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                    <StackPanel
+                        Margin="0,6,0,0"
+                        Orientation="Horizontal"
+                        Spacing="6">
+                        <ToggleButton
+                            x:Name="DefaultModeButton"
+                            AutomationProperties.Name="Use the default mode"
+                            Click="OnModeTileClick"
+                            Content="Default"
+                            ToolTipService.ToolTip="Settings › Reader › Default reading mode" />
+                        <ToggleButton
+                            x:Name="AutomaticModeButton"
+                            AutomationProperties.Name="Automatic mode"
+                            Click="OnModeTileClick"
+                            Content="Automatic"
+                            ToolTipService.ToolTip="Webtoons as a long strip, others as the source reads" />
+                    </StackPanel>
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind ViewModel.ModeLabel, Mode=OneWay}" />
+
+                    <StackPanel Margin="1,28,0,6" Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="14" Glyph="&#xE945;" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Upscaling" />
+                    </StackPanel>
+                    <!-- Transparent background: the row shows why the switch is off limits on hover. -->
+                    <Grid
+                        x:Name="UpscaleRow"
+                        Background="Transparent"
+                        Style="{StaticResource ReaderSettingRowStyle}">
+                        <StackPanel Margin="0,0,64,0" VerticalAlignment="Center">
+                            <TextBlock Text="Upscale this title" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                x:Name="UpscaleStatusText"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="UpscaleSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="UpscaleTitle"
+                            AutomationProperties.Name="Upscale this title"
+                            Toggled="OnUpscaleToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Model" />
+                        <ComboBox
+                            x:Name="ModelBox"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="UpscaleModel"
+                            AutomationProperties.Name="Upscale model"
+                            SelectionChanged="OnModelChanged">
+                            <ComboBoxItem x:Name="ModelVideoItem" Content="animevideov3" />
+                            <ComboBoxItem x:Name="ModelAnime4KItem" Content="Anime4K" />
+                        </ComboBox>
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Scale" />
+                        <ComboBox
+                            x:Name="ScaleBox"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Upscale factor"
+                            SelectionChanged="OnScaleChanged">
+                            <x:String>2×</x:String>
+                            <x:String>3×</x:String>
+                            <x:String>4×</x:String>
+                        </ComboBox>
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Show original while held" />
+                        <ToggleSwitch
+                            x:Name="HoldSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Show original while held"
+                            Toggled="OnHoldToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Display" />
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Page layout" />
+                        <ComboBox
+                            x:Name="LayoutBox"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Page layout"
+                            SelectionChanged="OnLayoutChanged">
+                            <x:String>Automatic</x:String>
+                            <x:String>Single</x:String>
+                            <x:String>Double</x:String>
+                        </ComboBox>
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Scaling" />
+                        <ComboBox
+                            x:Name="ScalingBox"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Scaling"
+                            SelectionChanged="OnScalingChanged">
+                            <x:String>Fit screen</x:String>
+                            <x:String>Fit width</x:String>
+                            <x:String>Fit height</x:String>
+                            <x:String>Original size</x:String>
+                        </ComboBox>
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Background" />
+                        <ComboBox
+                            x:Name="BackgroundBox"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Background"
+                            SelectionChanged="OnBackgroundChanged">
+                            <x:String>Black</x:String>
+                            <x:String>Gray</x:String>
+                            <x:String>White</x:String>
+                        </ComboBox>
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Gaps between strip pages" />
+                        <ToggleSwitch
+                            x:Name="GapsSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Gaps between strip pages"
+                            Toggled="OnGapsToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
+
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Controls" />
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Click zones" />
+                        <ComboBox
+                            x:Name="ZonesBox"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Click zones"
+                            SelectionChanged="OnZonesChanged">
+                            <x:String>Halves</x:String>
+                            <x:String>Edges</x:String>
+                            <x:String>Off</x:String>
+                        </ComboBox>
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Swap click zones" />
+                        <ToggleSwitch
+                            x:Name="InvertSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Swap click zones"
+                            Toggled="OnInvertToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Hide bars while reading" />
+                        <ToggleSwitch
+                            x:Name="HideBarsSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Hide bars while reading"
+                            Toggled="OnHideBarsToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Keep screen on" />
+                        <ToggleSwitch
+                            x:Name="ScreenOnSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Keep screen on"
+                            Toggled="OnScreenOnToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
+                    <TextBlock
+                        Margin="0,12,0,0"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Display and controls apply to every title."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- R4 -->
+            <ListView
+                x:Name="ChapterPane"
+                Grid.Row="1"
+                AutomationProperties.AutomationId="ReaderChapterPane"
+                AutomationProperties.Name="Chapters"
+                IsItemClickEnabled="True"
+                ItemClick="OnChapterPaneClick"
+                SelectionMode="Single"
+                Visibility="Collapsed">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChapterRow">
+                        <StackPanel
+                            Padding="0,8"
+                            AutomationProperties.Name="{x:Bind AutomationName}"
+                            Opacity="{x:Bind ContentOpacity}">
+                            <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind ProgressText}"
+                                Visibility="{x:Bind HasProgressText}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+
+        <!-- R2: a small chip while the bars are hidden. -->
+        <Border
+            x:Name="Chip"
+            Margin="0,0,16,16"
+            Padding="10,4"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            CornerRadius="12"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel
+                    x:Name="MiniUpscale"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    Visibility="Collapsed">
+                    <FontIcon FontSize="11" Glyph="&#xE945;" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UpscaleScale, Mode=OneWay}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ChipText, Mode=OneWay}" />
+            </StackPanel>
+        </Border>
+
+        <!-- W25: where middle-click autoscroll started. -->
+        <Border
+            x:Name="AutoScrollMark"
+            Width="32"
+            Height="32"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource ComiclyAccentFillBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <FontIcon FontSize="14" Glyph="&#xE8CB;" />
+        </Border>
+
+        <!-- R8: compare the original and the upscaled page; drag the divider. -->
+        <Grid
+            x:Name="CompareView"
+            AutomationProperties.AutomationId="ReaderCompare"
+            Background="{StaticResource ReaderBackgroundBlackBrush}"
+            RequestedTheme="Dark"
+            Visibility="Collapsed">
+            <Canvas
+                x:Name="CompareCanvas"
+                Background="Transparent"
+                PointerMoved="OnCompareDrag"
+                PointerPressed="OnComparePressed"
+                PointerReleased="OnCompareReleased"
+                SizeChanged="OnCompareSizeChanged">
+                <Image x:Name="CompareOriginal" Stretch="Fill" />
+                <Image x:Name="CompareUpscaled" Stretch="Fill" />
+                <Rectangle
+                    x:Name="CompareLine"
+                    Width="2"
+                    Fill="{ThemeResource ComiclyAccentFillBrush}" />
+                <Border
+                    x:Name="CompareHandle"
+                    Width="36"
+                    Height="36"
+                    Background="{ThemeResource ComiclyAccentFillBrush}"
+                    CornerRadius="18">
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource ComiclyOnAccentBrush}"
+                        Text="‹ ›" />
+                </Border>
+                <Border x:Name="CompareLeftLabel" Padding="8,3" Background="#B3000000" CornerRadius="10">
+                    <TextBlock x:Name="CompareLeftText" Style="{StaticResource CaptionTextBlockStyle}" />
+                </Border>
+                <Border x:Name="CompareRightLabel" Padding="8,3" Background="#B3000000" CornerRadius="10">
+                    <TextBlock x:Name="CompareRightText" Style="{StaticResource CaptionTextBlockStyle}" />
+                </Border>
+            </Canvas>
+            <Slider
+                x:Name="CompareSlider"
+                Width="240"
+                Margin="0,0,0,24"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="Divider position"
+                Maximum="100"
+                Minimum="0"
+                Opacity="0.01"
+                ValueChanged="OnCompareSliderChanged"
+                Value="50" />
+            <Border
+                Margin="0,0,0,20"
+                Padding="12,6"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                CornerRadius="14"
+                IsHitTestVisible="False">
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Comparing · drag to compare · Esc to close" />
+            </Border>
+            <Button
+                Margin="12"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                AutomationProperties.AutomationId="CloseCompare"
+                AutomationProperties.Name="Close comparison"
+                Click="OnCloseCompareClick"
+                Style="{StaticResource SubtleIconButtonStyle}">
+                <FontIcon FontSize="16" Glyph="&#xE711;" />
+            </Button>
+        </Grid>
+    </Grid>
+</Page>

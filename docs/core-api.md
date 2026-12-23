@@ -76,6 +76,207 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.22.0** (MangaDex no longer offered; owner, 2026-12-18, QUESTIONS #30). MangaDex rejects the
+  sign-ins of personal API clients (B19), so it never worked for users. `manual_trackers` leaves it out,
+  and `manual_search` / `manual_track` / `manual_save` / `manual_remove` refuse it ("MangaDex isn't
+  offered"). `Tracker::MangaDex` keeps its place in the enum (ordinal 5) and its code stays, so stored
+  data and bindings don't change; platforms drop its settings card and sign-in.
+- **0.21.0** (MangaBaka, the last M3 tracker; QUESTIONS #28). New `Tracker::MangaBaka` (appended, so
+  the other values keep their numbers), edited by hand like MyAnimeList and not a preferred choice.
+  Sign-in is the web flow: `tracker_sign_in_url(MangaBaka)` (authorization code + PKCE S256 on
+  Comicly's public client, scopes openid profile library.read library.write offline_access),
+  `tracker_redirect_uri` = `comicly://auth/mangabaka`, `tracker_is_redirect`, then
+  `tracker_sign_in(MangaBaka, redirect)` (checks state and issuer). The token is a JSON blob
+  {access, refresh, expires_at} for the secure store. Access tokens last 7 days and are refreshed a
+  day early; refresh tokens rotate, so only one refresh runs at a time and the new blob comes back
+  through `CoreEvent::TrackerTokenChanged` at once (store it: the old one is retired). Search,
+  track, save, refresh and remove go through the `manual_*` calls; `score_max` is 100 (MangaBaka
+  rates 0–100) and `has_progress` is true. The list is backed up before the first change of the day.
+  New dependency: `sha2` (PKCE).
+- **0.20.1** (fix). An installed source without its own icon (the seeded demo source, a `.aix`
+  install) reports its source-list entry's icon in `installed_sources()`, instead of none. No API change.
+- **0.20.0** (Export as CBZ, owner request 2026-12-17). `export_file_name(source_id, manga_key,
+  chapter_keys)` suggests "Title - Vol. 1 Ch. 5.cbz" for one chapter, "Title - 3 chapters.zip" for
+  several. `export_cbz(source_id, manga_key, chapter_keys, dest, progress)` writes a CBZ (one
+  chapter) or a ZIP of CBZs (several) in reading order: downloaded chapters from disk (upscaled
+  pages included), the others fetched from the source; images stored as they are, plus
+  ComicInfo.xml. Blocking; `ExportProgress::progress(done, total)` returning false stops it and
+  removes the partial file (returns false).
+- **0.19.0** (M4 upscaling, part 3: Anime4K). `PageUpscaler::upscale` takes the model too:
+  `upscale(image, model, scale, skip_taller_than)`. "Download upscaled" bakes with the model in
+  Settings › Upscaling; the platform may fall back to the other model where the chosen one can't run.
+- **0.18.0** (M4 upscaling, part 2: Download upscaled). `enqueue_upscaled_downloads(source_id, manga_key,
+  chapters)` queues chapters to download and then upscale at the settings' scale (already downloaded:
+  upscale only; already upscaled: skipped; already queued: upscaled too). After the download the chapter is
+  readable offline and waits as `DownloadState::WaitingToUpscale`, then `Upscaling` (`pages_done` counts
+  upscaled pages, `DownloadProgress` as for downloads); `DownloadItem.upscale` is the scale (0 = plain).
+  The core calls the platform's upscaler through the new foreign trait `PageUpscaler::upscale(image,
+  scale, skip_taller_than) -> BakeOutcome { Done { png } | Skipped | Unavailable | Failed { reason } }`;
+  register it with `set_page_upscaler(…)` / `clear_page_upscaler()`. Pages are saved next to the
+  originals (`0001.x2.webp`) and the manifest switches over when the chapter is done, then the originals go;
+  skipped pages keep the original. `Unavailable` keeps the chapter waiting (retried after a minute); a
+  failure marks it failed and `retry_download` puts it back to waiting. Baking waits while downloads are
+  paused, with no upscaler, and by the power rules: `set_power_state(on_battery, battery_saver)` from the
+  platform plus the new settings `pause_in_battery_saver` (on) and `bake_format` (`BakeFormat::WebpLossless`
+  (libwebp, about a third smaller than PNG) / `Png`). `upscaled_chapters(source_id, manga_key) ->
+  [ChapterUpscaled { chapter_key, scale }]` for the "Upscaled 2×" badge. `delete_downloads` also takes a
+  waiting chapter off the queue. Schema 13: `download.upscale`, state `bake`, `downloaded.upscaled`. New
+  dependencies: `png`, `libwebp-sys` (C, built with `cc` like SQLite). Breaking for exhaustive matches on
+  `DownloadState` and for code that constructs `UpscaleSettings` or `DownloadItem`.
+- **0.17.0** (M4 upscaling, part 1). The core side of design chapter 5 except baking. `upscale_settings()` /
+  `set_upscale_settings(UpscaleSettings)` for T5: `while_reading` (off), `model` (`UpscaleModel::AnimeVideoV3`
+  / `Anime4K`), `scale` 2–4, `pages_ahead` 0–10 (3), `skip_taller_than` px (4000, 0 = none),
+  `cache_limit_mb` (500, min 50), `only_while_charging`, `show_original_while_held`.
+  `title_upscale(source_id, manga_key)` / `set_title_upscale(…, TitleUpscale { on, model, scale })` for R3:
+  a title follows the settings until it has its own choice. `upscale_order(current, count, ahead,
+  forward)`: the page on screen, then the look-ahead in reading direction. Disk cache in
+  `<data>/upscale-cache`: `upscale_cached(UpscaleKey) -> Option<path>`, `upscale_store(UpscaleKey, png)
+  -> path` (drops least recently used pages past the limit), `upscale_cache_size()`,
+  `clear_upscale_cache()`. Inference stays native. Schema 12: `title_upscale`, `upscale_cache`. `OnboardingStep::Upscaling` (O6)
+  comes last in `onboarding_state()`; people who finished onboarding see that one step once. Additive
+  except for exhaustive matches on `OnboardingStep`.
+- **0.16.0** (L10 Updates feed, CORE_REQUESTS #12). `refresh_library() -> LibraryRefreshResult` fetches the
+  chapters of every library title from its source (sources side by side, one title at a time per
+  source), skipping what the settings say: `refresh_ongoing_only` (source status Completed or
+  Cancelled; the status is now kept per title whenever details are fetched) and
+  `refresh_skip_unstarted` (nothing read or opened). Titles whose source fails count in `failed`;
+  nothing else stops the run. `LibraryRefreshResult { checked, skipped, failed, new_chapters,
+  updated_titles }`, the names sorted by most new chapters, for the notification. It does not pull
+  the tracker: a library refresh (F5, Refresh, app open) calls `tracker_sync` too.
+  `chapter_updates(limit, offset) -> [ChapterUpdate]`: chapters a library title gained, newest
+  first (`title_id, title, source_id, manga_key, cover_url, chapter, found_at, read, downloaded`).
+  Any chapter fetch counts, not only a refresh: opening a title page that shows a new chapter adds
+  it too. The first fetch of a title, and a fetch where every key changed (a source update), add
+  nothing. Removed titles and chapters the source dropped leave the list. Emits LibraryChanged.
+  Schema 11: `title.status`, `chapter_update`. Additive.
+- **0.15.1** MangaDex sign-in: when MangaDex hands out a token that names no account ("Invalid
+  token sub format"), the error says so in plain words and suggests trying later or a new personal
+  client (B19 of the 2026-12-17 Windows test).
+- **0.15.0** (M3 sync triggers). `tracker_pull_title(title_id) -> bool`: the design's "Title page opens"
+  pull. Fetches just that title's entry from the preferred tracker and applies it with the full
+  pull's rules (3.2: progress raised or lowered, status folder, score stored; gone from the list =
+  flagged, kept). Returns whether the library title changed; does nothing when the title isn't
+  linked or the user is signed out. Additive.
+- **0.14.0** (M3: any preferred tracker, T7/T13/O5). The preferred tracker can now be AniList,
+  MyAnimeList, Kitsu or MangaUpdates (`preferred_tracker_choices()`; MangaDex can't: it keeps no
+  chapter count and its ids are UUIDs). New `preferred_tracker()` (default AniList) and
+  `set_preferred_tracker(tracker)`: the new one must be signed in; changes still waiting for the old
+  one are sent first, and if they can't be, nothing switches and the error says why. Switching changes
+  nothing on either tracker: the old tracker's linked titles become `manual_track` entries ("the old one
+  becomes manual-only"), the new tracker's manual entries become linked titles. Then call
+  `tracker_sync(new, true)`: it pulls the whole new list (with a backup first), files titles in tracker
+  folders and starts matching. All sync calls (`tracker_sync`, `tracker_titles`, `tracker_link`,
+  `tracker_search`, `tracker_send_now`, `tracker_backup_path`, `tracker_list`, `tracker_export`…) take the
+  preferred tracker and refuse the others; the worker, matching and "put added titles on the list" follow
+  it. `manual_trackers()` lists every tracker but the preferred one, so **AniList shows up there** when
+  it isn't preferred (search, track, save, refresh, stop all work for it; its score is the raw 0–100,
+  `score_max` 100). For MyAnimeList, Kitsu and MangaUpdates as preferred, each queued change goes out as
+  the entry's whole state (status, chapters, score in 0–10). `TrackedTitle.score` is in the tracker's
+  own scale. MangaUpdates' list pull has no covers or other names (its list search doesn't send them),
+  so matching uses the main name only. `TrackerEntry.remote_status` is now always in AniList's words.
+  New `tracker_overview(tracker)` → `TrackerOverview {total, linked, need_a_look, waiting, removed,
+  folders, pulled}` for the sync progress screen (O5 and Settings), read without the network; refresh it
+  on `TrackerMatching` and `TrackersChanged`. `onboarding_state()` skips the Tracker step when the
+  preferred tracker is signed in.
+- **0.13.0** (M3 onboarding). New `OnboardingStep.Tracker` (O2/O3 "Pick your preferred tracker";
+  exhaustive matches need a new arm). `onboarding_state()` now lists Welcome, Tracker, Sources in the
+  design's order. The Tracker step is left out while AniList (the preferred tracker) is signed in, so
+  existing users who are connected never see it; others see it once, then mark it done with
+  `complete_onboarding_step(Tracker)` whether they connected or skipped. Android and iOS still assert
+  `[Welcome, Sources]` in their tests and need the new case when they take this core.
+- **0.12.0** (M3: MangaDex, tracked by hand). New `Tracker.MangaDex` (key `mangadex`; exhaustive
+  matches need a new arm), last in `manual_trackers()`. New field `ManualTracker.has_progress`: false for
+  MangaDex, which keeps only a reading status and a 1–10 rating per title (no chapter count), so hide the
+  chapters field there; its `behind` is always 0 and its entry's `progress` 0.
+  MangaDex has no sign-in for apps: each user registers a **personal API client** on mangadex.org
+  (Settings › API clients, approved by MangaDex). New `tracker_sign_in_client(tracker, client_id,
+  client_secret, username, password)` signs in with it (OAuth password grant). The password is sent once
+  and never stored. The returned token blob holds the access and refresh tokens **and the user's client id
+  and secret** (a refresh needs them), so it goes only to the secure store; the core refreshes it (access
+  tokens last 15 minutes) and emits `TrackerTokenChanged`. `tracker_sign_in_password` refuses MangaDex.
+  Re-reading is MangaDex's `re_reading`. Before the first write each day every status and rating is saved
+  to `tracker-backups/mangadex-*.json`; nothing is sent if that fails. Stop tracking with "remove from
+  list" clears the status and the rating.
+- **0.11.0** (M3: MangaUpdates, tracked by hand). New `Tracker.MangaUpdates` (key `mangaupdates`;
+  exhaustive matches need a new arm). It is in `manual_trackers()` after Kitsu, and
+  `manual_search/track/save/refresh/stop` work for it like Kitsu. Sign in with
+  `tracker_sign_in_password(MangaUpdates, username, password)`: the username, not the email. The password
+  goes to MangaUpdates once and is never stored; the token blob (a session token, no refresh) goes to the
+  secure store. A dead session comes back as `TrackerSignedOut`. No client id or secret.
+  Statuses are MangaUpdates' lists: Reading (Re-reading goes here too; there is no re-reading list), Wish
+  = Plan to Read, Complete, Unfinished = Dropped, On Hold; a custom list reads as Reading. The score is the
+  user's own rating, whole points 1–10 (0 clears it). `chapters` is known only for a finished series.
+  Before the first write each day every list (the five default ones and the user's own) is saved to
+  `tracker-backups/mangaupdates-*.json`; nothing is sent if that fails.
+- **0.10.1** (no API change). Kitsu: when a sign-in is refused and a username was entered, the error
+  says Kitsu signs in with the account's email address.
+- **0.10.0** (M3: Kitsu, tracked by hand). New `Tracker.Kitsu` (key `kitsu`; exhaustive matches need a
+  new arm). It is in `manual_trackers()`, and `manual_search/track/save/refresh/stop` work for it like
+  MyAnimeList. Kitsu takes half points: the 0–10 score maps to its ratingTwenty 2–20 (0 = no score).
+  New `tracker_sign_in_password(tracker, username, password)` signs in with the user's email (or
+  username) and password (OAuth password grant, no client secret). The password is sent once and never
+  stored. It returns `TrackerSignIn` like `tracker_sign_in`, and the token blob goes to the secure store.
+  Refreshed tokens come back through `TrackerTokenChanged`. `tracker_sign_in_url` and `tracker_sign_in`
+  return an error for Kitsu. The list is backed up before the first write each day.
+  Fix: as 0.8.1 promised, signing in to a manual tracker as another account now drops the old account's
+  manual links. Before, nothing cleared them.
+- **0.9.0**. New: `mark_title_completed(title_id)` marks every chapter read, moves a library title to the
+  Completed folder and queues progress + Completed for the preferred tracker. New setting
+  `reader_ask_mark_completed` (default true): leaving the reader on the last page of the last chapter asks
+  to mark the title completed.
+- **0.8.2** (no API change). Fix: when the tracker is ahead of the source's chapters, every pull marked
+  the same read chapters again, counted the title as updated and wrote a new "changed on AniList" entry to
+  the sync log. A pull now marks read only unread chapters, and clears only read ones.
+- **0.8.1** (no API change). MyAnimeList: the list is backed up to `tracker-backups/myanimelist-*.json`
+  before the first change each day; nothing is sent if that fails (decision 25). A failed code
+  exchange shows MyAnimeList's reason. The state must match. Only one token refresh runs at a time.
+  Signing in as another account clears the old account's manual tracking.
+- **0.8.0** (M3 slice 5: MyAnimeList, tracked by hand). New `Tracker.MyAnimeList` (exhaustive matches
+  need it). New calls: `manual_trackers`, `manual_search`, `manual_track`, `manual_save`, `manual_refresh`,
+  `manual_stop`, `tracker_is_redirect`. New records: `ManualTracker`, `ManualEntry`, `ManualSearchResult`.
+  New event: `CoreEvent.TrackerTokenChanged`. AniList-only calls (sync, list, link, backups, search) refuse
+  other trackers. See "M3 slice 5".
+- **0.7.0** (M3 slice 4: Sync center, tracking sheet, add creates the entry). New: `sync_log`,
+  `sync_undo`, `tracker_update`, `tracker_search`, `tracker_track`, `tracker_remove_entry`,
+  `title_cover_fallback`; records `SyncLogItem`, `TrackerSearchResult`; enum `SyncLogKind`; `SyncKind.Score`
+  (exhaustive matches need it). `LibraryItem` gains `tracked` and `tracker_removed`, and its `cover_url`
+  falls back to the tracker's cover. **Behaviour change (decision 27):** marking chapters unread lowers
+  the tracker when the highest chapter read goes down. See "M3 slice 4".
+- **0.6.0** (change source, M10). `migration_search`, `migrate_title`, `migrate_titles` and the records
+  `MigrationCandidate`, `MigrateOptions`, `MigrateResult`, `MigrateBatchResult`; new event
+  `CoreEvent.Migrating { done, total, moved }` (exhaustive matches need it). See "Change source".
+- **0.5.0** (M3 slice 3a: automatic matching, 3.4). After a sync, unlinked AniList entries are searched for
+  in the installed sources (preferred first) and confident matches link by themselves. New event
+  `CoreEvent.TrackerMatching { done, total, linked }` (exhaustive matches need it). See "M3 matching".
+- **0.4.0** (M3 slice 2: two-way AniList sync). `tracker_sync`, linking, the sync queue and list backups;
+  reading, tracker folder moves and removal now queue changes for AniList. See "M3 sync". Not purely
+  additive: `TrackerEntry` gains `entry_id`, and `tracker_export` now writes AniList's whole answer under
+  `list` (every field, so a backup can restore dates, notes and custom lists). Signing in as a different
+  account than last time clears the old account's list, links and waiting changes.
+- **0.3.1** (no API change): Comicly's AniList client id (60281, registered by the owner) is built in, so
+  sign-in works in every build. `COMICLY_ANILIST_CLIENT_ID` at build time still overrides it.
+- **0.3.0** (additive, starts M3; `CoreEvent` and `CoreError` gain cases, so exhaustive matches need them):
+  AniList sign-in, the stored account and a read-only list pull, plus `cancel_all_downloads`. See "M3 trackers".
+  Nothing writes to a tracker yet.
+- **0.2.12** (changes the 0.2.9 mode API, which no app had used yet): reader settings and a per-title reading mode
+  choice. `TitleReadingMode { Default, Automatic, LeftToRight, RightToLeft, Vertical, Webtoon }` replaces
+  `Option<ReadingMode>` in `title_reading_mode` / `set_title_reading_mode`. `effective_reading_mode` resolves Default
+  through the new `AppSettings.reader_default_mode` (None = automatic). Automatic now also reads Manhwa / Manhua /
+  Webtoon / Long Strip tags as long strip when the source gives no viewer. `AppSettings` gains reader fields (defaults
+  in the core; the four enum fields have no binding default because uniffi-bindgen-cs can't express one): `reader_page_layout`, `reader_background`, `reader_scaling`, `reader_tap_zones`,
+  `reader_invert_tap_zones`, `reader_preload_pages` (0–10), `reader_strip_gaps`, `reader_keep_screen_on`,
+  `reader_hide_bars`; new enums `PageLayout`, `ReaderBackground`, `PageScaling`, `TapZones`. No migration.
+- **0.2.11** (no API change): silences clippy 1.98's `chunks_exact_to_as_chunks` lint in the Wasm runtime, whose
+  suggested fix doesn't compile for a generic constant. Keeps `cargo clippy -D warnings` green on current stable.
+- **0.2.10** (additive, branch `core/m2-downloads`, on top of `core/m2-reader`): the download queue, worker and
+  offline pages. `CoreEvent` gains `DownloadsChanged`, `DownloadProgress`, `ChapterDownloaded` (exhaustive
+  matches need them). `LibraryItem.downloaded_count` counts downloaded chapters. See "M2 downloads".
+- **0.2.9** (additive, branch `core/m2-reader`, on top of `core/webview`): M2 reader core: stored chapters,
+  progress, mark read/unread, resume point, adjacent chapters, reading mode per title. `LibraryItem.unread_count`
+  now counts stored chapters not read. See "M2 reader".
+- **0.2.8** (additive, branch `core/webview`): B6 in-app browser support. `CoreError::Challenge(url)`,
+  `set_web_session`, `web_sessions`, `clear_web_sessions`, record `WebSession`. Exhaustive `when`/`switch`
+  over `CoreError` needs the new case.
 - **0.2.7** (**breaking**, branch `core/compat`): no pre-added source list (owner decision 21). `SourceList.official`
   is removed. Migration 3 deletes the list earlier versions pre-added, unless a source was installed from it
   (then it stays as an ordinary list). Search/listing results keep the source's full entry, so details get
@@ -201,6 +402,270 @@ record Page { index: u32 (0-based), url: String?, text: String?, headers: {Strin
   // Chapters made of canvas images or zip archives fail with Source(...) for now.
 ```
 The demo source returns 6–10 placeholder image pages plus a final text page per chapter.
+
+### B6: in-app browser (Cloudflare challenges, logins) — 0.2.8
+```
+error CoreError::Challenge(url)        // message is the URL to open in the in-app browser
+set_web_session(url, cookies: [String], user_agent: String?)
+web_sessions() -> [WebSession { host, cookies: [String], user_agent: String?, updated_at: i64 }]
+clear_web_sessions(url: String?)       // null = all
+```
+- **Detection.** While a source call runs, every response is checked. A Cloudflare challenge
+  (`cf-mitigated: challenge`, or a 403/429/503 from a `cloudflare`/`ddos-guard` server whose page looks like
+  "Just a moment…" / `challenge-platform`) makes that call fail with `Challenge(url)`, where url is the
+  request that was challenged. Any source call can return it: browse, search, details, chapters, pages,
+  listings, filters. In global search it shows up as that source's `SourceResults.error` (the URL).
+- **Platform flow.** Catch `Challenge`, show the in-app browser (B6) at the URL with the platform WebView's
+  default UA, and let the user pass the check or log in. When the page no longer shows a challenge (or the
+  user taps Done), read that WebView's cookies for the URL (iOS `WKHTTPCookieStore`, Android
+  `CookieManager.getCookie`, WebView2 `CookieManager.GetCookiesAsync`) and its `navigator.userAgent`, then
+  call `set_web_session(url, cookies, ua)` and retry the call.
+  Cookies may be full `Set-Cookie` strings or plain `name=value` pairs.
+- **Effect.** The cookies go into the core's cookie store. The session's UA replaces any other UA for that
+  host and its subdomains (Cloudflare only honours its cookie with the same UA). `image_request()` and
+  `pages()` add the session's `Cookie` and `User-Agent` headers for covered hosts, so images load too.
+  Sessions persist across restarts. `set_web_session` replaces the host's earlier session.
+- **Settings › Advanced.** `web_sessions()` lists them, and `clear_web_sessions(null)` clears them (and all
+  cookies sites set).
+- The core has no UI dependency: it never opens a browser itself.
+
+### M2 reader (branch `core/m2-reader`, core 0.2.9) — additive
+```
+// Chapters are stored when fetched (chapters(), manga_with_chapters()) for any title the core knows
+// (opened or in the library), so progress, unread counts and resume work offline.
+stored_chapters(source_id, manga_key) -> [Chapter]          // as last fetched, source order (newest first)
+
+// Progress (incognito records nothing)
+record ChapterProgress { chapter_key, read: bool, page: u32 (0-based, last page shown), page_count: u32?,
+                         updated_at: i64 }
+chapter_progress(source_id, manga_key) -> [ChapterProgress]  // only chapters with any progress
+record_progress(source_id, manga_key, chapter: Chapter, page: u32, page_count: u32)
+  // call as the reader turns pages; reaching the last page marks the chapter read.
+  // Also updates History (chapter_key + a label like "Vol. 2 Ch. 12") and fires HistoryChanged.
+mark_read(source_id, manga_key, chapter_keys: [String], read: bool)
+  // read=false clears progress too. Fires LibraryChanged (unread counts).
+resume_point(source_id, manga_key) -> ResumePoint?          // the "Resume" / "Start" button
+record ResumePoint { chapter: Chapter, page: u32, started: bool }
+  // the chapter in progress most recently, else the first unread chapter after the last read one
+  // (reading order), else the first chapter; started=false means nothing was read yet.
+
+// Navigation (pure, no database)
+adjacent_chapters(chapters: [Chapter], current_key) -> AdjacentChapters { previous: Chapter?, next: Chapter? }
+  // reading order is the reverse of the source's list (oldest first). Chapters with the same number
+  // (other scanlators/languages) are skipped; among candidates for the next number, the one with
+  // the same scanlator as the current chapter wins.
+
+// Reading mode per title (0.2.12)
+enum ReadingMode { LeftToRight, RightToLeft, Vertical, Webtoon }
+enum TitleReadingMode { Default, Automatic, LeftToRight, RightToLeft, Vertical, Webtoon }
+title_reading_mode(source_id, manga_key) -> TitleReadingMode      // Default until the user picks
+set_title_reading_mode(source_id, manga_key, mode: TitleReadingMode)
+effective_reading_mode(source_id, manga_key) -> ReadingMode
+  // a fixed choice wins; Default = AppSettings.reader_default_mode (None = automatic);
+  // Automatic = the source's Viewer from the last details, else long strip for Manhwa / Manhua /
+  // Webtoon / Long Strip tags, else RightToLeft
+
+// Reader settings (AppSettings, 0.2.12; core defaults shown)
+reader_default_mode: ReadingMode?  (None = automatic)   reader_page_layout: PageLayout { Auto, Single, Double }
+reader_background: ReaderBackground { Black, Gray, White }
+reader_scaling: PageScaling { FitScreen, FitWidth, FitHeight, Original }
+reader_tap_zones: TapZones { Halves, Edges, Off } (Halves: left half previous, right half next, mirrored for RTL)
+reader_invert_tap_zones: bool = false   reader_preload_pages: u8 = 4 (0–10)   reader_strip_gaps: bool = false
+reader_keep_screen_on: bool = true      reader_hide_bars: bool = true
+```
+`LibraryItem.unread_count` becomes the number of stored chapters not marked read (0 until chapters
+were fetched once). Notes: `mark_read` is an explicit user action and works in incognito; `record_progress`
+does not. `adjacent_chapters` is a top-level function (no Core needed).
+
+### M2 downloads (branch `core/m2-downloads`, core 0.2.10) — additive
+The core owns the queue, the worker and the files; the platform only picks the folder and shows progress.
+```
+download_dir() -> String                      // default <data_dir>/downloads
+set_download_dir(path: String)                // absolute; created if missing. Existing downloads stay where
+                                              // they are and keep working; new ones go to the new folder.
+enqueue_downloads(source_id, manga_key, chapters: [Chapter])   // skips chapters already queued or downloaded
+downloads() -> [DownloadItem]                 // queue in order, then failed; done items drop out
+record DownloadItem { id: i64, source_id, manga_key, title, chapter: Chapter, state: DownloadState,
+                      pages_done: u32, page_count: u32?, error: String? }
+enum DownloadState { Queued, Downloading, Paused, Failed }
+pause_downloads() / resume_downloads()        // the whole queue; paused state persists across restarts
+cancel_download(id) / retry_download(id)      // cancel deletes partial files
+move_download(id, to_index: u32)              // reorder the queue (L10 drag)
+downloaded_chapters(source_id, manga_key) -> [String]   // chapter keys fully downloaded
+delete_downloads(source_id, manga_key, chapter_keys: [String])   // removes files
+download_size(source_id: String?, manga_key: String?) -> u64     // bytes on disk (T6 storage row)
+
+// Events (CoreEvent gains variants with data; exhaustive matches need the new cases)
+DownloadsChanged                              // queue changed (added, removed, state, reordered)
+DownloadProgress { id: i64, pages_done: u32, page_count: u32 }   // at most a few per second per item
+ChapterDownloaded { source_id, manga_key, chapter_key }          // for the platform notification
+```
+- **Worker.** One background thread in the core, started by `Core::new`, one chapter at a time; a chapter's
+  images load 3 at a time with the headers from `pages()` (source headers + B6 session). Network errors retry
+  3 times with backoff, then the item is `Failed` with the message. A `Challenge` pauses the queue and fails
+  the item with the challenge URL as `error`, so the app can open the in-app browser.
+- **Storage.** `<download_dir>/<source_id>/<manga_key hash>/<chapter_key hash>/0001.jpg …` plus a small
+  manifest (page order, text pages, original URLs). A chapter counts as downloaded only after all its
+  pages are written (written to a temp folder, then renamed).
+- **Offline.** `pages()` returns a downloaded chapter from disk without touching the source: `url` is a
+  `file://` URL and `headers` is empty. `LibraryItem.downloaded_count` counts downloaded chapters.
+- **As built.** The worker starts with every core (`new` and `in_memory`; an in-memory core downloads to a
+  temp folder). `DownloadProgress` counts text pages too, fires at most 4 times a second plus once at the end.
+  `downloads()` lists the item downloading first, then queued/paused, then failed; finished items leave the
+  queue (see `downloaded_chapters`). Pausing stops the chapter in progress; it restarts from its first page.
+- **Not in the core.** Wi-Fi-only and battery rules: the platform calls `pause_downloads()` /
+  `resume_downloads()` when its network or power state changes (it can see them; the core can't).
+
+### M3 trackers, slice 1 (core 0.3.0) — additive
+AniList only for now (decision 25). Tokens live in the platform's secure store (Keychain / Keystore /
+PasswordVault), never in the database: the platform passes them in at start, the core keeps them in memory.
+```
+enum Tracker { AniList }
+tracker_sign_in_url(tracker) -> String        // AniList implicit grant (no secret), Comicly's client id 60281
+                                              // (COMICLY_ANILIST_CLIENT_ID at build time overrides it)
+tracker_redirect_uri(tracker) -> String       // "comicly://auth/anilist": stop the sign-in web view there
+tracker_sign_in(tracker, callback_url) -> TrackerSignIn { account, token }   🌐 parses #access_token, checks it
+                                              // (Viewer), stores the account's public part. Save `token` securely.
+                                              // A bare pasted token works too (AniList's pin page).
+tracker_use_token(tracker, token)             // at every start, from the secure store; no network
+tracker_sign_out(tracker)                     // forgets account + token here; the list on AniList is untouched
+tracker_account(tracker) -> TrackerAccount?   // { tracker, user_id, name, avatar_url?, expires_at? } (stored)
+tracker_list(tracker) -> [TrackerEntry]       🌐 read only: { media_id, title, alt_titles, cover_url?, status,
+                                              // remote_status, progress, progress_volumes, score, chapters, updated_at }
+tracker_export(tracker) -> String             🌐 the list as JSON for a backup file (take one before slice 2 pushes)
+enum TrackerStatus { Reading, Planning, Completed, OnHold, Dropped, Rereading }   // = tracker folder status_key
+CoreEvent.TrackersChanged                     // signed in / out
+CoreError.Tracker(message), CoreError.TrackerSignedOut(tracker name)   // the latter: ask to sign in again
+cancel_all_downloads()                        // L11 "Cancel all"
+```
+- **Rate limits.** AniList allows 90 requests a minute (30 while its API is degraded). The core waits out one 429
+  (Retry-After, at most 60 s) and then reports "AniList is busy".
+- **Next slices.** 2 is below. 3: matching tracker titles to sources (3.4), Sync center, Link title.
+
+### M3 sync, slice 2 (core 0.4.0) — additive
+Design 3.1/3.2/3.5 and decision 24. The core does all of it; apps call these and show the results.
+```
+tracker_sync(tracker, force) -> TrackerSyncResult?   🌐 pull the whole list, apply it, send waiting changes.
+        // force = false (app open / foreground): None within 5 min of the last pull. Library refresh and
+        // "Sync now" pass true. Every sync first writes the list to tracker-backups/ (the first ever is kept
+        // for good, then one a day, 14 kept). Nothing is ever sent before a backup exists.
+TrackerSyncResult { added, updated, flagged, unlinked, sent, queued, queue_error?, backup_path? }
+tracker_titles(tracker) -> [TrackedTitle]   // the list as last pulled
+tracker_title(title_id) -> TrackedTitle?    // the entry a library title is linked to (title page chip)
+TrackedTitle { tracker, media_id, title, alt_titles, cover_url?, status, progress, chapters, score,
+               removed /* gone on the tracker: flag it */, title_id? /* None = unlinked */ }
+tracker_link(tracker, media_id, source_id, key) -> title_id   🌐 adds to the library in the status folder and
+        // applies the tracker's progress (chapters <= progress marked read). Matching (3.4) comes in slice 3.
+tracker_unlink(title_id)                    // nothing changes on the tracker
+tracker_forget(tracker, media_id)           // "Keep (stop tracking)" for an entry removed on the tracker
+sync_queue(tracker?) -> [SyncQueueItem { id, tracker, media_id, title, kind, value, attempts, error? }]
+enum SyncKind { Progress, Status, Remove }
+tracker_send_now(tracker) -> u32            🌐 "Retry"
+tracker_backup_path(tracker) -> String?, tracker_backup_folder() -> String
+```
+- **What queues a change** (sent by the core 3 s later, coalesced, 2 s apart): a chapter read in the reader
+  or marked read by hand (the highest whole chapter number read; never lower than the tracker); moving a
+  linked title to another tracker folder (status); `remove_from_library` on a linked title (removes it from
+  the AniList list, decision 24). Nothing else removes: not uninstalling a source, signing out or losing
+  data. Marking unread never lowers AniList.
+- **What a pull does to linked titles:** status → tracker folder (custom folders untouched, a folder move not
+  sent yet wins); progress by 3.2 (tracker higher → mark read; lowered below the last synced value → treat as
+  a re-read and clear marks above it; local higher → send). Entries gone from the list are flagged
+  (`removed`), not deleted. Opening a linked title's chapters applies the stored progress too.
+- **Incognito** queues nothing from reading and sends nothing. **Signed out:** the queue waits
+  (`queue_error` "Sign in to AniList again").
+- Events: `TrackersChanged` (list, queue or account), plus `LibraryChanged` / `FoldersChanged` after a pull.
+
+### M3 slice 5 (core 0.8.0)
+- **Manual trackers (3.3, M6–M8):** trackers other than the preferred one are edited by hand.
+  `manual_trackers(title_id)` lists them for a title. Each gives connected or not, the account name,
+  the entry, the local chapters read, how far behind the tracker is, and `score_max` (MyAnimeList: 10).
+  It makes no network calls.
+  - `manual_search` finds titles (M8).
+  - `manual_track` links a title. If it's already on the list it is linked as is; otherwise it is added
+    with the status (default Reading when something was read, else Plan to Read) and local progress.
+  - `manual_save` sends status, chapters and score (M7: only on Save).
+  - `manual_refresh` reads the entry back. It returns None and drops the link when the title is no
+    longer on the list.
+  - `manual_stop(remove_from_list)` stops tracking, and optionally removes the title from the list there.
+  - Nothing is queued or retried. Errors come back from the call.
+- **MyAnimeList sign-in:** OAuth2 with PKCE (plain), using the public client
+  `63b6d105203e84f45a89bf1185dddaf9` (override it with COMICLY_MAL_CLIENT_ID at build time).
+  1. `tracker_sign_in_url(MyAnimeList)` gives the page to open. It has no redirect_uri, so MAL uses the
+     one registered with the client.
+  2. The web view stops when `tracker_is_redirect(tracker, url)` is true (`comicly://auth/mal…` or
+     `http://localhost/comicly/auth/mal…`).
+  3. `tracker_sign_in(MyAnimeList, url)` exchanges the code.
+  - The "token" for the secure store is a JSON blob holding the access and refresh tokens.
+  - The core refreshes it about an hour before it expires, and once after a 401. It then emits
+    `TrackerTokenChanged { tracker, token }`; replace the stored token with it.
+- Moving a title to another source moves its manual tracking too.
+
+### M3 slice 4 (core 0.7.0)
+- **Sync log (L8):** every change sent (progress, status, score, created, removed) and every change a
+  pull made (progress applied, status → folder, new entry, removed on the tracker) writes a row.
+  `sync_log(limit)` returns them newest first (500 kept). `value`/`previous` are raw: chapter numbers,
+  AniList statuses (CURRENT…), scores, or a folder key for `Added`; the app words them. The first pull
+  isn't logged entry by entry.
+- **Undo:** `sync_undo(id)` for rows with `can_undo`. It makes the opposite change the normal way (queued,
+  sent 3 s later), so the next pull doesn't fight it: progress back (read marks follow), status back
+  (folder follows), score back, a created entry removed from the list (the title stays, untracked), a
+  removed entry put back with its status, progress and score (unlinked). A progress applied by a fresh link
+  has no undo. The undo itself shows up as a new row; the old row reports `undone`.
+- **Unread lowers the tracker (decision 27):** `mark_read(…, false)` queues the new highest chapter read
+  when it's below the tracker's progress. Only that explicit action lowers it: a source with fewer
+  chapters, a link, a move or a pull never does. While a progress waits to be sent, pulls and opening the
+  title leave the read marks alone. The queue keeps the newest value of each kind.
+- **Tracking sheet (M6):** `tracker_title(title_id)` for the card; `tracker_update(title_id, status?,
+  progress?, score?)` changes the preferred tracker's entry (status moves the folder, progress sets read
+  marks up to it and clears them above; the score is in the user's own AniList format).
+- **Track / search (M8, M2):** `tracker_search(tracker, query)` 🌐 (15 results; `list_status` when the
+  user has it already). `tracker_track(title_id, result, status?)` links a library title to it, or puts it
+  on the list with `status` (default: its tracker folder, else Reading when a chapter was read, else
+  Plan to Read) plus the progress read here. `tracker_remove_entry(title_id)` takes it off the list and
+  keeps the title.
+- **Adding a title from a source (M2)** that matches no entry on the list searches AniList in the
+  background and puts it on the list when one result is confident (same rule as matching: ≥ 0.90 and 0.08
+  ahead; novels skipped). Not done in incognito, nor for titles added by matching, links or moves.
+- **Cover fallback (CORE_REQUESTS #14):** `LibraryItem.cover_url` is the tracker's cover when the source
+  has none; `title_cover_fallback(title_id)` gives it for an image that didn't load. MangaBaka for
+  titles without a tracker comes with the MangaBaka tracker.
+
+### Change source (M10, core 0.6.0)
+- `migration_search(title_id, source_id, query?)`: one source's results for a library title, scored
+  0–1 by name (its own name and its tracker entry's names), best first. Search each source on its own
+  thread to fill the sheet as they answer.
+- `migrate_title(title_id, source_id, key, options)`: moves the library title to that title. Read
+  chapters move by chapter number (`keep_read`), tracker folders always and custom folders with
+  `keep_folders`, plus the reading mode, History and the tracker link. The old title leaves the
+  library without touching the tracker (a move, not a removal). Its queued downloads are dropped; its
+  downloaded chapters are deleted with `delete_old_downloads`. Then 3.2 runs against the tracker.
+  Fails with `Tracker` when both titles are linked to different tracker entries.
+- `migrate_titles(title_ids, source_id, options)`: many at once, each to its confident name match
+  (≥ 0.90 and 0.08 ahead, as in matching), 2 at a time, reporting `Migrating`. Returns how many moved,
+  were already there, had no clear match (names) or failed. Blocking: call it off the UI thread After 3 source
+  errors in a row the rest are reported as failed ("skipped: the source kept failing"). A linked title
+  takes the tracker's progress again after the move, as with `tracker_link`.
+
+### M3 matching, slice 3a (core 0.5.0)
+- **When:** after a sync that left entries unlinked, and when a source is installed (entries that found
+  nothing are searched again). It runs on the core's sync thread, 2 searches at a time, and reports
+  `TrackerMatching { done, total, linked }`; links raise `LibraryChanged` / `FoldersChanged` as usual.
+- **How:** library titles first (no network), then each installed source in the user's order, searching
+  the main name and one other. A result links when its normalised name scores ≥ 0.90 and leads the
+  source's next different result by 0.08. Normalising: lowercase, accents and long vowels folded
+  (ō/ou/oo), punctuation, articles, "[…]" and "(Official)" dropped, words sorted.
+- **Deviation from 3.4:** the score is the name alone. The list query has no authors, years or source
+  chapter counts, so the threshold and lead do the work. Ambiguous names stay unlinked.
+- **Adding a title** from a source links it to an unlinked entry with a confidently matching name, so it
+  takes AniList's status and progress.
+- **Never automatic:** an entry the user linked or unlinked (`tracker_link` / `tracker_unlink`), entries
+  sharing a name with another entry, and novels.
+- **Failures:** a source that errors (offline, busy, browser check) is skipped for the rest of the run and
+  its entries are searched again next time; with no source installed nothing is searched.
+  `tracker_search_again(tracker)` searches every entry that found nothing again. Matching runs on its own
+  thread, so changes still go out while it runs.
+- `TrackerEntry` gains `format` (MANGA, NOVEL, ONE_SHOT).
 
 ### Demo source
 `Core.in_memory()` (and `CoreConfig.demo_sources = true`) adds a "Comicly Demo" list with two built-in

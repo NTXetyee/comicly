@@ -15,6 +15,18 @@ public sealed class UiPrefs
     /// <summary>Opens the core with CoreConfig.DemoSources (demo list and source). Applies on restart.</summary>
     public bool DemoSources { get; set; }
 
+    /// <summary>
+    /// Developer option: upscales on the processor even when a GPU or NPU can, and lets Anime4K run in
+    /// software (WARP). Users get the processor only when there is no usable GPU or NPU.
+    /// </summary>
+    public bool UpscaleOnCpu { get; set; }
+
+    /// <summary>UI zoom of the pages (1 = 100%), like a browser's; this device only.</summary>
+    public double UiZoom { get; set; } = 1;
+
+    /// <summary>Library sort and filter (L3). STUB until the core keeps them (CORE_REQUESTS #19).</summary>
+    public Comicly.ViewModels.LibraryViewOptions? LibraryView { get; set; }
+
     private static string FilePath => Path.Combine(App.DataDirectory, "windows-ui.json");
 
     public static UiPrefs Load()

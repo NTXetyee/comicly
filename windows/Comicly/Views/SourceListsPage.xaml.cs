@@ -12,6 +12,8 @@ public sealed partial class SourceListsPage : Page, INotifyPropertyChanged
     public SourceListsPage()
     {
         InitializeComponent();
+        // B6: TextBox marks Enter as handled, so listen to handled key presses too.
+        UrlBox.AddHandler(KeyDownEvent, new KeyEventHandler(OnUrlKeyDown), handledEventsToo: true);
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SourceListsViewModel.IsBusy))
@@ -45,7 +47,7 @@ public sealed partial class SourceListsPage : Page, INotifyPropertyChanged
 
     private async void OnUrlKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == Windows.System.VirtualKey.Enter)
+        if (e.Key == Windows.System.VirtualKey.Enter && !ViewModel.IsBusy)
         {
             e.Handled = true;
             await ViewModel.AddAsync();

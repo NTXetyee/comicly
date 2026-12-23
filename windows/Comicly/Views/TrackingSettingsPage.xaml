@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.TrackingSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
+    AutomationProperties.AutomationId="TrackingSettingsPage">
+
+    <Page.Resources>
+        <!-- T13 picker rows. -->
+        <DataTemplate x:Key="PreferredChoiceTemplate" x:DataType="vm:PreferredChoice">
+            <StackPanel Padding="0,8" AutomationProperties.Name="{x:Bind AutomationName}">
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
+                <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind State}" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
+    <!-- T7 Settings › Tracking: the preferred tracker (T13 changes it), its sync and backups, and the trackers edited by hand. -->
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked"
+            ItemsSource="{x:Bind Crumbs}" />
+        <ScrollViewer Grid.Row="1">
+            <Grid Margin="{StaticResource PageContentMargin}">
+                <StackPanel MaxWidth="{StaticResource SettingsMaxWidth}" Spacing="{StaticResource SettingsCardSpacing}">
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+                    <InfoBar
+                        IsClosable="False"
+                        IsOpen="True"
+                        Message="{x:Bind ViewModel.PreferredInfo, Mode=OneWay}"
+                        Severity="Informational" />
+
+                    <TextBlock
+                        Margin="1,0,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Preferred tracker" />
+                    <!-- Signed out there is nothing to expand: a plain card (B3-B6 follow-up). -->
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="PreferredTrackerCard"
+                        Description="{x:Bind ViewModel.AccountText, Mode=OneWay}"
+                        Header="{x:Bind ViewModel.PreferredName, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.IsDisconnected, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                AutomationProperties.AutomationId="ChangePreferredTracker"
+                                AutomationProperties.Name="Change the preferred tracker"
+                                Click="OnChangeClick"
+                                Content="Change" />
+                            <Button
+                                AutomationProperties.AutomationId="ConnectPreferred"
+                                Click="OnConnectClick"
+                                Content="Connect"
+                                IsEnabled="{x:Bind ViewModel.SignInAvailable, Mode=OneWay}"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsExpander
+                        AutomationProperties.AutomationId="PreferredTrackerCard"
+                        Description="{x:Bind AccountLine, Mode=OneWay}"
+                        Header="{x:Bind ViewModel.PreferredName, Mode=OneWay}"
+                        IsExpanded="True"
+                        Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}">
+                        <toolkit:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsExpander.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                AutomationProperties.AutomationId="ChangePreferredTracker"
+                                AutomationProperties.Name="Change the preferred tracker"
+                                Click="OnChangeClick"
+                                Content="Change" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutPreferred"
+                                Click="OnSignOutClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind SignOutVisibility, Mode=OneWay}" />
+                            <!-- B27: signs in again in place; the account and what's waiting stay. -->
+                            <Button
+                                AutomationProperties.AutomationId="SignInAgainPreferred"
+                                Click="OnConnectClick"
+                                Content="Sign in again"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Visibility="{x:Bind SignInAgainVisibility, Mode=OneWay}" />
+                        </StackPanel>
+                        <toolkit:SettingsExpander.Items>
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="{x:Bind Sync.StatusText, Mode=OneWay}" Header="Sync">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <ProgressRing
+                                        Width="20"
+                                        Height="20"
+                                        IsActive="{x:Bind Sync.IsSyncing, Mode=OneWay}" />
+                                    <Button
+                                        AutomationProperties.AutomationId="SyncPreferred"
+                                        Click="OnSyncClick"
+                                        Content="Sync now"
+                                        IsEnabled="{x:Bind Sync.CanSync, Mode=OneWay}" />
+                                </StackPanel>
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}"
+                                AutomationProperties.AutomationId="SyncProgressCard"
+                                Click="OnProgressClick"
+                                Description="The list, its folders and matching each title to a source"
+                                Header="Sync progress"
+                                IsClickEnabled="True" />
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}"
+                                AutomationProperties.AutomationId="LinkTitles"
+                                Click="OnLinkTitlesClick"
+                                Description="{x:Bind LinkDescription, Mode=OneWay}"
+                                Header="Link titles"
+                                IsClickEnabled="True" />
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="{x:Bind ViewModel.QueueText, Mode=OneWay}" Header="Waiting to send">
+                                <Button Click="OnSendNowClick" Content="Send now" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard
+                                Description="{x:Bind ExpiryLine, Mode=OneWay}"
+                                Header="{x:Bind ViewModel.ListText, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" />
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="Comicly saves your list here before every sync. The first one is kept for good." Header="List backups">
+                                <Button Click="OnOpenBackupsClick" Content="Open folder" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard Visibility="{x:Bind ViewModel.IsConnected, Mode=OneWay}" Description="{x:Bind ViewModel.BackUpText, Mode=OneWay}" Header="Back up my list">
+                                <Button
+                                    AutomationProperties.AutomationId="BackUpPreferred"
+                                    Click="OnBackUpClick"
+                                    Content="Save backup…" />
+                            </toolkit:SettingsCard>
+                        </toolkit:SettingsExpander.Items>
+                    </toolkit:SettingsExpander>
+                    <TextBlock
+                        Margin="1,4,0,0"
+                        Style="{StaticResource TertiaryCaptionTextStyle}"
+                        Text="{x:Bind ViewModel.SignInUnavailableText, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+
+                    <!-- Other trackers: edited by hand on the tracking sheet (3.3). -->
+                    <TextBlock
+                        Margin="1,16,0,6"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="Other trackers · edited by hand" />
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="AniListOtherCard"
+                        Description="{x:Bind ViewModel.AniListText, Mode=OneWay}"
+                        Header="AniList"
+                        Visibility="{x:Bind ViewModel.ShowAniListCard, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectAniList"
+                                Click="OnConnectAniListClick"
+                                Content="Connect"
+                                IsEnabled="{x:Bind ViewModel.SignInAvailable, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.AniListDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutAniList"
+                                Click="OnSignOutAniListClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.AniListConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="MalCard"
+                        Description="{x:Bind ViewModel.MalText, Mode=OneWay}"
+                        Header="MyAnimeList"
+                        Visibility="{x:Bind ViewModel.ShowMalCard, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectMal"
+                                Click="OnConnectMalClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.MalDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutMal"
+                                Click="OnSignOutMalClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.MalConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="KitsuCard"
+                        Description="{x:Bind ViewModel.KitsuText, Mode=OneWay}"
+                        Header="Kitsu"
+                        Visibility="{x:Bind ViewModel.ShowKitsuCard, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectKitsu"
+                                Click="OnConnectKitsuClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.KitsuDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutKitsu"
+                                Click="OnSignOutKitsuClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.KitsuConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="MangaUpdatesCard"
+                        Description="{x:Bind ViewModel.MangaUpdatesText, Mode=OneWay}"
+                        Header="MangaUpdates"
+                        Visibility="{x:Bind ViewModel.ShowMangaUpdatesCard, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectMangaUpdates"
+                                Click="OnConnectMangaUpdatesClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.MangaUpdatesDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutMangaUpdates"
+                                Click="OnSignOutMangaUpdatesClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.MangaUpdatesConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        AutomationProperties.AutomationId="MangaBakaCard"
+                        Description="{x:Bind ViewModel.MangaBakaText, Mode=OneWay}"
+                        Header="MangaBaka">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D4;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Grid>
+                            <Button
+                                AutomationProperties.AutomationId="ConnectMangaBaka"
+                                Click="OnConnectMangaBakaClick"
+                                Content="Connect"
+                                Visibility="{x:Bind ViewModel.MangaBakaDisconnected, Mode=OneWay}" />
+                            <Button
+                                AutomationProperties.AutomationId="SignOutMangaBaka"
+                                Click="OnSignOutMangaBakaClick"
+                                Content="Sign out"
+                                Visibility="{x:Bind ViewModel.MangaBakaConnected, Mode=OneWay}" />
+                        </Grid>
+                    </toolkit:SettingsCard>
+                    <TextBlock
+                        Margin="1,4,0,0"
+                        Style="{StaticResource TertiaryCaptionTextStyle}"
+                        Text="Your sign-ins are kept in Windows Credential Manager on this PC; passwords are never kept."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
         try
         {
             InitializeComponent();
+            IncognitoNavIcon.Data = Icons.IncognitoGeometry();
         }
         catch (Microsoft.UI.Xaml.Markup.XamlParseException)
         {
@@ -49,6 +50,13 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        // W5.3: pages can react to a press anywhere in the window, the title bar's empty (caption)
+        // area included, which XAML never sees.
+        RootGrid.AddHandler(UIElement.PointerPressedEvent,
+            new PointerEventHandler((_, e) => PointerPressedAnywhere?.Invoke(e.OriginalSource)), true);
+        Microsoft.UI.Input.InputNonClientPointerSource.GetForWindowId(AppWindow.Id).PointerPressed +=
+            (_, _) => DispatcherQueue.TryEnqueue(() => PointerPressedAnywhere?.Invoke(null));
+        InitZoom();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Comicly.ico"));
         AppWindow.Title = "Comicly";
         SizeAndCenter(1280, 800);
@@ -57,6 +65,8 @@ public sealed partial class MainWindow : Window
         _theme.Apply(_shell.Settings);
         RootGrid.ActualThemeChanged += (_, _) => _theme.Apply(_shell.Settings);
 
+        SmoothScroll.Initialize(RootGrid, AutoScrollMark);
+        QuietFocusReturn.Attach(RootGrid);
         _shell.PropertyChanged += OnShellPropertyChanged;
         _shell.FoldersRefreshed += (_, _) => RebuildFolderItems();
         _shell.PropertyChanged += (_, e) =>
@@ -76,6 +86,7 @@ public sealed partial class MainWindow : Window
         await _shell.LoadAsync();
         RebuildFolderItems();
         _theme.Apply(_shell.Settings);
+        await LoadIncognitoAsync();
 
         if (_shell.StartupError is { } error)
         {
@@ -83,8 +94,52 @@ public sealed partial class MainWindow : Window
             StartupInfoBar.IsOpen = true;
         }
 
+        CrashInfoBar.IsOpen = Services.CrashLog.LastRunCrashed && _shell.StartupError is null;
+        Closed += (_, _) => Services.CrashLog.EndSession();
+        Services.SessionEnd.Watch(WinRT.Interop.WindowNative.GetWindowHandle(this));
+
         Navigate("library");
         await StartOnboardingAsync();
+    }
+
+    private void OnOpenCrashFolderClick(object sender, RoutedEventArgs e)
+    {
+        Services.CrashLog.OpenFolder();
+        CrashInfoBar.IsOpen = false;
+    }
+
+    private IncognitoViewModel? _incognito;
+
+    private void UpdateIncognito()
+    {
+        var on = _incognito?.Incognito ?? _shell.Settings.Incognito;
+        IncognitoBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        IncognitoSwitch.IsOn = on;
+        var state = on ? "on" : "off";
+        AutomationProperties.SetName(IncognitoNavItem, $"Incognito mode, {state}");
+        ToolTipService.SetToolTip(IncognitoNavItem, on ? "Incognito mode: on. History and tracker sync are paused" : "Incognito mode: off");
+    }
+
+    private async Task LoadIncognitoAsync()
+    {
+        _incognito = new IncognitoViewModel(App.Core);
+        await _incognito.LoadAsync();
+        _incognito.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IncognitoViewModel.Incognito))
+            {
+                UpdateIncognito();
+            }
+        };
+        UpdateIncognito();
+    }
+
+    private void ToggleIncognito()
+    {
+        if (_incognito is { IsLoaded: true } vm)
+        {
+            vm.Incognito = !vm.Incognito;
+        }
     }
 
     private bool OnboardingVisible => OnboardingHost.Visibility == Visibility.Visible;
@@ -104,24 +159,36 @@ public sealed partial class MainWindow : Window
             Nav.Visibility = Visibility.Visible;
             TitleSearchBox.IsEnabled = true;
             CompactSearchButton.IsEnabled = true;
+            TitleSearchBox.Opacity = 1;
+            AppTitleBar.IsBackButtonVisible = true;
             Navigate("library");
         };
         OnboardingHost.Attach(onboarding);
         Nav.Visibility = Visibility.Collapsed;
         TitleSearchBox.IsEnabled = false;
         CompactSearchButton.IsEnabled = false;
+        // B13: a disabled box still looked usable; hide it (keeping its space) and the back button.
+        TitleSearchBox.Opacity = 0;
+        AppTitleBar.IsBackButtonVisible = false;
         OnboardingHost.Visibility = Visibility.Visible;
     }
 
-    /// <summary>Opens a top-level destination; clears the back stack like the platform's own apps.</summary>
-    public void Navigate(string tag, object? parameter = null)
+    /// <summary>
+    /// Opens a top-level destination. From the pane it clears the back stack like the platform's own
+    /// apps; from a button on a page (Library › Updates, "Show downloads") <paramref name="keepBack"/>
+    /// keeps it, so Back and Esc return to that page (W37).
+    /// </summary>
+    public void Navigate(string tag, object? parameter = null, bool keepBack = false)
     {
         if (!TopLevelPages.TryGetValue(tag, out var page))
         {
             return;
         }
-        ContentFrame.Navigate(page, parameter, new EntranceNavigationTransitionInfo());
-        ContentFrame.BackStack.Clear();
+        ContentFrame.Navigate(page, parameter, keepBack ? new DrillInNavigationTransitionInfo() : new EntranceNavigationTransitionInfo());
+        if (!keepBack)
+        {
+            ContentFrame.BackStack.Clear();
+        }
         UpdateBackButton();
         // W3: Navigated ran while the old page was still on the back stack and picked the old tab.
         SyncSelection();
@@ -130,6 +197,16 @@ public sealed partial class MainWindow : Window
     /// <summary>Opens a sub page (Settings › Appearance, Coming soon …) that Back returns from.</summary>
     public void NavigateSub(Type page, object? parameter = null) =>
         ContentFrame.Navigate(page, parameter, new DrillInNavigationTransitionInfo());
+
+    /// <summary>Shows another page in place of the current one (Back skips the replaced page).</summary>
+    public void ReplaceSub(Type page, object? parameter = null)
+    {
+        ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
+        if (ContentFrame.BackStack.Count > 0)
+        {
+            ContentFrame.BackStack.RemoveAt(ContentFrame.BackStack.Count - 1);
+        }
+    }
 
     public void OpenLibraryFolder(long? folderId) => Navigate("library", folderId);
 
@@ -157,6 +234,121 @@ public sealed partial class MainWindow : Window
         return result;
     }
 
+    // Reader (M2, W13) ---------------------------------------------------------------------------
+
+    /// <summary>The reader hides the navigation pane while it is open, so pages get the whole width.</summary>
+    public void SetReaderMode(bool on)
+    {
+        Nav.IsPaneVisible = !on;
+        // The empty header row still takes space above the content.
+        Nav.AlwaysShowHeader = !on;
+        // Closed InfoBars keep their top margin: a band above the reader.
+        StartupInfoBar.Visibility = on && !StartupInfoBar.IsOpen ? Visibility.Collapsed : Visibility.Visible;
+        CrashInfoBar.Visibility = on && !CrashInfoBar.IsOpen ? Visibility.Collapsed : Visibility.Visible;
+        FlattenContentHost(on);
+        if (on && Environment.GetEnvironmentVariable("COMICLY_DATA_DIR") is not null)
+        {
+            // Test runs: log what sits around the reader (W13 edge to edge).
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogReaderHost);
+        }
+        if (!on)
+        {
+            SetFullScreen(false);
+        }
+    }
+
+    private void LogReaderHost()
+    {
+        var lines = new List<string> { "Reader host (ContentFrame up to the window):" };
+        for (DependencyObject? e = ContentFrame; e is not null; e = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(e))
+        {
+            if (e is FrameworkElement f)
+            {
+                var padding = f switch { Control c => c.Padding, Grid g => g.Padding, Border b => b.Padding, _ => default };
+                lines.Add($"  {f.GetType().Name} '{f.Name}' offset={f.ActualOffset} size={f.ActualWidth:0}x{f.ActualHeight:0} margin={f.Margin} padding={padding}");
+            }
+        }
+        Services.CrashLog.Note(string.Join("\n", lines));
+    }
+
+    // NavigationView frames its content with a margin, border and rounded corner; the reader's
+    // pages go edge to edge, so those are taken off while it is open and put back after.
+    private readonly Dictionary<FrameworkElement, (Thickness Margin, Thickness? Border, CornerRadius? Corner)> _contentChrome = [];
+
+    private void FlattenContentHost(bool flat)
+    {
+        if (!flat)
+        {
+            foreach (var (element, chrome) in _contentChrome)
+            {
+                element.Margin = chrome.Margin;
+                switch (element)
+                {
+                    case Grid g:
+                        g.BorderThickness = chrome.Border ?? default;
+                        g.CornerRadius = chrome.Corner ?? default;
+                        break;
+                    case Border b:
+                        b.BorderThickness = chrome.Border ?? default;
+                        b.CornerRadius = chrome.Corner ?? default;
+                        break;
+                }
+            }
+            _contentChrome.Clear();
+            return;
+        }
+        for (DependencyObject? e = ContentFrame; e is not null && !ReferenceEquals(e, Nav); e = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(e))
+        {
+            if (e is not FrameworkElement element || _contentChrome.ContainsKey(element))
+            {
+                continue;
+            }
+            switch (element)
+            {
+                case Grid g:
+                    _contentChrome[g] = (g.Margin, g.BorderThickness, g.CornerRadius);
+                    g.BorderThickness = default;
+                    g.CornerRadius = default;
+                    break;
+                case Border b:
+                    _contentChrome[b] = (b.Margin, b.BorderThickness, b.CornerRadius);
+                    b.BorderThickness = default;
+                    b.CornerRadius = default;
+                    break;
+                default:
+                    _contentChrome[element] = (element.Margin, null, null);
+                    break;
+            }
+            element.Margin = default;
+        }
+    }
+
+    private FullScreenWindow? _fullScreen;
+
+    public bool IsFullScreen => _fullScreen?.IsOn == true;
+
+    /// <summary>W13: full screen shows the reader alone: no title bar, no navigation.</summary>
+    public void SetFullScreen(bool on)
+    {
+        if (on == IsFullScreen)
+        {
+            return;
+        }
+        _fullScreen ??= new FullScreenWindow(this);
+        if (on)
+        {
+            _fullScreen.Enter();
+        }
+        else
+        {
+            _fullScreen.Exit();
+        }
+        AppTitleBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>A press anywhere in the window: what was pressed, or null for the title bar's caption.</summary>
+    public event Action<object?>? PointerPressedAnywhere;
+
     public bool GoBack()
     {
         if (!ContentFrame.CanGoBack)
@@ -172,6 +364,7 @@ public sealed partial class MainWindow : Window
         if (e.PropertyName == nameof(ShellViewModel.Settings))
         {
             _theme.Apply(_shell.Settings);
+            UpdateIncognito();
         }
     }
 
@@ -206,7 +399,7 @@ public sealed partial class MainWindow : Window
         var content = new Grid { ColumnSpacing = 8 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        content.Children.Add(new TextBlock { Text = folder.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new TextBlock { Text = folder.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         var count = new TextBlock
         {
             Text = folder.CountText,
@@ -216,12 +409,13 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(count, 1);
         content.Children.Add(count);
 
+        // W9: folders are plain text rows, shorter and smaller than the destinations above them.
         var item = new NavigationViewItem
         {
             Content = content,
             Tag = folder,
-            Icon = new FontIcon { Glyph = folder.IsAll ? "" : folder.IsTracker ? "" : "", FontSize = 14 },
         };
+        item.Resources["NavigationViewItemOnLeftMinHeight"] = 30.0;
         AutomationProperties.SetName(item, folder.AutomationName);
         AutomationProperties.SetAutomationId(item, folder.IsAll ? "Folder_all" : $"Folder_{folder.Id}");
         return item;
@@ -233,7 +427,24 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        if (ReferenceEquals(args.InvokedItemContainer, IncognitoNavItem))
+        {
+            ToggleIncognito();
+            return;
+        }
+        // W8: ItemInvoked comes before the pane selects the clicked item; with nothing selected
+        // the bar appears on the new item instead of sliding there from the old one.
+        if (!ReferenceEquals(Nav.SelectedItem, args.InvokedItemContainer))
+        {
+            Nav.SelectedItem = null;
+        }
         var invoked = args.InvokedItemContainer?.Tag;
+        if (ReferenceEquals(args.InvokedItemContainer, LibraryNavItem))
+        {
+            // U5: the click toggled the folder list; going to Library should show it, so open it
+            // again after the toggle. The chevron still collapses it.
+            DispatcherQueue.TryEnqueue(() => LibraryNavItem.IsExpanded = true);
+        }
         var isCurrent = invoked switch
         {
             NavFolderViewModel f => IsCurrent("library", f.Id),
@@ -267,6 +478,16 @@ public sealed partial class MainWindow : Window
     // title or a source stay in the tab they were opened from).
     private (string Tag, long? Folder) CurrentDestination()
     {
+        // A top-level page opened from a button on another page (W37: Library › Updates) keeps
+        // the back stack, but it is its own tab.
+        if (ContentFrame.Content is LibraryPage current)
+        {
+            return ("library", current.FolderId);
+        }
+        if (ContentFrame.Content is { } content && TopLevelPages.FirstOrDefault(p => p.Value == content.GetType()).Key is { } own)
+        {
+            return (own, null);
+        }
         var (type, parameter) = ContentFrame.BackStack.Count > 0
             ? (ContentFrame.BackStack[0].SourcePageType, ContentFrame.BackStack[0].Parameter)
             : (ContentFrame.Content?.GetType(), ContentFrame.Content is LibraryPage page ? (object?)page.FolderId : null);
@@ -284,7 +505,9 @@ public sealed partial class MainWindow : Window
 
     private void PopToRootOrScrollToTop()
     {
-        if (ContentFrame.CanGoBack)
+        // On a top-level page itself (W37: Updates opened from Library) there is nothing to pop.
+        var onTopLevel = ContentFrame.Content is { } content && TopLevelPages.ContainsValue(content.GetType());
+        if (ContentFrame.CanGoBack && !onTopLevel)
         {
             var root = ContentFrame.BackStack[0];
             ContentFrame.Navigate(root.SourcePageType, root.Parameter, new DrillInNavigationTransitionInfo());
@@ -318,8 +541,34 @@ public sealed partial class MainWindow : Window
 
     private void OnFrameNavigated(object sender, NavigationEventArgs e)
     {
+        Services.CrashLog.Step($"Open {e.SourcePageType.Name}{(e.Parameter is null or string { Length: 0 } ? "" : " (" + e.Parameter.GetType().Name + ")")}");
         UpdateBackButton();
         SyncSelection();
+        ApplyZoom();
+        // A finished export's result belongs to the page it was started from; don't let it sit
+        // over the next page (the reader's slider). A running export keeps its bar.
+        if (!IsExporting)
+        {
+            ExportInfoBar.IsOpen = false;
+        }
+        // B12 (2026-12-17): the query belongs to the search page; elsewhere the box starts empty.
+        if (e.SourcePageType != typeof(Views.SearchPage))
+        {
+            TitleSearchBox.Text = "";
+        }
+        // Smooth wheel scrolling on the new page's scroll viewers (others attach on first use).
+        if (e.Content is FrameworkElement page)
+        {
+            page.Loaded += AttachScrollers;
+        }
+    }
+
+    private void AttachScrollers(object sender, RoutedEventArgs e)
+    {
+        var page = (FrameworkElement)sender;
+        page.Loaded -= AttachScrollers;
+        SmoothScroll.AttachAll(page);
+        SmoothScroll.AttachAll(Nav);
     }
 
     // Keeps the pane's selection in step with the page shown (also after Back).
@@ -338,6 +587,9 @@ public sealed partial class MainWindow : Window
         _syncingSelection = true;
         try
         {
+            // W8: the bar slides only when the selection moves from one item to another;
+            // clearing it first makes it appear on the new item at once.
+            Nav.SelectedItem = null;
             Nav.SelectedItem = target;
         }
         finally
@@ -351,11 +603,12 @@ public sealed partial class MainWindow : Window
     private NavigationViewItem? FindFolderItem(long? id) =>
         LibraryNavItem.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag is NavFolderViewModel f && f.Id == id);
 
-    private void UpdateBackButton()
-    {
-        AppTitleBar.IsBackButtonVisible = ContentFrame.CanGoBack;
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
-    }
+    // B19: the back button always takes its place (disabled at a root page), so the search box
+    // in the title bar no longer jumps sideways when it appears.
+    private void UpdateBackButton() => AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+
+    /// <summary>U10: the Search page's query shows in the title-bar box too.</summary>
+    public void ShowQuery(string query) => TitleSearchBox.Text = query;
 
     // Minimal mode (< 641 epx): hamburger and a search button move into the title bar (compact mockups).
     private void OnNavDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
@@ -373,6 +626,33 @@ public sealed partial class MainWindow : Window
 
     private void OnBackAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
         args.Handled = GoBack();
+
+    // W31: Esc = Back, unless typing (a text box keeps Esc for itself) or onboarding is showing.
+    private void OnEscapeAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        // A dialog or menu that's open gets Esc for itself (it closes), never the page behind it. A
+        // tooltip under the mouse is a popup too, but has no use for Esc (W8.4).
+        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Any(p => p.Child is not ToolTip)
+            || OnboardingVisible || FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox)
+        {
+            return;
+        }
+        // The reader sees Esc before this, except when nothing in the window has focus.
+        if (ContentFrame.Content is ReaderPage reader)
+        {
+            args.Handled = true;
+            Services.InputLog.Write("Esc through the window");
+            reader.HandleEscape();
+            return;
+        }
+        // A page can use Esc first (the title page clears its chapter selection).
+        if (ContentFrame.Content is IHandlesEscape page && page.HandleEscape())
+        {
+            args.Handled = true;
+            return;
+        }
+        args.Handled = GoBack();
+    }
 
     private void OnSearchAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

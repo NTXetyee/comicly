@@ -7,7 +7,8 @@
     Title="Comicly">
 
     <!-- Navigation shell (design 2.2 / chapter 10): title bar with search, NavigationView with folders under Library. -->
-    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}">
+    <!-- B12: Grid-level shortcuts showed a "Ctrl+K" tip wherever the mouse rested. -->
+    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -20,15 +21,34 @@
             <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="OnDestinationAccelerator" />
             <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="OnDestinationAccelerator" />
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAccelerator" />
+            <!-- W31: Esc goes back like the back button (the reader closes its panes first). -->
+            <KeyboardAccelerator Key="Escape" Invoked="OnEscapeAccelerator" />
         </Grid.KeyboardAccelerators>
 
         <TitleBar
             x:Name="AppTitleBar"
             Title="Comicly"
-            IsBackButtonVisible="False"
+            IsBackButtonEnabled="False"
+            IsBackButtonVisible="True"
             IsPaneToggleButtonVisible="False"
             BackRequested="OnTitleBarBackRequested"
             PaneToggleRequested="OnTitleBarPaneToggleRequested">
+            <!-- W30: a disabled back button shows only a greyed arrow, no box. -->
+            <TitleBar.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <StaticResource x:Key="TitleBarBackButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <StaticResource x:Key="TitleBarBackButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <StaticResource x:Key="TitleBarBackButtonBackgroundDisabled" ResourceKey="SystemControlTransparentBrush" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </TitleBar.Resources>
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppLogo.png" />
             </TitleBar.IconSource>
@@ -40,13 +60,61 @@
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="TitleSearch"
-                    AutomationProperties.Name="Search titles, sources and settings"
-                    PlaceholderText="Search titles, sources, settings"
+                    AutomationProperties.AcceleratorKey="Control+K"
+                    AutomationProperties.Name="Search your library and sources"
+                    PlaceholderText="Search library and sources (Ctrl+K)"
                     QueryIcon="Find"
-                    QuerySubmitted="OnTitleSearchSubmitted"
-                    ToolTipService.ToolTip="Search (Ctrl+K)" />
+                    QuerySubmitted="OnTitleSearchSubmitted" />
             </TitleBar.Content>
             <TitleBar.RightHeader>
+                <StackPanel Orientation="Horizontal">
+                <!-- Shown only while the zoom isn't 100%; the mouse way to change or reset it. -->
+                <Button
+                    x:Name="ZoomButton"
+                    Height="32"
+                    MinWidth="56"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ZoomLevel"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="Zoom (Ctrl+plus, Ctrl+minus, Ctrl+0)"
+                    Visibility="Collapsed">
+                    <TextBlock x:Name="ZoomText" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button
+                                    AutomationProperties.AutomationId="ZoomOut"
+                                    AutomationProperties.Name="Zoom out"
+                                    Click="OnZoomOutClick"
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    ToolTipService.ToolTip="Zoom out (Ctrl+minus)">
+                                    <FontIcon FontSize="14" Glyph="&#xE738;" />
+                                </Button>
+                                <TextBlock
+                                    x:Name="ZoomFlyoutText"
+                                    MinWidth="44"
+                                    VerticalAlignment="Center"
+                                    TextAlignment="Center" />
+                                <Button
+                                    AutomationProperties.AutomationId="ZoomIn"
+                                    AutomationProperties.Name="Zoom in"
+                                    Click="OnZoomInClick"
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    ToolTipService.ToolTip="Zoom in (Ctrl+plus)">
+                                    <FontIcon FontSize="14" Glyph="&#xE710;" />
+                                </Button>
+                                <Button
+                                    Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="ZoomReset"
+                                    Click="OnZoomResetClick"
+                                    Content="Reset"
+                                    ToolTipService.ToolTip="Back to 100% (Ctrl+0)" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <Button
                     x:Name="CompactSearchButton"
                     Width="40"
@@ -61,6 +129,7 @@
                     Visibility="Collapsed">
                     <FontIcon FontSize="15" Glyph="&#xE721;" />
                 </Button>
+                </StackPanel>
             </TitleBar.RightHeader>
         </TitleBar>
 
@@ -115,6 +184,39 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
+                <!-- W29: Incognito sits above Settings. Collapsed, the icon is the button (a dot
+                     marks it on); expanded, the name and a switch show. -->
+                <NavigationViewItem
+                    x:Name="IncognitoNavItem"
+                    AutomationProperties.AutomationId="Nav_incognito"
+                    AutomationProperties.Name="Incognito mode, off"
+                    SelectsOnInvoked="False"
+                    ToolTipService.ToolTip="Incognito mode: off">
+                    <NavigationViewItem.Icon>
+                        <PathIcon x:Name="IncognitoNavIcon" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="IncognitoBadge" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" Text="Incognito" />
+                        <ToggleSwitch
+                            x:Name="IncognitoSwitch"
+                            Grid.Column="1"
+                            MinWidth="0"
+                            Margin="0,0,-8,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw"
+                            IsHitTestVisible="False"
+                            IsTabStop="False"
+                            OffContent=""
+                            OnContent="" />
+                    </Grid>
+                </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="SettingsNavItem"
                     AutomationProperties.AutomationId="Nav_settings"
@@ -137,14 +239,75 @@
                     Margin="36,16,36,0"
                     IsOpen="False"
                     Severity="Error" />
-                <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnFrameNavigated" />
+                <!-- The previous run crashed: say so once, with the way to the local logs. -->
+                <InfoBar
+                    x:Name="CrashInfoBar"
+                    Title="Comicly closed unexpectedly last time"
+                    Margin="36,16,36,0"
+                    AutomationProperties.AutomationId="CrashInfoBar"
+                    IsOpen="False"
+                    Message="What happened is saved in crash.log on this PC. Nothing was sent anywhere."
+                    Severity="Warning">
+                    <InfoBar.ActionButton>
+                        <Button Click="OnOpenCrashFolderClick" Content="Open the log folder" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <!--
+                    UI zoom (Ctrl+wheel, Ctrl+plus/minus/0): the page is laid out at window size ÷ zoom
+                    and scaled back up, like a browser. The Canvas keeps the layout from clipping it.
+                -->
+                <Grid x:Name="ZoomHost" Grid.Row="1" SizeChanged="OnZoomHostSizeChanged">
+                    <Canvas>
+                        <Frame x:Name="ContentFrame" Navigated="OnFrameNavigated" />
+                    </Canvas>
+                </Grid>
             </Grid>
         </NavigationView>
+
+        <!--
+            Export as CBZ: progress, then where the file went. It floats over the page (nothing moves)
+            and stays until closed, from any page, the reader included.
+        -->
+        <InfoBar
+            x:Name="ExportInfoBar"
+            Grid.Row="1"
+            MaxWidth="520"
+            Margin="24"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            AutomationProperties.AutomationId="ExportInfoBar"
+            Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+            Closed="OnExportInfoBarClosed"
+            IsOpen="False">
+            <InfoBar.Content>
+                <ProgressBar x:Name="ExportProgressBar" Margin="0,0,0,12" Maximum="1" />
+            </InfoBar.Content>
+            <InfoBar.ActionButton>
+                <Button x:Name="ExportActionButton" Click="OnExportActionClick" />
+            </InfoBar.ActionButton>
+        </InfoBar>
 
         <!-- First launch: step list from OnboardingViewModel, over the shell. -->
         <views:OnboardingView
             x:Name="OnboardingHost"
             Grid.Row="1"
             Visibility="Collapsed" />
+
+        <!-- Middle-click autoscroll anchor (SmoothScroll), over everything. -->
+        <Border
+            x:Name="AutoScrollMark"
+            Grid.RowSpan="2"
+            Width="32"
+            Height="32"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource ComiclyAccentFillBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <FontIcon FontSize="14" Glyph="&#xE8CB;" />
+        </Border>
     </Grid>
 </Window>

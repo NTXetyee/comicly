@@ -3,25 +3,153 @@
     x:Class="Comicly.Views.DownloadsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:controls="using:Comicly.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="DownloadsPage">
 
-    <!-- Downloads: empty until sources and the reader land. -->
-    <Grid>
+    <Page.Resources>
+        <CollectionViewSource x:Name="Grouped" IsSourceGrouped="True" Source="{x:Bind ViewModel.Groups}" />
+    </Page.Resources>
+
+    <!-- L11 Downloads: the core's queue (downloading, waiting, failed), Pause all, storage total. -->
+    <Grid services:ContentWidth.FollowsZoom="True" services:ContentWidth.Max="{StaticResource PageMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock
-            Margin="{StaticResource PageHeaderMargin}"
-            AutomationProperties.HeadingLevel="Level1"
-            Style="{StaticResource PageTitleTextStyle}"
-            Text="Downloads" />
-        <controls:EmptyState
+        <Grid Margin="{StaticResource PageHeaderMargin}">
+            <TextBlock
+                VerticalAlignment="Center"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{StaticResource PageTitleTextStyle}"
+                Text="Downloads" />
+            <CommandBar
+                HorizontalAlignment="Right"
+                Background="Transparent"
+                DefaultLabelPosition="Right"
+                Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay}">
+                <AppBarButton
+                    AutomationProperties.AutomationId="CancelAllDownloads"
+                    Click="OnCancelAllClick"
+                    Label="Cancel all">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE711;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    AutomationProperties.AutomationId="PauseAllDownloads"
+                    Click="OnPauseAllClick"
+                    Label="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="{x:Bind ViewModel.PauseGlyph, Mode=OneWay}" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+            </CommandBar>
+        </Grid>
+        <InfoBar
             Grid.Row="1"
+            Margin="36,0,36,8"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Error" />
+        <controls:EmptyState
+            Grid.Row="2"
             AutomationProperties.AutomationId="DownloadsEmptyState"
             Glyph="&#xE896;"
+            Text="Download chapters from a title page, or right-click a title in your library to download its unread chapters. They read offline."
             Title="No downloads"
-            Text="Chapters you download show up here with their progress. Downloads arrive in M2." />
+            Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+        <ListView
+            Grid.Row="2"
+            Padding="36,0,36,24"
+            AutomationProperties.AutomationId="DownloadQueue"
+            AutomationProperties.Name="Download queue"
+            IsItemClickEnabled="True"
+            ItemClick="OnItemClick"
+            ItemsSource="{x:Bind Grouped.View}"
+            SelectionMode="None"
+            Visibility="{x:Bind ViewModel.HasRows, Mode=OneWay}">
+            <ListView.GroupStyle>
+                <GroupStyle>
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate x:DataType="vm:DownloadGroup">
+                            <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Header}" />
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </ListView.GroupStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:DownloadRowViewModel">
+                    <StackPanel AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}">
+                        <Grid Padding="0,8" Background="Transparent" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.ContextFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Click="OnMoveTopClick" IsEnabled="{x:Bind CanMove, Mode=OneWay}" Tag="{x:Bind}" Text="Move to top" />
+                                    <MenuFlyoutItem Click="OnMoveUpClick" IsEnabled="{x:Bind CanMove, Mode=OneWay}" Tag="{x:Bind}" Text="Move up" />
+                                    <MenuFlyoutItem Click="OnMoveDownClick" IsEnabled="{x:Bind CanMove, Mode=OneWay}" Tag="{x:Bind}" Text="Move down" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Click="OnRetryClick" IsEnabled="{x:Bind IsFailed, Mode=OneWay}" Tag="{x:Bind}" Text="Retry" />
+                                    <MenuFlyoutItem Click="OnCancelClick" Tag="{x:Bind}" Text="Cancel download" />
+                                </MenuFlyout>
+                            </Grid.ContextFlyout>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind Heading, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    Style="{StaticResource TertiaryCaptionTextStyle}"
+                                    Text="{x:Bind Detail, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <ProgressBar
+                                    Margin="0,6,0,0"
+                                    IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}"
+                                    Maximum="100"
+                                    Value="{x:Bind Progress, Mode=OneWay}"
+                                    Visibility="{x:Bind ShowProgress, Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="4">
+                                <Button
+                                    AutomationProperties.Name="Open the browser check"
+                                    Click="OnCheckClick"
+                                    Content="Open check"
+                                    Tag="{x:Bind}"
+                                    Visibility="{x:Bind IsChallenge, Mode=OneWay}" />
+                                <Button
+                                    AutomationProperties.Name="Retry download"
+                                    Click="OnRetryClick"
+                                    Tag="{x:Bind}"
+                                    ToolTipService.ToolTip="Retry"
+                                    Visibility="{x:Bind ShowRetry, Mode=OneWay}">
+                                    <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                                </Button>
+                                <Button
+                                    AutomationProperties.Name="Cancel download"
+                                    Click="OnCancelClick"
+                                    Tag="{x:Bind}"
+                                    ToolTipService.ToolTip="Cancel">
+                                    <FontIcon FontSize="14" Glyph="&#xE711;" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock
+            Grid.Row="3"
+            Margin="36,0,36,20"
+            AutomationProperties.AutomationId="DownloadStorage"
+            Style="{StaticResource TertiaryCaptionTextStyle}"
+            Text="{x:Bind ViewModel.StorageText, Mode=OneWay}" />
     </Grid>
 </Page>
