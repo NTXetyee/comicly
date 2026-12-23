@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -42,6 +43,8 @@ data class BarAction(
     @param:DrawableRes val icon: Int,
     val label: String,
     val danger: Boolean = false,
+    /** A second line in the overflow menu. */
+    val note: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -64,7 +67,13 @@ fun SelectionTopBar(count: Int, allSelected: Boolean, onClose: () -> Unit, onSel
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     more.forEach { action ->
                         DropdownMenuItem(
-                            text = { Text(action.label) },
+                            text = {
+                                Column(Modifier.padding(vertical = 4.dp)) {
+                                    Text(action.label)
+                                    action.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+                                }
+                            },
+                            modifier = Modifier.widthIn(max = 280.dp),
                             leadingIcon = { Icon(painterResource(action.icon), contentDescription = null) },
                             onClick = {
                                 menu = false

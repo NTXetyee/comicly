@@ -43,7 +43,7 @@
     <string name="title_select_all">Select all</string>
     <string name="title_end_selection">End selection</string>
     <string name="title_download">Download</string>
-    <string name="title_download_upscaled">Download upscaled</string>
+    <string name="title_download_upscaled">Download upscaled %1$d×</string>
     <string name="title_delete_download">Delete download</string>
     <string name="title_mark_read">Mark read</string>
     <string name="title_mark_unread">Mark unread</string>

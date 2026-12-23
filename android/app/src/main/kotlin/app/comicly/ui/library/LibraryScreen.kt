@@ -78,6 +78,7 @@ import app.comicly.ui.migration.ChangeSourceSheet
 import app.comicly.ui.nav.TabNavigator
 import app.comicly.ui.settings.SettingsPage
 import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.upscale.rememberUpscaleOffer
 import kotlinx.coroutines.launch
 
 /** What a bulk action says afterwards: failures never hide what worked. */
@@ -102,6 +103,7 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
     val show = LocalShowMessage.current
     val resources = LocalResources.current
     val compact = LocalWidthClass.current == WidthClass.Compact
+    val upscale = rememberUpscaleOffer()
     val settings = state.settings
     val listLayout = settings?.libraryListView == true
     var displaySheet by rememberSaveable { mutableStateOf(false) }
@@ -184,6 +186,10 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                             } else {
                                 add(BarAction(R.drawable.ic_play_arrow, stringResource(R.string.action_resume_reading)) { vm.endSelection(); resume(one) })
                             }
+                        }
+                        if (upscale != null && state.actions.downloadUpscaled && !state.working) {
+                            val label = stringResource(R.string.upscale_download_unread, upscale.scale)
+                            add(BarAction(R.drawable.ic_wand_stars, label, note = upscale.warning, onClick = vm::downloadUnreadUpscaled))
                         }
                         if (!state.working) {
                             add(

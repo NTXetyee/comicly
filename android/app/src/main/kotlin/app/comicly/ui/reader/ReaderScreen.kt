@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -135,6 +136,8 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
     var bars by rememberSaveable { mutableStateOf(true) }
     var pane by rememberSaveable { mutableStateOf(Pane.None) }
     var menuPage by remember(state.generation) { mutableStateOf<Int?>(null) }
+    var comparePage by remember(state.generation) { mutableStateOf<Int?>(null) }
+    val comparing = comparePage != null
     val controls = remember { PageControlsHolder() }
     val snackbar = remember { SnackbarHostState() }
     val showMessage = rememberShowMessage(snackbar)
@@ -142,7 +145,7 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
 
     val settings = state.settings
     val hideBars: () -> Unit = { if (settings?.readerHideBars != false) bars = false }
-    ReaderWindow(barsShown = bars, keepScreenOn = settings?.readerKeepScreenOn ?: true)
+    ReaderWindow(barsShown = bars && !comparing, keepScreenOn = settings?.readerKeepScreenOn ?: true)
 
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
@@ -153,6 +156,7 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
     val paged = state.mode.isPaged
     val volumeKeys = remember(pane) { DevicePrefs.volumeKeysTurnPages(context) }
     HardwareKeys { event ->
+        if (comparing) return@HardwareKeys false
         val forward = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN -> if (volumeKeys) true else return@HardwareKeys false
             KeyEvent.KEYCODE_VOLUME_UP -> if (volumeKeys) false else return@HardwareKeys false
@@ -183,6 +187,8 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
         Box(
             Modifier
                 .fillMaxSize()
+                // Behind Compare there is nothing to reach.
+                .then(if (comparing) Modifier.clearAndSetSemantics {} else Modifier)
                 .background(surround.color)
                 .testTag("reader")
                 .pointerInput(Unit) {
@@ -247,7 +253,8 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
             Pane.Settings -> ReaderSettingsSheet(state, vm, onDismiss = { pane = Pane.None })
             Pane.Chapters -> ChaptersSheet(state, vm, onDismiss = { pane = Pane.None })
         }
-        menuPage?.let { page -> PageMenu(page, state, vm, onDismiss = { menuPage = null }) }
+        menuPage?.let { page -> PageMenu(page, state, vm, onCompare = { comparePage = page }, onDismiss = { menuPage = null }) }
+        comparePage?.let { page -> CompareView(page, vm.store, state.upscale.model, onClose = { comparePage = null }) }
     }
     state.askCompleted?.let { CompletedDialog(state.mangaTitle, vm) }
 }

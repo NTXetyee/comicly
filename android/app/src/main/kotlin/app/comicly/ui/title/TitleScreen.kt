@@ -34,6 +34,7 @@ import app.comicly.ui.migration.ChangeSourceSheet
 import app.comicly.ui.nav.TabNavigator
 import app.comicly.ui.tracking.TrackingSheet
 import app.comicly.ui.tracking.tracking
+import app.comicly.ui.upscale.rememberUpscaleOffer
 import kotlinx.coroutines.launch
 
 /** M1–M5 title page. */
@@ -80,6 +81,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
 
     TitlePage(
         state = state,
+        upscale = rememberUpscaleOffer(),
         wide = LocalWidthClass.current == WidthClass.Expanded,
         actions = TitleActions(
             back = navigator::back,
@@ -95,6 +97,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
             clearSelection = vm::clearSelection,
             download = vm::downloadSelected,
             downloadUpscaled = vm::downloadUpscaledSelected,
+            downloadUnreadUpscaled = vm::downloadUnreadUpscaled,
             deleteDownload = vm::deleteSelectedDownloads,
             markRead = vm::markSelected,
             markPrevious = vm::markPreviousRead,

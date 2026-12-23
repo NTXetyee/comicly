@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.comicly.R
 import app.comicly.core.AppSettings
+import app.comicly.core.Core
 import app.comicly.core.CoreEvent
 import app.comicly.core.CoreException
+import app.comicly.core.DownloadItem
 import app.comicly.core.Folder
 import app.comicly.core.FolderKind
 import app.comicly.core.HistoryEntry
@@ -25,7 +27,12 @@ import kotlinx.coroutines.launch
 data class FolderTab(val id: Long?, val name: String, val count: Int)
 
 /** Which selection actions have something to do (never a button that does nothing). */
-data class SelectionActions(val markRead: Boolean = false, val markUnread: Boolean = false, val download: Boolean = false)
+data class SelectionActions(
+    val markRead: Boolean = false,
+    val markUnread: Boolean = false,
+    val download: Boolean = false,
+    val downloadUpscaled: Boolean = false,
+)
 
 /** A folder in the selection's folder sheet: ticked for all, none or only some selected titles. */
 enum class Membership { ALL, NONE, SOME }
@@ -149,21 +156,25 @@ class LibraryViewModel(
                 var markRead = false
                 var markUnread = false
                 var download = false
-                val queued by lazy { downloads().groupBy({ it.sourceId to it.mangaKey }, { it.chapter.key }) }
+                var upscale = false
+                val queue by lazy { downloads() }
+                val queued by lazy { queue.groupBy({ it.sourceId to it.mangaKey }, { it.chapter.key }) }
                 for (item in items) {
                     markRead = markRead || item.unreadCount > 0u
-                    if (markUnread && (download || item.unreadCount == 0u)) continue
+                    if (markUnread && (item.unreadCount == 0u || (download && upscale))) continue
                     val read = chapterProgress(item.sourceId, item.key).filter { it.read }.mapTo(HashSet()) { it.chapterKey }
                     markUnread = markUnread || read.isNotEmpty()
-                    if (!download && item.unreadCount > 0u) {
+                    if ((!download || !upscale) && item.unreadCount > 0u) {
                         val chapters = storedChapters(item.sourceId, item.key)
                         val have = downloadedChapters(item.sourceId, item.key).toHashSet()
                         have += queued[item.sourceId to item.key].orEmpty()
-                        download = chapters.isEmpty() || chapters.any { it.key !in read && it.key !in have && !it.locked }
+                        download = download || chapters.isEmpty() || chapters.any { it.key !in read && it.key !in have && !it.locked }
+                        val done = upscaledKeys(item, queue)
+                        upscale = upscale || chapters.isEmpty() || chapters.any { it.key !in read && it.key !in done && !it.locked }
                     }
-                    if (markRead && markUnread && download) break
+                    if (markRead && markUnread && download && upscale) break
                 }
-                SelectionActions(markRead, markUnread, download)
+                SelectionActions(markRead, markUnread, download, upscale)
             }
         }.getOrElse { SelectionActions() }
         _state.update { if (it.selected.isEmpty()) it else it.copy(actions = actions) }
@@ -187,11 +198,23 @@ class LibraryViewModel(
         keys.size
     }
 
+    /** Chapters saved upscaled, or on their way to it. */
+    private fun Core.upscaledKeys(item: LibraryItem, queue: List<DownloadItem>): Set<String> =
+        upscaledChapters(item.sourceId, item.key).mapTo(HashSet()) { it.chapterKey }.apply {
+            queue.filter { it.sourceId == item.sourceId && it.mangaKey == item.key && it.upscale > 0u }.forEach { add(it.chapter.key) }
+        }
+
     /** L4: queues each title's unread chapters, oldest first. */
-    fun downloadUnread() {
+    fun downloadUnread() = queueUnread(upscaled = false)
+
+    /** The same, upscaled after downloading; downloaded ones are only upscaled. */
+    fun downloadUnreadUpscaled() = queueUnread(upscaled = true)
+
+    private fun queueUnread(upscaled: Boolean) {
         // A source whose check the user closed isn't asked again for every other title of it.
         val refused = HashMap<String, CoreException>()
-        bulk(titles = null, chapters = R.plurals.result_queued, none = R.string.result_nothing_to_download) { item ->
+        val none = if (upscaled) R.string.upscale_nothing_to_download else R.string.result_nothing_to_download
+        bulk(titles = null, chapters = R.plurals.result_queued, none = none) { item ->
             refused[item.sourceId]?.let { throw it }
             val result = try {
                 core.mangaWithChapters(item.sourceId, item.key)
@@ -201,10 +224,21 @@ class LibraryViewModel(
             }
             core.call {
                 val read = chapterProgress(item.sourceId, item.key).filter { it.read }.mapTo(HashSet()) { it.chapterKey }
-                val have = downloadedChapters(item.sourceId, item.key).toHashSet()
-                downloads().filter { it.sourceId == item.sourceId && it.mangaKey == item.key }.forEach { have += it.chapter.key }
+                val have = if (upscaled) {
+                    upscaledKeys(item, downloads())
+                } else {
+                    downloadedChapters(item.sourceId, item.key).toHashSet().apply {
+                        downloads().filter { it.sourceId == item.sourceId && it.mangaKey == item.key }.forEach { add(it.chapter.key) }
+                    }
+                }
                 val wanted = result.chapters.asReversed().filter { it.key !in read && it.key !in have && !it.locked }
-                if (wanted.isNotEmpty()) enqueueDownloads(item.sourceId, item.key, wanted)
+                if (wanted.isNotEmpty()) {
+                    if (upscaled) {
+                        enqueueUpscaledDownloads(item.sourceId, item.key, wanted)
+                    } else {
+                        enqueueDownloads(item.sourceId, item.key, wanted)
+                    }
+                }
                 wanted.size
             }
         }

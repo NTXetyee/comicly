@@ -88,9 +88,7 @@ import app.comicly.ui.common.text
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.tracking.labelRes
 import app.comicly.ui.tracking.trackerLine
-
-// Not built yet: each switches its control on once the feature behind it exists.
-private const val upscalingAvailable = false
+import app.comicly.ui.upscale.UpscaleOffer
 
 /** What the page can ask for. */
 class TitleActions(
@@ -107,6 +105,7 @@ class TitleActions(
     val clearSelection: () -> Unit = {},
     val download: () -> Unit = {},
     val downloadUpscaled: () -> Unit = {},
+    val downloadUnreadUpscaled: () -> Unit = {},
     val deleteDownload: () -> Unit = {},
     val markRead: (Boolean) -> Unit = {},
     val markPrevious: () -> Unit = {},
@@ -120,7 +119,7 @@ class TitleActions(
 
 /** [wide]: tablets show details and chapters side by side. */
 @Composable
-fun TitlePage(state: TitleUiState, wide: Boolean, actions: TitleActions) {
+fun TitlePage(state: TitleUiState, wide: Boolean, actions: TitleActions, upscale: UpscaleOffer? = null) {
     val colors = MaterialTheme.colorScheme
     val list = rememberLazyListState()
     // On phones the header already shows the name; the bar takes it over once that is scrolled away.
@@ -138,12 +137,12 @@ fun TitlePage(state: TitleUiState, wide: Boolean, actions: TitleActions) {
                             Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                         }
                     },
-                    actions = { TitleMenu(state, actions) },
+                    actions = { TitleMenu(state, actions, upscale) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface, scrolledContainerColor = colors.surface),
                 )
             }
         },
-        bottomBar = { if (state.selecting) SelectionBar(state, actions) },
+        bottomBar = { if (state.selecting) SelectionBar(state, actions, upscale) },
     ) { padding ->
         when {
             !state.hasContent && state.loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
@@ -461,13 +460,14 @@ private fun statusLabel(details: MangaDetails): String = stringResource(
 )
 
 @Composable
-private fun TitleMenu(state: TitleUiState, actions: TitleActions) {
+private fun TitleMenu(state: TitleUiState, actions: TitleActions, upscale: UpscaleOffer?) {
     val downloads = !state.sourceMissing
     val unread = if (downloads) state.unreadToDownload else 0
     // "Download all" only when it is more than the unread ones.
     val all = downloads && state.allToDownload > state.unreadToDownload
     val exportable = state.exportable
-    if (unread == 0 && !all && exportable.isEmpty() && !state.inLibrary) return
+    val toUpscale = if (upscale != null) state.unreadToUpscale else 0
+    if (unread == 0 && !all && toUpscale == 0 && exportable.isEmpty() && !state.inLibrary) return
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.testTag("title_menu")) {
@@ -485,6 +485,22 @@ private fun TitleMenu(state: TitleUiState, actions: TitleActions) {
             )
             if (unread > 0) Item(stringResource(R.string.title_download_unread, unread), R.drawable.ic_download, actions.downloadUnread)
             if (all) Item(stringResource(R.string.title_download_all), R.drawable.ic_download, actions.downloadAll)
+            if (upscale != null && toUpscale > 0) {
+                DropdownMenuItem(
+                    text = {
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            Text(stringResource(R.string.upscale_download_unread_count, upscale.scale, toUpscale))
+                            upscale.warning?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_wand_stars), contentDescription = null) },
+                    onClick = {
+                        open = false
+                        actions.downloadUnreadUpscaled()
+                    },
+                    modifier = Modifier.widthIn(max = 280.dp),
+                )
+            }
             if (exportable.isNotEmpty()) {
                 Item(stringResource(R.string.title_export_all), R.drawable.ic_save_alt) { actions.export(exportable.map { it.key }) }
             }
@@ -517,50 +533,63 @@ private fun SelectionTopBar(count: Int, onClose: () -> Unit, onSelectAll: () -> 
 
 /** Only the actions that apply to the selected chapters (W5.6). */
 @Composable
-private fun SelectionBar(state: TitleUiState, actions: TitleActions) {
+private fun SelectionBar(state: TitleUiState, actions: TitleActions, upscale: UpscaleOffer?) {
     val rows = state.selectedRows
-    val can = ChapterActions.of(rows, upscalingAvailable)
+    val can = ChapterActions.of(rows)
+    val upscalable = upscale != null && rows.any(state::canUpscale)
     val previous = rows.size == 1 && state.hasUnreadFrom(rows.first().key)
     val exportable = rows.filter(state::opens)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        // A second line rather than words broken apart, when large text leaves no room for one.
-        FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-                .testTag("selection_bar"),
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (can.download && !state.sourceMissing) BarButton(R.drawable.ic_download, R.string.title_download, actions.download)
-            if (can.downloadUpscaled && !state.sourceMissing) BarButton(R.drawable.ic_wand_stars, R.string.title_download_upscaled, actions.downloadUpscaled)
-            if (can.markRead) BarButton(R.drawable.ic_check, R.string.title_mark_read) { actions.markRead(true) }
-            if (can.markUnread) BarButton(R.drawable.ic_remove_done, R.string.title_mark_unread) { actions.markRead(false) }
-            if (can.deleteDownload) BarButton(R.drawable.ic_delete, R.string.title_delete_download, actions.deleteDownload)
-            if (previous || exportable.isNotEmpty()) {
-                var open by remember { mutableStateOf(false) }
-                Box {
-                    BarContent(R.drawable.ic_more_vert, stringResource(R.string.title_more_actions)) { open = true }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        if (previous) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.title_mark_previous)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_done_all), contentDescription = null) },
-                                onClick = {
-                                    open = false
-                                    actions.markPrevious()
-                                },
-                            )
-                        }
-                        if (exportable.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.title_export)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_save_alt), contentDescription = null) },
-                                onClick = {
-                                    open = false
-                                    actions.export(exportable.map { it.key })
-                                },
-                            )
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
+            upscale?.warning?.takeIf { upscalable }?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
+            }
+            // A second line rather than words broken apart, when large text leaves no room for one.
+            FlowRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .testTag("selection_bar"),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                if (can.download && !state.sourceMissing) BarButton(R.drawable.ic_download, R.string.title_download, actions.download)
+                if (upscale != null && upscalable) {
+                    BarContent(R.drawable.ic_wand_stars, stringResource(R.string.title_download_upscaled, upscale.scale), actions.downloadUpscaled)
+                }
+                if (can.markRead) BarButton(R.drawable.ic_check, R.string.title_mark_read) { actions.markRead(true) }
+                if (can.markUnread) BarButton(R.drawable.ic_remove_done, R.string.title_mark_unread) { actions.markRead(false) }
+                if (can.deleteDownload) BarButton(R.drawable.ic_delete, R.string.title_delete_download, actions.deleteDownload)
+                if (previous || exportable.isNotEmpty()) {
+                    var open by remember { mutableStateOf(false) }
+                    Box {
+                        BarContent(R.drawable.ic_more_vert, stringResource(R.string.title_more_actions)) { open = true }
+                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                            if (previous) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.title_mark_previous)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_done_all), contentDescription = null) },
+                                    onClick = {
+                                        open = false
+                                        actions.markPrevious()
+                                    },
+                                )
+                            }
+                            if (exportable.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.title_export)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_save_alt), contentDescription = null) },
+                                    onClick = {
+                                        open = false
+                                        actions.export(exportable.map { it.key })
+                                    },
+                                )
+                            }
                         }
                     }
                 }

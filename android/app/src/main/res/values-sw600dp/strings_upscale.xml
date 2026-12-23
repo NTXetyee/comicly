@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upscale_testing">Testing what this tablet can do…</string>
+    <string name="upscale_cant_title">This tablet can’t upscale pages</string>
+    <string name="upscale_slow">Upscaling is slow on this tablet: about %1$s a page.</string>
+    <string name="upscale_slow_no_gpu">Upscaling is slow on this tablet: about %1$s a page. There’s no graphics chip here that can upscale, so the processor does it.</string>
+    <string name="upscale_problem_cant_run">This tablet can’t run it.</string>
+    <string name="upscale_bake_hint">On this tablet, Download upscaled is the better way: chapters are sharp before you open them.</string>
+    <string name="upscale_ob_text">Comicly can upscale pages on this tablet. It runs on the GPU when that is fast enough, otherwise on whatever is fastest here, which may be much slower.</string>
+</resources>

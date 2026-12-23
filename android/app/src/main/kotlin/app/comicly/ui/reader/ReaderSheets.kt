@@ -58,6 +58,7 @@ import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.chapterName
 import app.comicly.ui.common.displayName
 import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.upscale.ReaderUpscaleSection
 import kotlinx.coroutines.launch
 
 @StringRes
@@ -100,6 +101,7 @@ fun ReaderSettingsSheet(state: ReaderState, vm: ReaderViewModel, onDismiss: () -
         Column(Modifier.verticalScroll(rememberScrollState())) {
             SheetTitle(stringResource(R.string.reader_settings))
             SettingsGroup(header = stringResource(R.string.reader_mode_title)) { ModePicker(state, vm::setTitleMode) }
+            ReaderUpscaleSection(state.upscale, vm::setUpscale)
             val settings = state.settings ?: return@Column
             val context = LocalContext.current
             SettingsGroup(header = stringResource(R.string.reader_display)) {
@@ -219,7 +221,7 @@ private fun ChapterLine(row: ReaderChapterRow, current: Boolean, onClick: () -> 
 
 /** R7: what can be done with one page. */
 @Composable
-fun PageMenu(page: Int, state: ReaderState, vm: ReaderViewModel, onDismiss: () -> Unit) {
+fun PageMenu(page: Int, state: ReaderState, vm: ReaderViewModel, onCompare: () -> Unit, onDismiss: () -> Unit) {
     val load = vm.store.load(page) as? PageLoad.Ready
     LaunchedEffect(load == null) { if (load == null) onDismiss() }
     if (load == null) return
@@ -236,6 +238,12 @@ fun PageMenu(page: Int, state: ReaderState, vm: ReaderViewModel, onDismiss: () -
         MenuLine(R.drawable.ic_save_alt, stringResource(R.string.reader_save), export::save)
         MenuLine(R.drawable.ic_share, stringResource(R.string.reader_share), export::share)
         MenuLine(R.drawable.ic_content_copy, stringResource(R.string.reader_copy), export::copy)
+        if (vm.store.isUpscaled(page)) {
+            MenuLine(R.drawable.ic_compare, stringResource(R.string.upscale_compare)) {
+                onDismiss()
+                onCompare()
+            }
+        }
         // A downloaded page has nowhere to load again from.
         if (state.pages.getOrNull(page)?.url?.startsWith("file:") == false) {
             MenuLine(R.drawable.ic_refresh, stringResource(R.string.reader_reload)) {

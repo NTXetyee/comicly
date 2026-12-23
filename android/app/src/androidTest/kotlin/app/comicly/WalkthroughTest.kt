@@ -94,6 +94,7 @@ class WalkthroughTest {
         trackingSheet()
         changeSource()
         settings()
+        upscaling()
         signIn()
         themes()
         assertTrue(failures.joinToString("\n", prefix = "\n"), failures.isEmpty())
@@ -352,6 +353,48 @@ class WalkthroughTest {
         step("settings") { tapTag("nav_Settings") }
         for (page in listOf("appearance", "library", "reader", "upscaling", "downloads", "tracking", "source_lists", "advanced", "about")) {
             step("settings_$page") { openSettings(page) }
+        }
+    }
+
+    /** With whatever this emulator can run; it has no real GPU, so a page may take a while. */
+    private fun upscaling() {
+        step("upscaling_tested") {
+            openSettings("upscaling")
+            compose.waitUntil(120_000) { !compose.exists(hasText("Testing what this", substring = true)) }
+        }
+        if (compose.exists(hasText("upscale pages", substring = true))) return // "This phone can’t …"
+        step("upscaling_on") { tapText("Upscale while reading") }
+        step("upscaling_menu") {
+            openTitle()
+            tapTag("resume_button")
+            waitForPage(1)
+            reader.performTouchInput { longClick(center) }
+            compose.waitFor(hasText("Compare"), 180_000)
+        }
+        step("upscaling_compare") {
+            tapText("Compare")
+            compose.waitFor(hasTestTag("compare_divider"))
+            Thread.sleep(2000)
+        }
+        step("upscaling_reader_settings") {
+            back()
+            if (!compose.exists(hasContentDescription("Reader settings"))) tapReader(0.5f)
+            tapIcon("Reader settings")
+            compose.onNodeWithText("Upscale this title").performScrollTo()
+        }
+        step("upscaling_queued") {
+            back()
+            back()
+            compose.waitFor(hasTestTag("resume_button"))
+            selectChapters("Vol. 1 Chapter 6")
+            tap(hasText("Download upscaled", substring = true))
+            openPage("Downloads")
+        }
+        step("upscaling_downloaded") { compose.waitFor(hasText("No downloads"), 300_000) }
+        step("upscaling_title") {
+            openTitle()
+            compose.waitFor(hasText("Upscaled 2×"))
+            compose.onNode(hasText("Upscaled 2×")).performScrollTo()
         }
     }
 

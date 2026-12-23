@@ -27,6 +27,7 @@ import app.comicly.ui.onboarding.OnboardingUiState
 import app.comicly.ui.ComiclyApp
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.upscale.LocalUpscaler
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -69,7 +70,7 @@ class PhoneScreenshots : ScreenshotBase() {
         val state = OnboardingUiState(loading = false, steps = OnboardingStep.entries.sortedBy { listOf(OnboardingStep.WELCOME, OnboardingStep.TRACKER, OnboardingStep.SOURCES, OnboardingStep.UPSCALING).indexOf(it) })
         compose.setContent {
             ComiclyTheme(theme = Theme.DARK) {
-                CompositionLocalProvider(LocalCoreGateway provides testCore()) {
+                CompositionLocalProvider(LocalCoreGateway provides testCore(), LocalUpscaler provides tested(fastDevice)) {
                     var s by remember { mutableStateOf(state) }
                     OnboardingScreen(s, onNext = { s = s.copy(index = s.index + 1) }, onSkip = {}, onBack = {})
                 }

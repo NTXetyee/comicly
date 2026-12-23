@@ -97,6 +97,10 @@ data class TitleUiState(
     val unreadToDownload: Int by lazy { rows.count { !it.isRead && it.canDownload } }
     val allToDownload: Int by lazy { rows.count { it.canDownload } }
     val exportable: List<ChapterRow> by lazy { rows.filter(::opens) }
+    val unreadToUpscale: Int by lazy { rows.count { !it.isRead && canUpscale(it) } }
+
+    /** Without the source only what is already downloaded can be upscaled. */
+    fun canUpscale(row: ChapterRow): Boolean = row.canDownloadUpscaled && (row.downloaded || !sourceMissing)
 
     /** Without the source only downloaded chapters open. */
     fun opens(row: ChapterRow): Boolean = row.downloaded || (!row.locked && !sourceMissing)
@@ -432,8 +436,14 @@ class TitleViewModel(
 
     fun downloadSelected() = onSelection { download(it) }
 
-    fun downloadUpscaledSelected() = onSelection { rows ->
-        val chapters = rows.filter { it.canDownloadUpscaled }.asReversed().map { it.chapter }
+    fun downloadUpscaledSelected() = onSelection { downloadUpscaled(it) }
+
+    fun downloadUnreadUpscaled() {
+        viewModelScope.launch { attempt { downloadUpscaled(_state.value.rows.filter { !it.isRead }) } }
+    }
+
+    private suspend fun downloadUpscaled(rows: List<ChapterRow>) {
+        val chapters = rows.filter(_state.value::canUpscale).asReversed().map { it.chapter }
         if (chapters.isNotEmpty()) core.call { enqueueUpscaledDownloads(sourceId, key, chapters) }
         refreshDownloads()
     }

@@ -22,6 +22,7 @@ import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.upscale.LocalUpscaler
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.Uri
@@ -78,9 +79,11 @@ abstract class ScreenshotBase {
             setup(core)
         }
         val appearance = AppearanceViewModel(core)
+        // Never the real upscaler: its probe service would outlive the test.
+        val upscaler = fakeUpscaler(probe = fastDevice)
         compose.setContent {
             ComiclyTheme(theme = theme, trueBlack = trueBlack) {
-                CompositionLocalProvider(LocalCoreGateway provides core, LocalAppearance provides appearance) { content(core) }
+                CompositionLocalProvider(LocalCoreGateway provides core, LocalAppearance provides appearance, LocalUpscaler provides upscaler) { content(core) }
             }
         }
         compose.waitForIdle()
