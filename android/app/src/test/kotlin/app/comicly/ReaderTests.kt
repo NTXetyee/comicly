@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -263,8 +264,10 @@ class ReaderScreenTest : ScreenshotBase() {
         return core
     }
 
-    /** Pages load and decode on other threads. */
+    /** Pages load and decode on other threads: until none is waited for, and a moment more to draw them. */
     private fun settle() {
+        compose.waitForIdle()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("page_waiting").fetchSemanticsNodes().isEmpty() }
         repeat(4) {
             compose.waitForIdle()
             Thread.sleep(60)
@@ -418,6 +421,16 @@ class ReaderScreenTest : ScreenshotBase() {
         settle()
         compose.onNodeWithText("Vol. 1 Chapter 2").assertIsDisplayed()
         compose.onNodeWithText("Reading now").assertDoesNotExist()
+        pageShown(1)
+    }
+
+    @Test fun `long strip shows the next chapter's pages too`() {
+        open(TitleReadingMode.WEBTOON)
+        compose.onNodeWithContentDescription("Chapters").performClick()
+        settle()
+        compose.onNodeWithText("Vol. 1 Chapter 2").performClick()
+        settle()
+        pageShown(1)
     }
 
     @Test fun `long press opens the page's menu`() {

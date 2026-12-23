@@ -14,6 +14,10 @@ import app.comicly.core.MangaStatus
 import app.comicly.core.Page
 import app.comicly.core.ReadingMode
 import app.comicly.core.TitleReadingMode
+import app.comicly.core.TitleUpscale
+import app.comicly.core.UpscaleKey
+import app.comicly.core.UpscaleModel
+import app.comicly.core.UpscaleSettings
 import app.comicly.core.adjacentChapters
 import app.comicly.data.CoreGateway
 import app.comicly.data.PageFiles
@@ -21,6 +25,10 @@ import app.comicly.ui.ReaderRequest
 import app.comicly.ui.common.UiText
 import app.comicly.ui.common.displayName
 import app.comicly.ui.common.uiText
+import app.comicly.upscale.LiveUpscaler
+import app.comicly.upscale.UpscaleStatus
+import app.comicly.upscale.Upscaler
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,6 +62,7 @@ data class ReaderState(
     val roomForTwo: Boolean = false,
     /** Pages wider than tall (a double spread in one image): they stand alone. */
     val wide: Set<Int> = emptySet(),
+    val upscale: ReaderUpscale = ReaderUpscale(),
     /** "Mark as completed?" is asked for this library title. */
     val askCompleted: Long? = null,
     val closed: Boolean = false,
@@ -70,6 +79,23 @@ data class ReaderState(
     fun spreadOf(page: Int): Int = spreads.indexOfFirst { page in it }.coerceAtLeast(0)
 }
 
+/** Upscaling while reading this title (R3). */
+data class ReaderUpscale(
+    /** The title's own choice, or what Settings › Upscaling says. */
+    val choice: TitleUpscale? = null,
+    val settings: UpscaleSettings? = null,
+    /** What this device can do. */
+    val status: UpscaleStatus = UpscaleStatus(),
+    /** The open chapter was saved upscaled at this scale, so there is nothing left to do for it; 0 if not. */
+    val chapterScale: Int = 0,
+) {
+    /** The model that runs: the chosen one, or the other where only that can. Null when nothing can. */
+    val model: UpscaleModel? get() = choice?.let { status.resolve(it.model) }
+
+    /** Pages are upscaled while reading. */
+    val active: Boolean get() = choice?.on == true && model != null && chapterScale == 0
+}
+
 /** A chapter in the reader's chapter list (R4). */
 data class ReaderChapterRow(val chapter: Chapter, val progress: ChapterProgress?, val downloaded: Boolean, val upscaled: Int)
 
@@ -84,6 +110,7 @@ class ReaderViewModel(
     private val saved: SavedStateHandle = SavedStateHandle(),
     bitmapBudget: Int = 128 * 1024 * 1024,
     private val now: () -> Long = System::currentTimeMillis,
+    private val upscaler: Upscaler? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ReaderState())
     val state: StateFlow<ReaderState> = _state.asStateFlow()
@@ -94,6 +121,13 @@ class ReaderViewModel(
     val page: StateFlow<Int> = _page.asStateFlow()
 
     val store = PageStore(files, viewModelScope, bitmapBudget)
+
+    private val live = upscaler?.let { LiveUpscaler(core, it, files, viewModelScope, ::onUpscaled) }
+
+    /** What the upscaled pages on screen were made with. */
+    private var upscaledWith: Pair<UpscaleModel, UInt>? = null
+    private var scheduling: Job? = null
+    private val reloaded = HashSet<Int>()
 
     /** The source's word on whether the title is still running; asked for at its last chapter. */
     private var status: MangaStatus? = null
@@ -109,9 +143,15 @@ class ReaderViewModel(
 
     init {
         store.onSize = ::onSize
+        store.onReload = ::onReload
         open()
         viewModelScope.launch {
             core.events.filter { it is CoreEvent.SettingsChanged }.collect { reloadSettings() }
+        }
+        if (upscaler != null) {
+            viewModelScope.launch {
+                upscaler.status.collect { status -> changeUpscale { it.copy(status = status) } }
+            }
         }
     }
 
@@ -210,16 +250,19 @@ class ReaderViewModel(
 
     private suspend fun openChapter(chapter: Chapter, startPage: Int) {
         store.open(emptyList())
+        reloaded.clear()
         recordedPage = -1
         pendingPage = -1
         _state.update {
             it.copy(chapter = chapter, previous = null, next = null, pages = emptyList(), wide = emptySet(), loading = true, error = null)
         }
+        scheduleUpscaling()
         saved[CHAPTER] = chapter.key
         saved[PAGE] = startPage.takeIf { it != LAST_PAGE }
         val around = core.call { adjacentChapters(_state.value.chapters, chapter.key) }
         _state.update { it.copy(previous = around.previous, next = around.next) }
         if (around.next == null && status == null) viewModelScope.launch { loadDetails() }
+        val chapterScale = upscaledScales()[chapter.key] ?: 0
         val pages = core.sourceCall { pages(request.sourceId, request.mangaKey, chapter) }
         if (pages.isEmpty()) {
             fail(UiText.res(R.string.reader_no_pages))
@@ -228,7 +271,9 @@ class ReaderViewModel(
         store.open(pages)
         val page = startPage.coerceIn(0, pages.lastIndex)
         _page.value = page
-        _state.update { it.copy(pages = pages, generation = it.generation + 1, loading = false) }
+        _state.update {
+            it.copy(pages = pages, generation = it.generation + 1, loading = false, upscale = it.upscale.copy(chapterScale = chapterScale))
+        }
         // Opening a chapter counts: history shows it even before the first turn.
         report(if (_state.value.mode.isPaged) _state.value.run { spreads[spreadOf(page)].last } else page)
     }
@@ -241,6 +286,9 @@ class ReaderViewModel(
             val titleMode = core.call { titleReadingMode(request.sourceId, request.mangaKey) }
             val mode = core.call { effectiveReadingMode(request.sourceId, request.mangaKey) }
             _state.update { it.copy(settings = settings, titleMode = titleMode, mode = mode) }
+            val upscaleSettings = core.call { upscaleSettings() }
+            val choice = core.call { titleUpscale(request.sourceId, request.mangaKey) }
+            changeUpscale { it.copy(choice = choice, settings = upscaleSettings) }
         } catch (_: CoreException) {
             // Keep reading with what we have.
         }
@@ -279,6 +327,74 @@ class ReaderViewModel(
         if (size.width > size.height && page !in _state.value.wide) _state.update { it.copy(wide = it.wide + page) }
     }
 
+    // Upscaling ----------------------------------------------------------------------------------
+
+    /** The title's own choice (R3); it stays with the title. */
+    fun setUpscale(choice: TitleUpscale) {
+        changeUpscale { it.copy(choice = choice) }
+        viewModelScope.launch {
+            try {
+                core.call { setTitleUpscale(request.sourceId, request.mangaKey, choice) }
+            } catch (_: CoreException) {
+                reloadSettings()
+            }
+        }
+    }
+
+    private fun changeUpscale(change: (ReaderUpscale) -> ReaderUpscale) {
+        _state.update { it.copy(upscale = change(it.upscale)) }
+        scheduleUpscaling()
+    }
+
+    /** The page on screen first, then the ones ahead. Pages already upscaled another way go back to their originals. */
+    private fun scheduleUpscaling() {
+        val live = live ?: return
+        scheduling?.cancel()
+        val s = _state.value
+        val chapter = s.chapter
+        val choice = s.upscale.choice
+        val model = s.upscale.model
+        if (!s.upscale.active || chapter == null || choice == null || model == null || s.pages.isEmpty()) {
+            live.schedule(emptyList())
+            store.clearUpscaled()
+            upscaledWith = null
+            return
+        }
+        if (upscaledWith != model to choice.scale) {
+            store.clearUpscaled()
+            upscaledWith = model to choice.scale
+        }
+        val spread = s.spreads[s.spreadOf(_page.value)].takeIf { s.mode.isPaged }
+        val current = spread?.first ?: _page.value
+        val ahead = (s.upscale.settings?.pagesAhead ?: 3u) + if (spread?.second != null) 1u else 0u
+        val skipTallerThan = s.upscale.settings?.skipTallerThan?.toInt() ?: 0
+        scheduling = viewModelScope.launch {
+            val order = core.call { upscaleOrder(current.toUInt(), s.pages.size.toUInt(), ahead, true) }.map { it.toInt() }
+            live.schedule(
+                order.filter { s.pages[it].url != null && !store.isUpscaled(it) }.map {
+                    val key = UpscaleKey(request.sourceId, request.mangaKey, chapter.key, it.toUInt(), model, choice.scale)
+                    LiveUpscaler.Request(s.pages[it], key, skipTallerThan, again = it in reloaded)
+                },
+            )
+        }
+    }
+
+    private fun onUpscaled(key: UpscaleKey, file: File) {
+        if (key.chapterKey != _state.value.chapter?.key || upscaledWith != key.model to key.scale) return
+        reloaded -= key.page.toInt()
+        viewModelScope.launch { store.setUpscaled(key.page.toInt(), file) }
+    }
+
+    /** Loaded again from the source: what was upscaled from the old image is no good either. */
+    private fun onReload(page: Int) {
+        reloaded += page
+        scheduleUpscaling()
+    }
+
+    private suspend fun upscaledScales(): Map<String, Int> =
+        runCatching { core.call { upscaledChapters(request.sourceId, request.mangaKey) } }.getOrDefault(emptyList())
+            .associate { it.chapterKey to it.scale.toInt() }
+
     // Progress -----------------------------------------------------------------------------------
 
     /**
@@ -291,6 +407,7 @@ class ReaderViewModel(
         _page.value = page
         saved[PAGE] = page
         store.prefetch(page + 1..page + (_state.value.settings?.readerPreloadPages?.toInt() ?: 4))
+        scheduleUpscaling()
         if (page == recordedPage) {
             pendingPage = -1
             return
@@ -332,7 +449,7 @@ class ReaderViewModel(
         val (source, key) = request.sourceId to request.mangaKey
         val progress = runCatching { core.call { chapterProgress(source, key) } }.getOrDefault(emptyList()).associateBy { it.chapterKey }
         val downloaded = runCatching { core.call { downloadedChapters(source, key) } }.getOrDefault(emptyList()).toSet()
-        val upscaled = runCatching { core.call { upscaledChapters(source, key) } }.getOrDefault(emptyList()).associate { it.chapterKey to it.scale.toInt() }
+        val upscaled = upscaledScales()
         return _state.value.chapters.map { ReaderChapterRow(it, progress[it.key], it.key in downloaded, upscaled[it.key] ?: 0) }
     }
 

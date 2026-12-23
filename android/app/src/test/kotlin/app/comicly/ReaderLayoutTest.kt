@@ -77,7 +77,7 @@ class ReaderLayoutTest {
         assertEquals(IntRect(0, 0, 800, 2048), rows.first())
         assertEquals(15001, rows.last().bottom)
         rows.zipWithNext().forEach { (a, b) -> assertEquals(a.bottom, b.top) }
-        val edges = rowEdges(rows, size.height, 1080f * 15001 / 800)
+        val edges = rowEdges(rows, 1080f * 15001 / 800)
         assertEquals(rows.size + 1, edges.size)
         assertEquals(20251, edges.last())
     }

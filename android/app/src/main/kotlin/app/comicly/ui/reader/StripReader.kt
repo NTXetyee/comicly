@@ -28,7 +28,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -107,7 +107,7 @@ internal fun stripItems(state: ReaderState, sizeOf: (Int) -> IntSize?, known: Li
             size == null -> add(StripItem.Waiting(index, estimate, space))
             else -> {
                 val rows = tileRows(size)
-                val edges = rowEdges(rows, size.height, width.toFloat() * size.height / size.width)
+                val edges = rowEdges(rows, width.toFloat() * size.height / size.width)
                 rows.indices.forEach { r ->
                     add(StripItem.Piece(index, r, rows, size, (edges[r + 1] - edges[r]).coerceAtLeast(1), if (r == rows.lastIndex) space else 0))
                 }
@@ -295,26 +295,25 @@ private fun Modifier.pixels(width: Int, height: Int, below: Int) = layout { meas
 
 @Composable
 private fun PieceView(item: StripItem.Piece, store: PageStore, width: Int, surround: Surround) {
-    val row = item.rows[item.row]
-    val sample = sampleFor(item.size, width.toFloat())
     var broken by remember(item.page, item.row) { mutableStateOf(false) }
-    val bitmap by produceState(remember(item.key) { store.cached(item.page, row, sample) }, item.page, row, sample) {
-        val piece = store.decode(item.page, row, sample)
-        if (piece == null) broken = true else value = piece
-    }
+    val pieces by rememberPieces(store, item.page, item.rows[item.row], width.toFloat()) { broken = true }
     val name = stringResource(R.string.reader_page, item.page + 1)
     Box(
         Modifier
             .pixels(width, item.height, item.gap)
             .then(if (item.row == 0) Modifier.semantics { contentDescription = name } else Modifier)
             .drawBehind {
-                bitmap?.let {
-                    drawImage(
-                        it,
-                        srcSize = IntSize(it.width, it.height),
-                        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                        filterQuality = FilterQuality.High,
-                    )
+                val edges = rowEdges(pieces.rows, size.height)
+                pieces.bitmaps.forEachIndexed { i, bitmap ->
+                    if (bitmap != null) {
+                        drawImage(
+                            bitmap,
+                            srcSize = IntSize(bitmap.width, bitmap.height),
+                            dstOffset = IntOffset(0, edges[i]),
+                            dstSize = IntSize(size.width.roundToInt(), edges[i + 1] - edges[i]),
+                            filterQuality = FilterQuality.High,
+                        )
+                    }
                 }
             },
         contentAlignment = Alignment.Center,

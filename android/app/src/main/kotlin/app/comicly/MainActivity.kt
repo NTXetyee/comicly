@@ -34,6 +34,7 @@ import app.comicly.ui.onboarding.OnboardingViewModel
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.theme.isDark
+import app.comicly.upscale.Upscaler
 
 class MainActivity : ComponentActivity(), KeyHost {
     override var keyHandler: ((KeyEvent) -> Boolean)? = null
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity(), KeyHost {
         super.onCreate(savedInstanceState)
         val app = application as ComiclyApplication
         val core = app.core
+        if (core != null) Upscaler.of(this).probeSoon()
         setContent {
             if (core == null) {
                 ComiclyTheme { CoreErrorScreen(app.coreError?.message.orEmpty()) }

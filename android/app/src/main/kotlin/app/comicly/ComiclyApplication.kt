@@ -1,12 +1,16 @@
 package app.comicly
 
+import android.app.ActivityManager
 import android.app.Application
+import android.os.Build
+import android.os.Process
 import android.util.Log
 import app.comicly.core.Core
 import app.comicly.core.CoreConfig
 import app.comicly.data.CoreGateway
 import app.comicly.data.DevSettings
 import app.comicly.library.installLibraryRefresh
+import app.comicly.upscale.installUpscaling
 
 class ComiclyApplication : Application() {
     /** The opened core, or null if it failed to open (see [coreError]). */
@@ -17,6 +21,8 @@ class ComiclyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // The upscaling test has a process of its own; only the app's may open the library.
+        if (!isMainProcess()) return
         // Opening is a quick local SQLite open + migration; everything after this runs off the
         // main thread through CoreGateway.
         try {
@@ -24,9 +30,19 @@ class ComiclyApplication : Application() {
             val demo = BuildConfig.DEV_TOOLS && DevSettings.demoSources(this)
             core = CoreGateway(Core(CoreConfig(dataDir = filesDir.absolutePath, demoSources = demo)))
             installLibraryRefresh(this, core!!)
+            installUpscaling(this, core!!)
         } catch (t: Throwable) {
             coreError = t
             Log.e("Comicly", "Could not open the core", t)
         }
+    }
+
+    private fun isMainProcess(): Boolean {
+        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getProcessName()
+        } else {
+            getSystemService(ActivityManager::class.java).runningAppProcesses?.firstOrNull { it.pid == Process.myPid() }?.processName
+        }
+        return name == null || name == packageName
     }
 }

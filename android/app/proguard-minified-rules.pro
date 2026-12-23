@@ -11,3 +11,5 @@
 -keep class androidx.collection.** { *; }
 -keep class kotlinx.coroutines.** { *; }
 -keep class kotlin.** { *; }
+# UpscaleOutputTest runs the engines directly.
+-keep class app.comicly.upscale.** { *; }

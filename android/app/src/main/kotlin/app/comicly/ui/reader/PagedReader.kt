@@ -17,6 +17,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.comicly.R
@@ -207,10 +209,11 @@ private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderSt
             return@BoxWithConstraints
         }
 
-        val rows = remember(sizes) { sizes.map(::tileRows) }
         val pieces = pages.mapIndexed { i, page ->
-            val sample = sampleFor(sizes[i], rects[i].width * if (sharp) ZoomState.MAX_ZOOM else 1f)
-            rememberPieces(store, page, rows[i], sample) { broken = true }
+            key(page) {
+                val whole = IntRect(0, 0, sizes[i].width, sizes[i].height)
+                rememberPieces(store, page, whole, rects[i].width * if (sharp) ZoomState.MAX_ZOOM else 1f) { broken = true }
+            }
         }
         val scope = rememberCoroutineScope()
         val name = pages.map { stringResource(R.string.reader_page, it + 1) }.joinToString(", ")
@@ -227,8 +230,9 @@ private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderSt
                         scale(scale, scale, Offset.Zero)
                     }) {
                         rects.forEachIndexed { i, rect ->
-                            val edges = rowEdges(rows[i], sizes[i].height, rect.height)
-                            pieces[i].value.forEachIndexed { r, bitmap ->
+                            val shown = pieces[i].value
+                            val edges = rowEdges(shown.rows, rect.height)
+                            shown.bitmaps.forEachIndexed { r, bitmap ->
                                 if (bitmap != null) {
                                     drawImage(
                                         bitmap,

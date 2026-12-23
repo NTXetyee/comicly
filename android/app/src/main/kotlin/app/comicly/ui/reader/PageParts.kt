@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -58,18 +59,42 @@ fun surroundOf(background: ReaderBackground?): Surround {
     }
 }
 
+/** An area of a page in decoded strips, top to bottom; null where one isn't decoded yet. */
+@Immutable
+data class Pieces(val rows: List<IntRect>, val bitmaps: List<ImageBitmap?>) {
+    val complete: Boolean get() = bitmaps.none { it == null }
+}
+
 /**
- * The decoded pieces of a loaded page, null where one isn't decoded yet. A sharper [sample]
- * replaces the coarser one piece by piece, without a gap.
+ * The decoded pieces of an [area] of a loaded page that is drawn [drawnWidth] wide. A sharper
+ * decode, or the upscaled page, takes the place of what is shown once it is complete.
  */
 @Composable
-fun rememberPieces(store: PageStore, page: Int, rows: List<IntRect>, sample: Int, onFailed: () -> Unit): State<List<ImageBitmap?>> =
-    produceState(initialValue = remember(page) { rows.map { store.cached(page, it, sample) } }, page, rows, sample) {
+fun rememberPieces(store: PageStore, page: Int, area: IntRect, drawnWidth: Float, onFailed: () -> Unit): State<Pieces> {
+    val image = store.image(page)
+    val sample = image?.let { sampleFor(it.size, drawnWidth) } ?: 1
+    val scale = image?.let { (it.size.width / (store.size(page)?.width ?: it.size.width)).coerceAtLeast(1) } ?: 1
+    val rows = remember(area, scale) { tileRows(area, scale) }
+    fun IntRect.inImage() = IntRect(left * scale, top * scale, right * scale, bottom * scale)
+    val first = remember(page) { Pieces(rows, rows.map { row -> image?.let { store.cached(page, it, row.inImage(), sample) } }) }
+    return produceState(first, page, area, image, sample) {
+        if (image == null) return@produceState
+        var next = Pieces(rows, rows.map { store.cached(page, image, it.inImage(), sample) })
+        // Nothing whole to keep on screen: strips show up as they come.
+        val gradually = !value.complete
+        if (gradually || next.complete) value = next
         rows.forEachIndexed { i, row ->
-            val piece = store.decode(page, row, sample)
-            if (piece == null) onFailed() else value = value.toMutableList().also { it[i] = piece }
+            if (next.bitmaps[i] != null) return@forEachIndexed
+            val piece = store.decode(page, image, row.inImage(), sample)
+            if (piece == null) {
+                if (!store.dropUpscaled(page, image)) onFailed()
+                return@produceState
+            }
+            next = next.copy(bitmaps = next.bitmaps.toMutableList().also { it[i] = piece })
+            if (gradually || next.complete) value = next
         }
     }
+}
 
 /** Holds a page's place until it is loaded. The spinner waits a moment, so quick pages don't flicker. */
 @Composable
@@ -79,7 +104,7 @@ fun PageWaiting(page: Int, surround: Surround, modifier: Modifier = Modifier) {
         delay(300)
         slow = true
     }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(modifier.testTag("page_waiting"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (slow) {
             CircularProgressIndicator(Modifier.size(36.dp), color = surround.accent)
             Spacer(Modifier.height(12.dp))

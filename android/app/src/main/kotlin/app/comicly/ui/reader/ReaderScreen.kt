@@ -44,6 +44,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -96,6 +97,7 @@ import app.comicly.ui.common.chapterName
 import app.comicly.ui.common.shortName
 import app.comicly.ui.common.text
 import app.comicly.ui.rememberShowMessage
+import app.comicly.ui.upscale.currentUpscaler
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -113,8 +115,16 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
     val core = LocalCoreGateway.current
     val context = LocalContext.current
     val files = LocalPageFiles.current ?: remember { PageFiles.of(context.applicationContext, core) }
+    val upscaler = currentUpscaler()
     val vm: ReaderViewModel = viewModel {
-        ReaderViewModel(core, request, files, createSavedStateHandle(), PageStore.bitmapBudget(context.applicationContext))
+        ReaderViewModel(
+            core,
+            request,
+            files,
+            createSavedStateHandle(),
+            PageStore.bitmapBudget(context.applicationContext),
+            upscaler = upscaler,
+        )
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val close by rememberUpdatedState(onClose)
@@ -201,10 +211,13 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
                     val end: @Composable (Modifier) -> Unit = { modifier ->
                         ChapterEnd(chapter, next, surround, onContinue = vm::nextChapter, onReturn = vm::close, modifier)
                     }
-                    if (paged) {
-                        PagedReader(state, vm, controls, surround, hideBars, end)
-                    } else {
-                        StripReader(state, vm, controls, surround, hideBars, end)
+                    // Page 1 of the next chapter is another page, even when the chapter opens without a wait.
+                    key(state.generation) {
+                        if (paged) {
+                            PagedReader(state, vm, controls, surround, hideBars, end)
+                        } else {
+                            StripReader(state, vm, controls, surround, hideBars, end)
+                        }
                     }
                 }
             }

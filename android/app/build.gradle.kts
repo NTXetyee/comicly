@@ -101,6 +101,10 @@ android {
         checkDependencies = false
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
     }
+    androidResources {
+        // LiteRT maps the models straight from the APK (and float16 weights don't compress).
+        noCompress += "tflite"
+    }
     packaging {
         // Store native libraries compressed: the core .so shrinks from ~10 MB to ~4 MB in the APK.
         // They are extracted at install time (a little more disk, much smaller download).
@@ -125,6 +129,9 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     // Reader pages: the same client Coil uses, with files instead of an image cache.
     implementation(libs.okhttp)
+    // Upscaling: animevideov3 on the GPU (or the CPU).
+    implementation(libs.litert)
+    implementation(libs.litert.gpu)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

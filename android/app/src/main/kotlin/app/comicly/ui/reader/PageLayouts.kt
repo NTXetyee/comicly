@@ -62,10 +62,16 @@ fun spreadRects(pages: List<IntSize>, height: Float, rightToLeft: Boolean): List
  * The strips a page's image is decoded and drawn in. Long strip pages can be 15000 px tall, more
  * than a phone's GPU takes in one piece, and only the strips near the screen need memory.
  */
-fun tileRows(size: IntSize): List<IntRect> {
-    if (size.height <= MAX_TILE) return listOf(IntRect(0, 0, size.width, size.height))
-    val count = (size.height + TILE - 1) / TILE
-    return List(count) { IntRect(0, it * TILE, size.width, min(size.height, (it + 1) * TILE)) }
+fun tileRows(size: IntSize): List<IntRect> = tileRows(IntRect(0, 0, size.width, size.height), 1)
+
+/** The strips of an [area] of the page whose image is [scale] times as large as the page. */
+fun tileRows(area: IntRect, scale: Int): List<IntRect> {
+    if (area.height * scale <= MAX_TILE) return listOf(area)
+    // Whole numbers of the pixels that a smaller decode joins, or the strips wouldn't meet exactly.
+    val tile = TILE / scale / 16 * 16
+    return List((area.height + tile - 1) / tile) {
+        IntRect(area.left, area.top + it * tile, area.right, min(area.bottom, area.top + (it + 1) * tile))
+    }
 }
 
 private const val MAX_TILE = 3072
@@ -83,9 +89,12 @@ fun sampleFor(size: IntSize, drawnWidth: Float): Int {
 private const val MAX_WIDTH = 4096
 private const val MAX_PIXELS = 24_000_000L
 
-/** Rows of whole pixels: tile edges are rounded so that neighbours touch. */
-fun rowEdges(rows: List<IntRect>, imageHeight: Int, drawnHeight: Float): List<Int> =
-    listOf(0) + rows.map { (it.bottom.toFloat() / imageHeight * drawnHeight).roundToInt() }
+/** Where the strips of an area start and end when it is drawn [drawnHeight] tall: whole pixels, so neighbours touch. */
+fun rowEdges(rows: List<IntRect>, drawnHeight: Float): List<Int> {
+    val top = rows.first().top
+    val height = rows.last().bottom - top
+    return listOf(0) + rows.map { ((it.bottom - top).toFloat() / height * drawnHeight).roundToInt() }
+}
 
 /** Where content of a size sits in a viewport: centred when smaller, never leaving a gap when bigger. */
 fun clampOffset(offset: Offset, content: Size, viewport: Size): Offset {

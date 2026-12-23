@@ -22,6 +22,8 @@ timeout 1500 adb shell am instrument -w "${args[@]}" "$RUNNER" 2>&1 | tee "$OUT/
 adb pull "$DEVICE_DIR/." "$OUT/shots" || true
 adb logcat -d -b crash >"$OUT/crash.txt" || true
 adb logcat -d >"$OUT/logcat.txt" || true
+# How close upscaling comes to the reference pictures, and how long it took.
+grep -E ' (UpscaleOutput|Upscale) *:' "$OUT/logcat.txt" | cut -c1-400 || true
 
 # "OK (n tests)" is the only good end; a crash or a hang prints something else or nothing.
 if ! grep -q '^OK (' "$OUT/tests.txt"; then

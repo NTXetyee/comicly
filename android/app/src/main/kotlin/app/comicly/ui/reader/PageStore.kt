@@ -32,7 +32,9 @@ sealed interface PageLoad {
 }
 
 /**
- * The open chapter's pages: their files and sizes ([load], observable), and their decoded pieces.
+ * The open chapter's pages: their files and sizes ([load], observable), their upscaled versions
+ * where there are some ([image]), and the decoded pieces of both. A page keeps the size of its own
+ * file, so nothing moves when the upscaled one takes its place.
  * Used from the main thread; loading and decoding run elsewhere.
  */
 class PageStore(
@@ -41,9 +43,10 @@ class PageStore(
     bitmapBudget: Int = 128 * 1024 * 1024,
     private val decoding: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(3),
 ) {
-    private data class Key(val url: String, val top: Int, val sample: Int)
+    private data class Key(val url: String, val file: String, val area: IntRect, val sample: Int)
 
     private val loads = mutableStateMapOf<Int, PageLoad>()
+    private val upscaled = mutableStateMapOf<Int, PageLoad.Ready>()
     private val jobs = HashMap<Int, Job>()
     private var pages: List<Page> = emptyList()
     private val bitmaps = object : LruCache<Key, ImageBitmap>(bitmapBudget) {
@@ -53,11 +56,15 @@ class PageStore(
     /** Called on the main thread when a page's size becomes known. */
     var onSize: (page: Int, size: IntSize) -> Unit = { _, _ -> }
 
+    /** Called on the main thread when a page is loaded again from its source. */
+    var onReload: (page: Int) -> Unit = {}
+
     /** Starts a chapter: forgets the last one's pages. Pages already on the device get their size right away. */
     fun open(chapterPages: List<Page>) {
         jobs.values.forEach { it.cancel() }
         jobs.clear()
         loads.clear()
+        upscaled.clear()
         pages = chapterPages
         files.prefetch(emptyList())
         jobs[-1] = scope.launch {
@@ -74,6 +81,28 @@ class PageStore(
     fun load(index: Int): PageLoad? = loads[index]
 
     fun size(index: Int): IntSize? = (loads[index] as? PageLoad.Ready)?.size
+
+    /** What is drawn for a loaded page: its upscaled version, or its own file. */
+    fun image(index: Int): PageLoad.Ready? = (loads[index] as? PageLoad.Ready)?.let { upscaled[index] ?: it }
+
+    fun isUpscaled(index: Int): Boolean = index in upscaled
+
+    /** Shows [file], page [index] enlarged, in the page's place. */
+    suspend fun setUpscaled(index: Int, file: File) {
+        val page = pages.getOrNull(index) ?: return
+        val ready = withContext(decoding) { ready(file) } ?: return
+        if (pages.getOrNull(index) === page) upscaled[index] = ready
+    }
+
+    /** Back to the pages' own files. */
+    fun clearUpscaled() = upscaled.clear()
+
+    /** The upscaled file is gone or broken (the cache has a limit). False when [image] is the page's own file. */
+    fun dropUpscaled(index: Int, image: PageLoad.Ready): Boolean {
+        if (image == loads[index]) return false
+        if (upscaled[index] == image) upscaled.remove(index)
+        return true
+    }
 
     val sizes: List<IntSize> get() = loads.values.mapNotNull { (it as? PageLoad.Ready)?.size }
 
@@ -106,7 +135,9 @@ class PageStore(
         bitmaps.snapshot().keys.filter { it.url == page.url }.forEach(bitmaps::remove)
         files.evict(page)
         loads.remove(index)
+        upscaled.remove(index)
         want(index)
+        onReload(index)
     }
 
     private fun set(index: Int, load: PageLoad) {
@@ -121,17 +152,16 @@ class PageStore(
         return PageLoad.Ready(file, IntSize(bounds.outWidth, bounds.outHeight))
     }
 
-    /** A decoded piece that is still in memory. */
-    fun cached(index: Int, row: IntRect, sample: Int): ImageBitmap? =
-        pages.getOrNull(index)?.url?.let { bitmaps[Key(it, row.top, sample)] }
+    /** A decoded piece that is still in memory; [area] is in [image]'s own pixels. */
+    fun cached(index: Int, image: PageLoad.Ready, area: IntRect, sample: Int): ImageBitmap? =
+        pages.getOrNull(index)?.url?.let { bitmaps[Key(it, image.file.path, area, sample)] }
 
-    /** Decodes a piece of a loaded page; null when the file can't be decoded. */
-    suspend fun decode(index: Int, row: IntRect, sample: Int): ImageBitmap? {
-        cached(index, row, sample)?.let { return it }
+    /** Decodes a piece of a page's [image]; null when the file can't be decoded. */
+    suspend fun decode(index: Int, image: PageLoad.Ready, area: IntRect, sample: Int): ImageBitmap? {
+        cached(index, image, area, sample)?.let { return it }
         val url = pages.getOrNull(index)?.url ?: return null
-        val load = loads[index] as? PageLoad.Ready ?: return null
-        val bitmap = withContext(decoding) { decodeRow(load.file, load.size, row, sample) } ?: return null
-        return bitmap.asImageBitmap().also { bitmaps.put(Key(url, row.top, sample), it) }
+        val bitmap = withContext(decoding) { decodeRow(image.file, image.size, area, sample) } ?: return null
+        return bitmap.asImageBitmap().also { bitmaps.put(Key(url, image.file.path, area, sample), it) }
     }
 
     companion object {

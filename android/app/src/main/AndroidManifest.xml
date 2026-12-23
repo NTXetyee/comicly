@@ -41,6 +41,11 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <!-- Tests what can upscale here, apart from the app: a graphics driver may crash. -->
+        <service
+            android:name=".upscale.UpscaleProbeService"
+            android:exported="false"
+            android:process=":upscale" />
         <!-- Pages that the user shares or copies, readable by the app they pick. -->
         <provider
             android:name="androidx.core.content.FileProvider"
