@@ -54,6 +54,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.comicly.R
 import app.comicly.data.CoreGateway
+import app.comicly.library.UpdatesRequest
 import app.comicly.ui.downloads.DownloadsScreen
 import app.comicly.ui.library.LibraryScreen
 import app.comicly.ui.reader.ReaderScreen
@@ -134,6 +135,9 @@ private const val ROUTE_READER = "reader/{sourceId}/{mangaKey}?chapter={chapter}
 @Composable
 fun ComiclyApp(modifier: Modifier = Modifier) {
     val nav = rememberNavController()
+    // A tapped "new chapters" notification closes the reader; MainTabs picks the tab.
+    val openUpdates = UpdatesRequest.pending.collectAsStateWithLifecycle().value
+    LaunchedEffect(openUpdates) { if (openUpdates) nav.popBackStack(ROUTE_MAIN, inclusive = false) }
     NavHost(nav, startDestination = ROUTE_MAIN, modifier = modifier) {
         composable(ROUTE_MAIN) { MainTabs(nav) }
         composable(
@@ -197,6 +201,8 @@ private fun MainTabs(appNav: NavHostController) {
     var selected by rememberSaveable { mutableStateOf(Destination.Library) }
     // Updates/Downloads live in the Library's toolbar on phones; fall back if the window shrinks.
     val current = if (!wide && selected.wideOnly) Destination.Library else selected
+    val openUpdates = UpdatesRequest.pending.collectAsStateWithLifecycle().value
+    LaunchedEffect(openUpdates) { if (openUpdates) selected = if (wide) Destination.Updates else Destination.Library }
 
     val snackbar = remember { SnackbarHostState() }
     val showMessage = rememberShowMessage(snackbar)

@@ -1,6 +1,5 @@
 package app.comicly.ui.browse
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.comicly.core.CoreEvent
@@ -10,7 +9,9 @@ import app.comicly.core.FilterValue
 import app.comicly.core.Listing
 import app.comicly.core.MangaSummary
 import app.comicly.data.CoreGateway
-import app.comicly.data.userMessageRes
+import app.comicly.ui.common.UiText
+import app.comicly.ui.common.uiText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,39 +26,71 @@ data class SourceUiState(
     /** Selected listing; null = search mode (query + filters). */
     val listingId: String? = null,
     val query: String = "",
-    /** Filter values by filter id. Absent = the source's default. */
+    /**
+     * Filter values by filter id, only those the user changed: some sources can't take their own
+     * defaults back (W12).
+     */
     val values: Map<String, FilterValue> = emptyMap(),
     val items: List<MangaSummary> = emptyList(),
     val page: Int = 0,
     val hasNext: Boolean = false,
     val loading: Boolean = true,
-    @StringRes val error: Int? = null,
+    /** Failed first page (no items) or failed next page. */
+    val error: UiText? = null,
+    /** Counts new listings and searches, so the grid starts at the top for each. */
+    val request: Int = 0,
 ) {
     val searching: Boolean get() = listingId == null
     val activeFilterCount: Int get() = values.size
 }
 
-/** B2–B4: a source's listings, search and filters, paged 20 at a time by the core. */
-class SourceViewModel(private val core: CoreGateway, private val sourceId: String) : ViewModel() {
-    private val _state = MutableStateFlow(SourceUiState())
+/** B2–B4: a source's listings, search and filters, paged by the source. */
+class SourceViewModel(
+    private val core: CoreGateway,
+    private val sourceId: String,
+    initialQuery: String = "",
+) : ViewModel() {
+    private val _state = MutableStateFlow(SourceUiState(query = initialQuery))
     val state: StateFlow<SourceUiState> = _state.asStateFlow()
     private var loadJob: Job? = null
 
+    /** Name, listings and filters are there; until then a retry starts over. */
+    private var ready = false
+
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.LibraryChanged) refreshInLibrary() }
+            core.events.collect { if (it == CoreEvent.LibraryChanged) markInLibrary() }
         }
-        viewModelScope.launch {
-            val name = runCatching { core.installedSources().firstOrNull { it.id == sourceId }?.name }.getOrNull() ?: sourceId
-            val listings = runCatching { core.sourceListings(sourceId) }.getOrDefault(emptyList())
-            val filters = runCatching { core.sourceFilters(sourceId) }.getOrDefault(emptyList())
-            _state.update { it.copy(name = name, listings = listings, filters = filters, listingId = listings.firstOrNull()?.id) }
-            reload()
+        start()
+    }
+
+    private fun start() {
+        _state.update { it.copy(loading = true, error = null) }
+        loadJob = viewModelScope.launch {
+            try {
+                val name = core.installedSources().firstOrNull { it.id == sourceId }?.name ?: sourceId
+                _state.update { it.copy(name = name) }
+                val listings = core.sourceListings(sourceId)
+                val filters = core.sourceFilters(sourceId)
+                ready = true
+                _state.update {
+                    it.copy(
+                        listings = listings,
+                        filters = filters,
+                        listingId = if (it.query.isBlank()) listings.firstOrNull()?.id else null,
+                    )
+                }
+                reload()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = e.uiText()) }
+            }
         }
     }
 
     fun selectListing(id: String) {
-        _state.update { it.copy(listingId = id) }
+        _state.update { it.copy(listingId = id, query = "") }
         reload()
     }
 
@@ -65,24 +98,38 @@ class SourceViewModel(private val core: CoreGateway, private val sourceId: Strin
 
     /** Runs a search with the current query and filters. */
     fun search() {
+        if (!ready) return
         _state.update { it.copy(listingId = null) }
         reload()
     }
 
-    fun setFilter(value: FilterValue) = _state.update { it.copy(values = it.values + (value.filterId() to value)) }
+    fun setFilter(value: FilterValue) = _state.update { state ->
+        val id = value.filterId()
+        val isDefault = state.filters.firstOrNull { it.id == id }?.defaultValue() == value
+        state.copy(values = if (isDefault) state.values - id else state.values + (id to value))
+    }
+
     fun clearFilter(id: String) = _state.update { it.copy(values = it.values - id) }
     fun resetFilters() = _state.update { it.copy(values = emptyMap()) }
 
-    fun retry() = reload()
+    fun retry() {
+        val s = _state.value
+        when {
+            !ready -> start()
+            s.items.isEmpty() -> reload()
+            else -> load(s.page + 1)
+        }
+    }
 
+    /** The next page; after a failed one only the retry button asks again. */
     fun loadMore() {
         val s = _state.value
-        if (s.loading || !s.hasNext) return
+        if (s.loading || !s.hasNext || s.error != null) return
         load(s.page + 1)
     }
 
     private fun reload() {
-        _state.update { it.copy(items = emptyList(), page = 0, hasNext = false, error = null) }
+        _state.update { it.copy(items = emptyList(), page = 0, hasNext = false, request = it.request + 1) }
         load(1)
     }
 
@@ -91,33 +138,50 @@ class SourceViewModel(private val core: CoreGateway, private val sourceId: Strin
         _state.update { it.copy(loading = true, error = null) }
         loadJob = viewModelScope.launch {
             val s = _state.value
-            runCatching {
-                core.browse(sourceId, s.listingId, s.query.takeIf { s.searching && it.isNotBlank() }, s.values.values.toList(), page)
-            }.onSuccess { result ->
+            try {
+                val result = core.browse(
+                    sourceId,
+                    s.listingId,
+                    s.query.takeIf { s.searching && it.isNotBlank() },
+                    if (s.searching) s.values.values.toList() else emptyList(),
+                    page,
+                )
                 _state.update {
+                    val before = if (page == 1) emptyList() else it.items
+                    val seen = before.mapTo(HashSet()) { m -> m.key }
                     it.copy(
-                        items = if (page == 1) result.items else it.items + result.items.filterNot { n -> it.items.any { o -> o.key == n.key } },
+                        items = before + result.items.filter { m -> seen.add(m.key) },
                         page = page,
                         hasNext = result.hasNext,
                         loading = false,
                     )
                 }
-            }.onFailure { e -> _state.update { it.copy(loading = false, error = e.userMessageRes()) } }
+                // The library may have changed while the page was on its way.
+                markInLibrary()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = e.uiText()) }
+            }
         }
     }
 
-    /** Library membership changed elsewhere: reload the pages we have so "In library" badges update. */
-    private fun refreshInLibrary() {
-        val s = _state.value
-        if (s.page == 0 || s.loading) return
+    /** Refreshes the "In library" marks from the library itself, without asking the source again. */
+    private fun markInLibrary() {
         viewModelScope.launch {
-            val fresh = (1..s.page).flatMap { p ->
-                runCatching { core.browse(sourceId, s.listingId, s.query.takeIf { s.searching && it.isNotBlank() }, s.values.values.toList(), p).items }
-                    .getOrDefault(emptyList())
-            }
-            if (fresh.isNotEmpty()) _state.update { it.copy(items = fresh.distinctBy { m -> m.key }) }
+            val ids = runCatching { libraryIds(core) }.getOrNull() ?: return@launch
+            _state.update { state -> state.copy(items = state.items.map { it.marked(ids) }) }
         }
     }
+}
+
+/** Library title ids by (source, key). */
+suspend fun libraryIds(core: CoreGateway): Map<Pair<String, String>, Long> =
+    core.call { library(null).associate { (it.sourceId to it.key) to it.titleId } }
+
+fun MangaSummary.marked(library: Map<Pair<String, String>, Long>): MangaSummary {
+    val id = library[sourceId to key]
+    return if (id == inLibrary) this else copy(inLibrary = id)
 }
 
 fun FilterValue.filterId(): String = when (this) {

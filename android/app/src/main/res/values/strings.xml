@@ -26,7 +26,6 @@
 
     <!-- Library (L1 / L12) -->
     <string name="library_all">All</string>
-    <string name="library_folder_count">%1$s, %2$d titles</string>
     <string name="library_display">Display options</string>
     <string name="library_updates">Updates</string>
     <string name="library_empty_title">Your library is empty</string>
@@ -43,10 +42,7 @@
     <string name="history_empty_title">No reading history</string>
     <string name="history_empty_text">Chapters you read show up here by day, so you can pick up where you left off.</string>
     <string name="search_placeholder">Search library and sources</string>
-    <string name="search_empty_title">Nothing to search yet</string>
-    <string name="search_empty_text">Search looks through your library, every installed source and your tracker. Add a source to get started.</string>
     <string name="updates_empty_title">No updates</string>
-    <string name="updates_empty_text">New chapters for titles in your library show up here.</string>
     <string name="downloads_empty_title">No downloads</string>
     <string name="downloads_empty_text">Chapters you download, original or upscaled, are queued here.</string>
 
@@ -100,17 +96,14 @@
     <string name="libset_badge_unread">Unread chapters</string>
     <string name="libset_badge_downloaded">Downloaded chapters</string>
     <string name="libset_badge_tracker">Tracker status</string>
-    <string name="libset_badge_upscaled">Upscaled downloads</string>
     <string name="libset_opening">Opening titles</string>
     <string name="libset_tap_cover">Tap on cover</string>
     <string name="libset_tap_cover_value">Open details</string>
     <string name="libset_resume_button">Resume button</string>
     <string name="libset_resume_button_sub">Floating button continues your last read title</string>
     <string name="libset_refresh">Library refresh</string>
-    <string name="libset_refresh_footer">Refreshing the library also pulls changes from your preferred tracker.</string>
     <string name="libset_refresh_open">Refresh when the app opens</string>
     <string name="libset_new_chapter_notif">New chapter notifications</string>
-    <string name="libset_wifi_only">Only on Wi-Fi</string>
     <string name="libset_skip_completed">Skip completed titles</string>
     <string name="libset_skip_not_started">Skip titles not started</string>
 
@@ -179,7 +172,6 @@
     <string name="lang_multi">Multiple languages</string>
     <string name="lang_unknown">Other</string>
     <string name="badge_in_library">In library</string>
-    <string name="badge_downloaded">downloaded</string>
     <plurals name="badge_unread">
         <item quantity="one">%1$d unread</item>
         <item quantity="other">%1$d unread</item>
@@ -189,7 +181,6 @@
 
     <string name="browse_refresh">Refresh source lists</string>
     <string name="browse_installed">Installed</string>
-    <string name="browse_available_in">Available · %1$s</string>
     <string name="browse_install">Install</string>
     <string name="browse_update">Update</string>
     <string name="browse_uninstall">Uninstall</string>
@@ -202,15 +193,12 @@
 
     <string name="lists_yours">Your source lists</string>
     <string name="lists_footer">Comicly ships with no sources. You add lists and install sources from them. Any Aidoku-compatible list works.</string>
-    <string name="lists_count">%1$d sources</string>
-    <string name="lists_error">Couldn’t refresh: %1$s</string>
     <string name="lists_remove_cd">Remove %1$s</string>
     <string name="lists_add">Add a list</string>
     <string name="lists_url">Source list URL</string>
     <string name="lists_add_button">Add</string>
 
     <string name="source_search">Search %1$s</string>
-    <string name="source_results">Search results</string>
     <string name="source_filters">Filters</string>
     <string name="source_reset">Reset</string>
     <string name="source_apply">Apply</string>
@@ -221,12 +209,7 @@
     <string name="source_from">From</string>
     <string name="source_to">To</string>
     <string name="source_error_title">Couldn’t load this</string>
-    <string name="source_no_results">No results</string>
 
-    <string name="search_no_sources_title">No sources installed</string>
-    <string name="search_no_sources_text">Install a source from Browse, then search here.</string>
-    <string name="search_open_source">Open</string>
-    <string name="search_source_failed">This source failed: %1$s</string>
 
     <string name="title_open_web">Open in browser</string>
     <string name="title_add_to_library">Add to library</string>
@@ -257,7 +240,6 @@
     <string name="ob_by_url_sub">Any Aidoku-compatible source list</string>
     <string name="file_install">Install a source file</string>
     <string name="file_install_sub">An .aix file from your device</string>
-    <string name="file_footer">Comicly includes no sources and doesn’t link to any. Add the lists or source files you trust.</string>
     <string name="lists_empty_title">No source lists yet</string>
     <string name="lists_empty_text">Comicly doesn’t include any sources. Paste the address of an Aidoku-compatible source list below, or install a source file.</string>
     <string name="ob_list_empty">No sources in this list yet</string>

@@ -54,6 +54,8 @@ import app.comicly.ui.rememberShowMessage
 import app.comicly.ui.browse.AddListField
 import app.comicly.ui.browse.AvailableSourceRow
 import app.comicly.ui.browse.BrowseViewModel
+import app.comicly.ui.browse.InstallSummaryCard
+import app.comicly.ui.browse.listProblem
 import app.comicly.ui.browse.SourceIcon
 import app.comicly.ui.browse.rememberSourceFilePicker
 import androidx.compose.foundation.clickable
@@ -214,10 +216,11 @@ private fun SourcesStep() {
         }
     }
     OptionCard(R.drawable.ic_download, R.string.file_install, R.string.file_install_sub, selected = false, tag = "ob_file", onClick = pickFile)
+    state.installSummary?.let { InstallSummaryCard(it, vm::dismissInstallSummary, Modifier.padding(bottom = 10.dp)) }
 
     val all = state.installed + state.available
     state.lists.forEach { list ->
-        SettingsGroup(header = list.name, footer = list.error?.let { stringResource(R.string.lists_error, it) }) {
+        SettingsGroup(header = list.name, footer = list.error?.let { listProblem(it) }) {
             val sources = all.filter { it.listUrl == list.url }.distinctBy { it.id }
             if (sources.isEmpty()) SettingsRow(title = stringResource(R.string.ob_list_empty), enabled = false)
             sources.forEach { source -> SourceInstallRow(source, state.busy, vm) }

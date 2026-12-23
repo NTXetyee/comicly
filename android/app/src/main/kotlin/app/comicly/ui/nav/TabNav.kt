@@ -3,6 +3,11 @@ package app.comicly.ui.nav
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.comicly.library.UpdatesRequest
+import app.comicly.ui.LocalWidthClass
+import app.comicly.ui.WidthClass
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -23,7 +28,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 /** Pages any tab can push. The reader and other tabs are [app.comicly.ui.AppNavigator]'s. */
 class TabNavigator(private val nav: NavHostController) {
     fun openTitle(sourceId: String, key: String) = nav.navigate("title/${Uri.encode(sourceId)}/${Uri.encode(key)}")
-    fun openSource(sourceId: String) = nav.navigate("source/${Uri.encode(sourceId)}")
+    /** [query] opens the source with that search already run (Search › See all). */
+    fun openSource(sourceId: String, query: String = "") = nav.navigate("source/${Uri.encode(sourceId)}?q=${Uri.encode(query)}")
     fun openSourceLists() = nav.navigate(ROUTE_LISTS)
     /** Phones: Updates and Downloads open from the Library's top bar. Tablets have them in the rail. */
     fun openUpdates() = nav.navigate(ROUTE_UPDATES)
@@ -63,13 +69,31 @@ fun TabNavHost(
             }
         }
     }
+    // A tapped "new chapters" notification: Updates is a rail tab on tablets, a Library page on phones.
+    val wide = LocalWidthClass.current != WidthClass.Compact
+    if (destination == if (wide) Destination.Updates else Destination.Library) {
+        val pending by UpdatesRequest.pending.collectAsStateWithLifecycle()
+        LaunchedEffect(pending) {
+            if (!pending) return@LaunchedEffect
+            UpdatesRequest.done()
+            nav.popBackStack(ROUTE_ROOT, inclusive = false)
+            if (!wide) navigator.openUpdates()
+        }
+    }
     NavHost(nav, startDestination = ROUTE_ROOT) {
         composable(ROUTE_ROOT) { root(navigator) }
         composable(
-            "source/{sourceId}",
-            arguments = listOf(navArgument("sourceId") { type = NavType.StringType }),
+            "source/{sourceId}?q={q}",
+            arguments = listOf(
+                navArgument("sourceId") { type = NavType.StringType },
+                navArgument("q") { type = NavType.StringType; defaultValue = "" },
+            ),
         ) { entry ->
-            SourceScreen(sourceId = entry.arguments?.getString("sourceId").orEmpty(), navigator = navigator)
+            SourceScreen(
+                sourceId = entry.arguments?.getString("sourceId").orEmpty(),
+                navigator = navigator,
+                initialQuery = entry.arguments?.getString("q").orEmpty(),
+            )
         }
         composable(
             "title/{sourceId}/{key}",

@@ -1,5 +1,11 @@
 package app.comicly.ui.browse
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -29,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
+import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.common.EmptyState
 import app.comicly.ui.common.MessageEffect
@@ -45,16 +52,29 @@ fun SourceListsPage(onBack: (() -> Unit)?) {
     val vm: BrowseViewModel = viewModel { BrowseViewModel(core) }
     val state by vm.state.collectAsStateWithLifecycle()
     MessageEffect(state.message, vm::messageShown)
+    var confirmRemove by rememberSaveable { mutableStateOf<String?>(null) }
 
     PageScaffold(
         title = stringResource(R.string.settings_source_lists),
         onBack = onBack,
         actions = {
-            IconButton(onClick = vm::refresh, enabled = !state.refreshing) {
-                Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.browse_refresh))
+            if (state.lists.isNotEmpty()) {
+                IconButton(onClick = vm::refresh, enabled = !state.refreshing) {
+                    Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.browse_refresh))
+                }
             }
         },
     ) {
+        // What the last refresh did stays on the page.
+        refreshStatus(state)?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        state.installSummary?.let { InstallSummaryCard(it, vm::dismissInstallSummary, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 18.dp)) }
         if (!state.loading && state.lists.isEmpty()) {
             EmptyState(
                 icon = R.drawable.ic_list_alt,
@@ -66,14 +86,17 @@ fun SourceListsPage(onBack: (() -> Unit)?) {
             footer = stringResource(R.string.lists_footer),
         ) {
             state.lists.forEach { list ->
-                val sub = list.error?.let { stringResource(R.string.lists_error, it) } ?: list.url
+                val problem = list.error?.let { listProblem(it) }
                 SettingsRow(
                     title = list.name,
-                    subtitle = sub,
+                    subtitle = listOfNotNull(
+                        problem,
+                        list.url,
+                        pluralStringResource(R.plurals.sources_count, list.sourceCount.toInt(), list.sourceCount.toInt()),
+                    ).joinToString("\n"),
                     leading = { RowIcon(R.drawable.ic_list_alt) },
-                    value = stringResource(R.string.lists_count, list.sourceCount.toInt()),
                     trailing = {
-                        IconButton(onClick = { vm.removeList(list.url) }, enabled = list.url !in state.busy) {
+                        IconButton(onClick = { confirmRemove = list.url }, enabled = list.url !in state.busy) {
                             Icon(
                                 painterResource(R.drawable.ic_delete),
                                 contentDescription = stringResource(R.string.lists_remove_cd, list.name),
@@ -92,37 +115,45 @@ fun SourceListsPage(onBack: (() -> Unit)?) {
                 onAdd = { url, clear -> vm.addList(url, clear) },
             )
         }
-        SettingsGroup(footer = stringResource(R.string.file_footer)) {
+        SettingsGroup {
             val pick = rememberSourceFilePicker(vm)
             SettingsRow(
                 title = stringResource(R.string.file_install),
                 subtitle = stringResource(R.string.file_install_sub),
-                leading = { RowIcon(R.drawable.ic_download) },
+                leading = { RowIcon(R.drawable.ic_upload_file) },
                 tint = true,
                 enabled = "package" !in state.busy,
                 onClick = pick,
             )
         }
     }
+
+    val doomed = state.lists.firstOrNull { it.url == confirmRemove }
+    if (doomed != null) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = null },
+            title = { Text(stringResource(R.string.lists_remove_title, doomed.name)) },
+            text = { Text(stringResource(R.string.lists_remove_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.removeList(doomed.url)
+                    confirmRemove = null
+                }) { Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { AccentTextButton(stringResource(R.string.cancel), { confirmRemove = null }) },
+        )
+    }
 }
 
-/** System file picker for a source file (.aix); the bytes go to install_source_package. */
 @Composable
-fun rememberSourceFilePicker(vm: BrowseViewModel): () -> Unit {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            vm.installPackage {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
-                }
-            }
-        }
+private fun refreshStatus(state: BrowseUiState): String? {
+    if (state.refreshing) return stringResource(R.string.lists_updating)
+    val done = state.refreshed ?: return null
+    return if (done.failed > 0) {
+        pluralStringResource(R.plurals.lists_updated_failed, done.failed, done.failed)
+    } else {
+        pluralStringResource(R.plurals.lists_updated, done.lists, done.lists)
     }
-    // .aix has no registered MIME type; files usually come as zip or octet-stream.
-    return { launcher.launch(arrayOf("application/octet-stream", "application/zip", "application/x-zip-compressed", "*/*")) }
 }
 
 @Composable

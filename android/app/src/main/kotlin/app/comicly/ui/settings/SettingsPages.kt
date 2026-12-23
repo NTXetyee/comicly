@@ -1,5 +1,11 @@
 package app.comicly.ui.settings
 
+import app.comicly.library.notificationsAllowed
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.Manifest
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
 import androidx.compose.ui.zIndex
@@ -243,7 +249,6 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
             SwitchRow(stringResource(R.string.libset_badge_unread), checked = s.badgeUnread, onCheckedChange = { on -> set { it.copy(badgeUnread = on) } })
             SwitchRow(stringResource(R.string.libset_badge_downloaded), checked = s.badgeDownloaded, onCheckedChange = { on -> set { it.copy(badgeDownloaded = on) } })
             SwitchRow(stringResource(R.string.libset_badge_tracker), checked = s.badgeTrackerStatus, onCheckedChange = { on -> set { it.copy(badgeTrackerStatus = on) } })
-            SwitchRow(stringResource(R.string.libset_badge_upscaled), checked = s.badgeUpscaled, onCheckedChange = { on -> set { it.copy(badgeUpscaled = on) } })
         }
         SettingsGroup(header = stringResource(R.string.libset_opening)) {
             val tapOptions = listOf(
@@ -263,14 +268,47 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
                 onCheckedChange = { on -> set { it.copy(resumeButton = on) } },
             )
         }
+        // The switch shows what really happens: off while Android doesn't let Comicly notify.
+        val context = LocalContext.current
+        val show = LocalShowMessage.current
+        var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
+        LifecycleResumeEffect(Unit) {
+            allowed = notificationsAllowed(context)
+            onPauseOrDispose {}
+        }
+        val blocked = stringResource(R.string.notifications_blocked)
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            allowed = notificationsAllowed(context)
+            if (!allowed) show(blocked)
+        }
         SettingsGroup(
             header = stringResource(R.string.libset_refresh),
-            footer = stringResource(R.string.libset_refresh_footer),
+            footer = stringResource(R.string.libset_refresh_pull_footer),
         ) {
-            SwitchRow(stringResource(R.string.libset_refresh_open), checked = s.refreshOnAppOpen, onCheckedChange = { on -> set { it.copy(refreshOnAppOpen = on) } })
-            SwitchRow(stringResource(R.string.libset_new_chapter_notif), checked = s.notifyNewChapters, onCheckedChange = { on -> set { it.copy(notifyNewChapters = on) } })
-            SwitchRow(stringResource(R.string.libset_wifi_only), checked = s.refreshWifiOnly, onCheckedChange = { on -> set { it.copy(refreshWifiOnly = on) } })
-            SwitchRow(stringResource(R.string.libset_skip_completed), checked = s.refreshOngoingOnly, onCheckedChange = { on -> set { it.copy(refreshOngoingOnly = on) } })
+            SwitchRow(
+                stringResource(R.string.libset_refresh_open),
+                subtitle = stringResource(R.string.libset_refresh_open_sub),
+                checked = s.refreshOnAppOpen,
+                onCheckedChange = { on -> set { it.copy(refreshOnAppOpen = on) } },
+            )
+            SwitchRow(
+                stringResource(R.string.libset_new_chapter_notif),
+                checked = s.notifyNewChapters && allowed,
+                onCheckedChange = { on ->
+                    set { it.copy(notifyNewChapters = on) }
+                    if (on && !allowed) {
+                        // Before Android 13 there is nothing to ask; only the app's switch in Android's settings.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else show(blocked)
+                    }
+                },
+            )
+            SwitchRow(stringResource(R.string.libset_unmetered), checked = s.refreshWifiOnly, onCheckedChange = { on -> set { it.copy(refreshWifiOnly = on) } })
+            SwitchRow(
+                stringResource(R.string.libset_skip_completed),
+                subtitle = stringResource(R.string.libset_skip_completed_sub),
+                checked = s.refreshOngoingOnly,
+                onCheckedChange = { on -> set { it.copy(refreshOngoingOnly = on) } },
+            )
             SwitchRow(stringResource(R.string.libset_skip_not_started), checked = s.refreshSkipUnstarted, onCheckedChange = { on -> set { it.copy(refreshSkipUnstarted = on) } })
         }
     }

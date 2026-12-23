@@ -1,20 +1,17 @@
 package app.comicly.ui.library
 
+import android.content.res.Resources
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -23,172 +20,376 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
-import app.comicly.core.AppSettings
-import app.comicly.core.CoverTitle
+import app.comicly.core.CoverTapAction
 import app.comicly.core.LibraryItem
+import app.comicly.library.LibraryRefresher
+import app.comicly.library.text
 import app.comicly.ui.Destination
 import app.comicly.ui.LocalAppNavigator
-import app.comicly.ui.LocalAppearance
-import app.comicly.ui.ReaderRequest
-import app.comicly.ui.settings.SettingsPage
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.LocalShowMessage
 import app.comicly.ui.LocalWidthClass
 import app.comicly.ui.OnTabReselected
+import app.comicly.ui.ReaderRequest
 import app.comicly.ui.WidthClass
-import app.comicly.ui.common.CoverBadge
-import app.comicly.ui.common.CoverCard
-import app.comicly.ui.common.CoverImage
+import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.EmptyState
-import app.comicly.ui.common.TopLevelScaffold
 import app.comicly.ui.nav.TabNavigator
+import app.comicly.ui.settings.SettingsPage
 import app.comicly.ui.theme.ComiclyTheme
+import kotlinx.coroutines.launch
 
-/** L1 (grid) / L2 (list) / L12 (empty). */
+/** Moving a selection to another source (M10) has no screen on Android yet. */
+private const val changeSourceAvailable = false
+
+/** What a bulk action says afterwards: failures never hide what worked. */
+fun BulkResult.text(resources: Resources): String? {
+    val worked = done?.resolve(resources)
+    val problem = error?.resolve(resources)
+    return when {
+        failed == 0 -> worked
+        worked == null -> problem
+        else -> resources.getQuantityString(R.plurals.result_failed, failed, worked, failed, problem.orEmpty())
+    }
+}
+
+/** L1 (grid) / L2 (list) / L5 (selection) / L12 (empty). */
 @Composable
 fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
     val core = LocalCoreGateway.current
-    val vm: LibraryViewModel = viewModel { LibraryViewModel(core) }
+    val context = LocalContext.current
+    val vm: LibraryViewModel = viewModel { LibraryViewModel(core, LibraryPrefs.Stored(context)) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val app = LocalAppNavigator.current
     val show = LocalShowMessage.current
+    val resources = LocalResources.current
     val compact = LocalWidthClass.current == WidthClass.Compact
-    val settings = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value
-    // Grid or list, stored in the core (AppSettings.library_list_view).
-    val appearance = LocalAppearance.current
-    val listLayout = settings?.libraryListView ?: false
-    val setListLayout: (Boolean) -> Unit = { on -> appearance?.update { it.copy(libraryListView = on) } }
-    var displayMenu by remember { mutableStateOf(false) }
+    val settings = state.settings
+    val listLayout = settings?.libraryListView == true
+    var displaySheet by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
 
-    val listScroll = rememberScrollState()
+    val refresher = remember(core) { LibraryRefresher.of(core) }
+    val refresh by refresher.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val onRefresh: () -> Unit = {
+        val job = refresher.refresh()
+        scope.launch {
+            job.join()
+            // Still running means this pull joined another refresh, which reports itself.
+            if (!refresher.state.value.running) refresher.state.value.status?.text(resources)?.let(show)
+        }
+    }
+    val refreshLabel = stringResource(R.string.refresh)
+
+    state.result?.let { result ->
+        LaunchedEffect(result) {
+            result.text(resources)?.let(show)
+            vm.resultShown()
+        }
+    }
+    BackHandler(enabled = state.selecting, onBack = vm::endSelection)
+
+    val emptyScroll = rememberScrollState()
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
     OnTabReselected(Destination.Library) {
-        listScroll.animateScrollTo(0)
+        emptyScroll.animateScrollTo(0)
         if (gridState.layoutInfo.totalItemsCount > 0) gridState.animateScrollToItem(0)
         if (listState.layoutInfo.totalItemsCount > 0) listState.animateScrollToItem(0)
     }
+    // Another folder, sort or filter starts at the top; coming back from a title keeps the place.
+    val order = "${state.shownFolderId} ${state.options}"
+    var shownOrder by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(order, state.loading) {
+        if (state.loading) return@LaunchedEffect
+        if (shownOrder != null && shownOrder != order) {
+            gridState.scrollToItem(0)
+            listState.scrollToItem(0)
+        }
+        shownOrder = order
+    }
+    // At the top, stay at the top: a title that moves to the front must be seen there.
+    remember(state.items) {
+        // In composition: the request must be in before the new list is measured.
+        Snapshot.withoutReadObservation {
+            if (gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0) gridState.requestScrollToItem(0)
+            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+        }
+        state.items
+    }
 
-    val app = LocalAppNavigator.current
-    val open: (LibraryItem) -> Unit = { navigator.openTitle(it.sourceId, it.key) }
+    val resume: (LibraryItem) -> Unit = { app.openReader(ReaderRequest(it.sourceId, it.key)) }
+    val details: (LibraryItem) -> Unit = { navigator.openTitle(it.sourceId, it.key) }
+    val open: (LibraryItem) -> Unit = {
+        when {
+            state.selecting -> vm.toggle(it.titleId)
+            settings?.tapOnCover == CoverTapAction.RESUME_READING -> resume(it)
+            else -> details(it)
+        }
+    }
+    val itemActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
+    val colors = MaterialTheme.colorScheme
 
-    TopLevelScaffold(
-        title = stringResource(R.string.nav_library),
-        actions = {
-            if (compact) {
-                IconButton(onClick = navigator::openUpdates) {
-                    Icon(painterResource(R.drawable.ic_notifications), contentDescription = stringResource(R.string.library_updates))
-                }
-                IconButton(onClick = navigator::openDownloads) {
-                    Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.nav_downloads))
-                }
-            }
-            Box {
-                IconButton(onClick = { displayMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.library_display))
-                }
-                DropdownMenu(expanded = displayMenu, onDismissRequest = { displayMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.library_grid)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_grid_view), contentDescription = null) },
-                        trailingIcon = if (!listLayout) { { Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.selected)) } } else null,
-                        onClick = { setListLayout(false); displayMenu = false },
+    Scaffold(
+        containerColor = colors.surface,
+        topBar = {
+            Column {
+                if (state.selecting) {
+                    val one = state.items.singleOrNull { it.titleId in state.selected && state.selected.size == 1 }
+                    val more = buildList {
+                        // The other thing a tap can do, for one title: a tap itself does the first.
+                        if (one != null && !state.working) {
+                            if (settings?.tapOnCover == CoverTapAction.RESUME_READING) {
+                                add(BarAction(R.drawable.ic_info, stringResource(R.string.action_open_details)) { vm.endSelection(); details(one) })
+                            } else {
+                                add(BarAction(R.drawable.ic_play_arrow, stringResource(R.string.action_resume_reading)) { vm.endSelection(); resume(one) })
+                            }
+                        }
+                        if (changeSourceAvailable && !state.working) {
+                            add(
+                                BarAction(R.drawable.ic_swap_horiz, stringResource(R.string.action_change_source)) {
+                                    navigator.openMoveTitles(state.selected.toList())
+                                    vm.endSelection()
+                                },
+                            )
+                        }
+                    }
+                    SelectionTopBar(
+                        count = state.selected.size,
+                        allSelected = state.selected.size >= state.items.size,
+                        onClose = vm::endSelection,
+                        onSelectAll = vm::selectAll,
+                        more = more,
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.library_list)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_view_list), contentDescription = null) },
-                        trailingIcon = if (listLayout) { { Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.selected)) } } else null,
-                        onClick = { setListLayout(true); displayMenu = false },
+                } else {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                stringResource(R.string.nav_library),
+                                modifier = Modifier.semantics { heading() }.refreshAction(refreshLabel, onRefresh),
+                            )
+                        },
+                        actions = {
+                            if (compact) {
+                                IconButton(onClick = navigator::openUpdates) {
+                                    Icon(painterResource(R.drawable.ic_notifications), contentDescription = stringResource(R.string.library_updates))
+                                }
+                                IconButton(onClick = navigator::openDownloads) {
+                                    Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.nav_downloads))
+                                }
+                            }
+                            DisplayButton(state.options.filterCount) { displaySheet = true }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface, scrolledContainerColor = colors.surface),
                     )
                 }
+                // Owner decision #10 applies to iOS; Android keeps the folder row (tracker folders shown, #12).
+                FolderTabs(state, onSelect = vm::selectFolder)
             }
         },
-        // Owner decision #10 applies to iOS; Android keeps the folder row (tracker folders shown, #12).
-        header = { FolderTabs(state, onSelect = vm::selectFolder) },
+        bottomBar = {
+            if (state.selecting) {
+                val actions = buildList {
+                    add(BarAction(R.drawable.ic_folder, stringResource(R.string.action_folders), onClick = vm::openFolders))
+                    if (state.actions.markRead) add(BarAction(R.drawable.ic_done_all, stringResource(R.string.action_mark_read), onClick = vm::markRead))
+                    if (state.actions.markUnread) add(BarAction(R.drawable.ic_remove_done, stringResource(R.string.action_mark_unread), onClick = vm::markUnread))
+                    if (state.actions.download) add(BarAction(R.drawable.ic_download, stringResource(R.string.action_download_unread), onClick = vm::downloadUnread))
+                    add(BarAction(R.drawable.ic_delete, stringResource(R.string.action_remove), danger = true) { confirmRemove = true })
+                }
+                SelectionBottomBar(actions, state.working)
+            }
+        },
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        PullRefresh(
+            refreshing = refresh.running,
+            onRefresh = onRefresh,
+            enabled = !state.selecting,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            val showResume = compact && state.showResume && !state.selecting
+            val bottom = if (showResume) 96.dp else 16.dp
             when {
-                state.loading -> Box(Modifier.fillMaxSize().padding(padding))
+                state.loading -> Unit
                 state.items.isEmpty() -> Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .verticalScroll(listScroll),
+                    Modifier.fillMaxSize().verticalScroll(emptyScroll),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (state.selectedFolderId == null || state.libraryEmpty) {
-                        EmptyState(
+                    when {
+                        state.libraryEmpty -> EmptyState(
                             icon = R.drawable.ic_collections_bookmark,
                             title = stringResource(R.string.library_empty_title),
                             text = stringResource(R.string.library_empty_text),
-                            primaryAction = stringResource(R.string.library_connect_tracker) to { app.openSettings(SettingsPage.Tracking) },
-                            secondaryAction = stringResource(R.string.library_browse_sources) to onBrowse,
+                            primaryAction = stringResource(R.string.library_browse_sources) to onBrowse,
+                            secondaryAction = stringResource(R.string.library_connect_tracker) to { app.openSettings(SettingsPage.Tracking) },
                         )
-                    } else {
-                        EmptyState(
+                        state.nothingMatches -> EmptyState(
+                            icon = R.drawable.ic_filter_list,
+                            title = stringResource(R.string.library_no_matches_title),
+                            text = stringResource(R.string.library_no_matches_text),
+                            primaryAction = stringResource(R.string.library_clear_filters) to vm::clearFilters,
+                        )
+                        else -> EmptyState(
                             icon = R.drawable.ic_folder,
                             title = stringResource(R.string.library_empty_folder_title),
-                            text = stringResource(R.string.library_empty_folder_text, state.selectedFolder.name),
+                            text = stringResource(R.string.library_empty_folder_text, state.selectedFolder.name.ifEmpty { stringResource(R.string.library_all) }),
                         )
                     }
                 }
-                listLayout -> LibraryList(state.items, settings, padding, listState, open)
-                else -> LibraryGrid(
-                    items = state.items,
-                    settings = settings,
-                    columns = if (compact) {
-                        GridCells.Fixed((settings?.gridColumnsPortrait?.toInt() ?: 3).coerceIn(2, 5))
-                    } else {
-                        GridCells.Fixed((settings?.gridColumnsLandscape?.toInt() ?: 5).coerceIn(2, 10))
-                    },
-                    padding = padding,
-                    compact = compact,
+                listLayout -> LazyColumn(
+                    Modifier.fillMaxSize().testTag("library_list"),
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = bottom),
+                ) {
+                    items(state.items, key = { it.titleId }, contentType = { "row" }) { item ->
+                        LibraryRow(
+                            item = item,
+                            sourceName = state.sourceNames[item.sourceId] ?: item.sourceId,
+                            settings = settings,
+                            signedIn = state.signedIn,
+                            selecting = state.selecting,
+                            isSelected = item.titleId in state.selected,
+                            actions = itemActions,
+                            onClick = { open(item) },
+                            onSelect = { vm.toggle(item.titleId) },
+                        )
+                    }
+                }
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Fixed(
+                        if (compact) {
+                            (settings?.gridColumnsPortrait?.toInt() ?: 3).coerceIn(2, 5)
+                        } else {
+                            (settings?.gridColumnsLandscape?.toInt() ?: 5).coerceIn(2, 10)
+                        },
+                    ),
                     state = gridState,
-                    onOpen = open,
-                )
+                    contentPadding = PaddingValues(
+                        start = if (compact) 12.dp else 24.dp,
+                        end = if (compact) 12.dp else 24.dp,
+                        top = 8.dp,
+                        bottom = bottom,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
+                    modifier = Modifier.fillMaxSize().testTag("library_grid"),
+                ) {
+                    items(state.items, key = { it.titleId }, contentType = { "cover" }) { item ->
+                        LibraryCover(
+                            item = item,
+                            settings = settings,
+                            signedIn = state.signedIn,
+                            selecting = state.selecting,
+                            isSelected = item.titleId in state.selected,
+                            actions = itemActions,
+                            onClick = { open(item) },
+                            onSelect = { vm.toggle(item.titleId) },
+                        )
+                    }
+                }
             }
-            val resume = state.resume
-            val resumeLabel = resume?.let { stringResource(R.string.resume_cd, it.title) }.orEmpty()
-            if (compact && resume != null && settings?.resumeButton != false && state.items.isNotEmpty()) {
+            val last = state.resume
+            if (showResume && last != null) {
+                val label = stringResource(R.string.resume_cd, last.title)
                 ExtendedFloatingActionButton(
-                    onClick = { app.openReader(ReaderRequest(resume.sourceId, resume.key)) },
+                    onClick = { app.openReader(ReaderRequest(last.sourceId, last.key)) },
                     icon = { Icon(painterResource(R.drawable.ic_play_arrow_fill), contentDescription = null) },
                     text = { Text(stringResource(R.string.nav_resume)) },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(16.dp)
-                        .semantics { contentDescription = resumeLabel },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = label },
                 )
             }
         }
     }
+
+    if (displaySheet) {
+        DisplaySheet(listLayout, state.options, onList = vm::setListLayout, onOptions = vm::setOptions, onDismiss = { displaySheet = false })
+    }
+    state.folderChoices?.let { SelectionFolderSheet(it, onToggle = vm::toggleFolder, onSave = vm::applyFolders, onDismiss = vm::dismissFolders) }
+    if (confirmRemove && state.selecting) {
+        RemoveDialog(
+            names = state.items.filter { it.titleId in state.selected }.map { it.name },
+            onConfirm = {
+                confirmRemove = false
+                vm.remove()
+            },
+            onDismiss = { confirmRemove = false },
+        )
+    }
+}
+
+@Composable
+private fun DisplayButton(filters: Int, onClick: () -> Unit) {
+    val description = if (filters > 0) pluralStringResource(R.plurals.library_display_filtered, filters, filters) else stringResource(R.string.library_display)
+    IconButton(onClick = onClick, modifier = Modifier.testTag("library_display")) {
+        BadgedBox(
+            badge = {
+                if (filters > 0) Badge(containerColor = ComiclyTheme.colors.unread, contentColor = ComiclyTheme.colors.onUnread) { Text(filters.toString()) }
+            },
+        ) {
+            Icon(painterResource(R.drawable.ic_tune), contentDescription = description)
+        }
+    }
+}
+
+@Composable
+private fun RemoveDialog(names: List<String>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val one = names.size == 1
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (one) stringResource(R.string.remove_one_title, names.first())
+                else pluralStringResource(R.plurals.remove_many_title, names.size, names.size),
+            )
+        },
+        text = { Text(stringResource(if (one) R.string.remove_one_text else R.string.remove_many_text)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("remove_confirm")) {
+                Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { AccentTextButton(stringResource(R.string.cancel), onDismiss) },
+    )
 }
 
 @Composable
@@ -204,7 +405,7 @@ private fun FolderTabs(state: LibraryUiState, onSelect: (Long?) -> Unit) {
         state.folders.forEachIndexed { index, folder ->
             val name = folder.name.ifEmpty { stringResource(R.string.library_all) }
             val selected = index == state.selectedIndex
-            val description = if (folder.count > 0) stringResource(R.string.library_folder_count, name, folder.count) else name
+            val description = if (folder.count > 0) pluralStringResource(R.plurals.library_folder_titles, folder.count, name, folder.count) else name
             Tab(
                 selected = selected,
                 onClick = { onSelect(folder.id) },
@@ -235,93 +436,4 @@ private fun CountBadge(count: Int, selected: Boolean) {
             .background(if (selected) extra.unread else colors.surfaceContainerHighest)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
-}
-
-/** Badges per Settings › Library (unread, downloaded); TalkBack text to match. */
-@Composable
-private fun badgesFor(item: LibraryItem, settings: AppSettings?): Pair<List<CoverBadge>, String> {
-    val badges = mutableListOf<CoverBadge>()
-    val spoken = mutableListOf(item.name)
-    if (settings?.badgeUnread != false && item.unreadCount > 0u) {
-        badges += CoverBadge(item.unreadCount.toString(), accent = true)
-        spoken += pluralStringResource(R.plurals.badge_unread, item.unreadCount.toInt(), item.unreadCount.toInt())
-    }
-    if (settings?.badgeDownloaded != false && item.downloadedCount > 0u) {
-        badges += CoverBadge("↓${item.downloadedCount}", accent = false)
-        spoken += stringResource(R.string.badge_downloaded)
-    }
-    return badges to spoken.joinToString(", ")
-}
-
-@Composable
-private fun LibraryGrid(
-    items: List<LibraryItem>,
-    settings: AppSettings?,
-    columns: GridCells,
-    padding: PaddingValues,
-    compact: Boolean,
-    state: LazyGridState,
-    onOpen: (LibraryItem) -> Unit,
-) {
-    LazyVerticalGrid(
-        columns = columns,
-        state = state,
-        contentPadding = PaddingValues(
-            start = if (compact) 12.dp else 24.dp,
-            end = if (compact) 12.dp else 24.dp,
-            top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 96.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 14.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(items, key = { it.titleId }) { item ->
-            val (badges, spoken) = badgesFor(item, settings)
-            CoverCard(
-                sourceId = item.sourceId,
-                title = item.name,
-                coverUrl = item.coverUrl,
-                description = spoken,
-                onClick = { onOpen(item) },
-                coverTitle = settings?.coverTitle ?: CoverTitle.ON_COVER,
-                badges = badges,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LibraryList(
-    items: List<LibraryItem>,
-    settings: AppSettings?,
-    padding: PaddingValues,
-    state: androidx.compose.foundation.lazy.LazyListState,
-    onOpen: (LibraryItem) -> Unit,
-) {
-    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 96.dp)) {
-        items(items, key = { it.titleId }) { item ->
-            val (badges, spoken) = badgesFor(item, settings)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(item) }
-                    .semantics(mergeDescendants = true) { contentDescription = spoken }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CoverImage(item.sourceId, item.coverUrl, Modifier.width(46.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)))
-                Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                badges.firstOrNull { it.accent }?.let {
-                    Text(
-                        it.text,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ComiclyTheme.colors.onUnread,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(ComiclyTheme.colors.unread).padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
-        }
-    }
 }

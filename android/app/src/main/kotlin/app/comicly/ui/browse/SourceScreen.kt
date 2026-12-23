@@ -1,5 +1,11 @@
 package app.comicly.ui.browse
 
+import app.comicly.ui.common.text
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TriStateCheckbox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -77,9 +84,9 @@ import app.comicly.ui.theme.ComiclyTheme
 
 /** B2–B4: a source's home with listings, search and filters. */
 @Composable
-fun SourceScreen(sourceId: String, navigator: TabNavigator) {
+fun SourceScreen(sourceId: String, navigator: TabNavigator, initialQuery: String = "") {
     val core = LocalCoreGateway.current
-    val vm: SourceViewModel = viewModel(key = "source-$sourceId") { SourceViewModel(core, sourceId) }
+    val vm: SourceViewModel = viewModel(key = "source-$sourceId") { SourceViewModel(core, sourceId, initialQuery) }
     val state by vm.state.collectAsStateWithLifecycle()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
@@ -93,6 +100,12 @@ fun SourceScreen(sourceId: String, navigator: TabNavigator) {
         }
     }
     LaunchedEffect(nearEnd, state.items.size) { if (nearEnd) vm.loadMore() }
+    // A new listing or search starts at the top; coming back from a title keeps the place.
+    var shownRequest by rememberSaveable { mutableIntStateOf(state.request) }
+    LaunchedEffect(state.request) {
+        if (state.request != shownRequest) gridState.scrollToItem(0)
+        shownRequest = state.request
+    }
 
     Scaffold(
         containerColor = colors.surface,
@@ -108,8 +121,18 @@ fun SourceScreen(sourceId: String, navigator: TabNavigator) {
                     actions = {
                         if (state.filters.isNotEmpty()) {
                             IconButton(onClick = { showFilters = true }) {
-                                BadgedBox(badge = { if (state.activeFilterCount > 0) Badge { Text(state.activeFilterCount.toString()) } }) {
-                                    Icon(painterResource(R.drawable.ic_filter_list), contentDescription = stringResource(R.string.source_filters))
+                                val count = state.activeFilterCount
+                                val label = if (count > 0) {
+                                    pluralStringResource(R.plurals.source_filters_on, count, count)
+                                } else {
+                                    stringResource(R.string.source_filters)
+                                }
+                                BadgedBox(
+                                    badge = {
+                                        if (count > 0) Badge(containerColor = ComiclyTheme.colors.unread, contentColor = ComiclyTheme.colors.onUnread) { Text(count.toString()) }
+                                    },
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_filter_list), contentDescription = label)
                                 }
                             }
                         }
@@ -132,23 +155,27 @@ fun SourceScreen(sourceId: String, navigator: TabNavigator) {
                         state.listings.forEach { listing ->
                             LimeFilterChip(selected = state.listingId == listing.id, label = listing.name, onClick = { vm.selectListing(listing.id) })
                         }
-                        if (state.searching) LimeFilterChip(selected = true, label = stringResource(R.string.source_results), onClick = {})
                     }
                 }
             }
         },
     ) { padding ->
+        val failed = state.error
         when {
-            state.error != null && state.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding)) {
+            failed != null && state.items.isEmpty() -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
                 EmptyState(
                     icon = R.drawable.ic_explore,
                     title = stringResource(R.string.source_error_title),
-                    text = stringResource(state.error!!),
+                    text = failed.text(),
                     primaryAction = stringResource(R.string.retry) to vm::retry,
                 )
             }
-            !state.loading && state.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding)) {
-                EmptyState(icon = R.drawable.ic_search, title = stringResource(R.string.source_no_results), text = "")
+            !state.loading && state.items.isEmpty() && !state.hasNext -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+                EmptyState(
+                    icon = R.drawable.ic_search,
+                    title = stringResource(R.string.source_nothing_found_title),
+                    text = stringResource(R.string.source_nothing_found_text),
+                )
             }
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(112.dp),
@@ -161,12 +188,23 @@ fun SourceScreen(sourceId: String, navigator: TabNavigator) {
                 ),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag("source_grid"),
             ) {
-                items(state.items, key = { it.key }) { manga -> MangaCard(manga) { navigator.openTitle(manga.sourceId, manga.key) } }
+                items(state.items, key = { it.key }, contentType = { "cover" }) { manga ->
+                    MangaCard(manga) { navigator.openTitle(manga.sourceId, manga.key) }
+                }
                 if (state.loading) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading") {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = ComiclyTheme.colors.accentText)
+                        }
+                    }
+                } else if (failed != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }, contentType = "error") {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(failed.text(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                            AccentTextButton(stringResource(R.string.retry), vm::retry)
+                        }
                     }
                 }
             }
@@ -174,7 +212,8 @@ fun SourceScreen(sourceId: String, navigator: TabNavigator) {
     }
 
     if (showFilters) {
-        ModalBottomSheet(onDismissRequest = { showFilters = false }) {
+        // Fully open, or the Apply button would start below the screen.
+        ModalBottomSheet(onDismissRequest = { showFilters = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             FilterSheet(
                 filters = state.filters,
                 values = state.values,
@@ -207,13 +246,22 @@ fun MangaCard(manga: MangaSummary, modifier: Modifier = Modifier, onClick: () ->
 }
 
 @Composable
-fun LimeFilterChip(selected: Boolean, label: String, onClick: () -> Unit, leadingIcon: (@Composable () -> Unit)? = null) {
+fun LimeFilterChip(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    @DrawableRes trailingIcon: Int? = null,
+) {
     val colors = MaterialTheme.colorScheme
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
+        modifier = modifier,
         leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon?.let { { Icon(painterResource(it), contentDescription = null, Modifier.size(18.dp)) } },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = colors.secondaryContainer,
             selectedLabelColor = colors.onSecondaryContainer,
