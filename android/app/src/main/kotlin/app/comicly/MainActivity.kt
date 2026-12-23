@@ -1,6 +1,7 @@
 package app.comicly
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
@@ -23,6 +24,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.core.Theme
+import app.comicly.downloads.DownloadNotificationPermission
+import app.comicly.downloads.DownloadsLink
 import app.comicly.ui.ComiclyApp
 import app.comicly.ui.KeyHost
 import app.comicly.ui.LocalAppearance
@@ -49,6 +52,7 @@ class MainActivity : ComponentActivity(), KeyHost {
         val app = application as ComiclyApplication
         val core = app.core
         if (core != null) Upscaler.of(this).probeSoon()
+        if (savedInstanceState == null) DownloadsLink.handle(intent)
         setContent {
             if (core == null) {
                 ComiclyTheme { CoreErrorScreen(app.coreError?.message.orEmpty()) }
@@ -56,6 +60,11 @@ class MainActivity : ComponentActivity(), KeyHost {
                 CompositionLocalProvider(LocalCoreGateway provides core) { ComiclyRoot() }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        DownloadsLink.handle(intent)
     }
 }
 
@@ -89,6 +98,7 @@ fun ComiclyRoot() {
                 else -> ComiclyApp()
             }
             BrowserCheckHost()
+            DownloadNotificationPermission()
         }
     }
 }

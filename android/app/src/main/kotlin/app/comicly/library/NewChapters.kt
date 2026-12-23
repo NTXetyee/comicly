@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 private const val CHANNEL = "new_chapters"
-private const val NOTIFICATION_ID = 4101
+private const val NOTIFICATION_ID = 4110
 private const val OPEN_UPDATES = "app.comicly.OPEN_UPDATES"
 
 /** A tapped "new chapters" notification waiting for the UI to show Updates. */

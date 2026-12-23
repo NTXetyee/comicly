@@ -22,7 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class LibraryViewModelTest {
+class LibraryViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -66,7 +66,7 @@ class LibraryViewModelTest {
     }
 }
 
-class FoldersViewModelTest {
+class FoldersViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -106,7 +106,7 @@ class FoldersViewModelTest {
     }
 }
 
-class AppearanceViewModelTest {
+class AppearanceViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -128,7 +128,7 @@ class AppearanceViewModelTest {
     }
 }
 
-class OnboardingViewModelTest {
+class OnboardingViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -152,7 +152,7 @@ class OnboardingViewModelTest {
     }
 }
 
-class BrowseViewModelTest {
+class BrowseViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -180,7 +180,7 @@ class BrowseViewModelTest {
     }
 }
 
-class SourceViewModelTest {
+class SourceViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -207,7 +207,7 @@ class SourceViewModelTest {
     }
 }
 
-class SearchViewModelTest {
+class SearchViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -221,7 +221,7 @@ class SearchViewModelTest {
     }
 }
 
-class TitleAndHistoryTest {
+class TitleAndHistoryTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test

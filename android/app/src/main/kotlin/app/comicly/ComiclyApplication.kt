@@ -9,6 +9,7 @@ import app.comicly.core.Core
 import app.comicly.core.CoreConfig
 import app.comicly.data.CoreGateway
 import app.comicly.data.DevSettings
+import app.comicly.downloads.DownloadsRuntime
 import app.comicly.library.installLibraryRefresh
 import app.comicly.upscale.installUpscaling
 
@@ -31,6 +32,7 @@ class ComiclyApplication : Application() {
             core = CoreGateway(Core(CoreConfig(dataDir = filesDir.absolutePath, demoSources = demo)))
             installLibraryRefresh(this, core!!)
             installUpscaling(this, core!!)
+            DownloadsRuntime.start(this, core!!)
         } catch (t: Throwable) {
             coreError = t
             Log.e("Comicly", "Could not open the core", t)

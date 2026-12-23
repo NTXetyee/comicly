@@ -16,9 +16,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** UI smoke test on the JVM with the real core (demo source): tabs, browse, add to library. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xxhdpi", application = Application::class)
 class AppSmokeTest {
     @get:Rule val compose = createComposeRule()

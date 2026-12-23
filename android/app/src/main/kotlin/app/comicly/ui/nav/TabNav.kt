@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.comicly.downloads.DownloadsLink
 import app.comicly.library.UpdatesRequest
 import app.comicly.ui.LocalWidthClass
 import app.comicly.ui.WidthClass
@@ -33,7 +34,7 @@ class TabNavigator(private val nav: NavHostController) {
     fun openSourceLists() = nav.navigate(ROUTE_LISTS)
     /** Phones: Updates and Downloads open from the Library's top bar. Tablets have them in the rail. */
     fun openUpdates() = nav.navigate(ROUTE_UPDATES)
-    fun openDownloads() = nav.navigate(ROUTE_DOWNLOADS)
+    fun openDownloads() = nav.navigate(ROUTE_DOWNLOADS) { launchSingleTop = true }
     /** M10 for several titles at once (one title uses the sheet on its page). */
     fun openMoveTitles(titleIds: List<Long>) = nav.navigate("move/${titleIds.joinToString(",")}")
     fun back() {
@@ -78,6 +79,16 @@ fun TabNavHost(
             UpdatesRequest.done()
             nav.popBackStack(ROUTE_ROOT, inclusive = false)
             if (!wide) navigator.openUpdates()
+        }
+    }
+    // A tapped download notification: the same for Downloads.
+    if (destination == if (wide) Destination.Downloads else Destination.Library) {
+        val pending by DownloadsLink.requested.collectAsStateWithLifecycle()
+        LaunchedEffect(pending) {
+            if (!pending) return@LaunchedEffect
+            DownloadsLink.consumed()
+            nav.popBackStack(ROUTE_ROOT, inclusive = false)
+            if (!wide) navigator.openDownloads()
         }
     }
     NavHost(nav, startDestination = ROUTE_ROOT) {

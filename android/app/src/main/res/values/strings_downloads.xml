@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Downloads: queue (L11), settings (T6), notifications. -->
+<resources>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_cancel_all">Cancel all</string>
+    <string name="downloads_more">More options</string>
+    <plurals name="downloads_cancel_all_title">
+        <item quantity="one">Cancel %1$d download?</item>
+        <item quantity="other">Cancel all %1$d downloads?</item>
+    </plurals>
+    <string name="downloads_cancel_all_text">The queue is emptied. Chapters already downloaded stay.</string>
+    <string name="downloads_keep">Keep</string>
+
+    <string name="downloads_section_downloading">Downloading</string>
+    <string name="downloads_section_upscaling">Upscaling</string>
+    <string name="downloads_section_waiting">Waiting</string>
+    <string name="downloads_section_failed">Failed</string>
+
+    <string name="downloads_row_title">%1$s · %2$s</string>
+    <string name="downloads_chapter_short">Ch. %1$s</string>
+    <string name="downloads_pages">%1$d of %2$d pages</string>
+    <string name="downloads_starting">Starting</string>
+    <string name="downloads_upscaling_pages">Upscaling %1$d of %2$d pages · %3$d×</string>
+    <string name="downloads_upscaling">Upscaling · %1$d×</string>
+    <string name="downloads_waiting_upscale">Downloaded · waiting to upscale</string>
+    <string name="downloads_paused">Paused</string>
+    <string name="downloads_waiting_network">Waiting for a connection</string>
+    <string name="downloads_waiting">Waiting</string>
+    <string name="downloads_waiting_then_upscale">Waiting · then upscaled %1$d×</string>
+    <string name="downloads_failed">Failed</string>
+    <string name="downloads_failed_network">Failed · couldn’t get it from the server</string>
+    <string name="downloads_failed_source">Failed · the source couldn’t load it</string>
+    <string name="downloads_failed_check">The site asks for a quick browser check</string>
+    <string name="downloads_check">Browser check</string>
+    <string name="downloads_cancel_cd">Cancel download: %1$s</string>
+    <string name="downloads_retry_cd">Retry download: %1$s</string>
+    <string name="downloads_move_up">Move up</string>
+    <string name="downloads_move_down">Move down</string>
+    <string name="downloads_used">Downloads use %1$s</string>
+
+    <string name="downloads_storage">Storage</string>
+    <string name="downloads_location_phone">Phone storage</string>
+    <string name="downloads_location_card">SD card</string>
+    <string name="downloads_location_free">%1$s free</string>
+    <string name="downloads_location_missing">No card inserted</string>
+    <string name="downloads_location_footer">Changing the location sends new downloads there. Chapters already downloaded stay where they are and keep working.</string>
+    <string name="downloads_used_by">Used by downloads</string>
+    <string name="downloads_nothing">Nothing downloaded</string>
+
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_notification_title">Downloading</string>
+    <string name="downloads_notification_chapter">Chapter %1$s</string>
+    <string name="downloads_notification_left">%1$d left</string>
+    <string name="downloads_notification_pause">Pause</string>
+    <string name="downloads_notification_done_title">Downloads finished</string>
+    <string name="downloads_notification_failed_title">Downloads failed</string>
+    <plurals name="downloads_notification_done">
+        <item quantity="one">%1$d chapter downloaded</item>
+        <item quantity="other">%1$d chapters downloaded</item>
+    </plurals>
+    <plurals name="downloads_notification_failed">
+        <item quantity="one">%1$d download failed</item>
+        <item quantity="other">%1$d downloads failed</item>
+    </plurals>
+</resources>
