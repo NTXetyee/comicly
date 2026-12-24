@@ -540,12 +540,22 @@ public sealed partial class ReaderPage
         }
     }
 
+    /// <summary>The chapter the strip was last put in place for.</summary>
+    private uint? _placedChapter;
+
+    // Runs twice when a chapter opens (its pages arrive, the reader is ready). The second time, with nothing
+    // pending any more, used to send a half-read chapter back to its first page.
     private async Task ScrollToPendingAsync()
     {
         var page = ViewModel.PendingScrollPage;
+        var placed = _placedChapter == _stripChapter;
+        _placedChapter = _stripChapter;
         if (page < 0)
         {
-            MoveStrip(0, 0, 1);
+            if (!placed)
+            {
+                MoveStrip(0, 0, 1);
+            }
             LoadStripPages();
             return;
         }

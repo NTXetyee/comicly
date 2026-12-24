@@ -115,8 +115,10 @@ impl View {
         self.content_width = width;
         self.content_height = height;
         self.y += shift;
-        if let Motion::To(t) = &mut self.motion {
-            *t += shift;
+        match &mut self.motion {
+            Motion::To(t) => *t += shift,
+            Motion::Still => self.y = self.whole(self.y),
+            Motion::Speed(..) => {}
         }
     }
 
@@ -221,6 +223,17 @@ mod tests {
         assert_eq!(v.y, before + 50.0);
         settle(&mut v);
         assert_eq!(v.y, 3194.0);
+    }
+
+    #[test]
+    fn at_rest_it_stays_on_a_whole_pixel_when_a_page_above_grows() {
+        let mut v = view();
+        v.jump(0.0, 3000.0, 1.0);
+        let pages = v.pages.clone();
+        v.set_pages(pages, 900.0, 10053.0, 50.1);
+        assert_eq!(v.y, 3050.0);
+        v.advance(1.0);
+        assert_eq!(v.y, 3050.0);
     }
 
     #[test]
