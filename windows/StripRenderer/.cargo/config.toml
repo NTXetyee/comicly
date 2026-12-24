@@ -1,0 +1,4 @@
+# The C runtime goes into comicly_strip.dll, as in core/.cargo/config.toml: without it the DLL needs vcruntime140.dll,
+# which not every PC has. (A RUSTFLAGS variable would replace this.)
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -60,6 +60,12 @@ jobs:
       - name: Publish win-arm64
         run: dotnet publish windows/Comicly/Comicly.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o publish/win-arm64
 
+      - name: Check that the builds need no Visual C++ runtime
+        shell: pwsh
+        run: |
+          ./windows/tools/check-runtime.ps1 -Path publish/win-x64
+          ./windows/tools/check-runtime.ps1 -Path publish/win-arm64
+
       - name: Zip
         shell: pwsh
         run: |

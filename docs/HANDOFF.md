@@ -11,10 +11,11 @@
 - **New build step:** `windows/tools/build-native.ps1` (`-Arch x64` for just this PC) builds `windows/StripRenderer` into
   `windows/Core/runtimes`, next to the core. Run it after any change there; CI does. Without the DLL the strip shows no pages.
 - **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step).
-- **Visual C++ runtime:** `comicly_core.dll` and `comicly_strip.dll` need `vcruntime140.dll`, which the zip doesn't
-  contain (true since alpha v0.1; everything else in the folder brings its own). The release notes link the installer.
-  Linking it into both DLLs (`-C target-feature=+crt-static`) would remove the need.
-- **Open items, in order:** owner feedback on beta v0.5.2; the runtime above; W9's Not checked list; then M5.
+- **Visual C++ runtime:** every release up to v0.5.2 needs `vcruntime140.dll` on the PC and doesn't start without it (the
+  v0.5.2 notes link the installer). Fixed on `windows/m3` after the release, for the next version: `core/.cargo/config.toml` and
+  `windows/StripRenderer/.cargo/config.toml` link it in (a `RUSTFLAGS` variable would override them), and CI runs
+  `windows/tools/check-runtime.ps1` on both builds. The next release notes can say "Nothing else to install" again.
+- **Open items, in order:** owner feedback on beta v0.5.2; W9's Not checked list; then M5.
 
 ## Update 2026-12-21 (night): beta v0.5.1 released
 **Read this section first**; the sections below it are still right except where this one differs.
