@@ -1,6 +1,6 @@
 # Drives the running Comicly with real input, step by step, e.g.
 #   drive.ps1 wheel:-120*5 ctrlwheel:120 key:PageDown drag:right,850,600,850,300 click:850,600 double:850,600 middle:850,600 move:850,900 wait:500 id:ReaderSettings shot:C:\x.png
-# Positions are pixels in the window. "id:" presses a control by its automation id. Stops if another window is in front.
+# Positions are pixels in the window. "id:", "name:" and "button:" press a control by its automation id or name; "tap:" clicks in the middle of it. Stops if another window is in front.
 param([Parameter(ValueFromRemainingArguments)][string[]]$Steps)
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
 Add-Type @'
@@ -57,9 +57,10 @@ foreach ($s in $Steps) {
       foreach ($k in $keys) { Key $k $true }; Start-Sleep -Milliseconds 40; [array]::Reverse($keys); foreach ($k in $keys) { Key $k $false }
     }
     'size' { if ($rest -eq 'max') { [void][Dr]::ShowWindow($h, 3) } else { [void][Dr]::ShowWindow($h, 9); $w, $hh = $rest -split ','; [void][Dr]::MoveWindow($h, 0, 0, [int]$w, [int]$hh, $true) } }
-    { $_ -in 'id', 'name' } {
+    { $_ -in 'id', 'name', 'button' } {
       $prop = if ($what -eq 'id') { [Windows.Automation.AutomationElement]::AutomationIdProperty } else { [Windows.Automation.AutomationElement]::NameProperty }
       $cond = New-Object Windows.Automation.PropertyCondition($prop, $rest); $e = $null
+      if ($what -eq 'button') { $cond = New-Object Windows.Automation.AndCondition($cond, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button))) }
       for ($i = 0; $i -lt 20 -and -not $e; $i++) { $e = [Windows.Automation.AutomationElement]::FromHandle($h).FindAll('Descendants', $cond) | Sort-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Text } | Select-Object -First 1; if (-not $e) { Start-Sleep -Milliseconds 150 } }
       if (-not $e) { "not found: $rest"; continue }
       $pat = $null
@@ -68,6 +69,13 @@ foreach ($s in $Steps) {
       elseif ($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pat)) { $pat.Select() }
       elseif ($e.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$pat)) { $pat.Expand() }
       else { "can't press: $rest" }
+    }
+    'tap' {
+      $cond = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty, $rest); $e = $null
+      for ($i = 0; $i -lt 20 -and -not $e; $i++) { $e = [Windows.Automation.AutomationElement]::FromHandle($h).FindFirst('Descendants', $cond); if (-not $e) { Start-Sleep -Milliseconds 150 } }
+      if (-not $e) { "not found: $rest"; continue }
+      $r = $e.Current.BoundingRectangle; $f = Frame; To ($r.X + $r.Width / 2 - $f.L) ($r.Y + $r.Height / 2 - $f.T)
+      [Dr]::mouse_event(2, 0, 0, 0, $z); Start-Sleep -Milliseconds 60; [Dr]::mouse_event(4, 0, 0, 0, $z)
     }
     'shot' { & "$PSScriptRoot\shot.ps1" -Out $rest }
     default { "unknown step: $s" }

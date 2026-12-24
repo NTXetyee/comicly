@@ -556,19 +556,6 @@ public sealed partial class MainWindow : Window
         {
             TitleSearchBox.Text = "";
         }
-        // Smooth wheel scrolling on the new page's scroll viewers (others attach on first use).
-        if (e.Content is FrameworkElement page)
-        {
-            page.Loaded += AttachScrollers;
-        }
-    }
-
-    private void AttachScrollers(object sender, RoutedEventArgs e)
-    {
-        var page = (FrameworkElement)sender;
-        page.Loaded -= AttachScrollers;
-        SmoothScroll.AttachAll(page);
-        SmoothScroll.AttachAll(Nav);
     }
 
     // Keeps the pane's selection in step with the page shown (also after Back).

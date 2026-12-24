@@ -113,6 +113,7 @@
                         MinWidth="200"
                         AutomationProperties.Name="Default folder for new titles"
                         ItemsSource="{x:Bind ViewModel.DefaultFolderOptions}"
+                        Style="{StaticResource LongComboBoxStyle}"
                         SelectedIndex="{x:Bind ViewModel.DefaultFolderIndex, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard

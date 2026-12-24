@@ -17,7 +17,6 @@ public sealed partial class SourcePage : Page
     {
         InitializeComponent();
         ResultsGrid.RegisterPropertyChangedCallback(Control.PaddingProperty, (_, _) => LayoutGrid());
-        ListingScroller.AddHandler(PointerWheelChangedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(OnListingWheel), handledEventsToo: true);
         ListingButtons.SizeChanged += (_, _) => SyncListingArrows();
     }
 
@@ -77,17 +76,7 @@ public sealed partial class SourcePage : Page
         }
     }
 
-    // W28: the wheel scrolls the listing row sideways; arrows show where there is more.
-    private void OnListingWheel(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-    {
-        var delta = e.GetCurrentPoint(ListingScroller).Properties.MouseWheelDelta;
-        if (ListingScroller.ScrollableWidth > 0)
-        {
-            ListingScroller.ChangeView(ListingScroller.HorizontalOffset - delta, null, null);
-            e.Handled = true;
-        }
-    }
-
+    // W28: the wheel scrolls the listing row sideways (Services/SmoothScroll.cs); arrows show where there is more.
     private void OnListingLeftClick(object sender, RoutedEventArgs e) =>
         ListingScroller.ChangeView(ListingScroller.HorizontalOffset - ListingScroller.ViewportWidth * 0.8, null, null);
 

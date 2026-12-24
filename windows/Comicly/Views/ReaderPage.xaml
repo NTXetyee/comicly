@@ -26,6 +26,7 @@
         <!-- ...and this lies over them, with everything that isn't a picture (ReaderPage.Strip.cs). -->
         <ScrollViewer
             x:Name="Strip"
+            services:SmoothScroll.On="False"
             AutomationProperties.AutomationId="ReaderPages"
             HorizontalScrollBarVisibility="Auto"
             HorizontalScrollMode="Auto"
@@ -123,6 +124,7 @@
         <!-- Right to left / left to right: one spread at a time -->
         <ScrollViewer
             x:Name="Paged"
+            services:SmoothScroll.On="False"
             AutomationProperties.AutomationId="ReaderSpread"
             HorizontalScrollBarVisibility="Hidden"
             HorizontalScrollMode="Auto"
