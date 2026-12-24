@@ -88,9 +88,9 @@ public sealed class Anime4K : IDisposable
                 using (adapter)
                 {
                     var d = adapter!.Description1;
-                    if ((d.Flags & AdapterFlags.Software) != 0 || (d.VendorId == 0x1414 && d.DeviceId == 0x8c))
+                    if (IsSoftware(d))
                     {
-                        continue; // Microsoft Basic Render Driver
+                        continue;
                     }
                     if (D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, DeviceCreationFlags.None,
                             [FeatureLevel.Level_11_0], out device, out context).Success)
@@ -119,6 +119,34 @@ public sealed class Anime4K : IDisposable
             problem = "Couldn't run the shaders: " + e.Message.Split('\n')[0].Trim();
             return null;
         }
+    }
+
+    /// <summary>Microsoft Basic Render Driver.</summary>
+    private static bool IsSoftware(AdapterDescription1 d) =>
+        (d.Flags & AdapterFlags.Software) != 0 || (d.VendorId == 0x1414 && d.DeviceId == 0x8c);
+
+    /// <summary>The name of the PC's fastest GPU as Windows ranks them, without waking it; empty without one.</summary>
+    public static string FastestGpu()
+    {
+        try
+        {
+            using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory6>();
+            for (uint i = 0; factory.EnumAdapterByGpuPreference(i, GpuPreference.HighPerformance, out IDXGIAdapter1? adapter).Success; i++)
+            {
+                using (adapter)
+                {
+                    if (adapter!.Description1 is var d && !IsSoftware(d))
+                    {
+                        return d.Description.Trim();
+                    }
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine("GPU list: " + e.Message);
+        }
+        return "";
     }
 
     /// <summary>Upscales BGRA pixels by 2, 3 or 4 and returns BGRA pixels.</summary>

@@ -24,6 +24,30 @@ public class UpscaleChoiceTests : IDisposable
         Assert.True(UpscaleChoice.NeedsCpuProbe(true, 515, null));
     }
 
+    private static readonly Dictionary<string, string> BuiltIn = new() { ["Name"] = "Radeon 780M", ["DxgiHighPerformanceIndex"] = "1", ["Discrete"] = "0" };
+    private static readonly Dictionary<string, string> Card = new() { ["Name"] = "RTX 5060", ["DxgiHighPerformanceIndex"] = "0", ["Discrete"] = "1" };
+    private static readonly Dictionary<string, string> CardAgain = new() { ["Name"] = "RTX 5060 for a virtual display", ["DxgiHighPerformanceIndex"] = "3" };
+
+    private static string Fastest(params Dictionary<string, string>[] gpus) =>
+        UpscaleChoice.FastestFirst(gpus, (g, key) => g.GetValueOrDefault(key)).First()["Name"];
+
+    [Fact]
+    public void TheFastestGpuWinsWhateverTheOrder()
+    {
+        // The owner's laptop after a restart (2026-12-24), and before it.
+        Assert.Equal("RTX 5060", Fastest(BuiltIn, Card, CardAgain));
+        Assert.Equal("RTX 5060", Fastest(CardAgain, Card, BuiltIn));
+    }
+
+    [Fact]
+    public void WithoutWindowsRankingAGraphicsCardGoesFirst()
+    {
+        var builtIn = new Dictionary<string, string> { ["Name"] = "Built in", ["Discrete"] = "0" };
+        var card = new Dictionary<string, string> { ["Name"] = "Card", ["Discrete"] = "1" };
+        Assert.Equal("Card", Fastest(builtIn, card));
+        Assert.Equal("Built in", Fastest(builtIn));
+    }
+
     [Fact]
     public void SlowGpuOnly()
     {

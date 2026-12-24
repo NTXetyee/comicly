@@ -16,7 +16,7 @@ public sealed record UpscalePathResult(string? Name, double? TileMs, string? Pro
 /// animevideov3 runs; <see cref="Anime4K"/> is the GPU path for the shader model.
 /// </summary>
 public sealed record UpscaleProbeResult(
-    string AppVersion,
+    string Key,
     bool CpuAllowed,
     UpscaleDevice? Device,
     UpscalePathResult Npu,
@@ -183,8 +183,8 @@ public static class Upscaler
     // Capability probe -------------------------------------------------------------------------
 
     /// <summary>
-    /// Reads the cached probe, or runs it (first launch, after an update, or when the developer
-    /// switch changed). Each path runs in a child process: a driver that fails hard ends that
+    /// Reads the cached probe, or runs it (first launch, after an update, with another GPU, or when the
+    /// developer switch changed). Each path runs in a child process: a driver that fails hard ends that
     /// process, not Comicly.
     /// </summary>
     public static async Task EnsureProbedAsync(bool cpuAllowed, bool force = false)
@@ -193,14 +193,18 @@ public static class Upscaler
         {
             return;
         }
-        var version = AppVersion();
-        if (!force && Probe is null && ReadCache() is { } cached && cached.AppVersion == version && cached.CpuAllowed == cpuAllowed)
+        var key = await Task.Run(CacheKey);
+        if (IsProbing)
+        {
+            return;
+        }
+        if (!force && Probe is null && ReadCache() is { } cached && cached.Key == key && cached.CpuAllowed == cpuAllowed)
         {
             Probe = cached;
             Changed?.Invoke();
             return;
         }
-        if (!force && Probe is { } p && p.AppVersion == version && p.CpuAllowed == cpuAllowed)
+        if (!force && Probe is { } p && p.Key == key && p.CpuAllowed == cpuAllowed)
         {
             return;
         }
@@ -218,7 +222,7 @@ public static class Upscaler
             var cpu = UpscaleChoice.NeedsCpuProbe(cpuAllowed, Page(gpu), Page(npu)) ? await ProbeInChildAsync("cpu") : null;
             var anime4k = await ProbeInChildAsync(cpuAllowed ? "anime4k-dev" : "anime4k");
             var device = UpscaleChoice.Choose(cpuAllowed, Page(gpu), Page(npu), Page(cpu));
-            Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu, anime4k, overhead);
+            Probe = new UpscaleProbeResult(key, cpuAllowed, device, npu, gpu, cpu, anime4k, overhead);
             WriteCache(Probe);
         }
         finally
@@ -370,8 +374,11 @@ public static class Upscaler
         return device switch
         {
             UpscaleDevice.Npu => all.Where(d => d.HardwareDevice.Type == OrtHardwareDeviceType.NPU).Take(1).ToList(),
-            // DirectML on the high-performance adapter (it lists that one first).
-            UpscaleDevice.Gpu => all.Where(d => d.HardwareDevice.Type == OrtHardwareDeviceType.GPU && d.EpName.Contains("Dml", StringComparison.Ordinal)).Take(1).ToList(),
+            // DirectML on the fastest GPU, the one Anime4K uses too. COMICLY_UPSCALE_GPU=1 takes the second fastest, for testing.
+            UpscaleDevice.Gpu => UpscaleChoice.FastestFirst(
+                    all.Where(d => d.HardwareDevice.Type == OrtHardwareDeviceType.GPU && d.EpName.Contains("Dml", StringComparison.Ordinal)),
+                    (d, key) => d.HardwareDevice.Metadata.Entries.GetValueOrDefault(key))
+                .Skip(int.TryParse(Environment.GetEnvironmentVariable("COMICLY_UPSCALE_GPU"), out var skip) ? skip : 0).Take(1).ToList(),
             _ => all.Where(d => d.EpName == "CPUExecutionProvider").Take(1).ToList(),
         };
     }
@@ -434,8 +441,13 @@ public static class Upscaler
         }
     }
 
-    private static string AppVersion() =>
-        typeof(Upscaler).Assembly.GetName().Version?.ToString() + "|" + File.GetLastWriteTimeUtc(Environment.ProcessPath!).Ticks;
+    /// <summary>
+    /// What a cached probe is good for: this build on this PC's fastest GPU. A laptop can switch its graphics card
+    /// off, and a card can be added or replaced; the PC is measured again then.
+    /// </summary>
+    private static string CacheKey() =>
+        typeof(Upscaler).Assembly.GetName().Version?.ToString() + "|" + File.GetLastWriteTimeUtc(Environment.ProcessPath!).Ticks +
+        "|" + Services.Anime4K.FastestGpu();
 
     // Developer benchmark ----------------------------------------------------------------------
 

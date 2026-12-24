@@ -15,7 +15,10 @@
   v0.5.2 notes link the installer). Fixed on `windows/m3` after the release, for the next version: `core/.cargo/config.toml` and
   `windows/StripRenderer/.cargo/config.toml` link it in (a `RUSTFLAGS` variable would override them), and CI runs
   `windows/tools/check-runtime.ps1` on both builds. The next release notes can say "Nothing else to install" again.
-- **Open items, in order:** owner feedback on beta v0.5.2; W9's Not checked list; then M5.
+- **Wrong GPU (W10.1):** with two GPUs, animevideov3 could run on the slow one (beta v0.4 to v0.5.2). Fixed on
+  `windows/m3` after the release.
+- **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); release
+  the W10 fix; W9's Not checked list; then M5.
 
 ## Update 2026-12-21 (night): beta v0.5.1 released
 **Read this section first**; the sections below it are still right except where this one differs.

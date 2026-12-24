@@ -2,6 +2,24 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W10: owner feedback on beta v0.5.2 (2026-12-24)
+
+**W10.1 animevideov3 ran on the built-in Radeon 780M (1.6 s a page) instead of the RTX 5060; scrolling down hitches.**
+Fixed on `windows/m3`, not released.
+**Cause.** `Upscaler.FindDevices` took the first GPU in ONNX Runtime's list as the fastest. The list follows the order in
+which Windows started the GPUs: after the restart at 12:44 the Radeon came first, the night before the RTX did. So any PC
+with two GPUs got one of them by luck, in every version with upscaling (since beta v0.4). Anime4K asks Windows for the high-performance GPU and was right.
+**Now** the list is sorted by Windows' own ranking (`DxgiHighPerformanceIndex`), then graphics cards before built-in graphics
+(`UpscaleChoice.FastestFirst`). The saved measurement also belongs to the fastest GPU's name, so it is taken again when a laptop
+switches its card off or a card is replaced. `COMICLY_UPSCALE_GPU=1` takes the second fastest, for testing.
+**Checked** on the owner's laptop in the state that failed: the build's own measurement picks the RTX (9.8 ms a tile; the Radeon
+takes 30.4); unit tests with that list in both orders.
+**Not checked:** the app's window with this build (Settings › Upscaling, a chapter), and the new measurement after a GPU change.
+**Open: one GPU for both jobs.** W9.2 was measured with the RTX upscaling and the Radeon drawing. Where one GPU does both (most
+PCs), scrolling while pages are upscaled is **not measured**. To do when the owner's PC is free:
+`COMICLY_UPSCALE_GPU=1` with `stripscroll.ps1`, or `--bench-upscaler` beside the renderer's `window` example. If it
+hitches, first try a lower GPU priority for the helper process and a higher one for the strip's device.
+
 ## W9: owner feedback on beta v0.5.1 (2026-12-24)
 
 Two items: smooth wheel scrolling "in every scrollable space in the app", and long strip "glitchy everytime a new

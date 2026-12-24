@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Comicly.Services;
 
 /// <summary>
@@ -61,6 +63,15 @@ public static class UpscaleChoice
         }
         return best;
     }
+
+    /// <summary>
+    /// A PC's GPUs, fastest first: by Windows' own ranking, then graphics cards before built-in graphics. The
+    /// runtime lists them in the order Windows started them, which can change with every restart.
+    /// </summary>
+    /// <param name="info">What the runtime knows about a GPU, by name; null when it doesn't say.</param>
+    public static IEnumerable<T> FastestFirst<T>(IEnumerable<T> gpus, Func<T, string, string?> info) => gpus
+        .OrderBy(g => int.TryParse(info(g, "DxgiHighPerformanceIndex"), NumberStyles.None, CultureInfo.InvariantCulture, out var rank) ? rank : int.MaxValue)
+        .ThenBy(g => info(g, "Discrete") == "1" ? 0 : 1);
 
     /// <summary>
     /// The plain-text warning where upscaling is turned on: empty within the budget. The CPU says why
