@@ -41,6 +41,15 @@ design doc's "definition of done"; a green CI run and a matching mockup are not 
   (a screen, a dialog, a setting, a new control). Fixes to logged feedback need no OK.
 - The mockups show layout, not behaviour. Where behaviour isn't written down, follow the rules below
   and the platform's own apps (File Explorer, Settings, a music player's track list), not a guess.
+- **Look for quality-of-life improvements as part of the task,** also when the request doesn't mention them.
+  Go through the flow as someone who reads every day and ask what would save a step, remember a choice,
+  prevent a mistake or answer "what now?". For example: search on a long list, "New folder…" inside the
+  dialog that needs a folder, another cover when a source has none.
+  - Build it without asking when it adds no new screen, dialog, setting or control and stays within the
+    screen or flow you are working on. This also holds while items from the last round are Not checked:
+    such an improvement doesn't count as a new feature, but it goes on the Checked / Not checked list too.
+  - Suggest anything else to the owner, best first and at most three, each with what it saves the reader.
+    The rules below limit what gets built without an OK. They are no reason to keep an idea to yourself.
 
 ### Interaction rules
 - **One way to do each thing.** No two controls that open the same pane or run the same action.
@@ -80,6 +89,8 @@ design doc's "definition of done"; a green CI run and a matching mockup are not 
 - The session launched the build and used the change with mouse and keyboard, as a user would: the main
   path, cancel and Esc, click outside, empty and error states, normal and maximized window, dark and light.
 - Then a walk through the screens around it, looking for anything inconvenient, and fixing or logging it.
+- The report names the quality-of-life improvements that were built and the ones suggested, or says that
+  none were found.
 - Report each item as **Checked** (seen working in the app) or **Not checked** (built only, with the
   reason). Never "fixed" or "done" for something that wasn't run.
 - **Test builds always go to the same folder** (`C:\comicly-test\`, overwriting the last build), so the
@@ -88,7 +99,8 @@ design doc's "definition of done"; a green CI run and a matching mockup are not 
   computer use for what it can't (how things look and feel, drag, hover, wheel).
 - **Windows UI is not built in sessions that can't run the app.** Cloud sessions do core work
   (`cargo test`, clippy) and docs; UI changes wait for a session on a Windows machine.
-- No new feature while items from the last round are Not checked.
+- No new feature while items from the last round are Not checked. Small quality-of-life improvements that
+  need no OK (see "Before building") are exempt.
 
 ## Core bindings
 `core/` exports a UniFFI interface (uniffi 0.32.2, pinned for uniffi-bindgen-cs v0.12.1).
