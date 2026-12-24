@@ -34,7 +34,10 @@ public sealed partial class ReaderPage
     private uint _stripChapter;
 
     /// <summary>What the pages in the renderer may take, unless those on screen and the next need more.</summary>
-    private const long StripBudget = 400L * 1024 * 1024;
+    private const long StripBudget = 500L * 1024 * 1024;
+
+    /// <summary>A page in the renderer, with the smaller copies it draws from.</summary>
+    private static long StripBytes(int width, int height) => 4L * width * height * 4 / 3;
 
     private ulong StripKey(int index) => ((ulong)_stripChapter << 32) | (uint)index;
 
@@ -128,13 +131,13 @@ public sealed partial class ReaderPage
         }
         if (upscaled)
         {
-            (page.Upscaled, page.UpscaledBytes) = (true, 4L * width * height);
+            (page.Upscaled, page.UpscaledBytes) = (true, StripBytes(width, height));
             InputLog.Write($"upscaled shown {index}");
             UpdateUpscaleStatus();
         }
         else
         {
-            (page.Shown, page.Failed, page.Bytes) = (true, false, 4L * width * height);
+            (page.Shown, page.Failed, page.Bytes) = (true, false, StripBytes(width, height));
             SetStripAspect(index, (double)height / width);
             UpdateStripCell(index);
         }
@@ -278,7 +281,7 @@ public sealed partial class ReaderPage
                 LoadStripPage(first - i, visible: false);
             }
         }
-        foreach (var far in _stripPages.Keys.Where(i => i < first - 6 || i > last + 8).ToList())
+        foreach (var far in _stripPages.Keys.Where(i => i < first - 4 || i > last + 6).ToList())
         {
             _gpu.Drop(StripKey(far), upscaled: false);
             _gpu.Drop(StripKey(far), upscaled: true);
@@ -472,7 +475,7 @@ public sealed partial class ReaderPage
         var (first, last) = VisibleStripPages();
         var cells = string.Join(' ', Enumerable.Range(first, last - first + 1).Select(i => PageList.TryGetElement(i) is { } cell
             ? $"{i}:{cell.TransformToVisual(StripSurface).TransformPoint(default).Y - (StripLayout.TopOf(i) * zoom - y):F1}" : $"{i}:none"));
-        InputLog.Write($"REST y={y:F1} x={x:F1} zoom={zoom:F3} viewer={Strip.VerticalOffset:F1},{Strip.HorizontalOffset:F1},{Strip.ZoomFactor:F3} page={ViewModel.CurrentPage} off by {cells}");
+        InputLog.Write($"REST y={y:F1} x={x:F1} zoom={zoom:F3} viewer={Strip.VerticalOffset:F1},{Strip.HorizontalOffset:F1},{Strip.ZoomFactor:F3} page={ViewModel.CurrentPage} off by {cells} upscaled={string.Join(',', _stripPages.Where(p => p.Value.Upscaled).Select(p => p.Key))} of {string.Join(',', _stripPages.Keys)}");
     }
 
     private void OnFollowFrame(object? sender, object e)

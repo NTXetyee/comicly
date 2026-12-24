@@ -1,5 +1,6 @@
 //! Direct3D 11: the device, page textures and drawing a frame.
 
+use crate::shrink;
 use crate::view::Placed;
 use std::sync::{Arc, Mutex};
 use windows::core::{s, Interface, Result, PCSTR};
@@ -12,7 +13,9 @@ use windows::Win32::Graphics::Dxgi::*;
 
 /// Rows of a page in one texture. A page is cut into bands so that uploading one never takes long and
 /// webtoon pages taller than a texture can be (16384) still work.
-const BAND: u32 = 512;
+const BAND: u32 = 1024;
+/// ...and no band is larger than this: drawing waits while the card takes one in.
+const BAND_BYTES: u32 = 3 << 20;
 /// Rows a band shares with its neighbours, so filtering across the cut sees the same pixels.
 const OVERLAP: u32 = 16;
 
@@ -25,7 +28,17 @@ pub struct Device {
 unsafe impl Send for Device {}
 unsafe impl Sync for Device {}
 
+/// Bytes of pages on the graphics card now, for the log.
+pub static LOADED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+impl Drop for Band {
+    fn drop(&mut self) {
+        LOADED.fetch_sub(self.bytes, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 struct Band {
+    bytes: u64,
     view: ID3D11ShaderResourceView,
     /// First and last page row it draws, and the page row its texture starts at.
     from: u32,
@@ -34,14 +47,31 @@ struct Band {
     rows: u32,
 }
 
-/// A page's pixels on the graphics card.
+/// A page's pixels on the graphics card: at full size, and halved again and again (see `shrink`).
 pub struct PageTexture {
     pub width: u32,
     pub height: u32,
+    levels: Vec<Level>,
+}
+
+struct Level {
+    width: u32,
+    height: u32,
     bands: Vec<Band>,
 }
 unsafe impl Send for PageTexture {}
 unsafe impl Sync for PageTexture {}
+
+impl PageTexture {
+    /// Gives the memory back a little at a time: letting go of 250 MB at once held up the next frames.
+    pub fn free_slowly(mut self) {
+        for mut level in self.levels.drain(..) {
+            while level.bands.pop().is_some() {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+    }
+}
 
 impl Device {
     /// The last strip's device if it still works, else a new one (which takes 100 ms).
@@ -82,11 +112,27 @@ impl Device {
 
     /// Copies BGRA rows (premultiplied, or opaque) to the graphics card. Runs on a worker.
     pub fn upload(&self, pixels: &[u8], width: u32, height: u32, opaque: bool) -> Result<PageTexture> {
+        let mut levels = vec![self.upload_level(pixels, width, height, opaque)?];
+        let mut smaller: Option<(Vec<u8>, usize, usize)> = None;
+        // Down to about 300 pixels wide: a page is seldom shown smaller.
+        while levels.len() < 4 && levels.last().is_some_and(|l| l.width > 600) {
+            let next = match &smaller {
+                Some((p, w, h)) => shrink::half(p, *w, *h),
+                None => shrink::half(pixels, width as usize, height as usize),
+            };
+            levels.push(self.upload_level(&next.0, next.1 as u32, next.2 as u32, opaque)?);
+            smaller = Some(next);
+        }
+        Ok(PageTexture { width, height, levels })
+    }
+
+    fn upload_level(&self, pixels: &[u8], width: u32, height: u32, opaque: bool) -> Result<Level> {
         let stride = width * 4;
+        let most = (BAND_BYTES / stride.max(1)).clamp(64, BAND);
         let mut bands = vec![];
         let mut from = 0;
         while from < height {
-            let to = (from + BAND).min(height);
+            let to = (from + most).min(height);
             let first = from.saturating_sub(OVERLAP);
             let rows = (to + OVERLAP).min(height) - first;
             let desc = D3D11_TEXTURE2D_DESC {
@@ -109,12 +155,14 @@ impl Device {
                 self.device.CreateTexture2D(&desc, Some(&data), Some(&mut texture))?;
                 self.device.CreateShaderResourceView(texture.as_ref().ok_or(E_FAIL)?, None, Some(&mut view))?;
             }
-            bands.push(Band { view: view.ok_or(E_FAIL)?, from, to, first, rows });
+            let bytes = rows as u64 * stride as u64;
+            LOADED.fetch_add(bytes, std::sync::atomic::Ordering::Relaxed);
+            bands.push(Band { bytes, view: view.ok_or(E_FAIL)?, from, to, first, rows });
             from = to;
             // Drawing waits while a band is copied: leave it room in between.
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
-        Ok(PageTexture { width, height, bands })
+        Ok(Level { width, height, bands })
     }
 }
 
@@ -132,6 +180,8 @@ pub struct Refresh {
     pub next: u32,
     pub shown_at: u32,
     pub shown: u32,
+    /// The last frame handed over, on screen or not.
+    pub presented: u32,
 }
 
 /// Everything the render thread owns.
@@ -242,7 +292,24 @@ impl Painter {
     pub fn next_refresh(&self) -> Option<Refresh> {
         let mut s = DXGI_FRAME_STATISTICS::default();
         unsafe { self.chain.GetFrameStatistics(&mut s) }.ok()?;
-        (s.SyncRefreshCount > 0).then_some(Refresh { next: s.SyncRefreshCount + 1, shown_at: s.PresentRefreshCount, shown: s.PresentCount })
+        let presented = unsafe { self.chain.GetLastPresentCount() }.ok()?;
+        (s.SyncRefreshCount > 0).then_some(Refresh {
+            presented,
+            next: s.SyncRefreshCount + 1,
+            shown_at: s.PresentRefreshCount,
+            shown: s.PresentCount,
+        })
+    }
+
+    /// The driver keeps the memory of pages that are gone, for the next ones. At rest it hands it back.
+    pub fn trim(&self) {
+        unsafe {
+            self.context.ClearState();
+            self.context.Flush();
+            if let Ok(device) = self.device.device.cast::<IDXGIDevice3>() {
+                device.Trim();
+            }
+        }
     }
 
     pub fn resize(&mut self, width: u32, height: u32, scale: f64) -> Result<()> {
@@ -279,7 +346,8 @@ impl Painter {
             c.PSSetConstantBuffers(0, Some(&[Some(self.constants.clone())]));
             c.PSSetSamplers(0, Some(&[Some(self.sampler.clone())]));
             c.OMSetBlendState(&self.blend, None, u32::MAX);
-            for (at, texture) in pages {
+            for (at, page) in pages {
+                let texture = &page.levels[shrink::level(page.width as f64 / (at.right - at.left).max(1.0), page.levels.len())];
                 let step = ((at.right - at.left) / texture.width as f64, (at.bottom - at.top) / texture.height as f64);
                 for band in &texture.bands {
                     let (top, bottom) = (at.top + band.from as f64 * step.1, at.top + band.to as f64 * step.1);

@@ -12,8 +12,14 @@ and UI Automation. Run them with `powershell -NoProfile -ExecutionPolicy Bypass 
 | `invoke.ps1 -Id <AutomationId>` | Invokes a button through UI Automation (for buttons where clicks don't land). |
 | `ctrlkey.ps1 -Vk <code> [-Times n]` | Sends Ctrl + a virtual key (0x6B plus, 0x6D minus, 0x30 zero). |
 | `modclick.ps1 -X -Y [-Mod ctrl\|shift]` | Ctrl/Shift-click at screenshot coordinates (1456-wide frame on a 1920 screen). |
+| `drive.ps1 <steps>` | Drives the running app with real input: `wheel:-120*5`, `ctrlwheel:120`, `key:Ctrl+D0`, `click:x,y`, `double:`, `right:`, `middle:`, `drag:right,x1,y1,x2,y2`, `move:`, `size:w,h` or `size:max`, `id:` / `name:` / `button:` / `tap:` (a control), `wait:ms`, `shot:file.png`. Stops when another window comes to the front. |
+| `shot.ps1 -Out <file>` | Picture of the app's window as it is on screen, GPU-drawn pages included. |
+| `stripscroll.ps1 -Data <name> [-Pages <folder>] [-Anime4K] [-Back] [-Notches n] [-Burst n] [-Keep] [-Exe path]` | The scroll test: fresh data, the demo webtoon in the strip, upscaling on, real wheel input; prints missed refreshes from `input.log`. |
+| `makepages.py` | Makes pages the size and weight of real ones for `-Pages`. |
 | `endsession.ps1` | Sends Comicly what Windows sends at shutdown, then ends it. |
 
 Pitfalls: the computer-use tool drops Ctrl/Shift on clicks and the wheel, and has no key names for
 plus/minus. In PowerShell, `$h` and `$H` are the same variable. Never type tracker passwords; the
 owner signs in to the test accounts.
+`COMICLY_INPUT_LOG=1` writes `input.log` to the data folder: `STRIP` (frames, missed refreshes), `REST` (is WinUI's
+layer where the drawn page is), `WHEEL` / `SMOOTH` (did the wheel ease, or did WinUI scroll).

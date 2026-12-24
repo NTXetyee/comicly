@@ -2,6 +2,65 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W9: owner feedback on beta v0.5.1 (2026-12-24)
+
+Two items: smooth wheel scrolling "in every scrollable space in the app", and long strip "glitchy everytime a new
+upscaled page gets loaded". Both built and tested on the owner's laptop (RTX 5060 + Radeon 780M, 2560×1440, 144 Hz,
+100 % scaling) with demo sources and generated pages the size of real ones (2900×4124 upscaled, 27 MB). Not released.
+
+### W9.2 Long strip with upscaling
+**Cause.** Each page went GPU → memory → PNG → disk → decoder → GPU again, inside the app. And WinUI, when its
+memory jumps and then stays put for 60 frames, forces a blocking garbage collection on the UI thread
+(`TriggerCollectionForOrphanedObjects` in its FxCallbacks.cpp): 20–30 ms, most of it walking some 2000 interface
+wrappers. The UI thread also moved the ScrollViewer. Neither model nor speed mattered: Anime4K hitched as often.
+
+**Now.** `windows/StripRenderer` (Rust, Direct3D 11, `comicly_strip.dll`) decodes, keeps, draws and scrolls the pages on
+its own threads, into a swap chain. WinUI's ScrollViewer lies over it with text pages, placeholders, retry buttons, the
+scroll bar and accessible names (`Views/ReaderPage.Strip.cs` says who leads when). Upscaling runs in a second process
+(`Services/UpscaleWorker.cs`) that hands over pixels in shared memory and makes the PNG afterwards; it ends after a
+minute without work. The page-turning modes still use WinUI images.
+
+| 50 wheel notches, pages being upscaled | v0.5.1 | now |
+|---|---|---|
+| Missed refreshes / hitches, 2× | 26 hitches of 25–50 ms (60 notches) | 0 in 4591 frames (both models, down and back) |
+| 4× | 124–135 FPS, 31–67 ms hitches | 145 FPS, 1–3 missed in about 800 frames |
+| Memory at 2× / 4× | 1.3 / 3.3 GB | 1.3 / 2.2 GB, and 0.45 GB for the second process |
+
+Upscaled files are byte-identical to v0.5.1 (both models, 2×–4×).
+
+**Checked:** wheel over page and margins; Ctrl+wheel, Ctrl+0; right-drag; Page Down, Space, Shift+Space, Home, End;
+autoscroll; dragging the scroll bar; maximized, full screen, narrow window; vertical (gaps) and long strip, to paged and
+back; black and white background; next / previous chapter; end of chapter; text pages; a broken page and Try again;
+page menu (reload, upscale again, compare); upscaling off, on, 4×; pages up to 30 000 px tall; Download upscaled; a
+graphics card reset (simulated); very fast spinning; CPU at rest under 1 %. The drawn page and WinUI's layer agree to a pixel.
+**Not checked:** a real touchpad or touch screen (only uneven wheel deltas); other display scalings, refresh rates and
+several monitors; a PC without a graphics card, an NPU, ARM64 (builds, not run); a real driver reset; a screen reader;
+the owner's own library.
+
+### W9.1 Smooth wheel everywhere
+**Cause.** Reproduced: the library never had it (its grid was empty when the page looked for scrollers); Updates, History and
+Settings lost it over the side margins; dialogs and drop-downs were out of reach.
+**Now** a style for every ScrollViewer turns it on (`SmoothScroll.On`, Styles.xaml), hooked at the template's root.
+**Checked** over content and margins: Library, Updates, History, source page, title page, Search (its rows go sideways),
+Settings and its Library, Reader, Upscaling, Tracking and About pages; the navigation pane; the Add dialog; the default folder
+drop-down; the reader's chapter and settings panes; Ctrl+wheel zoom; middle-click scrolling. Appearance, Downloads and Advanced
+settings, and Browse with few sources, fit the window: nothing to scroll.
+**Not checked:** the library's list layout, a long download queue, Sync Center, source lists, onboarding, tracker dialogs.
+**Left:** the first pass through a library of 150 titles still has about two hitches of 30–45 ms (up to 100 ms right after an
+update) while its covers are first built; later passes have none. One menu per list instead of one per cover, and
+building fewer covers ahead, made no measurable difference and were taken out again.
+
+### Found on the way
+- A half-read chapter reopened at page 1 in the strip (v0.5.1 too). **Checked:** reopens on its page; a new one at the top.
+- Esc with the page menu open left the reader. **Checked:** closes the menu only (drop-downs and dialogs the same way: built).
+- A window narrower than 900 px cut pages off. **Checked:** they fit, and the place is kept.
+- The click that ends middle-click scrolling also opened the cover under it. **Checked:** it only ends the scroll.
+- The UI tour stopped at outdated steps; it now runs through the reader. Its Downloads step is updated, not run.
+- **Crash of 2026-12-23 01:07 on the owner's PC** (v0.5.1, "invalid vector subscript", 18 ms after going from a title back to the
+  library; no stack trace). Not reproduced in some 40 round trips on v0.5.1 and 44 on the new build. v0.5.1 walked the whole
+  page for scrollers at exactly that moment, and that code is gone; whether it was the cause isn't proven.
+- The core workflow's iOS job is cancelled in every run since 2026-12-18: GitHub has no free Mac runner. The other jobs pass.
+
 ## Beta v0.5.1 released (2026-12-21)
 
 App 0.5.1, core 0.22.0, <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.1> (tag on

@@ -19,7 +19,7 @@ public static class Dr {
 }
 '@
 [void][Dr]::SetProcessDPIAware()
-$p = Get-Process Comicly | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+$p = Get-Process Comicly | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime | Select-Object -Last 1
 $h = $p.MainWindowHandle; $z = [UIntPtr]::Zero
 function Frame { $r = New-Object Dr+R; [void][Dr]::DwmGetWindowAttribute($h, 9, [ref]$r, 16); $r }
 $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds

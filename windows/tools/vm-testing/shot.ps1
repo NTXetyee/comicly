@@ -11,7 +11,7 @@ public static class Shot {
 }
 '@
 [void][Shot]::SetProcessDPIAware()
-$p = Get-Process $Process -ErrorAction Stop | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+$p = Get-Process $Process -ErrorAction Stop | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime | Select-Object -Last 1
 [void][Shot]::SetForegroundWindow($p.MainWindowHandle); Start-Sleep -Milliseconds 400
 $r = New-Object Shot+R; [void][Shot]::DwmGetWindowAttribute($p.MainWindowHandle, 9, [ref]$r, 16)
 $b = New-Object Drawing.Bitmap ($r.Right - $r.L), ($r.B - $r.T)

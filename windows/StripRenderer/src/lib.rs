@@ -7,6 +7,7 @@
 
 pub mod decode;
 pub mod gpu;
+pub mod shrink;
 pub mod strip;
 pub mod view;
 

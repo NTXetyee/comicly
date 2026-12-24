@@ -1,5 +1,15 @@
 # Comicly handoff
 
+## Update 2026-12-24: W9 on windows/m3, not released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Done on `windows/m3`:** the owner's v0.5.1 feedback (W9 in `docs/status/windows.md`, with the Checked / Not checked lists).
+  The long strip is drawn by a native renderer, upscaling runs in its own process, the wheel is smooth everywhere. Core 0.23.0.
+- **New build step:** `windows/tools/build-native.ps1` (`-Arch x64` for just this PC) builds `windows/StripRenderer` into
+  `windows/Core/runtimes`, next to the core. Run it after any change there; CI does. Without the DLL the strip shows no pages.
+- **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step).
+- **Open items, in order:** the owner tries it on real chapters; W9's Not checked list; then a release (version bump first); M5.
+
 ## Update 2026-12-21 (night): beta v0.5.1 released
 **Read this section first**; the sections below it are still right except where this one differs.
 

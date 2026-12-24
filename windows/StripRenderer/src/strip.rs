@@ -5,6 +5,7 @@ use crate::decode::{self, Pixels};
 use crate::gpu::{Device, PageTexture, Painter, Refresh};
 use crate::view::{Placed, View};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use windows::core::{Error, Result, HSTRING};
@@ -91,6 +92,8 @@ pub struct Stats {
     pub missed: u32,
     pub worst_ms: f32,
     pub refresh_ms: f32,
+    /// Megabytes of pages on the graphics card.
+    pub loaded_mb: u32,
 }
 
 struct State {
@@ -111,6 +114,8 @@ struct Shared {
     wake: HANDLE,
     device: Device,
     listener: Listener,
+    /// Pages no longer needed, freed by a thread of their own.
+    done_with: Mutex<Sender<Arc<PageTexture>>>,
 }
 unsafe impl Send for Shared {}
 unsafe impl Sync for Shared {}
@@ -119,6 +124,29 @@ impl Drop for Shared {
     fn drop(&mut self) {
         unsafe {
             let _ = CloseHandle(self.wake);
+        }
+    }
+}
+
+impl Shared {
+    fn free(&self, pages: impl IntoIterator<Item = Arc<PageTexture>>) {
+        let to = lock(&self.done_with);
+        for page in pages {
+            let _ = to.send(page);
+        }
+    }
+}
+
+/// Ends when the strip and its workers are gone.
+fn free_pages(pages: Receiver<Arc<PageTexture>>) {
+    for mut page in pages {
+        // The frame being drawn may still hold it.
+        loop {
+            match Arc::try_unwrap(page) {
+                Ok(page) => break page.free_slowly(),
+                Err(still) => page = still,
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }
 }
@@ -134,12 +162,17 @@ pub struct Strip {
 }
 
 const WORKERS: usize = 2;
+/// After this long without a frame the strip is at rest.
+const REST_MS: u32 = 1500;
 
 impl Strip {
     pub fn new(listener: Listener) -> Result<Strip> {
         let device = Device::shared()?;
         let painter = Painter::new(device.clone(), 1, 1)?;
+        let (done_with, unused) = std::sync::mpsc::channel();
+        let _ = std::thread::Builder::new().name("strip free".into()).spawn(move || free_pages(unused));
         let shared = Arc::new(Shared {
+            done_with: Mutex::new(done_with),
             state: Mutex::new(State {
                 view: View::default(),
                 background: [0.0, 0.0, 0.0, 1.0],
@@ -230,7 +263,7 @@ impl Strip {
             }
             old
         });
-        drop(old); // Outside the lock: freeing 50 MB takes a moment.
+        self.shared.free(old);
     }
 
     pub fn clear(&self) {
@@ -239,18 +272,19 @@ impl Strip {
             s.wanted.clear();
             std::mem::take(&mut s.slots)
         });
-        drop(old);
+        self.shared.free(old.into_values().flat_map(|s| [s.original, s.upscaled]).flatten());
     }
 
     pub fn take_stats(&self) -> Stats {
-        std::mem::take(&mut lock(&self.shared.state).stats)
+        let loaded_mb = (crate::gpu::LOADED.load(std::sync::atomic::Ordering::Relaxed) >> 20) as u32;
+        Stats { loaded_mb, ..std::mem::take(&mut lock(&self.shared.state).stats) }
     }
 }
 
 impl Drop for Strip {
     fn drop(&mut self) {
+        self.clear();
         self.change(|s| s.quit = true);
-        lock(&self.shared.jobs).clear();
         self.shared.work.notify_all();
         if let Some(render) = self.render.take() {
             let _ = render.join();
@@ -303,7 +337,7 @@ fn load_pages(shared: &Shared) {
                 let old = place.replace(Arc::new(texture));
                 state.dirty = true;
                 drop(state);
-                drop(old);
+                shared.free(old);
                 unsafe {
                     let _ = SetEvent(shared.wake);
                 }
@@ -365,7 +399,12 @@ fn render(shared: &Shared, mut painter: Painter) {
         };
         if idle {
             last = None;
-            unsafe { WaitForSingleObject(shared.wake, INFINITE) };
+            unsafe {
+                if WaitForSingleObject(shared.wake, REST_MS) == WAIT_TIMEOUT {
+                    painter.trim();
+                    WaitForSingleObject(shared.wake, INFINITE);
+                }
+            }
             continue;
         }
         unsafe { WaitForSingleObjectEx(ready, 1000, false) };
@@ -398,7 +437,7 @@ struct Moved {
     /// The refresh it was meant for.
     refresh: Option<u32>,
     seen: Option<Refresh>,
-    /// The frame that stood on screen when the motion began. Until a newer one shows, Windows' record is from then.
+    /// The last frame handed over before the motion began. Until a newer one shows, Windows' record is from then.
     stood: Option<u32>,
 }
 
@@ -409,8 +448,8 @@ fn next_frame(state: &mut State, clock: &mut Clock, last: &mut Option<Moved>, sc
         if last.is_none() {
             clock.measure();
         }
-        let stood = last.as_ref().map_or(screen.map(|s| s.shown), |l| l.stood);
-        let screen = screen.filter(|s| Some(s.shown) != stood);
+        let stood = last.as_ref().map_or(screen.map(|s| s.presented), |l| l.stood);
+        let screen = screen.filter(|s| stood.is_some_and(|stood| s.shown > stood));
         // Whole refreshes, each frame for the one after the last frame's: the motion follows the screen, not
         // the moment this thread got to run. Only when frames were missed does it skip ahead.
         let (steps, refresh) = match (last.as_ref(), screen) {

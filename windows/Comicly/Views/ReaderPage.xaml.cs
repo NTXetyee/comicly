@@ -96,7 +96,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                     (frames, worst) = (0, 0);
                     if (_gpu?.TakeStats() is { Frames: > 0 } g)
                     {
-                        InputLog.Write($"STRIP frames={g.Frames} missed={g.Missed} worst={g.WorstMs:F1}ms refresh={g.RefreshMs:F2}ms y={StripPosition().Y:F1}");
+                        InputLog.Write($"STRIP frames={g.Frames} missed={g.Missed} worst={g.WorstMs:F1}ms refresh={g.RefreshMs:F2}ms pages={g.LoadedMb}MB y={StripPosition().Y:F1}");
                     }
                     second.Restart();
                 }

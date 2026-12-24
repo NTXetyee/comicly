@@ -25,7 +25,7 @@ internal sealed class GpuStrip : IDisposable
 
     /// <param name="Missed">Screen refreshes without a new frame while the strip moved.</param>
     [StructLayout(LayoutKind.Sequential)]
-    public readonly record struct Stats(uint Frames, uint Missed, float WorstMs, float RefreshMs);
+    public readonly record struct Stats(uint Frames, uint Missed, float WorstMs, float RefreshMs, uint LoadedMb);
 
     private delegate void Callback(nint context, int happened, ulong key, int upscaled, uint a, uint b);
 
