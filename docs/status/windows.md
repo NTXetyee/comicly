@@ -3,7 +3,7 @@
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
 ## W11: a right-drag slides on (owner's request, 2026-12-24)
-"Give that movement a momentum ... just like on Android." On `windows/m3`, not released.
+"Give that movement a momentum ... just like on Android." Released in beta v0.5.3.
 - Let go while moving, the page slides on and slows down: Android's own fling (the constants and curve of its OverScroller;
   `StripRenderer/src/glide.rs`). Held still for 40 ms before letting go, it stays where it was put (`DragSpeed`).
 - The strip slides on the renderer's thread, like the wheel; a zoomed page in the paged modes once per screen refresh.
@@ -24,7 +24,7 @@ This is not the crash of 2026-12-23 (another message, on the way back to the lib
 ## W10: owner feedback on beta v0.5.2 (2026-12-24)
 
 **W10.1 animevideov3 ran on the built-in Radeon 780M (1.6 s a page) instead of the RTX 5060; scrolling down hitches.**
-Fixed on `windows/m3`, not released.
+Fixed in beta v0.5.3.
 **Cause.** `Upscaler.FindDevices` took the first GPU in ONNX Runtime's list as the fastest. The list follows the order in
 which Windows started the GPUs: after the restart at 12:44 the Radeon came first, the night before the RTX did. So any PC
 with two GPUs got one of them by luck, in every version with upscaling (since beta v0.4). Anime4K asks Windows for the high-performance GPU and was right.
