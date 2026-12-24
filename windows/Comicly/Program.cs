@@ -14,9 +14,9 @@ public static class Program
     public static int Main(string[] args)
     {
         // Upscaler capability probe (Services/Upscaler.cs): a child process per device, no UI.
-        if (args is ["--probe-upscaler", var kind, var model, var output])
+        if (args is ["--probe-upscaler", var kind, var model, var output, var gpu])
         {
-            return Upscaler.RunProbeChild(kind, model, output);
+            return Upscaler.RunProbeChild(kind, model, output, gpu);
         }
         // The process that upscales pages for the app (Services/UpscaleWorker.cs), no UI.
         if (args is ["--upscale-worker"])

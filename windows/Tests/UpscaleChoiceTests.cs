@@ -24,9 +24,9 @@ public class UpscaleChoiceTests : IDisposable
         Assert.True(UpscaleChoice.NeedsCpuProbe(true, 515, null));
     }
 
-    private static readonly Dictionary<string, string> BuiltIn = new() { ["Name"] = "Radeon 780M", ["DxgiHighPerformanceIndex"] = "1", ["Discrete"] = "0" };
-    private static readonly Dictionary<string, string> Card = new() { ["Name"] = "RTX 5060", ["DxgiHighPerformanceIndex"] = "0", ["Discrete"] = "1" };
-    private static readonly Dictionary<string, string> CardAgain = new() { ["Name"] = "RTX 5060 for a virtual display", ["DxgiHighPerformanceIndex"] = "3" };
+    private static readonly Dictionary<string, string> BuiltIn = new() { ["Name"] = "Radeon 780M", ["Description"] = "AMD Radeon(TM) 780M Graphics ", ["DxgiHighPerformanceIndex"] = "1", ["Discrete"] = "0" };
+    private static readonly Dictionary<string, string> Card = new() { ["Name"] = "RTX 5060", ["Description"] = "NVIDIA GeForce RTX 5060 Laptop GPU", ["DxgiHighPerformanceIndex"] = "0", ["Discrete"] = "1" };
+    private static readonly Dictionary<string, string> CardAgain = new() { ["Name"] = "RTX 5060 for a virtual display", ["Description"] = "NVIDIA GeForce RTX 5060 Laptop GPU", ["DxgiHighPerformanceIndex"] = "3" };
 
     private static string Fastest(params Dictionary<string, string>[] gpus) =>
         UpscaleChoice.FastestFirst(gpus, (g, key) => g.GetValueOrDefault(key)).First()["Name"];
@@ -37,6 +37,29 @@ public class UpscaleChoiceTests : IDisposable
         // The owner's laptop after a restart (2026-12-24), and before it.
         Assert.Equal("RTX 5060", Fastest(BuiltIn, Card, CardAgain));
         Assert.Equal("RTX 5060", Fastest(CardAgain, Card, BuiltIn));
+    }
+
+    [Fact]
+    public void ThePickedGpuWinsWhileItIsThere()
+    {
+        string First(string picked, params Dictionary<string, string>[] gpus) =>
+            UpscaleChoice.FastestFirst(gpus, (g, key) => g.GetValueOrDefault(key), picked).First()["Name"];
+        Assert.Equal("Radeon 780M", First("AMD Radeon(TM) 780M Graphics", CardAgain, Card, BuiltIn));
+        // Two entries of the same card: still the faster one.
+        Assert.Equal("RTX 5060", First("NVIDIA GeForce RTX 5060 Laptop GPU", BuiltIn, CardAgain, Card));
+        // The laptop switched its card off: the fastest of what's left.
+        Assert.Equal("Radeon 780M", First("NVIDIA GeForce RTX 5060 Laptop GPU", BuiltIn));
+    }
+
+    [Fact]
+    public void APickedGpuRunsEvenWhenSlow()
+    {
+        Assert.Equal(UpscaleDevice.Gpu, UpscaleChoice.Choose(false, 1600, 450, null, gpuPicked: true));
+        Assert.False(UpscaleChoice.NeedsCpuProbe(false, 1600, null, gpuPicked: true));
+        // One that doesn't work at all doesn't stop upscaling.
+        Assert.True(UpscaleChoice.NeedsCpuProbe(false, null, null, gpuPicked: true));
+        Assert.Equal(UpscaleDevice.Npu, UpscaleChoice.Choose(false, null, 450, null, gpuPicked: true));
+        Assert.Equal(UpscaleDevice.Cpu, UpscaleChoice.Choose(false, null, null, 15000, gpuPicked: true));
     }
 
     [Fact]

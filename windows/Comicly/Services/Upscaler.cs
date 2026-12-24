@@ -59,9 +59,11 @@ public static class Upscaler
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static InferenceSession? _session;
-    private static UpscaleDevice? _sessionDevice;
+    private static (UpscaleDevice Device, string Gpu)? _sessionOn;
     private static int _failedTiles;
     private static Anime4K? _anime4k;
+    private static string _anime4kGpu = "";
+    private static bool _probeAgain;
 
     /// <summary>Anime4K's reference page: 512 px tiles of a 1200×1700 page.</summary>
     private static readonly int Anime4KTilesPerPage = (int)(Math.Ceiling(1200.0 / Anime4K.Tile) * Math.Ceiling(1700.0 / Anime4K.Tile));
@@ -74,6 +76,24 @@ public static class Upscaler
     public static UpscaleProbeResult? Probe { get; private set; }
 
     public static bool IsProbing { get; private set; }
+
+    /// <summary>The PC's GPUs by name, fastest first; empty until the probe's first look.</summary>
+    public static IReadOnlyList<string> Gpus { get; private set; } = [];
+
+    /// <summary>
+    /// The GPU picked in Settings › Upscaling, for both models; empty for the fastest. One that isn't there now
+    /// (a laptop that switched its card off) counts as the fastest until it is back. COMICLY_UPSCALE_GPU sets it for a test.
+    /// </summary>
+    public static string PickedGpu => App.Prefs.UpscaleGpu ?? Environment.GetEnvironmentVariable("COMICLY_UPSCALE_GPU") ?? "";
+
+    /// <summary>Uses <paramref name="name"/> (null: the fastest GPU) from the next page on, and measures it.</summary>
+    public static Task PickGpuAsync(string? name)
+    {
+        App.Prefs.UpscaleGpu = name;
+        App.Prefs.Save();
+        _failedTiles = 0; // Another card, another try.
+        return EnsureProbedAsync(App.Prefs.UpscaleOnCpu);
+    }
 
     /// <summary>True after <see cref="MaxFailedTiles"/> failed tiles; live upscaling stops until restart.</summary>
     public static bool Stopped => _failedTiles >= MaxFailedTiles;
@@ -189,13 +209,10 @@ public static class Upscaler
     /// </summary>
     public static async Task EnsureProbedAsync(bool cpuAllowed, bool force = false)
     {
-        if (IsProbing)
-        {
-            return;
-        }
         var key = await Task.Run(CacheKey);
         if (IsProbing)
         {
+            _probeAgain = true; // Something changed meanwhile: look again when this one is done.
             return;
         }
         if (!force && Probe is null && ReadCache() is { } cached && cached.Key == key && cached.CpuAllowed == cpuAllowed)
@@ -219,9 +236,10 @@ public static class Upscaler
             var npu = await ProbeInChildAsync("npu");
             var overhead = await MeasureOverheadMsAsync();
             double? Page(UpscalePathResult? r) => r?.TileMs is { } ms ? PageMs(ms, overhead) : null;
-            var cpu = UpscaleChoice.NeedsCpuProbe(cpuAllowed, Page(gpu), Page(npu)) ? await ProbeInChildAsync("cpu") : null;
+            var picked = Gpus.Contains(PickedGpu);
+            var cpu = UpscaleChoice.NeedsCpuProbe(cpuAllowed, Page(gpu), Page(npu), picked) ? await ProbeInChildAsync("cpu") : null;
             var anime4k = await ProbeInChildAsync(cpuAllowed ? "anime4k-dev" : "anime4k");
-            var device = UpscaleChoice.Choose(cpuAllowed, Page(gpu), Page(npu), Page(cpu));
+            var device = UpscaleChoice.Choose(cpuAllowed, Page(gpu), Page(npu), Page(cpu), picked);
             Probe = new UpscaleProbeResult(key, cpuAllowed, device, npu, gpu, cpu, anime4k, overhead);
             WriteCache(Probe);
         }
@@ -229,6 +247,11 @@ public static class Upscaler
         {
             IsProbing = false;
             Changed?.Invoke();
+        }
+        if (_probeAgain)
+        {
+            _probeAgain = false;
+            await EnsureProbedAsync(App.Prefs.UpscaleOnCpu);
         }
     }
 
@@ -244,7 +267,7 @@ public static class Upscaler
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
-            foreach (var a in new[] { "--probe-upscaler", kind, ModelPath, output })
+            foreach (var a in new[] { "--probe-upscaler", kind, ModelPath, output, PickedGpu })
             {
                 start.ArgumentList.Add(a);
             }
@@ -283,18 +306,18 @@ public static class Upscaler
     }
 
     /// <summary>
-    /// The child side of the probe (<c>Comicly.exe --probe-upscaler npu|gpu|cpu|anime4k model out</c>):
+    /// The child side of the probe (<c>Comicly.exe --probe-upscaler npu|gpu|cpu|anime4k model out gpu-name</c>):
     /// opens the model on that device, times a 256×256 tile (Anime4K: a 512 px tile) and writes the
     /// result to <c>out</c>.
     /// </summary>
-    public static int RunProbeChild(string kind, string model, string output)
+    public static int RunProbeChild(string kind, string model, string output, string gpu)
     {
         UpscalePathResult result;
         if (kind.StartsWith("anime4k", StringComparison.Ordinal))
         {
             try
             {
-                using var engine = Anime4K.Open(allowSoftware: kind == "anime4k-dev", out var problem);
+                using var engine = Anime4K.Open(allowSoftware: kind == "anime4k-dev", gpu, out var problem);
                 result = engine is null
                     ? new UpscalePathResult(null, null, problem)
                     : new UpscalePathResult(engine.DeviceName, engine.TimeTileMs(), null);
@@ -315,7 +338,7 @@ public static class Upscaler
                 _ => UpscaleDevice.Cpu,
             };
             RegisterCertifiedProviders();
-            if (FindDevices(device) is not { Count: > 0 } devices)
+            if (FindDevices(device, gpu) is not { Count: > 0 } devices)
             {
                 result = new UpscalePathResult(null, null, device == UpscaleDevice.Npu ? "No NPU found" : "No GPU found");
             }
@@ -368,17 +391,17 @@ public static class Upscaler
         }
     }
 
-    private static List<OrtEpDevice> FindDevices(UpscaleDevice device)
+    private static List<OrtEpDevice> FindDevices(UpscaleDevice device, string gpu)
     {
         var all = OrtEnv.Instance().GetEpDevices();
         return device switch
         {
             UpscaleDevice.Npu => all.Where(d => d.HardwareDevice.Type == OrtHardwareDeviceType.NPU).Take(1).ToList(),
-            // DirectML on the fastest GPU, the one Anime4K uses too. COMICLY_UPSCALE_GPU=1 takes the second fastest, for testing.
+            // DirectML on the picked or the fastest GPU, the one Anime4K uses too.
             UpscaleDevice.Gpu => UpscaleChoice.FastestFirst(
                     all.Where(d => d.HardwareDevice.Type == OrtHardwareDeviceType.GPU && d.EpName.Contains("Dml", StringComparison.Ordinal)),
-                    (d, key) => d.HardwareDevice.Metadata.Entries.GetValueOrDefault(key))
-                .Skip(int.TryParse(Environment.GetEnvironmentVariable("COMICLY_UPSCALE_GPU"), out var skip) ? skip : 0).Take(1).ToList(),
+                    (d, key) => d.HardwareDevice.Metadata.Entries.GetValueOrDefault(key), gpu)
+                .Take(1).ToList(),
             _ => all.Where(d => d.EpName == "CPUExecutionProvider").Take(1).ToList(),
         };
     }
@@ -442,12 +465,17 @@ public static class Upscaler
     }
 
     /// <summary>
-    /// What a cached probe is good for: this build on this PC's fastest GPU. A laptop can switch its graphics card
-    /// off, and a card can be added or replaced; the PC is measured again then.
+    /// What a cached probe is good for: this build on the GPU it uses. A laptop can switch its graphics card off, a
+    /// card can be added or replaced, and another can be picked; the PC is measured again then.
     /// </summary>
-    private static string CacheKey() =>
-        typeof(Upscaler).Assembly.GetName().Version?.ToString() + "|" + File.GetLastWriteTimeUtc(Environment.ProcessPath!).Ticks +
-        "|" + Services.Anime4K.FastestGpu();
+    private static string CacheKey()
+    {
+        Gpus = Services.Anime4K.Gpus();
+        var picked = PickedGpu;
+        // Picked by name counts as different from the fastest: only a picked one runs when it's slow.
+        var gpu = Gpus.Contains(picked) ? "picked " + picked : Gpus.FirstOrDefault() ?? "";
+        return typeof(Upscaler).Assembly.GetName().Version?.ToString() + "|" + File.GetLastWriteTimeUtc(Environment.ProcessPath!).Ticks + "|" + gpu;
+    }
 
     // Developer benchmark ----------------------------------------------------------------------
 
@@ -567,13 +595,13 @@ public static class Upscaler
     }
 
     private static UpscaleWorker.Job JobFor(byte[] bytes, Comicly.Core.UpscaleModel model, int scale, int skipTallerThan) =>
-        new(bytes, model, Probe!.Device ?? UpscaleDevice.Gpu, Probe.CpuAllowed, Math.Clamp(scale, 2, 4), skipTallerThan);
+        new(bytes, model, Probe!.Device ?? UpscaleDevice.Gpu, PickedGpu, Probe.CpuAllowed, Math.Clamp(scale, 2, 4), skipTallerThan);
 
     /// <summary>Upscales a page in this process (the worker, the benchmark) and returns PNG bytes;
     /// <paramref name="upscaled"/> gets its pixels, width and height before the PNG is made.</summary>
     internal static async Task<(Outcome Outcome, byte[]? Png)> UpscaleHereAsync(UpscaleWorker.Job job, CancellationToken ct, Action<byte[], int, int>? upscaled = null)
     {
-        var (bytes, model, device, software, scale, skipTallerThan) = job;
+        var (bytes, model, device, gpu, software, scale, skipTallerThan) = job;
         BitmapDecoder decoder;
         byte[] pixels;
         int w, h;
@@ -609,8 +637,8 @@ public static class Upscaler
             ct.ThrowIfCancellationRequested();
             var a4kStart = Stopwatch.GetTimestamp();
             result = model == Comicly.Core.UpscaleModel.Anime4K
-                ? await Task.Run(() => UpscaleAnime4K(software, pixels, w, h, scale, ct), ct)
-                : await Task.Run(() => UpscalePixels(device, pixels, w, h, scale, ct), ct);
+                ? await Task.Run(() => UpscaleAnime4K(software, gpu, pixels, w, h, scale, ct), ct)
+                : await Task.Run(() => UpscalePixels(device, gpu, pixels, w, h, scale, ct), ct);
             if (model == Comicly.Core.UpscaleModel.Anime4K)
             {
                 StageTimes.Anime4K += StageTimes.Since(a4kStart);
@@ -638,17 +666,18 @@ public static class Upscaler
     }
 
     /// <summary>Runs on the worker: tiles in, model, tiles out, scaled to <paramref name="scale"/>.</summary>
-    private static byte[] UpscalePixels(UpscaleDevice device, byte[] src, int w, int h, int scale, CancellationToken ct)
+    private static byte[] UpscalePixels(UpscaleDevice device, string gpu, byte[] src, int w, int h, int scale, CancellationToken ct)
     {
-        if (_session is null || _sessionDevice != device)
+        if (_session is null || _sessionOn != (device, gpu))
         {
             _session?.Dispose();
             if (device == UpscaleDevice.Npu)
             {
                 RegisterCertifiedProviders(); // Each process registers them for itself.
             }
-            _session = CreateSession(device, FindDevices(device));
-            _sessionDevice = device;
+            _session = null;
+            _session = CreateSession(device, FindDevices(device, gpu));
+            _sessionOn = (device, gpu);
         }
         var dst = new byte[w * scale * h * scale * 4];
         var input = new float[3 * Tile * Tile];
@@ -815,11 +844,17 @@ public static class Upscaler
         return Math.Round(best);
     }
 
-    private static byte[] UpscaleAnime4K(bool software, byte[] src, int w, int h, int scale, CancellationToken ct)
+    private static byte[] UpscaleAnime4K(bool software, string gpu, byte[] src, int w, int h, int scale, CancellationToken ct)
     {
         try
         {
-            _anime4k ??= Anime4K.Open(software, out var problem)
+            if (_anime4kGpu != gpu)
+            {
+                _anime4k?.Dispose();
+                _anime4k = null;
+                _anime4kGpu = gpu;
+            }
+            _anime4k ??= Anime4K.Open(software, gpu, out var problem)
                 ?? throw new InvalidOperationException(problem);
             return _anime4k.Upscale(src, w, h, scale, ct);
         }

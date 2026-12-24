@@ -21,6 +21,9 @@ public sealed class UiPrefs
     /// </summary>
     public bool UpscaleOnCpu { get; set; }
 
+    /// <summary>The graphics card that upscales, by its driver's name; null picks the fastest (Settings › Upscaling).</summary>
+    public string? UpscaleGpu { get; set; }
+
     /// <summary>UI zoom of the pages (1 = 100%), like a browser's; this device only.</summary>
     public double UiZoom { get; set; } = 1;
 

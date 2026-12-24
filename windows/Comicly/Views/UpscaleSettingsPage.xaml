@@ -40,6 +40,20 @@
                         </toolkit:SettingsCard.HeaderIcon>
                         <ProgressRing x:Name="ProbeRing" Width="20" Height="20" IsActive="False" />
                     </toolkit:SettingsCard>
+                    <!-- Only on PCs with more than one graphics card. -->
+                    <toolkit:SettingsCard
+                        x:Name="GpuPickCard"
+                        Header="Graphics card"
+                        Visibility="Collapsed">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8AB;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <ComboBox
+                            x:Name="GpuBox"
+                            AutomationProperties.AutomationId="UpscaleGpuPick"
+                            AutomationProperties.Name="Graphics card"
+                            SelectionChanged="OnGpuPicked" />
+                    </toolkit:SettingsCard>
                     <toolkit:SettingsCard x:Name="GpuCard" AutomationProperties.AutomationId="UpscaleGpu" Header="GPU · animevideov3">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE7F4;" />

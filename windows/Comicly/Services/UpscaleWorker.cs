@@ -20,8 +20,9 @@ internal static class UpscaleWorker
     private static readonly TimeSpan IdleTime = TimeSpan.FromMinutes(1);
 
     /// <param name="Device">Where animevideov3 runs.</param>
+    /// <param name="Gpu">The GPU to use, by name; empty for the fastest.</param>
     /// <param name="Software">Anime4K may use Windows' software renderer (the developer switch).</param>
-    public sealed record Job(byte[] Image, UpscaleModel Model, UpscaleDevice Device, bool Software, int Scale, int SkipTallerThan);
+    public sealed record Job(byte[] Image, UpscaleModel Model, UpscaleDevice Device, string Gpu, bool Software, int Scale, int SkipTallerThan);
 
     /// <param name="DeviceFailed">The model or the driver failed, not the image.</param>
     /// <param name="File">The upscaled PNG, in the temp folder; the caller moves or deletes it.</param>
@@ -73,6 +74,7 @@ internal static class UpscaleWorker
                 to.Write(id);
                 to.Write((int)job.Model);
                 to.Write((int)job.Device);
+                to.Write(job.Gpu);
                 to.Write(job.Software);
                 to.Write(job.Scale);
                 to.Write(job.SkipTallerThan);
@@ -268,11 +270,11 @@ internal static class UpscaleWorker
                 }
                 current = from.ReadInt32();
                 cts = new CancellationTokenSource();
-                var (model, device, software) = ((UpscaleModel)from.ReadInt32(), (UpscaleDevice)from.ReadInt32(), from.ReadBoolean());
+                var (model, device, gpu, software) = ((UpscaleModel)from.ReadInt32(), (UpscaleDevice)from.ReadInt32(), from.ReadString(), from.ReadBoolean());
                 var (scale, skip, file) = (from.ReadInt32(), from.ReadInt32(), from.ReadString());
                 var pixels = from.ReadBoolean();
                 var image = from.ReadBytes(from.ReadInt32());
-                pages.Add((new Job(image, model, device, software, scale, skip), file, pixels, cts));
+                pages.Add((new Job(image, model, device, gpu, software, scale, skip), file, pixels, cts));
             }
         }
         catch (IOException)
