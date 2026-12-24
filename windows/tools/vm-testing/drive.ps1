@@ -57,7 +57,7 @@ foreach ($s in $Steps) {
       $b, $x1, $y1, $x2, $y2, $ms = $rest -split ','; To $x1 $y1; $f = Frame; [Dr]::mouse_event($buttons[$b][0], 0, 0, 0, $z)
       $clock = [Diagnostics.Stopwatch]::StartNew()
       do {
-        Start-Sleep -Milliseconds 1; $at = [Math]::Min(1, $clock.Elapsed.TotalMilliseconds / [int]$ms)
+        Start-Sleep -Milliseconds 1; $at = [Math]::Min(1.0, $clock.Elapsed.TotalMilliseconds / [int]$ms)
         $x = [int]$x1 + ([int]$x2 - [int]$x1) * $at; $y = [int]$y1 + ([int]$y2 - [int]$y1) * $at
         [Dr]::mouse_event(0x8001, [int](($f.L + $x + 0.5) * 65536 / $screen.Width), [int](($f.T + $y + 0.5) * 65536 / $screen.Height), 0, $z)
       } while ($at -lt 1)

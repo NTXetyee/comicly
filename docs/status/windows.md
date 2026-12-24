@@ -3,7 +3,7 @@
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
 ## W11: a right-drag slides on (owner's request, 2026-12-24)
-"Give that movement a momentum ... just like on Android." Built on `windows/m3`, **not checked in the app yet** (the owner was using the PC).
+"Give that movement a momentum ... just like on Android." On `windows/m3`, not released.
 - Let go while moving, the page slides on and slows down: Android's own fling (the constants and curve of its OverScroller;
   `StripRenderer/src/glide.rs`). Held still for 40 ms before letting go, it stays where it was put (`DragSpeed`).
 - The strip slides on the renderer's thread, like the wheel; a zoomed page in the paged modes once per screen refresh.
@@ -11,7 +11,15 @@ Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflo
 - It stops at the ends of the strip or page, and always on a whole pixel. No setting. (An exception to "no animation unless
   it explains a change", asked for by the owner.)
 
-**Checked:** 17 renderer tests, 121 app tests. **Not checked:** everything with a real mouse: `drive.ps1 flick:right,…`.
+**Checked** with a real mouse (`drive.ps1 flick:right,…`), strip and a zoomed page: a 3000 px/s flick goes on for 1290 px; caught
+with a right click (no menu), a left click (no page turn) and by the next drag (no jump); held still first; a plain right click still
+opens the menu; the wheel takes over; a hard flick stops at the top; zoomed, both ways. 1 missed refresh in about 520 frames of the strip.
+**Not checked:** keys during a slide; the smoothness of a zoomed page in the paged modes (moves, frames not counted); vertical mode.
+
+**Found on the way: a crash** (v0.5.1 and v0.5.2). Opening a chapter that is ready before its page is on screen, or going back at once,
+ended the app: a log line in `ReaderPage.OnNavigatedTo` asked for the focus of a page without a XamlRoot. It also kept the
+screen on after leaving. **Checked:** v0.5.2 crashes on opening and leaving quickly; the new build survives 15 times.
+This is not the crash of 2026-12-23 (another message, on the way back to the library).
 
 ## W10: owner feedback on beta v0.5.2 (2026-12-24)
 

@@ -130,6 +130,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         App.MainWindow.Content.PreviewKeyDown += OnPreviewKeyDown;
         await ViewModel.LoadAsync();
         await ViewModel.LoadUpscaleAsync();
+        if (_left)
+        {
+            return; // Closed again before the chapter was there: nothing may start now (the screen would stay on).
+        }
         _pageUpscaler.PageReady += OnUpscaledPageReady;
         StartOrStopStrip();
         Upscaler.Changed += OnUpscalerChanged;
@@ -139,7 +143,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         AfterChapterLoaded();
         ShowBars();
         var focused = Focus(FocusState.Programmatic);
-        InputLog.Write($"reader open, focus={focused} on={FocusManager.GetFocusedElement(XamlRoot)?.GetType().Name}");
+        // A chapter that is there at once is ready before the page is on screen: it has no XamlRoot yet.
+        InputLog.Write($"reader open, focus={focused} on={(XamlRoot is null ? "nothing yet" : FocusManager.GetFocusedElement(XamlRoot)?.GetType().Name)}");
     }
 
     private bool _completionAsked;
@@ -750,7 +755,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     {
         InputLog.Write($"key {e.Key} src={e.OriginalSource?.GetType().Name}");
         // An open menu, drop-down list or dialog has the keys: Esc closes that, not the reader behind it.
-        if (VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Any(p => p.Child is not (null or ToolTip)))
+        // The window's root: the page has none until it is on screen.
+        if (VisualTreeHelper.GetOpenPopupsForXamlRoot(App.MainWindow.Content.XamlRoot).Any(p => p.Child is not (null or ToolTip)))
         {
             return;
         }
