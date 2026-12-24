@@ -1,14 +1,20 @@
 # Comicly handoff
 
-## Update 2026-12-24: W9 on windows/m3, not released
+## Update 2026-12-24: beta v0.5.2 released
 **Read this section first**; the sections below it are still right except where this one differs.
 
+- **Released:** beta v0.5.2 (app 0.5.2, core 0.23.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.2>, tag `windows-beta-v0.5.2` on
+  `323dc15`, CI green. Same recipe as v0.5.1.
 - **Done on `windows/m3`:** the owner's v0.5.1 feedback (W9 in `docs/status/windows.md`, with the Checked / Not checked lists).
   The long strip is drawn by a native renderer, upscaling runs in its own process, the wheel is smooth everywhere. Core 0.23.0.
 - **New build step:** `windows/tools/build-native.ps1` (`-Arch x64` for just this PC) builds `windows/StripRenderer` into
   `windows/Core/runtimes`, next to the core. Run it after any change there; CI does. Without the DLL the strip shows no pages.
 - **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step).
-- **Open items, in order:** the owner tries it on real chapters; W9's Not checked list; then a release (version bump first); M5.
+- **Visual C++ runtime:** `comicly_core.dll` and `comicly_strip.dll` need `vcruntime140.dll`, which the zip doesn't
+  contain (true since alpha v0.1; everything else in the folder brings its own). The release notes link the installer.
+  Linking it into both DLLs (`-C target-feature=+crt-static`) would remove the need.
+- **Open items, in order:** owner feedback on beta v0.5.2; the runtime above; W9's Not checked list; then M5.
 
 ## Update 2026-12-21 (night): beta v0.5.1 released
 **Read this section first**; the sections below it are still right except where this one differs.

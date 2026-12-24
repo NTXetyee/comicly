@@ -6,7 +6,7 @@ Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflo
 
 Two items: smooth wheel scrolling "in every scrollable space in the app", and long strip "glitchy everytime a new
 upscaled page gets loaded". Both built and tested on the owner's laptop (RTX 5060 + Radeon 780M, 2560×1440, 144 Hz,
-100 % scaling) with demo sources and generated pages the size of real ones (2900×4124 upscaled, 27 MB). Not released.
+100 % scaling) with demo sources and generated pages the size of real ones (2900×4124 upscaled, 27 MB). Released as beta v0.5.2.
 
 ### W9.2 Long strip with upscaling
 **Cause.** Each page went GPU → memory → PNG → disk → decoder → GPU again, inside the app. And WinUI, when its
