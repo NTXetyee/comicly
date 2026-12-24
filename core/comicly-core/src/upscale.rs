@@ -339,6 +339,29 @@ impl Core {
         Ok(p)
     }
 
+    /// Like `upscale_store`, for a page the platform already wrote to a file: the file is moved into
+    /// the cache, so a large page doesn't pass through the app's memory.
+    pub fn upscale_store_file(&self, key: UpscaleKey, file: String) -> Result<String, CoreError> {
+        let failed = |e: std::io::Error| CoreError::Database(format!("upscale cache: {e}"));
+        let dir = self.upscale_dir();
+        std::fs::create_dir_all(&dir).map_err(failed)?;
+        let path = dir.join(key.file_name());
+        // A move only works on one drive; the temp folder can be on another.
+        if std::fs::rename(&file, &path).is_err() {
+            std::fs::copy(&file, &path).map_err(failed)?;
+            let _ = std::fs::remove_file(&file);
+        }
+        let bytes = std::fs::metadata(&path).map_err(failed)?.len();
+        let p = path.to_string_lossy().to_string();
+        self.db.lock().unwrap().conn.execute(
+            "INSERT INTO upscale_cache (key, path, bytes, last_used) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (key) DO UPDATE SET path = excluded.path, bytes = excluded.bytes, last_used = excluded.last_used",
+            params![key.text(), p, bytes as i64, now()],
+        )?;
+        self.trim_upscale_cache()?;
+        Ok(p)
+    }
+
     /// Bytes the upscale cache uses now (T5 "Clear upscale cache · 231 MB used").
     pub fn upscale_cache_size(&self) -> Result<u64, CoreError> {
         let n: i64 = self.db.lock().unwrap().conn.query_row(
