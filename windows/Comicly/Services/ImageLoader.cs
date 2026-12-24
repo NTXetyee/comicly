@@ -187,6 +187,18 @@ public static class ImageLoader
         return bitmap;
     }
 
+    /// <summary>
+    /// Decodes an image file at its own size, read straight from disk by the decoder: reading and
+    /// copying an upscaled page (5–30 MB) on the UI thread held up the window (W9.2).
+    /// </summary>
+    public static async Task<BitmapImage> DecodeFileAsync(string path)
+    {
+        using var stream = await Task.Run(() => FileRandomAccessStream.OpenAsync(path, Windows.Storage.FileAccessMode.Read).AsTask());
+        var bitmap = new BitmapImage();
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
+    }
+
     // Reader pages -------------------------------------------------------------------------------
     // Pages are kept in memory up to a budget, so turning back, the page overview and preloading
     // don't download them again. Requests for the same page share one download.

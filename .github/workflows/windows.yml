@@ -28,7 +28,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: core
+          workspaces: |
+            core
+            windows/StripRenderer
           key: windows
           # Keeps ~/.cargo/bin, so uniffi-bindgen-cs is installed only once.
           cache-bin: true
@@ -40,6 +42,13 @@ jobs:
       - name: Build core (x64 + ARM64) and generate C# bindings
         shell: pwsh
         run: ./core/scripts/build-windows.ps1
+
+      - name: Build the strip renderer (x64 + ARM64)
+        shell: pwsh
+        run: |
+          cargo test --release --locked --manifest-path windows/StripRenderer/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'strip renderer tests failed' }
+          ./windows/tools/build-native.ps1
 
       - name: Unit tests (view models against the real core)
         working-directory: windows

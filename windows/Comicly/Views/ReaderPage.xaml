@@ -20,7 +20,10 @@
         PointerMoved="OnRootPointerMoved"
         Tapped="OnRootTapped">
 
-        <!-- Vertical / long strip -->
+        <!-- Vertical / long strip: the pages are drawn here (Services/GpuStrip.cs)... -->
+        <SwapChainPanel x:Name="StripSurface" Visibility="{x:Bind ViewModel.IsStrip, Mode=OneWay}" />
+
+        <!-- ...and this lies over them, with everything that isn't a picture (ReaderPage.Strip.cs). -->
         <ScrollViewer
             x:Name="Strip"
             AutomationProperties.AutomationId="ReaderPages"
@@ -66,11 +69,6 @@
                                         Click="OnRetryStripPageClick"
                                         Content="Try again" />
                                 </StackPanel>
-                                <Image
-                                    services:ImageLoader.DecodeWidth="0"
-                                    services:ImageLoader.Headers="{x:Bind Headers}"
-                                    services:ImageLoader.Url="{x:Bind ImageUrl}"
-                                    Stretch="Uniform" />
                                 <TextBlock
                                     Margin="24"
                                     Style="{StaticResource BodyTextBlockStyle}"

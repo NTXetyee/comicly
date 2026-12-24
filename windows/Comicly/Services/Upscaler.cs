@@ -78,6 +78,8 @@ public static class Upscaler
     /// <summary>True after <see cref="MaxFailedTiles"/> failed tiles; live upscaling stops until restart.</summary>
     public static bool Stopped => _failedTiles >= MaxFailedTiles;
 
+    internal static int FailedTiles => _failedTiles;
+
     /// <summary>Raised on the calling (UI) thread when the probe starts or finishes, or upscaling stops.</summary>
     public static event Action? Changed;
 
@@ -218,19 +220,6 @@ public static class Upscaler
             var device = UpscaleChoice.Choose(cpuAllowed, Page(gpu), Page(npu), Page(cpu));
             Probe = new UpscaleProbeResult(version, cpuAllowed, device, npu, gpu, cpu, anime4k, overhead);
             WriteCache(Probe);
-            await Gate.WaitAsync();
-            try
-            {
-                _session?.Dispose();
-                _session = null;
-                _sessionDevice = null;
-                _anime4k?.Dispose();
-                _anime4k = null;
-            }
-            finally
-            {
-                Gate.Release();
-            }
         }
         finally
         {
@@ -453,7 +442,7 @@ public static class Upscaler
     /// <summary>
     /// <c>Comicly.exe --bench-upscaler &lt;out folder&gt; &lt;page files…&gt;</c>: probes this device, then runs
     /// every page through each available model at 2×, 3× and 4× (one warm-up, then three timed runs of
-    /// the same path the reader uses: decode, upscale, PNG). Writes <c>bench.txt</c> and the last output
+    /// the same work the reader's worker does: decode, upscale, PNG). Writes <c>bench.txt</c> and the last output
     /// of each run to the folder, for checking speed against <see cref="PageBudgetMs"/> and seams by eye.
     /// Each line also splits a page's time into stages: decode, tiles in (copying tiles to the model;
     /// for Anime4K, uploading), model, tiles out (copying back and scaling; for Anime4K, the readback,
@@ -493,7 +482,8 @@ public static class Upscaler
                 }
                 foreach (var scale in new[] { 2, 3, 4 })
                 {
-                    var (outcome, png) = await UpscalePageAsync(bytes, model, scale, 0, CancellationToken.None);
+                    var job = JobFor(bytes, model, scale, 0);
+                    var (outcome, png) = await UpscaleHereAsync(job, CancellationToken.None);
                     if (outcome != Outcome.Done)
                     {
                         Line($"{Path.GetFileName(image)} {ModelName(model)} {scale}x: {outcome}");
@@ -504,7 +494,7 @@ public static class Upscaler
                     for (var i = 0; i < 3; i++)
                     {
                         var sw = Stopwatch.StartNew();
-                        (_, png) = await UpscalePageAsync(bytes, model, scale, 0, CancellationToken.None);
+                        (_, png) = await UpscaleHereAsync(job, CancellationToken.None);
                         times.Add(sw.Elapsed.TotalMilliseconds);
                     }
                     var name = $"{Path.GetFileNameWithoutExtension(image)}-{ModelName(model)}-{scale}x.png";
@@ -543,19 +533,35 @@ public static class Upscaler
     }
 
     /// <summary>
-    /// Upscales encoded page bytes to <paramref name="scale"/>× with <paramref name="model"/> and returns
-    /// PNG bytes. One page runs at a time; <paramref name="ct"/> drops a page that's no longer wanted
-    /// before or between tiles. The caller resolves the model (<see cref="Resolve"/>); a model that
-    /// can't run here is Unavailable.
+    /// Upscales encoded page bytes to <paramref name="scale"/>× with <paramref name="model"/> in the
+    /// worker process (<see cref="UpscaleWorker"/>) and returns a PNG file in the temp folder, which the
+    /// caller moves or deletes. One page runs at a time; <paramref name="ct"/> drops a page that's no
+    /// longer wanted before or between tiles. The caller resolves the model (<see cref="Resolve"/>); a
+    /// model that can't run here is Unavailable. <paramref name="pixels"/> gets the page as soon as it is
+    /// upscaled, before the PNG is made (on another thread; dispose what it's given).
     /// </summary>
-    public static async Task<(Outcome Outcome, byte[]? Png)> UpscalePageAsync(byte[] bytes, Comicly.Core.UpscaleModel model, int scale, int skipTallerThan, CancellationToken ct)
+    public static async Task<(Outcome Outcome, string? File)> UpscalePageAsync(byte[] bytes, Comicly.Core.UpscaleModel model, int scale, int skipTallerThan, CancellationToken ct, Action<SharedPixels>? pixels = null)
     {
         if (!IsAvailable(model))
         {
             return (Outcome.Unavailable, null);
         }
-        var device = Probe!.Device ?? UpscaleDevice.Gpu;
-        scale = Math.Clamp(scale, 2, 4);
+        var result = await UpscaleWorker.RunAsync(JobFor(bytes, model, scale, skipTallerThan), pixels, ct);
+        if (result.DeviceFailed && Interlocked.Increment(ref _failedTiles) == MaxFailedTiles)
+        {
+            Changed?.Invoke();
+        }
+        return (result.Outcome, result.File);
+    }
+
+    private static UpscaleWorker.Job JobFor(byte[] bytes, Comicly.Core.UpscaleModel model, int scale, int skipTallerThan) =>
+        new(bytes, model, Probe!.Device ?? UpscaleDevice.Gpu, Probe.CpuAllowed, Math.Clamp(scale, 2, 4), skipTallerThan);
+
+    /// <summary>Upscales a page in this process (the worker, the benchmark) and returns PNG bytes;
+    /// <paramref name="upscaled"/> gets its pixels, width and height before the PNG is made.</summary>
+    internal static async Task<(Outcome Outcome, byte[]? Png)> UpscaleHereAsync(UpscaleWorker.Job job, CancellationToken ct, Action<byte[], int, int>? upscaled = null)
+    {
+        var (bytes, model, device, software, scale, skipTallerThan) = job;
         BitmapDecoder decoder;
         byte[] pixels;
         int w, h;
@@ -591,7 +597,7 @@ public static class Upscaler
             ct.ThrowIfCancellationRequested();
             var a4kStart = Stopwatch.GetTimestamp();
             result = model == Comicly.Core.UpscaleModel.Anime4K
-                ? await Task.Run(() => UpscaleAnime4K(pixels, w, h, scale, ct), ct)
+                ? await Task.Run(() => UpscaleAnime4K(software, pixels, w, h, scale, ct), ct)
                 : await Task.Run(() => UpscalePixels(device, pixels, w, h, scale, ct), ct);
             if (model == Comicly.Core.UpscaleModel.Anime4K)
             {
@@ -605,10 +611,6 @@ public static class Upscaler
         catch (Exception e)
         {
             Debug.WriteLine("Upscale failed: " + e.Message);
-            if (Stopped)
-            {
-                Changed?.Invoke();
-            }
             return (Outcome.Failed, null);
         }
         finally
@@ -616,10 +618,7 @@ public static class Upscaler
             Gate.Release();
         }
 
-        if (Stopped)
-        {
-            return (Outcome.Failed, null);
-        }
+        upscaled?.Invoke(result, w * scale, h * scale);
         var encodeStart = Stopwatch.GetTimestamp();
         var png = await Task.Run(() => FastPng.Encode(result, w * scale, h * scale));
         StageTimes.Encode += StageTimes.Since(encodeStart);
@@ -632,6 +631,10 @@ public static class Upscaler
         if (_session is null || _sessionDevice != device)
         {
             _session?.Dispose();
+            if (device == UpscaleDevice.Npu)
+            {
+                RegisterCertifiedProviders(); // Each process registers them for itself.
+            }
             _session = CreateSession(device, FindDevices(device));
             _sessionDevice = device;
         }
@@ -800,11 +803,11 @@ public static class Upscaler
         return Math.Round(best);
     }
 
-    private static byte[] UpscaleAnime4K(byte[] src, int w, int h, int scale, CancellationToken ct)
+    private static byte[] UpscaleAnime4K(bool software, byte[] src, int w, int h, int scale, CancellationToken ct)
     {
         try
         {
-            _anime4k ??= Anime4K.Open(Probe?.CpuAllowed == true, out var problem)
+            _anime4k ??= Anime4K.Open(software, out var problem)
                 ?? throw new InvalidOperationException(problem);
             return _anime4k.Upscale(src, w, h, scale, ct);
         }

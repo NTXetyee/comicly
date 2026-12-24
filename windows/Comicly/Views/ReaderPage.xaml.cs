@@ -67,11 +67,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         BottomBar.GotFocus += OnBarGotFocus;
         Paged.SizeChanged += (_, _) => OnPagedSizeChanged();
         Paged.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Paged); } };
-        Strip.ViewChanged += (_, e) => { if (!e.IsIntermediate) { _zoom.Remove(Strip); } };
         BuildModeTiles();
-        PageList.ElementPrepared += OnStripElementPrepared;
-        StripLayout.ImageHeight = StripImageHeight;
-        StripContent.SizeChanged += (_, a) => { if (a.PreviousSize.Width != a.NewSize.Width) { ResizeStripCells(); } };
+        InitStrip();
         if (InputLog.On)
         {
             Root.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) => InputLog.Pointer("pressed", e, Root)), handledEventsToo: true);
@@ -95,108 +92,19 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 worst = Math.Max(worst, gap);
                 if (second.ElapsedMilliseconds >= 1000)
                 {
-                    InputLog.Write($"FPS {frames / second.Elapsed.TotalSeconds:F0} worst={worst:F0}ms full={App.MainWindow.IsFullScreen} bars={_barsVisible} wheel={_wheelActive} auto={_autoFrames} off={Strip.VerticalOffset:F0} size={Root.ActualWidth:F0}x{Root.ActualHeight:F0}");
+                    InputLog.Write($"FPS {frames / second.Elapsed.TotalSeconds:F0} worst={worst:F0}ms full={App.MainWindow.IsFullScreen} bars={_barsVisible} wheel={_following} auto={_autoFrames} off={Strip.VerticalOffset:F0} size={Root.ActualWidth:F0}x{Root.ActualHeight:F0}");
                     (frames, worst) = (0, 0);
+                    if (_gpu?.TakeStats() is { Frames: > 0 } g)
+                    {
+                        InputLog.Write($"STRIP frames={g.Frames} missed={g.Missed} worst={g.WorstMs:F1}ms refresh={g.RefreshMs:F2}ms y={StripPosition().Y:F1}");
+                    }
                     second.Restart();
                 }
-                if (gap > 34)
+                if (gap > 20)
                 {
                     InputLog.Write($"UI frame gap {gap:F0} ms off={Strip.VerticalOffset:F0}");
                 }
             };
-        }
-    }
-
-    // W33: strip cells get their final height the moment they're realized. The repeater recycles
-    // cells, and one measured first at its old page's height (a text page, a placeholder) and then
-    // at the new one's moved everything above the viewport, so the wheel's scroll jumped. Heights
-    // come from each page's proportions; pages not loaded yet take the average of the loaded ones.
-    private readonly Dictionary<int, double> _aspect = [];
-
-    // Pages not loaded yet use the first loaded page's proportions, fixed for the chapter, so a page
-    // loading never changes the estimate of the others (a running average moved pages above the view).
-    private double? _estimatedAspect;
-
-    private double? StripImageHeight(int index, double width)
-    {
-        if (ViewModel is null || index >= ViewModel.Pages.Count || ViewModel.Pages[index].IsText)
-        {
-            return null;
-        }
-        var aspect = _aspect.TryGetValue(index, out var known) ? known : _estimatedAspect ?? 1.4;
-        return width * aspect;
-    }
-
-    private void OnStripElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs e)
-    {
-        if (e.Element is not Grid cell)
-        {
-            return;
-        }
-        if (cell.Tag is not Image)
-        {
-            if (cell.Children.OfType<Image>().FirstOrDefault() is not { } image)
-            {
-                return;
-            }
-            cell.Tag = image;
-            // The loader decodes before it sets the source, so ImageOpened doesn't fire: watch the source.
-            image.RegisterPropertyChangedCallback(Image.SourceProperty, (_, _) =>
-            {
-                SizeStripCell(cell, PageList.GetElementIndex(cell));
-                SwapInUpscaled(image);
-            });
-        }
-        SizeStripCell(cell, e.Index);
-    }
-
-    private void SizeStripCell(Grid cell, int index)
-    {
-        if (index < 0 || index >= ViewModel.Pages.Count)
-        {
-            return;
-        }
-        if (ViewModel.Pages[index].IsText)
-        {
-            cell.Height = double.NaN;
-            return;
-        }
-        // A decoded page (loaded now or set from the cache when the cell was rebound) gives its own proportions.
-        if (cell.Tag is Image { Source: BitmapImage { PixelWidth: > 0, PixelHeight: > 0 } bitmap }
-            && ImageLoader.GetUrl((Image)cell.Tag) == ViewModel.Pages[index].ImageUrl)
-        {
-            var aspect = (double)bitmap.PixelHeight / bitmap.PixelWidth;
-            _estimatedAspect ??= aspect;
-            if (!_aspect.TryGetValue(index, out var old) || Math.Abs(old - aspect) > 0.0001)
-            {
-                var width0 = StripContent.ActualWidth;
-                var before = StripImageHeight(index, width0) ?? 0;
-                var bottom = (StripLayout.TopOf(index) + before) * Strip.ZoomFactor;
-                _aspect[index] = aspect;
-                if (bottom <= Strip.VerticalOffset)
-                {
-                    ShiftWheelScroll(((StripImageHeight(index, width0) ?? 0) - before) * Strip.ZoomFactor);
-                }
-                StripLayout.Refresh();
-            }
-        }
-        var width = StripContent.ActualWidth;
-        cell.Height = width > 0 && StripImageHeight(index, width) is { } height ? height : double.NaN;
-        if (InputLog.On)
-        {
-            var bmp = (cell.Tag as Image)?.Source as BitmapImage;
-            InputLog.Write($"size {index} w={width:F0} h={cell.Height:F0} aspect={(_aspect.TryGetValue(index, out var a) ? a : -1):F3} est={_estimatedAspect:F3} bmp={bmp?.PixelWidth}x{bmp?.PixelHeight} url-ok={ImageLoader.GetUrl((Image)cell.Tag!) == ViewModel.Pages[index].ImageUrl}");
-        }
-    }
-
-    private void ResizeStripCells()
-    {
-        for (var i = 0; i < ViewModel?.Pages.Count; i++)
-        {
-            if (PageList.TryGetElement(i) is Grid cell)
-            {
-                SizeStripCell(cell, i);
-            }
         }
     }
 
@@ -210,8 +118,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             if (ViewModel.Pages.Count == 0)
             {
-                _aspect.Clear();
-                _estimatedAspect = null;
+                OnStripChapterChanged();
             }
         };
         ViewModel.PropertyChanged += OnViewModelChanged;
@@ -224,6 +131,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         await ViewModel.LoadAsync();
         await ViewModel.LoadUpscaleAsync();
         _pageUpscaler.PageReady += OnUpscaledPageReady;
+        StartOrStopStrip();
         Upscaler.Changed += OnUpscalerChanged;
         OnUpscaleChanged();
         ApplySettings();
@@ -313,7 +221,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     {
         base.OnNavigatedFrom(e);
         App.MainWindow.Content.PreviewKeyDown -= OnPreviewKeyDown;
-        StopWheelScroll();
+        _left = true;
+        StopStrip();
         _ = ViewModel.FlushProgressAsync();
         _hideTimer.Stop();
         _pageUpscaler.Dispose();
@@ -340,10 +249,6 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 break;
             case nameof(ReaderViewModel.CurrentPage):
                 SyncSlider();
-                if (!ViewModel.IsPaged)
-                {
-                    ScheduleUpscale();
-                }
                 break;
             case nameof(ReaderViewModel.UpscaleOn):
             case nameof(ReaderViewModel.UpscaleScale):
@@ -376,6 +281,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private void AfterModeChanged()
     {
         ResetZoom();
+        StartOrStopStrip();
         if (ViewModel.IsPaged)
         {
             OnPagedSizeChanged();
@@ -398,7 +304,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }];
         // Bars and text follow the background, not the app theme.
         Root.RequestedTheme = s.ReaderBackground == ReaderBackground.White ? ElementTheme.Light : ElementTheme.Dark;
+        ColorStrip();
         StripLayout.Spacing = StripSpacing();
+        PlaceStripPages(0);
         if (!s.ReaderHideBars)
         {
             ShowBars();
@@ -542,9 +450,6 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     /// <summary>R7 "Upscale again with": pages shown with the other model, until upscaling changes.</summary>
     private readonly Dictionary<string, Comicly.Core.UpscaleModel> _pageModel = [];
 
-    /// <summary>Pages being upscaled again (R7): their new version replaces the old one on screen.</summary>
-    private readonly HashSet<string> _replacing = [];
-
     /// <summary>The model that runs for this title: its choice, or the other one where only that can run.</summary>
     private Comicly.Core.UpscaleModel? RunModel => ViewModel is null ? null : Upscaler.Resolve(ViewModel.UpscaleModelValue);
 
@@ -571,28 +476,35 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             _pageUpscaler.Clear();
             return;
         }
-        var current = ViewModel.IsPaged && ViewModel.CurrentSpread is { } spread ? spread.First : ViewModel.CurrentPage;
+        // In the strip, from the first page in view: more than one can be.
+        var (first, last) = ViewModel.IsPaged ? default : VisibleStripPages();
+        var current = !ViewModel.IsPaged ? first : ViewModel.CurrentSpread is { } spread ? spread.First : ViewModel.CurrentPage;
         if (current < 0 || current >= ViewModel.Pages.Count)
         {
             return;
         }
         // A spread shows two pages: count the second one as on screen.
-        var ahead = ViewModel.UpscalePagesAhead + (ViewModel.IsPaged && ViewModel.CurrentSpread?.Second is not null ? 1u : 0u);
+        var ahead = ViewModel.UpscalePagesAhead + (!ViewModel.IsPaged ? (uint)(last - first) : ViewModel.CurrentSpread?.Second is not null ? 1u : 0u);
         var order = App.Core.UpscaleOrder((uint)current, (uint)ViewModel.Pages.Count, ahead, true);
         var skip = ViewModel.UpscaleSkipTallerThan;
         _pageUpscaler.Schedule(order
             .Select(i => ViewModel.Pages[(int)i])
-            .Where(r => r.ImageUrl is { } u && !_upscaled.ContainsKey(u))
+            .Where(r => r.ImageUrl is { } u && !(ViewModel.IsPaged ? _upscaled.ContainsKey(u) : _stripPages.TryGetValue(r.Index, out var p) && p.UpscaleAsked))
             .Select(r => new LiveUpscaler.Job(r.ImageUrl!, r.Headers, KeyFor(r), skip)));
     }
 
     private async void OnUpscaledPageReady(string url, string path)
     {
+        if (!ViewModel.IsPaged)
+        {
+            OnUpscaledStripFile(url, path);
+            return;
+        }
         var signature = _upscaleSignature;
         BitmapImage bitmap;
         try
         {
-            bitmap = await ImageLoader.DecodeAsync(await File.ReadAllBytesAsync(path), 0);
+            bitmap = await ImageLoader.DecodeFileAsync(path);
         }
         catch (Exception)
         {
@@ -611,56 +523,20 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 _upscaled.Remove(old);
             }
         }
-        if (ViewModel.IsPaged)
+        if (_showingOriginal || !ViewModel.IsPaged)
         {
-            if (_showingOriginal)
-            {
-                return;
-            }
-            if (_shownLeft?.ImageUrl == url)
-            {
-                LeftImage.Source = bitmap;
-            }
-            if (_shownRight?.ImageUrl == url)
-            {
-                RightImage.Source = bitmap;
-            }
-            LayoutSpread();
+            return;
         }
-        else
+        if (_shownLeft?.ImageUrl == url)
         {
-            var replace = _replacing.Remove(url);
-            foreach (var row in ViewModel.Pages.Where(r => r.ImageUrl == url))
-            {
-                if (PageList.TryGetElement(row.Index) is Panel cell && cell.Children.OfType<Image>().FirstOrDefault() is { } image)
-                {
-                    if (replace && ImageLoader.GetUrl(image) == url)
-                    {
-                        image.Source = bitmap;
-                    }
-                    else
-                    {
-                        SwapInUpscaled(image);
-                    }
-                }
-            }
+            LeftImage.Source = bitmap;
         }
+        if (_shownRight?.ImageUrl == url)
+        {
+            RightImage.Source = bitmap;
+        }
+        LayoutSpread();
         UpdateUpscaleStatus();
-    }
-
-    /// <summary>Strip: the loader just set (or recycled) a page; show its upscaled version if there is one.</summary>
-    private void SwapInUpscaled(Image image)
-    {
-        if (!UpscaleActive || ViewModel.IsPaged || ImageLoader.GetUrl(image) is not { } url
-            || !_upscaled.TryGetValue(url, out var bitmap) || ReferenceEquals(image.Source, bitmap))
-        {
-            return;
-        }
-        if (image.Source is BitmapImage current && _upscaleFactor.TryGetValue(current, out _))
-        {
-            return;
-        }
-        image.Source = bitmap;
     }
 
     private void OnUpscalerChanged() => DispatcherQueue.TryEnqueue(OnUpscaleChanged);
@@ -746,75 +622,6 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             }
         }
         _ = ShowSpreadAsync();
-    }
-
-    // Strip modes -------------------------------------------------------------------------------
-
-    private async Task ScrollToPendingAsync()
-    {
-        var page = ViewModel.PendingScrollPage;
-        if (page < 0)
-        {
-            Strip.ChangeView(0, 0, 1, disableAnimation: true);
-            return;
-        }
-        await Task.Yield();
-        ScrollStripTo(page);
-        ViewModel.ScrolledToPending();
-    }
-
-    // The strip layout knows every page's position (W33), so jumps go straight there.
-    private void ScrollStripTo(int page)
-    {
-        StopWheelScroll();
-        Strip.UpdateLayout();
-        var top = PageList.TransformToVisual(StripContent).TransformPoint(default).Y + StripLayout.TopOf(page);
-        Strip.ChangeView(null, top * Strip.ZoomFactor, null, disableAnimation: true);
-    }
-
-    // The page on screen is the last one whose top is above the middle of the viewport; at the very
-    // bottom it is the last page (which marks the chapter read).
-    private async void OnStripViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
-    {
-        if (ViewModel is null || !ViewModel.IsStrip || ViewModel.Pages.Count == 0 || ViewModel.PendingScrollPage >= 0)
-        {
-            return;
-        }
-        int page;
-        if (Strip.ScrollableHeight > 0 && Strip.VerticalOffset >= Strip.ScrollableHeight - 2)
-        {
-            page = ViewModel.Pages.Count - 1;
-        }
-        else
-        {
-            var middle = (Strip.VerticalOffset + Strip.ViewportHeight / 2) / Strip.ZoomFactor;
-            page = Math.Clamp(StripLayout.IndexAt(middle - PageList.TransformToVisual(StripContent).TransformPoint(default).Y), 0, ViewModel.Pages.Count - 1);
-        }
-        if (page >= 0 && page != ViewModel.CurrentPage)
-        {
-            await ViewModel.ReportPageAsync(page);
-            Preload();
-        }
-        if (!e.IsIntermediate && ViewModel.Settings.ReaderHideBars && _barsVisible && !_pointerNearEdge)
-        {
-            HideBars();
-        }
-    }
-
-    private void OnRetryStripPageClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Parent: FrameworkElement { Parent: Panel cell } }
-            && cell.Children.OfType<Image>().FirstOrDefault() is { } image)
-        {
-            ImageLoader.Reload(image);
-        }
-    }
-
-    /// <summary>One screen forward or back in the strip (clicks, Space, Page Up / Down).</summary>
-    private void ScrollStripBy(int direction)
-    {
-        StopWheelScroll();
-        Strip.ChangeView(null, Strip.VerticalOffset + direction * Strip.ViewportHeight * 0.85, null, disableAnimation: false);
     }
 
     // Turning pages -----------------------------------------------------------------------------
@@ -941,6 +748,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private async void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         InputLog.Write($"key {e.Key} src={e.OriginalSource?.GetType().Name}");
+        // An open menu, drop-down list or dialog has the keys: Esc closes that, not the reader behind it.
+        if (VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Any(p => p.Child is not (null or ToolTip)))
+        {
+            return;
+        }
         // Typing in the title bar's search stays there.
         if (e.OriginalSource is TextBox box && !IsInside(box, this))
         {
@@ -1031,79 +843,21 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         // W24: the wheel never turns pages; it scrolls (a zoomed page, the strip).
         // W33: a mouse wheel in the strip scrolls with our own animation. The built-in one restarts
         // on every notch and leaps ahead for a frame. A touchpad (uneven deltas) keeps the system's.
-        if (viewer == Strip && point.PointerDeviceType == PointerDeviceType.Mouse
+        if (viewer == Strip && _gpu is not null && point.PointerDeviceType == PointerDeviceType.Mouse
             && !point.Properties.IsHorizontalMouseWheel && delta != 0 && delta % 120 == 0)
         {
             e.Handled = true;
             WheelScroll(delta);
         }
-    }
-
-    // W33: smooth wheel scrolling. Each notch moves the target; the view eases towards it, so a
-    // notch arriving mid-motion just extends the same motion (no restart, no leap).
-    private const double WheelEase = 0.09; // seconds; time constant of the ease
-    private bool _wheelActive;
-    private double _wheelPos;
-    private double _wheelTarget;
-    private readonly System.Diagnostics.Stopwatch _wheelClock = new();
-
-    private void WheelScroll(int delta)
-    {
-        if (!_wheelActive)
+        else if (viewer == Strip)
         {
-            _wheelPos = _wheelTarget = Strip.VerticalOffset;
-            _wheelActive = true;
-            _wheelClock.Restart();
-            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnWheelFrame;
-        }
-        var lines = SmoothScroll.WheelLines();
-        var step = lines <= 0 ? Strip.ViewportHeight * 0.85 : lines * 48.0;
-        _wheelTarget = Math.Clamp(_wheelTarget - delta / 120.0 * step, 0, Strip.ScrollableHeight);
-    }
-
-    private void OnWheelFrame(object? sender, object e)
-    {
-        var dt = Math.Min(_wheelClock.Elapsed.TotalSeconds, 0.05);
-        _wheelClock.Restart();
-        _wheelTarget = Math.Clamp(_wheelTarget, 0, Strip.ScrollableHeight);
-        var remaining = _wheelTarget - _wheelPos;
-        if (Math.Abs(remaining) < 0.5)
-        {
-            _wheelPos = _wheelTarget;
-            Strip.ChangeView(null, _wheelPos, null, disableAnimation: true);
-            StopWheelScroll();
-            return;
-        }
-        _wheelPos += remaining * (1 - Math.Exp(-dt / WheelEase));
-        Strip.ChangeView(null, _wheelPos, null, disableAnimation: true);
-    }
-
-    private void StopWheelScroll()
-    {
-        if (_wheelActive)
-        {
-            _wheelActive = false;
-            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnWheelFrame;
+            StopWheelScroll(); // The touchpad has it now.
         }
     }
-
-    /// <summary>A page above the view changed height and the strip kept the view anchored.</summary>
-    private void ShiftWheelScroll(double by)
-    {
-        if (_autoFrames)
-        {
-            _autoY += by;
-        }
-        if (_wheelActive)
-        {
-            _wheelPos += by;
-            _wheelTarget += by;
-        }
-    }
-
 
     private (double Zoom, double X, double Y) CurrentZoom(ScrollViewer viewer) =>
-        _zoom.TryGetValue(viewer, out var z) ? z : (viewer.ZoomFactor, viewer.HorizontalOffset, viewer.VerticalOffset);
+        viewer == Strip && StripPosition() is var strip ? (strip.Zoom, strip.X, strip.Y)
+        : _zoom.TryGetValue(viewer, out var z) ? z : (viewer.ZoomFactor, viewer.HorizontalOffset, viewer.VerticalOffset);
 
     private void ZoomAt(ScrollViewer viewer, Point at, int delta)
     {
@@ -1114,6 +868,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var contentY = (y + at.Y) / zoom;
         var newX = Math.Max(0, contentX * target - at.X);
         var newY = Math.Max(0, contentY * target - at.Y);
+        if (viewer == Strip)
+        {
+            MoveStrip(newX, newY, target);
+            return;
+        }
         _zoom[viewer] = (target, newX, newY);
         viewer.ChangeView(newX, newY, (float)target, disableAnimation: true);
     }
@@ -1124,6 +883,14 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var viewer = ViewModel.IsPaged ? Paged : Strip;
         if (step == 0)
         {
+            if (viewer == Strip)
+            {
+                // Around the middle too, so the page being read stays in view.
+                var (zoom, x, y) = CurrentZoom(viewer);
+                var (midX, midY) = (viewer.ViewportWidth / 2, viewer.ViewportHeight / 2);
+                MoveStrip((x + midX) / zoom - midX, (y + midY) / zoom - midY, 1);
+                return;
+            }
             _zoom.Remove(viewer);
             viewer.ChangeView(null, null, 1, disableAnimation: true);
             return;
@@ -1230,6 +997,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             _autoFrames = false;
             Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnAutoScrollFrame;
+            _gpu?.Stop();
         }
         AutoScrollMark.Visibility = Visibility.Collapsed;
         Root.ReleasePointerCaptures();
@@ -1242,6 +1010,19 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var viewer = ViewModel.IsPaged ? Paged : Strip;
         var vx = SmoothScroll.AutoSpeed(_autoPointer.X - _autoAnchor.X);
         var vy = SmoothScroll.AutoSpeed(_autoPointer.Y - _autoAnchor.Y);
+        if (viewer == Strip && _gpu is not null)
+        {
+            if (vx == 0 && vy == 0)
+            {
+                _gpu.Stop();
+            }
+            else
+            {
+                _gpu.Speed(vx, vy);
+                Follow();
+            }
+            return;
+        }
         if (vx == 0 && vy == 0)
         {
             // Pick up any change made meanwhile (a page above resized, the end reached).
@@ -1327,6 +1108,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         _panned = true;
         var viewer = ViewModel.IsPaged ? Paged : Strip;
+        if (viewer == Strip)
+        {
+            MoveStrip(_panOrigin.X - dx, _panOrigin.Y - dy);
+            return;
+        }
         _zoom.Remove(viewer);
         viewer.ChangeView(_panOrigin.X - dx, _panOrigin.Y - dy, null, disableAnimation: true);
     }
@@ -1710,7 +1496,6 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             _upscaleSignature = signature;
             _pageModel.Clear();
-            _replacing.Clear();
             _upscaled.Clear();
             _upscaledOrder.Clear();
             _pageUpscaler.Clear();
@@ -1720,14 +1505,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             }
             else
             {
-                // Put the originals back; the upscaled pages come in again.
-                for (var i = 0; i < ViewModel.Pages.Count; i++)
-                {
-                    if (PageList.TryGetElement(i) is Panel cell && cell.Children.OfType<Image>().FirstOrDefault() is { Source: BitmapImage b } image && _upscaleFactor.TryGetValue(b, out _))
-                    {
-                        ImageLoader.Reload(image);
-                    }
-                }
+                DropUpscaledStripPages();
                 ScheduleUpscale();
             }
         }
@@ -1926,7 +1704,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     {
         _pageModel[url] = model;
         _upscaled.Remove(url);
-        _replacing.Add(url);
+        if (_stripPages.TryGetValue(row.Index, out var page))
+        {
+            page.UpscaleAsked = false;
+        }
         ScheduleUpscale();
     }
 
@@ -2011,9 +1792,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             _ = ShowSpreadAsync();
         }
-        else if (PageList.TryGetElement(row.Index) is Panel cell && cell.Children.OfType<Image>().FirstOrDefault() is { } image)
+        else
         {
-            ImageLoader.Reload(image);
+            ReloadStripPage(row.Index);
         }
     }
 
@@ -2036,19 +1817,19 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             SpreadRing.IsActive = true;
             try
             {
-                var (outcome, png) = await Upscaler.UpscalePageAsync(bytes, key.Model, ViewModel.UpscaleScale, 0, CancellationToken.None);
-                if (outcome != Upscaler.Outcome.Done || png is null)
+                var (outcome, file) = await Upscaler.UpscalePageAsync(bytes, key.Model, ViewModel.UpscaleScale, 0, CancellationToken.None);
+                if (outcome != Upscaler.Outcome.Done || file is null)
                 {
                     return;
                 }
-                path = await App.Core.UpscaleStoreAsync(key, png);
+                path = await App.Core.UpscaleStoreFileAsync(key, file);
             }
             finally
             {
                 SpreadRing.IsActive = false;
             }
         }
-        var upscaled = await ImageLoader.DecodeAsync(await File.ReadAllBytesAsync(path), 0);
+        var upscaled = await ImageLoader.DecodeFileAsync(path);
         CompareOriginal.Source = original;
         CompareUpscaled.Source = upscaled;
         CompareLeftText.Text = $"Original · {original.PixelWidth} px";

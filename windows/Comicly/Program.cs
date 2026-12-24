@@ -18,6 +18,12 @@ public static class Program
         {
             return Upscaler.RunProbeChild(kind, model, output);
         }
+        // The process that upscales pages for the app (Services/UpscaleWorker.cs), no UI.
+        if (args is ["--upscale-worker"])
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return UpscaleWorker.RunChild();
+        }
         // Developer benchmark: times real pages through each model and scale (Services/Upscaler.cs).
         if (args is ["--bench-upscaler", var benchOut, .. var images])
         {

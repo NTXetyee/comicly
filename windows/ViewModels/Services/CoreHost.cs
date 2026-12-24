@@ -210,7 +210,8 @@ public sealed class CoreHost : IDisposable
 
     public Task<string?> UpscaleCachedAsync(UpscaleKey key) => Run(() => _core.UpscaleCached(key));
 
-    public Task<string> UpscaleStoreAsync(UpscaleKey key, byte[] png) => Run(() => _core.UpscaleStore(key, png));
+    /// <summary>Moves an upscaled page's file into the cache; returns where it is now.</summary>
+    public Task<string> UpscaleStoreFileAsync(UpscaleKey key, string file) => Run(() => _core.UpscaleStoreFile(key, file));
 
     public Task<ulong> UpscaleCacheSizeAsync() => Run(() => _core.UpscaleCacheSize());
 
