@@ -4,8 +4,8 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.5.2</Version>
-    <FileVersion>0.5.2.8</FileVersion>
+    <Version>0.5.3</Version>
+    <FileVersion>0.5.3.9</FileVersion>
     <Authors>Comicly</Authors>
     <Product>Comicly</Product>
     <Copyright>GPL-3.0-only</Copyright>
