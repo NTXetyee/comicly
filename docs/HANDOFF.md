@@ -17,7 +17,7 @@
   `windows/tools/check-runtime.ps1` on both builds. The next release notes can say "Nothing else to install" again.
 - **Wrong GPU (W10.1):** with two GPUs, animevideov3 could run on the slow one (beta v0.4 to v0.5.2). Fixed on
   `windows/m3` after the release, with a graphics card choice in Settings › Upscaling (W10.2). Not released: the owner said to wait.
-- **Open items, in order:** check that setting in the app's window; measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); release
+- **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); release
   the W10 fix; W9's Not checked list; then M5.
 
 ## Update 2026-12-21 (night): beta v0.5.1 released

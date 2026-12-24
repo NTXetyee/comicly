@@ -18,10 +18,12 @@ switches its card off or a card is replaced.
 one measures it, and it upscales from the next page on. A picked card runs even when it is slow; one that isn't there now stays in
 the list as "not available" and Automatic runs until it's back.
 
-**Checked** on the owner's laptop, without the window: the build's own measurement in the state that failed picks the RTX (9.8 ms a tile;
-the Radeon takes 30.4); each card by name, Automatic, and a card that isn't there, with both models, through the helper process; 115 unit tests.
-**Not checked:** the settings page and a chapter in the app's window with this build (the owner was using the PC); a GPU change
-while the app is installed. WinUI doesn't run on a hidden Windows desktop (`CreateDesktop`), so that is no way around it.
+**Checked** on the owner's laptop in the state that failed: Automatic picks the RTX (about 0.5 s a page; the Radeon 1.5 s). In the app's
+window: the row, its list, picking each card (the rows say "Checking…", then the new card and its time), picking twice in a row,
+the choice being saved, and a saved card that isn't there; a chapter on Automatic was upscaled on the RTX. Through
+the helper process without the window: each card with both models. 115 unit tests.
+**Not checked:** the row with a real mouse and keyboard, light and true black; a chapter in the window after picking the Radeon; a
+real GPU change. WinUI doesn't run on a hidden Windows desktop (`CreateDesktop`), so tests need a visible window.
 **Open: one GPU for both jobs.** W9.2 was measured with the RTX upscaling and the Radeon drawing. Where one GPU does both (most
 PCs), scrolling while pages are upscaled is **not measured**. To do when the owner's PC is free: `stripscroll.ps1` with
 `COMICLY_UPSCALE_GPU` set to the Radeon's name (it stands in for the setting). If it hitches, first try a lower GPU priority for
