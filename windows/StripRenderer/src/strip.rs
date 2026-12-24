@@ -240,6 +240,11 @@ impl Strip {
         (s.view.x, s.view.y, s.view.zoom, s.view.moving())
     }
 
+    /// Whether it slides on after a drag, fast enough to see.
+    pub fn gliding(&self) -> bool {
+        lock(&self.shared.state).view.gliding()
+    }
+
     /// Decodes and uploads a page in the background. The page on screen keeps what it shows until then.
     pub fn load(&self, key: u64, upscaled: bool, source: Source, first: bool) {
         lock(&self.shared.state).wanted.insert((key, upscaled));

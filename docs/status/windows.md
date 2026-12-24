@@ -2,6 +2,17 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W11: a right-drag slides on (owner's request, 2026-12-24)
+"Give that movement a momentum ... just like on Android." Built on `windows/m3`, **not checked in the app yet** (the owner was using the PC).
+- Let go while moving, the page slides on and slows down: Android's own fling (the constants and curve of its OverScroller;
+  `StripRenderer/src/glide.rs`). Held still for 40 ms before letting go, it stays where it was put (`DragSpeed`).
+- The strip slides on the renderer's thread, like the wheel; a zoomed page in the paged modes once per screen refresh.
+- A press catches it, and is only that: no page menu, no page turn. The wheel, keys, zoom and jumps take over from it.
+- It stops at the ends of the strip or page, and always on a whole pixel. No setting. (An exception to "no animation unless
+  it explains a change", asked for by the owner.)
+
+**Checked:** 17 renderer tests, 121 app tests. **Not checked:** everything with a real mouse: `drive.ps1 flick:right,…`.
+
 ## W10: owner feedback on beta v0.5.2 (2026-12-24)
 
 **W10.1 animevideov3 ran on the built-in Radeon 780M (1.6 s a page) instead of the RTX 5060; scrolling down hitches.**

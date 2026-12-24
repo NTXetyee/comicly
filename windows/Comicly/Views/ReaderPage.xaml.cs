@@ -222,6 +222,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         base.OnNavigatedFrom(e);
         App.MainWindow.Content.PreviewKeyDown -= OnPreviewKeyDown;
         _left = true;
+        StopGlide();
         StopStrip();
         _ = ViewModel.FlushProgressAsync();
         _hideTimer.Stop();
@@ -833,6 +834,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     {
         var point = e.GetCurrentPoint(viewer);
         var delta = point.Properties.MouseWheelDelta;
+        StopGlide();
         if (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control))
         {
             e.Handled = true;
@@ -881,6 +883,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     public void ZoomPage(int step)
     {
         var viewer = ViewModel.IsPaged ? Paged : Strip;
+        StopGlide();
         if (step == 0)
         {
             if (viewer == Strip)
@@ -900,6 +903,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void ResetZoom()
     {
+        StopGlide();
         _zoom.Clear();
         Paged.ChangeView(0, 0, 1, disableAnimation: true);
     }
@@ -910,6 +914,70 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private Point _panStart;
     private (double X, double Y) _panOrigin;
     private const double DragThreshold = 4;
+
+    // W11: let go while moving, the page slides on, as on Android. A press catches it, and is only that:
+    // no page menu, no page turn.
+    private readonly DragSpeed _dragSpeed = new();
+    private bool _caught;
+
+    // The strip slides on its renderer's thread. A zoomed page, a WinUI viewer, once per screen refresh.
+    private ScrollViewer? _gliding;
+    private (double X, double Y) _glideSpeed;
+    private (double X, double Y) _glideFrom;
+    private (double X, double Y) _glideAt;
+    private readonly System.Diagnostics.Stopwatch _glideClock = new();
+
+    private void StartGlide(ScrollViewer viewer, double vx, double vy)
+    {
+        vx = viewer.ScrollableWidth > 0 ? vx : 0;
+        vy = viewer.ScrollableHeight > 0 ? vy : 0;
+        InputLog.Write($"glide {vx:F0},{vy:F0}");
+        if (viewer == Strip && _gpu is not null)
+        {
+            _gpu.Glide(vx, vy);
+            Follow();
+            return;
+        }
+        if (GpuStrip.GlidePath(vx, vy, 0).Seconds <= 0)
+        {
+            return;
+        }
+        (_gliding, _glideSpeed) = (viewer, (vx, vy));
+        _glideAt = _glideFrom = _panAt;
+        _glideClock.Restart();
+        CompositionTarget.Rendering += OnGlideFrame;
+    }
+
+    private void OnGlideFrame(object? sender, object e)
+    {
+        if (_gliding is not { } viewer)
+        {
+            return;
+        }
+        var t = _glideClock.Elapsed.TotalSeconds;
+        var (dx, dy, seconds) = GpuStrip.GlidePath(_glideSpeed.X, _glideSpeed.Y, t);
+        var (x, y) = (_glideFrom.X + dx, _glideFrom.Y + dy);
+        _glideAt = (Math.Clamp(x, 0, viewer.ScrollableWidth), Math.Clamp(y, 0, viewer.ScrollableHeight));
+        _zoom.Remove(viewer);
+        viewer.ChangeView(_glideAt.X, _glideAt.Y, null, disableAnimation: true);
+        // Over, or at the edge of the page in every direction it was going.
+        if (t >= seconds || ((dx == 0 || x != _glideAt.X) && (dy == 0 || y != _glideAt.Y)))
+        {
+            StopGlide();
+        }
+    }
+
+    private void StopGlide()
+    {
+        if (_gliding is not null)
+        {
+            _gliding = null;
+            CompositionTarget.Rendering -= OnGlideFrame;
+        }
+    }
+
+    /// <summary>Where the drag has put the view; the viewer itself says so a frame later.</summary>
+    private (double X, double Y) _panAt;
 
     // Hold the left button on an upscaled page to see the original (R8, Settings: show original while held).
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _holdTimer;
@@ -1038,6 +1106,12 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {
+        var paging = ViewModel.IsPaged;
+        _caught = paging ? _gliding is not null : _gliding is not null || _gpu?.Gliding == true;
+        // Where the view is now: a moving viewer is a frame behind.
+        var at = _gliding is not null ? _glideAt
+            : !paging && StripPosition() is var strip ? (strip.X, strip.Y) : (Paged.HorizontalOffset, Paged.VerticalOffset);
+        StopGlide();
         StopWheelScroll();
         var point = e.GetCurrentPoint(Root);
         _lastPressLeft = e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse
@@ -1061,8 +1135,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         if (point.Properties.IsLeftButtonPressed && !IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, SidePane, CompareView))
         {
-            _suppressTap = false;
-            StartHold();
+            _suppressTap = _caught;
+            if (!_caught)
+            {
+                StartHold();
+            }
             _pagePressed = true;
             return;
         }
@@ -1070,11 +1147,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        var viewer = ViewModel.IsPaged ? Paged : Strip;
         _rightDown = true;
         _panned = false;
         _panStart = point.Position;
-        _panOrigin = (viewer.HorizontalOffset, viewer.VerticalOffset);
+        _panAt = _panOrigin = at;
+        _dragSpeed.Start(point.Timestamp / 1e6, point.Position.X, point.Position.Y);
         Root.CapturePointer(e.Pointer);
     }
 
@@ -1099,6 +1176,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             EndPan();
             return;
         }
+        // Every move since the last event, so a busy moment doesn't look like a rest.
+        foreach (var move in e.GetIntermediatePoints(Root).OrderBy(m => m.Timestamp))
+        {
+            _dragSpeed.Add(move.Timestamp / 1e6, move.Position.X, move.Position.Y);
+        }
         var position = current.Position;
         var dx = position.X - _panStart.X;
         var dy = position.Y - _panStart.Y;
@@ -1113,8 +1195,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             MoveStrip(_panOrigin.X - dx, _panOrigin.Y - dy);
             return;
         }
+        _panAt = (Math.Clamp(_panOrigin.X - dx, 0, viewer.ScrollableWidth), Math.Clamp(_panOrigin.Y - dy, 0, viewer.ScrollableHeight));
         _zoom.Remove(viewer);
-        viewer.ChangeView(_panOrigin.X - dx, _panOrigin.Y - dy, null, disableAnimation: true);
+        viewer.ChangeView(_panAt.X, _panAt.Y, null, disableAnimation: true);
     }
 
     private bool _pagePressed;
@@ -1153,7 +1236,12 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var panned = _panned;
         Root.ReleasePointerCapture(e.Pointer);
         EndPan();
-        if (!panned)
+        if (panned)
+        {
+            var (vx, vy) = _dragSpeed.At(e.GetCurrentPoint(Root).Timestamp / 1e6);
+            StartGlide(ViewModel.IsPaged ? Paged : Strip, -vx, -vy);
+        }
+        else if (!_caught)
         {
             ShowPageMenu(e.GetCurrentPoint(Root).Position);
         }

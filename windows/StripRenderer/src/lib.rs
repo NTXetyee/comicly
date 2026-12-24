@@ -6,6 +6,7 @@
 //! The C interface below is what `Services/GpuStrip.cs` calls.
 
 pub mod decode;
+pub mod glide;
 pub mod gpu;
 pub mod shrink;
 pub mod strip;
@@ -138,13 +139,28 @@ pub extern "C" fn strip_stop(strip: &Strip) {
     guard((), || strip.view(|v| v.stop()));
 }
 
-/// Where the strip is now; returns 1 while it moves by itself.
+/// Slides on at this speed after a drag, ever slower.
+#[no_mangle]
+pub extern "C" fn strip_glide(strip: &Strip, x: f64, y: f64) {
+    guard((), || strip.view(|v| v.glide(x, y)));
+}
+
+/// The same slide for a view the strip doesn't draw: how far it has come after `t` seconds. Returns how long it
+/// takes in all, 0 when it doesn't move.
+#[no_mangle]
+pub extern "C" fn strip_glide_path(vx: f64, vy: f64, t: f64, x: &mut f64, y: &mut f64) -> f64 {
+    let way = glide::Glide::new(vx, vy);
+    (*x, *y) = way.map_or((0.0, 0.0), |w| w.at(t));
+    way.map_or(0.0, |w| w.seconds)
+}
+
+/// Where the strip is now; returns 1 while it moves by itself, 2 while it slides on after a drag.
 #[no_mangle]
 pub extern "C" fn strip_position(strip: &Strip, x: &mut f64, y: &mut f64, zoom: &mut f64) -> i32 {
     guard(0, || {
         let moving;
         (*x, *y, *zoom, moving) = strip.position();
-        moving as i32
+        moving as i32 + strip.gliding() as i32
     })
 }
 

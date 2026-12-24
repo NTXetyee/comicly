@@ -115,6 +115,19 @@ internal sealed class GpuStrip : IDisposable
     /// <summary>Moves on at this speed (DIPs a second) until told otherwise.</summary>
     public void Speed(double x, double y) => strip_speed(_strip, x, y);
 
+    /// <summary>Slides on at this speed (DIPs a second) after a drag, ever slower, like a page flung on Android.</summary>
+    public void Glide(double x, double y) => strip_glide(_strip, x, y);
+
+    /// <summary>Sliding on after a drag, fast enough to see.</summary>
+    public bool Gliding => strip_position(_strip, out _, out _, out _) == 2;
+
+    /// <summary>The same slide for another viewer: how far it has come after <paramref name="t"/> seconds, and how long it takes.</summary>
+    public static (double X, double Y, double Seconds) GlidePath(double vx, double vy, double t)
+    {
+        var seconds = strip_glide_path(vx, vy, t, out var x, out var y);
+        return (x, y, seconds);
+    }
+
     public void Stop() => strip_stop(_strip);
 
     public (double X, double Y, double Zoom, bool Moving) Position()
@@ -158,6 +171,8 @@ internal sealed class GpuStrip : IDisposable
     [DllImport(Dll)] private static extern void strip_jump(nint strip, double x, double y, double zoom);
     [DllImport(Dll)] private static extern void strip_scroll_by(nint strip, double by);
     [DllImport(Dll)] private static extern void strip_speed(nint strip, double x, double y);
+    [DllImport(Dll)] private static extern void strip_glide(nint strip, double x, double y);
+    [DllImport(Dll)] private static extern double strip_glide_path(double vx, double vy, double t, out double x, out double y);
     [DllImport(Dll)] private static extern void strip_stop(nint strip);
     [DllImport(Dll)] private static extern int strip_position(nint strip, out double x, out double y, out double zoom);
     [DllImport(Dll)] private static extern void strip_load_memory(nint strip, ulong key, int upscaled, int first, [In] byte[] bytes, int length);

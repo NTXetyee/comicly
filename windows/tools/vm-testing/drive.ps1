@@ -52,6 +52,17 @@ foreach ($s in $Steps) {
       for ($i = 1; $i -le 15; $i++) { To ([int]$x1 + ([int]$x2 - [int]$x1) * $i / 15) ([int]$y1 + ([int]$y2 - [int]$y1) * $i / 15) }
       [Dr]::mouse_event($buttons[$b][1], 0, 0, 0, $z)
     }
+    # flick:right,x1,y1,x2,y2,ms: drags there at an even speed and lets go while still moving (drag: comes to rest first).
+    'flick' {
+      $b, $x1, $y1, $x2, $y2, $ms = $rest -split ','; To $x1 $y1; $f = Frame; [Dr]::mouse_event($buttons[$b][0], 0, 0, 0, $z)
+      $clock = [Diagnostics.Stopwatch]::StartNew()
+      do {
+        Start-Sleep -Milliseconds 1; $at = [Math]::Min(1, $clock.Elapsed.TotalMilliseconds / [int]$ms)
+        $x = [int]$x1 + ([int]$x2 - [int]$x1) * $at; $y = [int]$y1 + ([int]$y2 - [int]$y1) * $at
+        [Dr]::mouse_event(0x8001, [int](($f.L + $x + 0.5) * 65536 / $screen.Width), [int](($f.T + $y + 0.5) * 65536 / $screen.Height), 0, $z)
+      } while ($at -lt 1)
+      [Dr]::mouse_event($buttons[$b][1], 0, 0, 0, $z)
+    }
     'key' {
       $keys = $rest -split '\+' | ForEach-Object { [byte][int][Windows.Forms.Keys]$(switch ($_) { 'Ctrl' { 'ControlKey' } 'Shift' { 'ShiftKey' } default { $_ } }) }
       foreach ($k in $keys) { Key $k $true }; Start-Sleep -Milliseconds 40; [array]::Reverse($keys); foreach ($k in $keys) { Key $k $false }
