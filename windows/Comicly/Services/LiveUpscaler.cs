@@ -16,11 +16,15 @@ public sealed class LiveUpscaler : IDisposable
     private readonly HashSet<string> _skipped = [];
     private CancellationTokenSource _cts = new();
     private Job? _running;
+    private Job? _delivered;
     private bool _pumping;
     private bool _disposed;
 
     /// <summary>Url and the upscaled file; raised on the UI thread.</summary>
     public event Action<string, string>? PageReady;
+
+    /// <summary>The long strip: a page's pixels, some time before its file. On the UI thread; the listener disposes them.</summary>
+    public Action<string, SharedPixels>? PagePixels { get; set; }
 
     /// <summary>A page that was found too tall (or failed) and is shown as it is.</summary>
     public bool WasSkipped(string url, UpscaleKey key) => _skipped.Contains(Id(url, key));
@@ -48,7 +52,8 @@ public sealed class LiveUpscaler : IDisposable
         var wanted = jobs.Where(j => !_skipped.Contains(Id(j.Url, j.Key))).ToList();
         _queue.Clear();
         _queue.AddRange(wanted.Where(j => _running is null || Id(j.Url, j.Key) != Id(_running.Url, _running.Key)));
-        if (_running is { } r && !wanted.Any(j => Id(j.Url, j.Key) == Id(r.Url, r.Key)))
+        // Shown already: only its file is still to come, for the next time.
+        if (_running is { } r && r != _delivered && !wanted.Any(j => Id(j.Url, j.Key) == Id(r.Url, r.Key)))
         {
             _cts.Cancel();
             _cts = new CancellationTokenSource();
@@ -81,8 +86,9 @@ public sealed class LiveUpscaler : IDisposable
                         {
                             continue;
                         }
-                        var (outcome, png) = await Upscaler.UpscalePageAsync(bytes, job.Key.Model, (int)job.Key.Scale, job.SkipTallerThan, ct);
-                        if (outcome != Upscaler.Outcome.Done || png is null)
+                        InputLog.Write($"upscale start page {job.Key.Page}");
+                        var (outcome, file) = await Upscaler.UpscalePageAsync(bytes, job.Key.Model, (int)job.Key.Scale, job.SkipTallerThan, ct, PixelsFor(job, ct));
+                        if (outcome != Upscaler.Outcome.Done || file is null)
                         {
                             if (outcome is Upscaler.Outcome.Skipped or Upscaler.Outcome.Failed)
                             {
@@ -90,7 +96,7 @@ public sealed class LiveUpscaler : IDisposable
                             }
                             continue;
                         }
-                        path = await App.Core.UpscaleStoreAsync(job.Key, png);
+                        path = await App.Core.UpscaleStoreFileAsync(job.Key, file);
                     }
                     if (!_disposed && !ct.IsCancellationRequested)
                     {
@@ -114,6 +120,26 @@ public sealed class LiveUpscaler : IDisposable
         {
             _pumping = false;
         }
+    }
+
+    private Action<SharedPixels>? PixelsFor(Job job, CancellationToken ct)
+    {
+        if (PagePixels is null || SynchronizationContext.Current is not { } ui)
+        {
+            return null;
+        }
+        return pixels => ui.Post(_ =>
+        {
+            if (PagePixels is { } show && !_disposed && !ct.IsCancellationRequested)
+            {
+                _delivered = job;
+                show(job.Url, pixels);
+            }
+            else
+            {
+                pixels.Dispose();
+            }
+        }, null);
     }
 
     private static string Id(string url, UpscaleKey key) => $"{url}|{key.Model}|{key.Scale}";

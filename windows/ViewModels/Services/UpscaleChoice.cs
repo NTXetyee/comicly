@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Comicly.Services;
 
 /// <summary>
@@ -26,22 +28,25 @@ public static class UpscaleChoice
 
     public static bool Within(double? pageMs) => pageMs is { } ms && ms <= PageBudgetMs;
 
-    /// <summary>The processor is only tried when neither the GPU nor the NPU is within the budget (or it's forced).</summary>
-    public static bool NeedsCpuProbe(bool cpuForced, double? gpuPageMs, double? npuPageMs) =>
-        cpuForced || !(Within(gpuPageMs) || Within(npuPageMs));
+    /// <summary>
+    /// The processor is only tried when neither the GPU nor the NPU is within the budget (or it's forced), and
+    /// not when the user picked a GPU that works.
+    /// </summary>
+    public static bool NeedsCpuProbe(bool cpuForced, double? gpuPageMs, double? npuPageMs, bool gpuPicked = false) =>
+        cpuForced || !(Within(gpuPageMs) || Within(npuPageMs) || (gpuPicked && gpuPageMs is not null));
 
     /// <summary>
     /// GPU, then NPU, when within the budget. When neither is, the fastest device that works, slow or
     /// not (decision 29); a tie keeps the order GPU, NPU, CPU. Null when nothing works. Times are page
-    /// estimates; null means that device can't run.
+    /// estimates; null means that device can't run. A GPU the user picked runs, slow or not.
     /// </summary>
-    public static UpscaleDevice? Choose(bool cpuForced, double? gpuPageMs, double? npuPageMs, double? cpuPageMs)
+    public static UpscaleDevice? Choose(bool cpuForced, double? gpuPageMs, double? npuPageMs, double? cpuPageMs, bool gpuPicked = false)
     {
         if (cpuForced && cpuPageMs is not null)
         {
             return UpscaleDevice.Cpu;
         }
-        if (Within(gpuPageMs))
+        if (Within(gpuPageMs) || (gpuPicked && gpuPageMs is not null))
         {
             return UpscaleDevice.Gpu;
         }
@@ -61,6 +66,17 @@ public static class UpscaleChoice
         }
         return best;
     }
+
+    /// <summary>
+    /// A PC's GPUs, fastest first: by Windows' own ranking, then graphics cards before built-in graphics. The
+    /// runtime lists them in the order Windows started them, which can change with every restart. The one
+    /// <paramref name="picked"/> in Settings comes before all; a name that isn't there changes nothing.
+    /// </summary>
+    /// <param name="info">What the runtime knows about a GPU, by name; null when it doesn't say.</param>
+    public static IEnumerable<T> FastestFirst<T>(IEnumerable<T> gpus, Func<T, string, string?> info, string picked = "") => gpus
+        .OrderBy(g => picked.Length > 0 && info(g, "Description")?.Trim() == picked ? 0 : 1)
+        .ThenBy(g => int.TryParse(info(g, "DxgiHighPerformanceIndex"), NumberStyles.None, CultureInfo.InvariantCulture, out var rank) ? rank : int.MaxValue)
+        .ThenBy(g => info(g, "Discrete") == "1" ? 0 : 1);
 
     /// <summary>
     /// The plain-text warning where upscaling is turned on: empty within the budget. The CPU says why

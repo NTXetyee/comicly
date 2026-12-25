@@ -1,5 +1,27 @@
 # Comicly handoff
 
+## Update 2026-12-24 (afternoon): beta v0.5.3 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5.3 (app 0.5.3, core 0.23.1), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.3>, tag `windows-beta-v0.5.3` on
+  `264b5b9`, CI green. Same recipe as v0.5.1. It brings, since v0.5.2 (released the same morning, W9):
+  - W10: animevideov3 runs on the fastest graphics card (beta v0.4 to v0.5.2 took the first one Windows listed), and
+    Settings › Upscaling lets the reader pick the card;
+  - W11: a right-drag slides on after letting go;
+  - a crash fix for opening a chapter and leaving at once (v0.5.1 and v0.5.2);
+  - no Visual C++ runtime needed: `core/.cargo/config.toml` and `windows/StripRenderer/.cargo/config.toml` link it in (a
+    `RUSTFLAGS` variable would override them), and CI runs `windows/tools/check-runtime.ps1` on both builds.
+- **The long strip** is drawn by a native renderer and upscaling runs in its own process (W9 in `docs/status/windows.md`, with
+  the Checked / Not checked lists).
+- **Build step:** `windows/tools/build-native.ps1` (`-Arch x64` for just this PC) builds `windows/StripRenderer` into
+  `windows/Core/runtimes`, next to the core. Run it after any change there; CI does. Without the DLL the strip shows no pages.
+  The ARM64 core needs `clang`, which the owner's PC doesn't have: CI builds it.
+- **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step). When a
+  release build is tested, look at which card it upscales on, too.
+- **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
+  feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
+
 ## Update 2026-12-23: Android caught up with Windows, alpha v0.1 released
 **Read this section first**; the sections below it are still right except where this one differs.
 

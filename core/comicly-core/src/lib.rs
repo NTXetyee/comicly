@@ -2013,6 +2013,20 @@ mod tests {
         assert!(core.upscale_cached(k(0)).unwrap().is_none());
         assert!(core.upscale_cached(k(1)).unwrap().is_some());
         assert_eq!(core.upscale_cache_size().unwrap(), 30 << 20);
+
+        // A page written to a file is moved in, over an older one with the same key.
+        let file = std::env::temp_dir().join(format!("comicly-store-{}.png", std::process::id()));
+        std::fs::write(&file, [7; 100]).unwrap();
+        let moved = core
+            .upscale_store_file(k(1), file.to_string_lossy().to_string())
+            .unwrap();
+        assert!(!file.exists());
+        assert_eq!(std::fs::read(&moved).unwrap(), vec![7; 100]);
+        assert_eq!(core.upscale_cached(k(1)).unwrap(), Some(moved));
+        assert_eq!(core.upscale_cache_size().unwrap(), 100);
+        assert!(core.upscale_store_file(k(2), "missing.png".into()).is_err());
+        assert!(core.upscale_cached(k(2)).unwrap().is_none());
+
         core.clear_upscale_cache().unwrap();
         assert_eq!(core.upscale_cache_size().unwrap(), 0);
         assert_eq!(core.upscale_order(1, 3, 3, true), vec![1, 2]);

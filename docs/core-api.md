@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.23.1** (Windows build only; no API change). The C runtime is linked into `comicly_core.dll`
+  (`core/.cargo/config.toml`), so it no longer needs `vcruntime140.dll` on the PC. Android and iOS are unaffected.
+- **0.23.0** (W9.2). `upscale_store_file(key, file) -> path`: like `upscale_store`, for an upscaled page the
+  platform already wrote to a file. The file is moved into the cache (copied when it is on another drive).
 - **0.22.0** (MangaDex no longer offered; owner, 2026-12-18, QUESTIONS #30). MangaDex rejects the
   sign-ins of personal API clients (B19), so it never worked for users. `manual_trackers` leaves it out,
   and `manual_search` / `manual_track` / `manual_save` / `manual_remove` refuse it ("MangaDex isn't

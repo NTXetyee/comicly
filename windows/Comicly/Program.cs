@@ -14,9 +14,15 @@ public static class Program
     public static int Main(string[] args)
     {
         // Upscaler capability probe (Services/Upscaler.cs): a child process per device, no UI.
-        if (args is ["--probe-upscaler", var kind, var model, var output])
+        if (args is ["--probe-upscaler", var kind, var model, var output, var gpu])
         {
-            return Upscaler.RunProbeChild(kind, model, output);
+            return Upscaler.RunProbeChild(kind, model, output, gpu);
+        }
+        // The process that upscales pages for the app (Services/UpscaleWorker.cs), no UI.
+        if (args is ["--upscale-worker"])
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return UpscaleWorker.RunChild();
         }
         // Developer benchmark: times real pages through each model and scale (Services/Upscaler.cs).
         if (args is ["--bench-upscaler", var benchOut, .. var images])

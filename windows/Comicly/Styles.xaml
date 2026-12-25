@@ -1,7 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services">
+
+    <!-- W9.1: the wheel scrolls smoothly everywhere, inside lists, dialogs and drop-downs too. -->
+    <Style TargetType="ScrollViewer" BasedOn="{StaticResource DefaultScrollViewerStyle}">
+        <Setter Property="services:SmoothScroll.On" Value="True" />
+    </Style>
+    <!-- WinUI's drop-down panel scrolls whole items; a plain one scrolls pixels. Settings cards bring their own
+         drop-down style: a long list in one names this style itself. -->
+    <Style x:Key="LongComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <StackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource LongComboBoxStyle}" />
 
     <!-- Spacing (design 6.4): Windows content margins 36 epx, 4-epx grid. -->
     <!-- F2 (M1): compact page headers, so content starts higher. -->

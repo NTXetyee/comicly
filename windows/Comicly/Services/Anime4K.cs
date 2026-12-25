@@ -71,33 +71,28 @@ public sealed class Anime4K : IDisposable
     }
 
     /// <summary>
-    /// Opens the high-performance GPU. Microsoft's software renderer (WARP) counts as no GPU, except
-    /// with the developer switch, which uses it for testing on machines without one.
+    /// Opens the GPU called <paramref name="gpu"/>, or the fastest one when it's empty or isn't there.
+    /// Microsoft's software renderer (WARP) counts as no GPU, except with the developer switch, which uses it
+    /// for testing on machines without one.
     /// </summary>
-    public static Anime4K? Open(bool allowSoftware, out string? problem)
+    public static Anime4K? Open(bool allowSoftware, string gpu, out string? problem)
     {
         problem = null;
         ID3D11Device? device = null;
         ID3D11DeviceContext? context = null;
         string? name = null;
+        var adapters = new List<IDXGIAdapter1>();
         try
         {
             using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory6>();
-            for (uint i = 0; factory.EnumAdapterByGpuPreference(i, GpuPreference.HighPerformance, out IDXGIAdapter1? adapter).Success; i++)
+            adapters.AddRange(FastestFirst(factory));
+            foreach (var adapter in adapters.OrderBy(a => NameOf(a) == gpu ? 0 : 1))
             {
-                using (adapter)
+                if (D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, DeviceCreationFlags.None,
+                        [FeatureLevel.Level_11_0], out device, out context).Success)
                 {
-                    var d = adapter!.Description1;
-                    if ((d.Flags & AdapterFlags.Software) != 0 || (d.VendorId == 0x1414 && d.DeviceId == 0x8c))
-                    {
-                        continue; // Microsoft Basic Render Driver
-                    }
-                    if (D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, DeviceCreationFlags.None,
-                            [FeatureLevel.Level_11_0], out device, out context).Success)
-                    {
-                        name = d.Description.Trim();
-                        break;
-                    }
+                    name = NameOf(adapter);
+                    break;
                 }
             }
             if (device is null && allowSoftware && D3D11.D3D11CreateDevice(null, DriverType.Warp, DeviceCreationFlags.None,
@@ -119,6 +114,50 @@ public sealed class Anime4K : IDisposable
             problem = "Couldn't run the shaders: " + e.Message.Split('\n')[0].Trim();
             return null;
         }
+        finally
+        {
+            adapters.ForEach(a => a.Dispose());
+        }
+    }
+
+    /// <summary>The PC's GPUs as Windows ranks them, without its software one; the caller disposes them.</summary>
+    private static IEnumerable<IDXGIAdapter1> FastestFirst(IDXGIFactory6 factory)
+    {
+        for (uint i = 0; factory.EnumAdapterByGpuPreference(i, GpuPreference.HighPerformance, out IDXGIAdapter1? adapter).Success; i++)
+        {
+            var d = adapter!.Description1;
+            if ((d.Flags & AdapterFlags.Software) != 0 || (d.VendorId == 0x1414 && d.DeviceId == 0x8c))
+            {
+                adapter.Dispose(); // Microsoft Basic Render Driver
+                continue;
+            }
+            yield return adapter;
+        }
+    }
+
+    private static string NameOf(IDXGIAdapter1 adapter) => adapter.Description1.Description.Trim();
+
+    /// <summary>
+    /// The names of the PC's GPUs, fastest first as Windows ranks them, each once: a card that also draws for a
+    /// virtual display is listed twice. Asking doesn't wake a sleeping card.
+    /// </summary>
+    public static IReadOnlyList<string> Gpus()
+    {
+        var names = new List<string>();
+        try
+        {
+            using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory6>();
+            foreach (var adapter in FastestFirst(factory))
+            {
+                names.Add(NameOf(adapter));
+                adapter.Dispose();
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine("GPU list: " + e.Message);
+        }
+        return names.Distinct().ToList();
     }
 
     /// <summary>Upscales BGRA pixels by 2, 3 or 4 and returns BGRA pixels.</summary>
