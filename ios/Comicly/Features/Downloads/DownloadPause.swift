@@ -17,6 +17,10 @@ enum HoldReason: String, CaseIterable, Sendable {
 final class DownloadPause {
     /// The reasons the app is holding the queue right now.
     private(set) var held: Set<HoldReason>
+    /// The user paused the queue. The core shows that only once the chapter it was working on has stopped.
+    private(set) var userPaused: Bool {
+        didSet { defaults.set(userPaused, forKey: "downloads.userPaused") }
+    }
 
     @ObservationIgnored private let client: CoreClient
     @ObservationIgnored private let defaults: UserDefaults
@@ -33,11 +37,7 @@ final class DownloadPause {
         self.defaults = defaults
         self.now = now
         held = Set((defaults.stringArray(forKey: "downloads.held") ?? []).compactMap(HoldReason.init))
-    }
-
-    private var userPaused: Bool {
-        get { defaults.bool(forKey: "downloads.userPaused") }
-        set { defaults.set(newValue, forKey: "downloads.userPaused") }
+        userPaused = defaults.bool(forKey: "downloads.userPaused")
     }
 
     private var failedBefore: Set<String> {

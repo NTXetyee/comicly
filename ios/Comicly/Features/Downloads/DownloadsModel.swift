@@ -30,7 +30,7 @@ final class DownloadsModel {
     }
 
     var sections: [DownloadSection] { DownloadSection.of(items) }
-    var action: DownloadQueue.Action? { DownloadQueue.action(items, held: pause.held) }
+    var action: DownloadQueue.Action? { DownloadQueue.action(items, held: pause.held, userPaused: pause.userPaused) }
     var waitingForNetwork: Bool { pause.held.contains(.network) }
 
     func cover(_ item: DownloadItem) -> String? { covers[TitleKey(sourceID: item.sourceId, key: item.mangaKey)] }
@@ -55,6 +55,8 @@ final class DownloadsModel {
     func togglePause() async {
         let action = action
         await attempt { if action == .resume { try await pause.userResume() } else { try await pause.userPause() } }
+        // So the button and the rows show it before the next tap.
+        await load()
     }
 
     func cancel(_ id: Int64) async { await attempt { try await client.run { try $0.cancelDownload(id: id) } } }

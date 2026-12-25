@@ -77,12 +77,15 @@ enum DownloadQueue {
     enum Action: Sendable { case pause, resume }
 
     /// The queue button in the bar, or none when there's nothing to pause or resume.
-    static func action(_ items: [DownloadItem], held: Set<HoldReason>) -> Action? {
+    static func action(_ items: [DownloadItem], held: Set<HoldReason>, userPaused: Bool) -> Action? {
         let pending = items.filter { $0.state != .failed }
         if pending.isEmpty { return nil }
         // A queue the app holds still counts as running for the user: pressing pauses it for real.
-        let paused = held.isEmpty && pending.contains { $0.state == .paused } && !pending.contains(where: \.isRunning)
-        return paused ? .resume : .pause
+        if !held.isEmpty { return .pause }
+        if pending.contains(where: { $0.state == .paused }) { return .resume }
+        // A paused chapter is listed as running until the pages on their way are in, which takes a slow server
+        // a minute. When it's the only one, just the user's own pause tells.
+        return userPaused && pending.allSatisfy(\.isRunning) ? .resume : .pause
     }
 
     /// Something the core is working on or about to: the app should be kept running. Paused and failed items

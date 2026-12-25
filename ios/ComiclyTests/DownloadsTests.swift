@@ -31,11 +31,19 @@ struct DownloadRulesTests {
     }
 
     @Test func theBarOffersOnlyWhatApplies() {
-        #expect(DownloadQueue.action([], held: []) == nil)
-        #expect(DownloadQueue.action([item(1, .failed)], held: []) == nil)
-        #expect(DownloadQueue.action([item(1, .queued)], held: []) == .pause)
-        #expect(DownloadQueue.action([item(1, .paused)], held: []) == .resume)
-        #expect(DownloadQueue.action([item(1, .paused)], held: [.network]) == .pause)
+        func action(_ states: DownloadState..., held: Set<HoldReason> = [], userPaused: Bool = false) -> DownloadQueue.Action? {
+            DownloadQueue.action(states.enumerated().map { item(Int64($0.offset), $0.element) }, held: held, userPaused: userPaused)
+        }
+        #expect(action() == nil && action(.failed) == nil && action(.failed, userPaused: true) == nil)
+        #expect(action(.queued) == .pause && action(.downloading, .queued) == .pause && action(.upscaling) == .pause)
+        #expect(action(.paused) == .resume && action(.paused, held: [.network]) == .pause)
+    }
+
+    @Test func theBarOffersResumeWhileAChapterWindsDown() {
+        #expect(DownloadQueue.action([item(1, .downloading), item(2, .paused)], held: [], userPaused: true) == .resume)
+        #expect(DownloadQueue.action([item(1, .downloading)], held: [], userPaused: true) == .resume)
+        #expect(DownloadQueue.action([item(1, .downloading)], held: [], userPaused: false) == .pause)
+        #expect(DownloadQueue.action([item(1, .downloading), item(2, .queued)], held: [], userPaused: true) == .pause, "waiting rows mean it runs")
     }
 
     @Test func movingKeepsTheRunningOneFirst() throws {
@@ -132,15 +140,18 @@ struct DownloadPauseTests {
         await model.load()
         #expect(model.action == .pause)
         await model.togglePause()
-        // The chapter that was running winds down first.
-        await waitUntil("paused") { model.action == .resume }
-        let last = model.items.last!.id
-        await model.move(last, before: model.items.first!.id)
+        // At once, also when the chapter that was running has to wait for a slow server before it stops.
+        #expect(model.action == .resume)
+        // To the second place: the first may still be the chapter winding down, which stays there.
+        let (first, second, last) = (model.items[0].id, model.items[1].id, model.items.last!.id)
+        await model.move(last, before: second)
         await model.load()
-        #expect(model.items.first?.id == last)
+        #expect(model.items.prefix(3).map(\.id) == [first, last, second])
         await model.cancel(last)
         await model.load()
         #expect(!model.items.contains { $0.id == last })
+        await model.togglePause()
+        #expect(model.action == .pause)
         await model.cancelAll()
         await model.load()
         #expect(model.items.isEmpty && model.action == nil && model.errorMessage == nil)
