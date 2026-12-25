@@ -47,6 +47,7 @@ struct LibraryModelTests {
         let folder = FolderItem(id: 1, name: "Reading", isTrackerFolder: true, statusKey: "reading", titleCount: 0)
         #expect(LibraryModel.statusLine(folder: folder, count: 3) == "Reading · 3 titles")
         #expect(LibraryModel.statusLine(folder: nil, count: 1) == "All · 1 title")
+        #expect(LibraryModel.statusLine(folder: nil, count: 2, note: "2 titles marked read") == "All · 2 titles · 2 titles marked read")
     }
 
     @Test func sortsAndFilters() async throws {
@@ -75,7 +76,7 @@ struct LibraryModelTests {
         await waitUntil("checked") { model.actions.markRead }
         #expect(model.actions.download && model.actions.downloadUpscaled && !model.actions.markUnread)
         await model.mark(read: true)
-        #expect(model.message == "\(titles[0].chapters.count) chapters marked read")
+        #expect(model.note == "\(titles[0].chapters.count) chapters marked read")
         #expect(!model.isSelecting && model.selected.isEmpty)
         await model.load()
         #expect(model.items.first { $0.id == ids[0] }?.unreadCount == 0)
@@ -93,12 +94,12 @@ struct LibraryModelTests {
         let model = await library()
         model.startSelecting(ids[0])
         await model.downloadUnread()
-        #expect(model.message == "\(titles[0].chapters.count) chapters added to Downloads")
+        #expect(model.note == "\(titles[0].chapters.count) chapters added to Downloads")
         let queue = try await client.run { try $0.downloads() }
         #expect(queue.map(\.chapter.key) == titles[0].chapters.reversed().map(\.key), "in reading order")
         model.startSelecting(ids[0])
         await model.downloadUnread()
-        #expect(model.message == "Nothing to download")
+        #expect(model.note == "Nothing to download")
     }
 
     @Test func removesTheSelectedTitles() async throws {
@@ -106,7 +107,7 @@ struct LibraryModelTests {
         model.startSelecting(ids[0])
         model.toggle(ids[1])
         await model.remove()
-        #expect(model.message == "2 titles removed")
+        #expect(model.note == "2 titles removed")
         await model.load()
         #expect(model.items.map(\.id) == [ids[2]])
     }

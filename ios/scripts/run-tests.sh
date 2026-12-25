@@ -16,19 +16,25 @@ look() {
     [ -n "$pid" ] || continue
     echo "LOOK $(now) $process"
     sudo sample "$pid" 2 -file "/tmp/$process.txt" > /dev/null 2>&1 || true
-    sed -n '/^Call graph/,/^Total number/p' "/tmp/$process.txt" 2> /dev/null | sed -E 's/ +\[0x[0-9a-f,x. ]*\]$//' | head -160 | cut -c1-190
+    sed -n '/^Call graph/,/^Total number/p' "/tmp/$process.txt" 2> /dev/null | sed -E 's/ +\[0x[0-9a-f,x. ]*\]$//' | head -60 | cut -c1-150
   done
 }
 
+# Indexing files and analysing pictures would take half of the Mac.
+sudo mdutil -a -i off > /dev/null 2>&1 || true
+for job in mediaanalysisd photoanalysisd; do launchctl bootout "gui/$UID/com.apple.$job" 2> /dev/null || true; done
 echo "$(now) starting $device"
 id=$(python3 scripts/pick-simulator.py "$device") || exit 1
 xcrun simctl boot "$id" 2> /dev/null || true
 xcrun simctl bootstatus "$id" -b > /dev/null
 echo "$(now) booted"
+for job in $(xcrun simctl spawn "$id" launchctl list 2> /dev/null | awk '/mediaanalysisd|photoanalysisd|AegirPoster|chronod|searchd|suggestd/ { print $3 }'); do
+  xcrun simctl spawn "$id" launchctl bootout "system/$job" 2> /dev/null && echo "stopped $job" || true
+done
 # A fresh simulator is busy with itself for minutes, and the tests time out meanwhile.
 for _ in $(seq 60); do
   load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
-  [ "$load" -lt 8 ] && break
+  [ "$load" -lt 25 ] && break
   sleep 10
 done
 echo "$(now) settled, load $(sysctl -n vm.loadavg)"
@@ -48,18 +54,19 @@ attempt() {
     -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
     -resultBundlePath "build/$name.xcresult" "$@" > "$log" 2>&1 &
   run=$!
-  end=$((SECONDS + minutes * 60)) said=$SECONDS changed=$SECONDS looks=0 before="" ended=""
+  end=$((SECONDS + minutes * 60)) said=$SECONDS changed=$SECONDS looks=0 looked=0 before="" ended=""
   while kill -0 $run 2> /dev/null; do
     sleep 3
     last=$(tail -1 "$log" | cut -c1-170)
     if [ "$last" != "$before" ]; then changed=$SECONDS before=$last; fi
-    if [ $((SECONDS - changed)) -ge 20 ] && [ $looks -lt 6 ] && pgrep -x Comicly > /dev/null; then looks=$((looks + 1)) changed=$((SECONDS + 60)); look; fi
+    if [ $((SECONDS - changed)) -ge 20 ] && [ $((SECONDS - looked)) -ge 60 ] && [ $looks -lt 6 ] && pgrep -x Comicly > /dev/null; then looks=$((looks + 1)); look; looked=$SECONDS; fi
     if [ $((SECONDS - said)) -ge 60 ]; then
       said=$SECONDS
-      echo "$(now) $last  | $(ps -Ao pcpu=,comm= | sort -rn | head -3 | awk '{ n = split($0, p, "/"); print $1 "% " p[n] }' | tr '\n' ' ')"
+      echo "$(now) $last  | $(ps -Ao pcpu=,comm= | sort -rn 2> /dev/null | head -3 | awk '{ n = split($0, p, "/"); print $1 "% " p[n] }' | tr '\n' ' ')"
     fi
-    if [ $SECONDS -ge $end ] && [ -z "$ended" ]; then ended=yes; echo "$(now) ending it after $minutes minutes"; look; kill -INT $run; fi
-    if [ $SECONDS -ge $((end + 120)) ]; then kill -9 $run; fi
+    # Too long, or stuck: after a failure xcodebuild sometimes waits for ever.
+    if [ -z "$ended" ] && { [ $SECONDS -ge $end ] || [ $((SECONDS - changed)) -ge 420 ]; }; then ended=$SECONDS; echo "$(now) ending it"; look; kill -INT $run; fi
+    if [ -n "$ended" ] && [ $SECONDS -ge $((ended + 120)) ]; then kill -9 $run; fi
   done
   wait $run; status=$?
   [ -z "$ended" ] || status=1

@@ -204,11 +204,12 @@ struct DeviceRows: View {
     }
 
     func uses(_ device: UpscaleDevice) -> String? {
-        let parts = [
-            status.device == device ? String(localized: "used while reading") : nil,
-            status.downloadDevice == device ? String(localized: "used for downloads") : nil,
-        ].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ").capitalizedFirst
+        switch (status.device == device, status.downloadDevice == device) {
+        case (true, true): String(localized: "Used while reading and for downloads")
+        case (true, false): String(localized: "Used while reading")
+        case (false, true): String(localized: "Used for downloads")
+        case (false, false): nil
+        }
     }
 
     func row(_ name: String, _ result: ProbeResult, _ ms: Double?, _ note: String?) -> some View {
@@ -222,8 +223,4 @@ struct DeviceRows: View {
         }
         .accessibilityElement(children: .combine)
     }
-}
-
-extension String {
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

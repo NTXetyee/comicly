@@ -90,7 +90,7 @@ jobs:
           # The upscalers after the others: they take the whole processor.
           - { name: unit, device: 'iPad mini (6th generation)', tests: 'ComiclyTests -skip-testing:ComiclyTests/UpscaleOutputTests', then: 'ComiclyTests/UpscaleOutputTests' }
           - { name: mini, device: 'iPad mini (6th generation)', tests: 'testBrowseToLibrary testSelectChaptersAndDownload testChangeSource testSearch testSidebar testRetappingSettingsGoesBack' }
-          - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails testReadTurned testLongStrip' }
+          - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails testLongStrip testReadTurned' }
           - { name: mini-looks, device: 'iPad mini (6th generation)', tests: 'ComiclyUITests/LooksTests testOnboarding testWideWindow' }
           - { name: large, device: 'iPad Air 11-inch (M3)', tests: 'testWideWindow' }
           - { name: iphone, device: 'iPhone 17 Pro', tests: 'testPhone' }

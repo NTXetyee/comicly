@@ -60,8 +60,10 @@ final class LibraryModel {
     private(set) var actions = SelectionActions()
     /// A bulk action is running.
     private(set) var isWorking = false
-    /// What the last bulk action did, or why it couldn't.
+    /// What a bulk action couldn't do, and why.
     var message: String?
+    /// What the last bulk action did. It stays in the line above the titles until the next one or another folder.
+    private(set) var note: String?
 
     @ObservationIgnored private let client: CoreClient?
     @ObservationIgnored private let defaults: UserDefaults
@@ -93,6 +95,7 @@ final class LibraryModel {
     /// Picks a folder from the pill row and reloads.
     func select(folderID: Int64?) async {
         endSelection()
+        note = nil
         selectedFolderID = folderID
         await load()
     }
@@ -149,6 +152,7 @@ final class LibraryModel {
 
     /// Starts selecting with one title.
     func startSelecting(_ id: Int64? = nil) {
+        note = nil
         isSelecting = true
         change { $0 = id.map { [$0] } ?? [] }
     }
@@ -289,9 +293,9 @@ final class LibraryModel {
         }
     }
 
-    /// Runs `action` on every selected title. It returns how much it changed (0 = nothing to do). One
-    /// message: what worked, and what failed without hiding it. It counts titles or, when only one title
-    /// changed or `titles` is nil, chapters.
+    /// Runs `action` on every selected title. It returns how much it changed (0 = nothing to do). What worked
+    /// is noted above the titles, what failed is said in a message. The note counts titles or, when only one
+    /// title changed or `titles` is nil, chapters.
     private func bulk(
         titles: ((Int) -> String)?,
         chapters: ((Int) -> String)?,
@@ -322,17 +326,13 @@ final class LibraryModel {
         } else {
             done = titles?(changedTitles)
         }
-        if failed == 0 {
-            message = done
-        } else {
-            let failure = String(localized: "\(counted(failed, "title", "titles")) failed: \(reason)")
-            message = done.map { "\($0). \(failure)" } ?? failure
-        }
+        note = done
+        if failed > 0 { message = String(localized: "\(counted(failed, "title", "titles")) failed: \(reason)") }
         reloader.request()
     }
 
-    /// "Reading · 3 titles" style status line under the title.
-    static func statusLine(folder: FolderItem?, count: Int) -> String {
-        "\(folder?.name ?? String(localized: "All")) · \(counted(count, "title", "titles"))"
+    /// "Reading · 3 titles" style status line under the title, with what was just done.
+    static func statusLine(folder: FolderItem?, count: Int, note: String? = nil) -> String {
+        [folder?.name ?? String(localized: "All"), counted(count, "title", "titles"), note].compactMap { $0 }.joined(separator: " · ")
     }
 }

@@ -74,6 +74,8 @@ final class ReaderTaps: NSObject, UIGestureRecognizerDelegate {
     private let double = UITapGestureRecognizer()
 
     var sidesTurn = true
+    /// The page's menu is open. The tap that closes it is only for that.
+    private var menuIsOpen = false
     var onSide: (_ isLeft: Bool) -> Void = { _ in }
     var onTap: () -> Void = {}
     var onDoubleTap: (UITapGestureRecognizer) -> Void = { _ in }
@@ -93,11 +95,20 @@ final class ReaderTaps: NSObject, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // Buttons on a page (Try again, Continue) are theirs.
-        if touch.view is UIControl { return false }
+        if touch.view is UIControl || menuIsOpen { return false }
         guard let view = recognizer.view?.window else { return false }
         let x = touch.location(in: view).x / max(view.bounds.width, 1)
         let onSide = sidesTurn && (x < 1 / 3 || x > 2 / 3)
         return (recognizer === side) == onSide
+    }
+
+    func menuOpened() { menuIsOpen = true }
+
+    func menuClosed() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            menuIsOpen = false
+        }
     }
 
     @objc private func sideTapped() {

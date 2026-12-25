@@ -59,8 +59,7 @@ final class WalkthroughTests: XCTestCase {
         driver.see("2 selected")
         driver.shot("library-selection")
         driver.tap("Mark read")
-        driver.see("Library")
-        driver.rest()
+        driver.see("All · 2 titles · 2 titles marked read")
         driver.shot("library-marked")
     }
 
@@ -119,13 +118,18 @@ final class WalkthroughTests: XCTestCase {
         driver.see("Save image")
         driver.rest()
         driver.shot("reader-page-menu")
+        // Closing it on the side that goes forward doesn't turn the page.
         driver.tap(x: 0.04, y: 0.97)
         driver.rest()
+        if driver.has("reader.slider") { driver.tap(x: 0.5, y: 0.6) }
+        driver.chip("Ch. 1 · 57%")
 
         // On to the end of the chapter: page 5 to 7, the end page, the next chapter.
-        if driver.has("reader.slider") { driver.tap(x: 0.5, y: 0.6) }
-        for _ in 0..<3 { driver.tap(x: 0.1, y: 0.5); driver.rest(0.4) }
-        driver.chip("Ch. 1 · 100%")
+        for percent in [71, 85, 100] {
+            driver.tap(x: 0.1, y: 0.5)
+            driver.chip("Ch. 1 · \(percent)%")
+        }
+        XCTAssertTrue(driver.app.textViews.firstMatch.exists, "Page 7 is text")
         driver.shot("reader-text-page")
         driver.tap(x: 0.1, y: 0.5)
         driver.see("reader.continue")
@@ -191,7 +195,8 @@ final class WalkthroughTests: XCTestCase {
         driver.shot("strip-zoomed")
         driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
         driver.rest()
-        for _ in 0..<14 where !driver.has("reader.continue", 0.1) { driver.drag(from: CGVector(dx: 0.5, dy: 0.85), to: CGVector(dx: 0.5, dy: 0.1)) }
+        let goOn = driver.app.buttons["reader.continue"].firstMatch
+        for _ in 0..<20 where !goOn.isHittable { driver.drag(from: CGVector(dx: 0.5, dy: 0.85), to: CGVector(dx: 0.5, dy: 0.1)) }
         driver.rest(1)
         driver.shot("strip-end")
         driver.tap("reader.continue")

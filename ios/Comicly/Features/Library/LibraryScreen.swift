@@ -107,7 +107,7 @@ struct LibraryRoot: View {
                         }
                         if app.libraryCount > 0 {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(LibraryModel.statusLine(folder: folder, count: model.items.count))
+                                Text(LibraryModel.statusLine(folder: folder, count: model.items.count, note: model.note))
                                 if let status = services.refresher.status { Text(status) }
                             }
                             .font(.footnote)
