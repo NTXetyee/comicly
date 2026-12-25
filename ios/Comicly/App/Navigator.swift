@@ -1,0 +1,94 @@
+import Foundation
+import Observation
+
+/// Top-level destinations. Folders are their own sidebar destinations on iPad.
+enum AppTab: Hashable, Sendable {
+    case library
+    case folder(Int64)
+    case updates
+    case downloads
+    case browse
+    case history
+    case search
+    case settings
+}
+
+/// Pages any tab can push.
+enum AppRoute: Hashable, Sendable {
+    case title(TitleRef)
+    /// A source, with a search to start with.
+    case source(SourceInfo, query: String?)
+    case sourceLists
+    /// Library tab pages where there is no sidebar for them.
+    case updates
+    case downloads
+    /// Settings as a stack, where it has no room for list and page side by side.
+    case settings(SettingsPage)
+    case editFolders
+    case linkTitles
+    case syncCenter
+    case licenses
+}
+
+/// Selected destination plus re-tap handling (F1): re-tapping the current tab pops it to its root;
+/// re-tapping at the root scrolls to the top. Screens jump between tabs through `tab`.
+@MainActor
+@Observable
+final class Navigator {
+    var tab: AppTab = .library
+    /// Bumped each time the already-selected tab is tapped again.
+    private(set) var reselections: [AppTab: Int] = [:]
+    /// Pages pushed on each tab. For Settings: below the page that is open.
+    var paths: [AppTab: [AppRoute]] = [:]
+    /// The page open in Settings: beside the list on a wide screen, else pushed on it.
+    private(set) var settingsPage: SettingsPage?
+    /// The reader, over everything.
+    var reader: ReaderRequest?
+
+    /// Opens a page on the current tab.
+    func push(_ route: AppRoute) { paths[tab, default: []].append(route) }
+
+    /// Opens a page of Settings from anywhere.
+    func open(settings page: SettingsPage, then routes: [AppRoute] = []) {
+        tab = .settings
+        settingsPage = page
+        paths[.settings] = routes
+    }
+
+    func choose(settings page: SettingsPage?) {
+        settingsPage = page
+        paths[.settings] = []
+    }
+
+    /// Settings as one stack.
+    var settingsStack: [AppRoute] {
+        get { (settingsPage.map { [.settings($0)] } ?? []) + (paths[.settings] ?? []) }
+        set {
+            if case .settings(let page)? = newValue.first {
+                settingsPage = page
+                paths[.settings] = Array(newValue.dropFirst())
+            } else {
+                settingsPage = nil
+                paths[.settings] = []
+            }
+        }
+    }
+
+    /// Pops `tab` to its root. Returns false when it was already there.
+    @discardableResult
+    func popToRoot(_ tab: AppTab) -> Bool {
+        guard let path = paths[tab], !path.isEmpty else { return false }
+        paths[tab] = []
+        return true
+    }
+
+    func select(_ newTab: AppTab) {
+        if newTab == tab {
+            reselections[newTab, default: 0] += 1
+        } else {
+            tab = newTab
+        }
+    }
+
+    func reselectionCount(_ tab: AppTab) -> Int { reselections[tab, default: 0] }
+}

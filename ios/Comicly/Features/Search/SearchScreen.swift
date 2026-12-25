@@ -1,60 +1,6 @@
 import SwiftUI
 import Observation
 
-/// Global search state. Results stream in per source; rows keep the installed order
-/// (preferred first). A new query ignores late results from the previous one.
-@MainActor
-@Observable
-final class SearchModel {
-    private(set) var query = ""
-    private(set) var results: [SourceResults] = []
-    private(set) var pendingSources: [SourceInfo] = []
-    private(set) var isSearching = false
-    private(set) var hasSources = true
-
-    private var order: [String] = []
-    private var generation = 0
-    private let client: CoreClient?
-
-    init(client: CoreClient?) {
-        self.client = client
-    }
-
-    func search(_ text: String) async {
-        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let client, !query.isEmpty else { return }
-        generation += 1
-        let generation = self.generation
-        self.query = query
-        results = []
-        let installed = (try? await client.installedSources()) ?? []
-        hasSources = !installed.isEmpty
-        order = installed.map(\.id)
-        pendingSources = installed
-        isSearching = !installed.isEmpty
-        guard !installed.isEmpty else { return }
-
-        for await result in client.globalSearch(query) {
-            guard generation == self.generation else { return }
-            pendingSources.removeAll { $0.id == result.sourceId }
-            results.append(result)
-            results.sort { (order.firstIndex(of: $0.sourceId) ?? .max) < (order.firstIndex(of: $1.sourceId) ?? .max) }
-        }
-        if generation == self.generation {
-            pendingSources = []
-            isSearching = false
-        }
-    }
-
-    func clear() {
-        generation += 1
-        query = ""
-        results = []
-        pendingSources = []
-        isSearching = false
-    }
-}
-
 /// S1. Searches every installed source at once.
 struct SearchScreen: View {
     var body: some View {

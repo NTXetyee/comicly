@@ -311,7 +311,7 @@ struct FolderPickerSheet: View {
                     let name = newFolderName
                     Task {
                         guard let client = app.client, let folder = try? await client.createFolder(name: name) else { return }
-                        await app.handle(.folders)
+                        await app.handle(.foldersChanged)
                         selection.append(folder.id)
                     }
                 }

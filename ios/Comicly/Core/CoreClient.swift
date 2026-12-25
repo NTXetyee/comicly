@@ -9,18 +9,27 @@ import Foundation
 /// M1 records (sources, titles, history) are used as generated, they're already Sendable values.
 final class CoreClient: Sendable {
     private let core: Core
+    private let hub = EventHub()
 
-    /// Change notifications from the core. Single consumer: `AppModel`.
-    let events: AsyncStream<CoreChange>
+    /// Shows the browser check (B6) one at a time; the app sets what shows it (`challenges.prompt`).
+    let challenges: ChallengeGate
 
     private static let queue = DispatchQueue(label: "app.comicly.core", qos: .userInitiated, attributes: .concurrent)
 
     private init(core: Core) {
-        let (stream, continuation) = AsyncStream.makeStream(of: CoreChange.self, bufferingPolicy: .unbounded)
         self.core = core
-        self.events = stream
-        core.subscribe(listener: EventBridge(continuation: continuation))
+        challenges = ChallengeGate { url, session in
+            try core.setWebSession(url: url, cookies: session.cookies, userAgent: session.userAgent)
+        }
+        core.subscribe(listener: hub)
     }
+
+    /// Change notifications from the core, from now on. Every call gives a stream of its own.
+    func events() -> AsyncStream<CoreEvent> { hub.stream() }
+
+    /// Called on the core's own thread, before the call that caused the event returns. For services that
+    /// must not miss one (a refreshed tracker token); screens follow `events()`.
+    func addListener(_ listener: @escaping @Sendable (CoreEvent) -> Void) { hub.add(listener) }
 
     /// Opens `<Application Support>/Comicly/comicly.db`, creating the directory if needed.
     /// `demoSources` adds the built-in demo list and source (developer toggle in Advanced).
@@ -43,13 +52,25 @@ final class CoreClient: Sendable {
 
     var coreVersion: String { ComiclyCore.coreVersion() }
 
-    /// Runs a core call on the background queue.
-    private func run<T: Sendable>(_ body: @escaping @Sendable (Core) throws -> T) async throws -> T {
+    /// Runs any core call on the background queue: `try await client.run { try $0.markRead(…) }`.
+    /// Throws `CoreFailure`.
+    func run<T: Sendable>(_ body: @escaping @Sendable (Core) throws -> T) async throws -> T {
         let core = self.core
         return try await withCheckedThrowingContinuation { continuation in
             Self.queue.async {
                 continuation.resume(with: Result { try Self.mapped { try body(core) } })
             }
+        }
+    }
+
+    /// Like `run`, for calls that load from a source: when the site asks for a browser check, it is shown
+    /// and the call runs once more. Closing the browser fails the call with the original error.
+    func runSource<T: Sendable>(_ body: @escaping @Sendable (Core) throws -> T) async throws -> T {
+        do {
+            return try await run(body)
+        } catch let failure as CoreFailure where failure.kind == .challenge {
+            guard await challenges.pass(failure.detail) != nil else { throw failure }
+            return try await run(body)
         }
     }
 
@@ -196,16 +217,16 @@ final class CoreClient: Sendable {
     }
 
     func listings(sourceID: String) async throws -> [Listing] {
-        try await run { try $0.sourceListings(sourceId: sourceID) }
+        try await runSource { try $0.sourceListings(sourceId: sourceID) }
     }
 
     func filters(sourceID: String) async throws -> [Filter] {
-        try await run { try $0.sourceFilters(sourceId: sourceID) }
+        try await runSource { try $0.sourceFilters(sourceId: sourceID) }
     }
 
     /// A listing page (`listingID` set) or a search page (query + filters). `page` is 1-based.
     func browse(sourceID: String, listingID: String?, query: String?, filters: [FilterValue], page: Int) async throws -> MangaPage {
-        try await run {
+        try await runSource {
             try $0.browse(sourceId: sourceID, listingId: listingID, query: query, filters: filters, page: UInt32(page))
         }
     }
@@ -226,7 +247,7 @@ final class CoreClient: Sendable {
     // MARK: Titles
 
     func title(sourceID: String, key: String) async throws -> MangaWithChapters {
-        try await run { try $0.mangaWithChapters(sourceId: sourceID, key: key) }
+        try await runSource { try $0.mangaWithChapters(sourceId: sourceID, key: key) }
     }
 
     /// URL plus the source's headers for a cover or page image.
@@ -254,16 +275,31 @@ final class CoreClient: Sendable {
     }
 }
 
-/// Forwards core callbacks (which may arrive on any thread) into an AsyncStream.
-private final class EventBridge: EventListener {
-    private let continuation: AsyncStream<CoreChange>.Continuation
+/// Hands core events to every follower. Events arrive on any thread.
+private final class EventHub: EventListener, @unchecked Sendable {
+    private let lock = NSLock()
+    private var streams: [UUID: AsyncStream<CoreEvent>.Continuation] = [:]
+    private var listeners: [@Sendable (CoreEvent) -> Void] = []
 
-    init(continuation: AsyncStream<CoreChange>.Continuation) {
-        self.continuation = continuation
+    func stream() -> AsyncStream<CoreEvent> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream.makeStream(of: CoreEvent.self, bufferingPolicy: .unbounded)
+        continuation.onTermination = { [weak self] _ in
+            guard let self else { return }
+            lock.withLock { _ = streams.removeValue(forKey: id) }
+        }
+        lock.withLock { streams[id] = continuation }
+        return stream
+    }
+
+    func add(_ listener: @escaping @Sendable (CoreEvent) -> Void) {
+        lock.withLock { listeners.append(listener) }
     }
 
     func onEvent(event: CoreEvent) {
-        continuation.yield(CoreChange(event))
+        let (streams, listeners) = lock.withLock { (Array(self.streams.values), self.listeners) }
+        for listener in listeners { listener(event) }
+        for stream in streams { stream.yield(event) }
     }
 }
 

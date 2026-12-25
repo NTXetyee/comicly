@@ -35,7 +35,7 @@ final class FolderEditorModel {
         do {
             try await operation(client)
             // The FoldersChanged event refreshes too; reloading here keeps the list in step.
-            await app.handle(.folders)
+            await app.handle(.foldersChanged)
             return true
         } catch {
             errorMessage = error.localizedDescription

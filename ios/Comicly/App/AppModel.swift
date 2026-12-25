@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import SwiftUI
 
 /// App-wide state that mirrors the core: folders, settings and a library revision.
 /// Refreshes itself on core events so every screen stays in sync with the database.
@@ -22,6 +21,10 @@ final class AppModel {
     private(set) var sourcesRevision = 0
     /// Bumped on `HistoryChanged`.
     private(set) var historyRevision = 0
+    /// Bumped on `DownloadsChanged` (the queue, and what is on the device).
+    private(set) var downloadsRevision = 0
+    /// Bumped on `TrackersChanged` (accounts, links, the sync queue).
+    private(set) var trackersRevision = 0
     /// Titles in the whole library (the "All" folder's count).
     private(set) var libraryCount = 0
     /// Error from the last settings write, shown as an alert by the settings screens.
@@ -70,10 +73,12 @@ final class AppModel {
 
     /// Loads everything once, then follows core events until the calling task is cancelled.
     func run() async {
+        // Followed before the first load, so a change in between isn't missed.
+        let events = client?.events()
         await load()
-        guard let client else { return }
-        for await change in client.events {
-            await handle(change)
+        guard let events else { return }
+        for await event in events {
+            await handle(event)
         }
     }
 
@@ -96,22 +101,29 @@ final class AppModel {
         }
     }
 
-    func handle(_ change: CoreChange) async {
+    func handle(_ event: CoreEvent) async {
         guard let client else { return }
-        switch change {
-        case .folders:
+        switch event {
+        case .foldersChanged:
             if let value = try? await client.folders() { folders = value }
-        case .settings:
+        case .settingsChanged:
             if let value = try? await client.preferences() { preferences = value }
-        case .library:
+        case .libraryChanged:
             libraryRevision &+= 1
             // Title counts live on folders, so they change with the library.
             if let value = try? await client.folders() { folders = value }
             if let value = try? await client.libraryCount() { libraryCount = value }
-        case .sources:
+        case .sourcesChanged:
             sourcesRevision &+= 1
-        case .history:
+        case .historyChanged:
             historyRevision &+= 1
+        case .downloadsChanged:
+            downloadsRevision &+= 1
+        case .trackersChanged:
+            trackersRevision &+= 1
+        case .downloadProgress, .chapterDownloaded, .trackerTokenChanged, .trackerMatching, .migrating:
+            // Followed where they are shown.
+            break
         }
     }
 
@@ -147,27 +159,16 @@ final class AppModel {
         }
     }
 
-    /// Two-way binding to one settings field.
-    func binding<Value: Sendable>(
-        _ get: @escaping @Sendable (Preferences) -> Value,
-        _ set: @escaping @Sendable (inout Preferences, Value) -> Void
-    ) -> Binding<Value> {
-        Binding(
-            get: { get(self.preferences) },
-            set: { value in self.edit { set(&$0, value) } }
-        )
-    }
-
     func folder(id: Int64) -> FolderItem? { folders.first { $0.id == id } }
 
     /// Moves custom folders (L6 drag handles); the core owns the order.
     func moveCustomFolders(fromOffsets source: IndexSet, toOffset destination: Int) async {
         guard let client else { return }
         var ids = customFolders.map(\.id)
-        ids.move(fromOffsets: source, toOffset: destination)
+        ids = ids.moving(source, to: destination)
         do {
             try await client.reorderFolders(ids: ids)
-            await handle(.folders)
+            await handle(.foldersChanged)
         } catch {
             settingsError = error.localizedDescription
         }

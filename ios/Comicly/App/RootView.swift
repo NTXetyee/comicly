@@ -1,64 +1,14 @@
 import SwiftUI
 
-/// Top-level destinations. Folders are their own sidebar destinations on iPad.
-enum AppTab: Hashable {
-    case library
-    case folder(Int64)
-    case updates
-    case downloads
-    case browse
-    case history
-    case search
-    case settings
-}
-
-/// Selected destination plus re-tap handling (F1): re-tapping the current tab pops it to its
-/// root; re-tapping at the root scrolls to the top. Screens jump between tabs through `tab`.
-@MainActor
-@Observable
-final class Navigator {
-    var tab: AppTab = .library
-    /// Bumped each time the already-selected tab is tapped again.
-    private(set) var reselections: [AppTab: Int] = [:]
-
-    /// Navigation paths of the other tabs (and iPad sidebar folders), keyed by tab.
-    private var paths: [AppTab: NavigationPath] = [:]
-
-    func path(for tab: AppTab) -> Binding<NavigationPath> {
-        Binding(get: { self.paths[tab] ?? NavigationPath() }, set: { self.paths[tab] = $0 })
+extension Navigator {
+    func path(for tab: AppTab) -> Binding<[AppRoute]> {
+        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
     }
-
-    /// Opens a page on the current tab.
-    func push(_ route: AppRoute) {
-        paths[tab, default: NavigationPath()].append(route)
-    }
-
-    /// Pops `tab` to its root. Returns false when it was already there.
-    @discardableResult
-    func popToRoot(_ tab: AppTab) -> Bool {
-        guard let path = paths[tab], !path.isEmpty else { return false }
-        paths[tab] = NavigationPath()
-        return true
-    }
-
-    /// Settings stacks are path-bound so a re-tap can pop them.
-    var settingsPath = NavigationPath()
-    var settingsDetailPath = NavigationPath()
 
     /// Binding for `TabView(selection:)`; SwiftUI calls the setter on re-taps too.
     var selection: Binding<AppTab> {
         Binding(get: { self.tab }, set: { self.select($0) })
     }
-
-    func select(_ newTab: AppTab) {
-        if newTab == tab {
-            reselections[newTab, default: 0] += 1
-        } else {
-            tab = newTab
-        }
-    }
-
-    func reselectionCount(_ tab: AppTab) -> Int { reselections[tab, default: 0] }
 }
 
 /// Invisible marker at the top of a tab's root scroll view.

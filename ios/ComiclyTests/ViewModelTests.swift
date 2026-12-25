@@ -58,7 +58,7 @@ struct AppModelTests {
         let model = try makeModel()
         await model.load()
         for name in ["A", "B", "C"] { try await model.client!.createFolder(name: name) }
-        await model.handle(.folders)
+        await model.handle(.foldersChanged)
         await model.moveCustomFolders(fromOffsets: IndexSet(integer: 2), toOffset: 0)
         #expect(model.customFolders.map(\.name) == ["C", "A", "B"])
         #expect(model.settingsError == nil)
@@ -130,51 +130,13 @@ struct FolderEditorModelTests {
     }
 }
 
-@MainActor
-struct LibraryModelTests {
-    @Test func emptyLibraryShowsEmptyState() async throws {
-        let model = LibraryModel(client: try CoreClient.inMemory())
-        await model.load()
-        #expect(model.state == .empty)
-    }
-
-    @Test func deletedFolderFallsBackToAll() async throws {
-        let client = try CoreClient.inMemory()
-        let folder = try await client.createFolder(name: "Gone soon")
-        let model = LibraryModel(client: client, folderID: folder.id)
-        try await client.deleteFolder(id: folder.id)
-        await model.validateSelection(against: try await client.folders())
-        #expect(model.selectedFolderID == nil)
-        #expect(model.state == .empty)
-    }
-
-    @Test func statusLine() {
-        let folder = FolderItem(id: 1, name: "Reading", isTrackerFolder: true, statusKey: "reading", titleCount: 0)
-        #expect(LibraryModel.statusLine(folder: folder, count: 3) == "Reading · 3 titles")
-        #expect(LibraryModel.statusLine(folder: nil, count: 1) == "All · 1 title")
-    }
-}
-
 struct SettingsTests {
     @Test func searchFiltersPages() {
-        #expect(SettingsPage.matching("").count == 10)
-        #expect(!SettingsPage.matching("").contains(.donate))
+        #expect(SettingsPage.matching("") == SettingsPage.allCases)
+        #expect(SettingsPage.groups.flatMap(\.pages) == SettingsPage.allCases)
         #expect(SettingsPage.matching("app") == [.appearance])
         #expect(SettingsPage.matching("LIB") == [.library])
         #expect(SettingsPage.matching("zzz").isEmpty)
-    }
-
-    @Test func unbuiltPagesOpenComingSoon() {
-        for page in SettingsPage.allCases {
-            let built: Set<SettingsPage> = [.appearance, .library, .about, .incognito, .sourceLists, .advanced]
-            #expect((page.upcoming == nil) == built.contains(page))
-        }
-    }
-
-    @Test func paletteFollowsSchemeAndTrueBlack() {
-        #expect(Palette.resolve(scheme: .light, trueBlack: true).variant == .light)
-        #expect(Palette.resolve(scheme: .dark, trueBlack: false).variant == .dark)
-        #expect(Palette.resolve(scheme: .dark, trueBlack: true).variant == .trueBlack)
     }
 
     @Test func coreClampsGridColumns() async throws {
@@ -231,8 +193,8 @@ struct OnboardingModelTests {
         let model = OnboardingModel(store: CoreOnboardingStore(client: client))
         await model.load()
         await model.advance()
-        #expect(try await client.pendingOnboardingSteps() == [.sources])
-        await model.advance()
+        #expect(try await client.pendingOnboardingSteps() == [.tracker, .sources, .upscaling])
+        for _ in 0..<3 { await model.advance() }
         #expect(try await client.pendingOnboardingSteps().isEmpty)
     }
 
@@ -251,7 +213,7 @@ struct OnboardingModelTests {
         let shown = OnboardingModel.live(client: client, arguments: ["-ui-testing", "-ui-onboarding"])
         await shown.load()
         #expect(shown.isPresented)
-        #expect(shown.steps == [.welcome, .sources])
+        #expect(shown.steps == [.welcome, .tracker, .sources, .upscaling])
     }
 }
 
@@ -267,6 +229,17 @@ struct NavigatorTests {
         #expect(navigator.reselectionCount(.settings) == 2)
         navigator.select(.library)
         #expect(navigator.reselectionCount(.library) == 0)
+    }
+
+    @Test func settingsIsOneStackOrAListWithAPage() {
+        let navigator = Navigator()
+        navigator.open(settings: .tracking, then: [.syncCenter])
+        #expect(navigator.tab == .settings && navigator.settingsPage == .tracking)
+        #expect(navigator.settingsStack == [.settings(.tracking), .syncCenter])
+        navigator.settingsStack = [.settings(.tracking)]
+        #expect(navigator.settingsPage == .tracking && navigator.paths[.settings] == [])
+        navigator.settingsStack = []
+        #expect(navigator.settingsPage == nil)
     }
 }
 
@@ -346,77 +319,6 @@ struct SourceModelTests {
         let model = SourceModel(source: source, client: client)
         await model.start()
         #expect(!model.filters.isEmpty)
-    }
-}
-
-@MainActor
-struct SearchModelTests {
-    @Test func streamsResultsPerSource() async throws {
-        let client = try CoreClient.inMemory()
-        let model = SearchModel(client: client)
-        await model.search("Crimson")
-        #expect(!model.isSearching)
-        let demo = try #require(model.results.first { $0.sourceId == "comicly.demo" })
-        #expect(demo.error == nil)
-        #expect(!demo.items.isEmpty)
-        model.clear()
-        #expect(model.results.isEmpty && model.query.isEmpty)
-    }
-}
-
-@MainActor
-struct TitleModelTests {
-    func firstTitle(_ client: CoreClient) async throws -> TitleRef {
-        let page = try await client.browse(sourceID: "comicly.demo", listingID: nil, query: nil, filters: [], page: 1)
-        return try #require(page.items.first).ref
-    }
-
-    @Test func loadsAddsAndRecordsHistory() async throws {
-        let client = try CoreClient.inMemory()
-        let app = AppModel(client: client)
-        await app.load()
-        let ref = try await firstTitle(client)
-        let model = TitleModel(ref: ref, client: client)
-        await model.load()
-        #expect(model.details?.title == ref.title)
-        #expect(!model.chapters.isEmpty)
-        #expect(!model.isInLibrary)
-
-        let reading = try #require(app.trackerFolders.first)
-        await model.add(folderIDs: [reading.id])
-        #expect(model.isInLibrary)
-        #expect(try await client.libraryCount() == 1)
-        #expect(try await client.library(folderID: reading.id).map(\.key) == [ref.key])
-
-        let history = try await client.history()
-        #expect(history.first?.key == ref.key)
-
-        await model.remove()
-        #expect(!model.isInLibrary)
-        #expect(try await client.libraryCount() == 0)
-    }
-
-    @Test func incognitoRecordsNoHistory() async throws {
-        let client = try CoreClient.inMemory()
-        var prefs = try await client.preferences()
-        prefs.incognito = true
-        try await client.setPreferences(prefs)
-        let model = TitleModel(ref: try await firstTitle(client), client: client)
-        await model.load()
-        #expect(try await client.history().isEmpty)
-    }
-
-    @Test func oneTrackerFolderAtMost() {
-        let folders = [
-            FolderItem(id: 1, name: "Reading", isTrackerFolder: true, statusKey: "reading", titleCount: 0),
-            FolderItem(id: 2, name: "Plan to Read", isTrackerFolder: true, statusKey: "planning", titleCount: 0),
-            FolderItem(id: 7, name: "Favorites", isTrackerFolder: false, statusKey: nil, titleCount: 0),
-        ]
-        var selection = TitleModel.toggling(1, in: [], folders: folders)
-        selection = TitleModel.toggling(7, in: selection, folders: folders)
-        selection = TitleModel.toggling(2, in: selection, folders: folders)
-        #expect(selection.sorted() == [2, 7])
-        #expect(TitleModel.toggling(7, in: selection, folders: folders) == [2])
     }
 }
 

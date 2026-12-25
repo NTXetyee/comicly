@@ -1,13 +1,7 @@
 import Foundation
-import UniformTypeIdentifiers
 
 /// Sideloading source packages (.aix) picked in Files, one or several at once.
 enum SourcePackage {
-    /// .aix files; falls back to any data since the type isn't registered system-wide.
-    static var contentTypes: [UTType] {
-        [UTType(filenameExtension: "aix"), .zip, .data].compactMap { $0 }
-    }
-
     /// Outcome of installing several files, summarised in one message.
     struct Summary: Equatable, Sendable {
         var installed: [String] = []
@@ -35,8 +29,10 @@ enum SourcePackage {
 
     /// Reads one picked file (security-scoped) and installs it through the core.
     static func install(from url: URL, client: CoreClient) async throws -> SourceInfo {
+        #if canImport(Darwin)
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        #endif
         let data = try Data(contentsOf: url)
         return try await client.installSourcePackage(data)
     }
