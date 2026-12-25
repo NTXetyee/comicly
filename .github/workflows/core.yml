@@ -87,7 +87,8 @@ jobs:
           ls -l ../jniLibs/*/libcomicly_core.so
 
   ios:
-    runs-on: macos-latest
+    # Intel: GitHub is often out of Apple-silicon Macs and then drops the job after 15 minutes.
+    runs-on: macos-26-intel
     defaults:
       run:
         working-directory: core
