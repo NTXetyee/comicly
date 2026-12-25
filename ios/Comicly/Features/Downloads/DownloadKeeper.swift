@@ -137,8 +137,8 @@ final class DownloadKeeper {
     private func began(_ task: BGTask) {
         running = task
         finished = 0
-        task.expirationHandler = { [weak self] in
-            Task { @MainActor in
+        task.expirationHandler = { @Sendable [weak self] in
+            Task { @MainActor [weak self] in
                 // iPadOS needs the time, or the user ended it from the progress notice.
                 self?.hold { self?.finish(success: false) }
             }

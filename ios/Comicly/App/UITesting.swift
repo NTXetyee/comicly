@@ -43,9 +43,14 @@ enum UITesting {
             var top: CGFloat = 30, row = 0
             // Rows of panels, whatever the height: tall pages show whether their pieces line up.
             while top < size.height - 80 {
-                let bottom = min(top + 380, size.height - 30), split = size.width * ((row + number) % 2 == 0 ? 0.42 : 0.6)
-                for (index, panel) in [CGRect(x: 30, y: top, width: split - 38, height: bottom - top), CGRect(x: split + 8, y: top, width: size.width - split - 38, height: bottom - top)].enumerated() {
-                    UIColor(hue: CGFloat((number * 47 + row * 23 + index * 90 + seed) % 360) / 360, saturation: 0.18, brightness: 0.86, alpha: 1).setFill()
+                let height: CGFloat = min(top + 380, size.height - 30) - top
+                let share: CGFloat = (row + number) % 2 == 0 ? 0.42 : 0.6
+                let split: CGFloat = size.width * share
+                let left = CGRect(x: 30, y: top, width: split - 38, height: height)
+                let right = CGRect(x: split + 8, y: top, width: size.width - split - 38, height: height)
+                for (index, panel) in [left, right].enumerated() {
+                    let hue: Int = (number * 47 + row * 23 + index * 90 + seed) % 360
+                    UIColor(hue: CGFloat(hue) / 360, saturation: 0.18, brightness: 0.86, alpha: 1).setFill()
                     context.fill(panel)
                     context.setStrokeColor(UIColor.black.cgColor)
                     context.setLineWidth(5)

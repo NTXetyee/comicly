@@ -31,7 +31,7 @@ final class PageExport {
             }
             do {
                 let image = try await Task.detached { try Self.portable(file).data }.value
-                try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: image, options: nil) }
+                try await PHPhotoLibrary.shared().performChanges { @Sendable in PHAssetCreationRequest.forAsset().addResource(with: .photo, data: image, options: nil) }
                 say(String(localized: "Image saved to Photos"))
             } catch {
                 say(String(localized: "The image couldn’t be saved."))
