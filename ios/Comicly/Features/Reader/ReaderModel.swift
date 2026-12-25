@@ -91,7 +91,7 @@ final class ReaderModel {
     @ObservationIgnored private var live: LiveUpscaler?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var loading: Task<Void, Never>?
-    @ObservationIgnored private var following: Task<Void, Never>?
+    @ObservationIgnored private var follower: Follower?
     @ObservationIgnored private var scheduling: Task<Void, Never>?
     /// What the upscaled pages on screen were made with.
     @ObservationIgnored private var upscaledWith: (model: UpscaleModel, scale: UInt32)?
@@ -133,14 +133,9 @@ final class ReaderModel {
         if let upscaler {
             live = LiveUpscaler(client: client, upscaler: upscaler, files: files) { [weak self] key, file in self?.show(upscaled: file, for: key) }
         }
-        let events = client.events()
-        following = Task { [weak self] in
-            for await event in events where event == .settingsChanged { await self?.reloadSettings() }
-        }
+        follower = Follower(client) { [weak self] event in if event == .settingsChanged { await self?.reloadSettings() } }
         open()
     }
-
-    isolated deinit { following?.cancel() }
 
     var doublePage: Bool { SpreadLayout.isDouble(settings.pageLayout, roomForTwo: roomForTwo) }
 

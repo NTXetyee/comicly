@@ -25,12 +25,14 @@ final class DownloadKeeper {
     /// iPadOS 26's task, and whether one was asked for.
     @ObservationIgnored private var running: BGTask?
     @ObservationIgnored private var isAsked = false
-    @ObservationIgnored private var canContinue = false
+    /// The task's name that iPadOS accepted; nil when it accepts none.
+    @ObservationIgnored private var taskID: String?
     /// Chapters finished since the task started, for its progress.
     @ObservationIgnored private var finished = 0
 
-    /// AltStore signs the app under another bundle id; the id below has to be one of the Info.plist's.
-    static let taskID = "app.comicly.downloads"
+    /// The name has to begin with the app's bundle id, which AltStore changes when it signs ("app.comicly.<team>"). The
+    /// Info.plist allows both names.
+    static let taskIDs = [Bundle.main.bundleIdentifier.map { "\($0).downloads" }, "app.comicly.downloads"].compactMap { $0 }.uniqued { $0 }
 
     init(client: CoreClient, notifications: Notifications, defaults: UserDefaults) {
         self.client = client
@@ -40,8 +42,11 @@ final class DownloadKeeper {
 
     func start() async {
         if #available(iOS 26, *) {
-            canContinue = BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskID, using: .main) { [weak self] task in
-                MainActor.assumeIsolated { self?.began(task) }
+            // Asking for a name that wasn't registered ends the app: only one that was accepted is ever used.
+            taskID = Self.taskIDs.first { name in
+                BGTaskScheduler.shared.register(forTaskWithIdentifier: name, using: .main) { [weak self] task in
+                    MainActor.assumeIsolated { self?.began(task) }
+                }
             }
         }
         follower = Follower(client) { [weak self] event in
@@ -116,16 +121,16 @@ final class DownloadKeeper {
     // MARK: iPadOS 26
 
     private func askToContinue() {
-        guard #available(iOS 26, *), canContinue, running == nil, !isAsked, let text = progressText else { return }
+        guard #available(iOS 26, *), let taskID, running == nil, !isAsked, let text = progressText else { return }
         Task { await notifications.ask() }
-        let request = BGContinuedProcessingTaskRequest(identifier: Self.taskID, title: String(localized: "Downloading"), subtitle: text)
+        let request = BGContinuedProcessingTaskRequest(identifier: taskID, title: String(localized: "Downloading"), subtitle: text)
         request.strategy = .queue
         do {
             try BGTaskScheduler.shared.submit(request)
             isAsked = true
         } catch {
             // Without it, downloads have the half minute.
-            canContinue = false
+            self.taskID = nil
         }
     }
 
