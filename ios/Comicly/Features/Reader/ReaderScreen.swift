@@ -38,6 +38,8 @@ struct ReaderView: View {
     @State var export = PageExport()
     @State var controls = PageControlsHolder()
     @State var next: ReaderChapterRow?
+    /// The largest seen: hiding the status bar must not move the strip.
+    @State var topSafeArea: CGFloat = 0
     @FocusState var isFocused: Bool
 
     var surround: Surround { palette.surround(model.settings.readerBackground) }
@@ -48,7 +50,7 @@ struct ReaderView: View {
         GeometryReader { window in
             ZStack {
                 Color(uiColor: surround.background).ignoresSafeArea()
-                pages(topInset: window.safeAreaInsets.top + 60).ignoresSafeArea()
+                pages(topInset: max(topSafeArea, window.safeAreaInsets.top) + 60).ignoresSafeArea()
                 VStack(spacing: 0) {
                     if barsShown { ReaderTopBar(model: model, showsChapters: $showsChapters, showsSettings: $showsSettings) }
                     Spacer(minLength: 0)
@@ -66,6 +68,7 @@ struct ReaderView: View {
                     CompareView(page: comparing, store: model.store, title: compareTitle) { self.comparing = nil }
                 }
             }
+            .onChange(of: window.safeAreaInsets.top, initial: true) { _, top in topSafeArea = max(topSafeArea, top) }
             .onChange(of: window.size, initial: true) { _, size in
                 let insets = window.safeAreaInsets
                 model.setRoomForTwo(SpreadLayout.roomForTwo(CGSize(width: size.width + insets.leading + insets.trailing, height: size.height + insets.top + insets.bottom)))
