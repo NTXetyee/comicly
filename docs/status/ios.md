@@ -18,8 +18,9 @@ Everything on screen. The app has not been compiled by Xcode or run in a simulat
   and chapters open as popovers next to their button. A long press opens the system's context menu with the page lifted.
   Turning the iPad shows two pages and keeps the place. In the strip modes any tap toggles the bars.
 - "Halves" (Windows' tap zones) counts as the sides here, as on Android.
-- **Tabs.** An iPad's bar has Library, Updates, Downloads, Browse, History, Settings and Search; it turns into a sidebar that
-  also has the folders. On iPhone, Updates and Downloads are pages of Library.
+- **Tabs.** The bar of an upright iPad mini has room for three names (442 pt; a fourth goes behind an arrow), so it has Library,
+  Updates, Browse and Search. History, Downloads, Settings and the folders are in the sidebar, which the bar's first button
+  opens. On iPhone, Updates and Downloads are pages of Library.
 - **Settings** show list and page side by side from 900 pt on: every iPad on its side, not the mini upright.
 - **Selecting** (library, chapters, Updates) starts from the context menu; Done ends it.
 - **Downloads** run in the core. On iPadOS 26 a continued processing task keeps the app running and shows the progress;
@@ -41,10 +42,15 @@ Everything on screen. The app has not been compiled by Xcode or run in a simulat
 - UI tests start the app with `-ui-testing`: an in-memory core with the demo source, pages and covers drawn on the device.
 
 ## CI
+- All Mac jobs run on **Intel Macs** (`macos-26-intel`, the same Xcode and simulators). The Apple silicon runners had no free
+  machines on 2026-12-25: jobs waited 15 minutes and were dropped. At most five Mac jobs run at once.
+- Xcode 26 ships without the Metal compiler. `.github/actions/ios-setup` downloads it once and keeps it in the cache.
 - **core**: the XCFramework, cached while `core/` stays the same. **build**: compiles app and tests once.
-- **test**: `unit` (all unit tests, the upscalers against reference pictures, and `GalleryTests`, which draws the tracker
-  screens with a stand-in tracker), `mini` (`WalkthroughTests` uses the app on an iPad mini 6), `mini-looks` (every settings
-  page, light, true black, large text), `large` (iPad Air on its side), `iphone`.
+- **test**: `unit`, `upscale` (the upscalers against reference pictures), `mini`, `mini-reader` and `mini-strip` (`WalkthroughTests`
+  uses the app on an iPad mini 6), `mini-looks` (every settings page, light, true black, large text), `large` (iPad Air on its
+  side), `iphone`. `unit` also runs `GalleryTests`, which draws the tracker screens with a stand-in tracker.
+- `ios/scripts/run-tests.sh` runs them. The log says every minute how far it is, and when nothing happens for 40 seconds it
+  shows what the app is doing (`LOOK`).
 - The pictures are in each job's log as base64 (`SHOT name` … `ENDSHOT`).
 - **ipa**: the unsigned app. **release**: run the workflow by hand with `release_tag` = `ios-alpha-vX.Y`. It needs
   `docs/releases/<tag>.md`, waits for the other jobs, publishes `Comicly.ipa` as a pre-release and adds it to the AltStore

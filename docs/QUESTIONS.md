@@ -39,6 +39,7 @@ Format: question · default in use · who asked · date.
 | 36 | Change source for several titles: Windows moves them all at once, each to its clear name match. | Android first shows what was found for each title, so a wrong match can be corrected or skipped, then moves them. Should Windows do the same? | android | 2026-12-23 |
 | 37 | iPad: with Anime4K chosen in Settings › Upscaling, what do upscaled downloads use? | Always animevideov3. Anime4K needs the graphics chip, which iPadOS takes away when the screen locks (decision 39). Settings › Upscaling says so. | ios | 2026-12-25 |
 | 38 | iPad: covers per row. The core's defaults (3 and 5) suit a phone. | An iPad starts with 4 upright and 6 on its side; Settings › Appearance changes both. "Portrait" and "landscape" follow the window's shape, so Split View counts. | ios | 2026-12-25 |
+| 42 | iPad: which tabs are in the bar at the top? An upright mini has room for three names. | Library, Updates, Browse and Search. History, Downloads and Settings are in the sidebar (first button of the bar). The other way that fits is a bar at the bottom like on iPhone: Library, Browse, History, Settings and Search, with Updates and Downloads as pages of Library. | ios | 2026-12-25 |
 
 ## Owner decisions (2026-12-15)
 | # | Decision |
