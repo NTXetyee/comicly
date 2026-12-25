@@ -17,16 +17,21 @@ struct AppearanceSettingsView: View {
                 .accessibilityIdentifier("settings.theme")
                 .themedRow()
 
-                Toggle(isOn: app.binding({ $0.trueBlack }, { $0.trueBlack = $1 })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("True black")
-                        Text("Pure black backgrounds for OLED screens")
-                            .font(.footnote)
-                            .foregroundStyle(palette.secondaryLabel)
+                // True black only applies while the app is dark: Theme = Dark, or System with the
+                // device in dark mode. It disappears in light and comes back live (owner feedback W2).
+                if palette.isDark {
+                    Toggle(isOn: app.binding({ $0.trueBlack }, { $0.trueBlack = $1 })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("True black")
+                            Text("Pure black backgrounds for OLED screens")
+                                .font(.footnote)
+                                .foregroundStyle(palette.secondaryLabel)
+                        }
                     }
+                    .accentToggle()
+                    .themedRow()
+                    .accessibilityIdentifier("settings.trueBlack")
                 }
-                .accentToggle()
-                .themedRow()
             }
 
             Section("Accent color") {

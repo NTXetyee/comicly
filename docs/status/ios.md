@@ -1,6 +1,6 @@
 # iOS / iPadOS status
 
-Branch: `ios/m1-b` (M0 merged; Phase A on `ios/m1-a`) · Workflow: `.github/workflows/ios.yml` · Project: `ios/project.yml` (XcodeGen)
+Branches: M0, M1 Phase A and Phase B are merged into `main`. Open work is on `ios/icon` (see below).
 
 ## M0 — done
 - **Project skeleton**: SwiftUI app (`ios/Comicly`), Swift 6 language mode with complete strict
@@ -86,6 +86,25 @@ Branch: `ios/m1-b` (M0 merged; Phase A on `ios/m1-a`) · Workflow: `.github/work
 - **Developer toggle**: tap the version in About 7×, then Settings › Advanced › Demo sources
   (opens the core with `demo_sources: true` on next launch).
 - Source errors (e.g. `.aix` sources the runtime can't run yet) show a friendly message.
+
+## In progress on `ios/icon` (not merged yet)
+CI on `ios/icon`: run 49551400600 (icon redraw, `eb18ed4`) is **green** with the IPA. Run
+49554612178 (all three changes, `8d09ba4`) **failed** on one UI test,
+`testRetappingSettingsPopsToRoot` (F1 re-tap in Settings). It passed in every earlier run and
+none of these changes touch it, so it may be flaky, but that's unconfirmed. Every other test passed,
+including `testTrueBlackOnlyInDark` and the `SourcePackage` tests. Re-run it locally first.
+- **Icon spark (owner feedback)**: `AppIcon-1024.png` and `AppLogo.png` redrawn from Android's
+  `ic_launcher_foreground.xml` geometry (its 72dp visible area mapped to the 1024 canvas), so the
+  star no longer touches the C. Re-render with the SVG paths in that file if it changes again.
+- **True black, W2**: the toggle in Settings › Appearance only shows while the app is dark
+  (Theme Dark, or System with the device in dark mode) and updates live. UI test
+  `testTrueBlackOnlyInDark`.
+- **Multi-file install**: "Install a source file" (Browse toolbar, empty Browse, onboarding O4)
+  accepts several .aix files; each goes through `install_source_package`, and one summary reads
+  "Installed 12 sources, 1 failed: name: error". Logic and tests in `SourcePackage`.
+
+To finish locally: run `core/scripts/build-apple.sh`, `cd ios && xcodegen generate`, run the
+`Comicly` scheme's tests, and check the three items above. Then merge `ios/icon`.
 
 ## Next
 - Sources: Browse list, source home/search, source lists (T9), global search.

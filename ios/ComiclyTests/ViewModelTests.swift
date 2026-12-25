@@ -433,3 +433,24 @@ struct HistoryDayTests {
         #expect(groups.map { $0.entries.map(\.id) } == [[1, 2], [3]])
     }
 }
+
+struct SourcePackageTests {
+    @Test func summaryMessage() {
+        var summary = SourcePackage.Summary(installed: Array(repeating: "x", count: 12))
+        #expect(summary.message == "Installed 12 sources")
+        summary.failed = [.init(name: "broken", message: "Bad package.")]
+        #expect(summary.message == "Installed 12 sources, 1 failed: broken: Bad package.")
+        #expect(SourcePackage.Summary(installed: ["a"]).message == "Installed 1 source")
+    }
+
+    @Test func installAllReportsEachFailure() async throws {
+        let client = try CoreClient.inMemory()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let bad = dir.appendingPathComponent("broken.aix")
+        try Data("not a package".utf8).write(to: bad)
+        let summary = await SourcePackage.installAll([bad, dir.appendingPathComponent("missing.aix")], client: client)
+        #expect(summary.installed.isEmpty)
+        #expect(summary.failed.map(\.name) == ["broken", "missing"])
+    }
+}

@@ -16,6 +16,7 @@ struct BrowseRoot: View {
     @State var uninstalling: SourceInfo?
     @State var isImporting = false
     @State var fileError: String?
+    @State var fileSummary: String?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -69,16 +70,23 @@ struct BrowseRoot: View {
             Text("Titles from this source stay in your library and history.")
         }
         .errorAlert(Binding(get: { model?.errorMessage }, set: { model?.errorMessage = $0 }))
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes) { result in
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes, allowsMultipleSelection: true) { result in
             Task {
                 guard let client = app.client else { return }
                 do {
-                    _ = try await SourcePackage.install(from: result.get(), client: client)
+                    let urls = try result.get()
+                    let summary = await SourcePackage.installAll(urls, client: client)
+                    fileSummary = summary.message
                     await model?.load()
                 } catch {
                     fileError = error.localizedDescription
                 }
             }
+        }
+        .alert("Source files", isPresented: Binding(get: { fileSummary != nil }, set: { if !$0 { fileSummary = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(fileSummary ?? "")
         }
         .errorAlert($fileError)
     }

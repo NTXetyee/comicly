@@ -223,13 +223,13 @@ struct SourcesStep: View {
                 Button {
                     isImporting = true
                 } label: {
-                    SourceOption(systemImage: "doc.badge.plus", title: "Install a source file", detail: "An .aix file from Files", selected: false)
+                    SourceOption(systemImage: "doc.badge.plus", title: "Install a source file", detail: "One or more .aix files from Files", selected: false)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("onboarding.installFile")
 
                 if let installedFromFile {
-                    Label("Installed \(installedFromFile)", systemImage: "checkmark.circle.fill")
+                    Label(installedFromFile, systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(palette.accentText)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -283,8 +283,8 @@ struct SourcesStep: View {
             Button("Add") { Task { await addList() } }
             Button("Cancel", role: .cancel) {}
         }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes) { result in
-            Task { await installFile(result) }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes, allowsMultipleSelection: true) { result in
+            Task { await installFiles(result) }
         }
         .errorAlert($errorMessage)
     }
@@ -313,11 +313,12 @@ struct SourcesStep: View {
         }
     }
 
-    func installFile(_ result: Result<URL, any Error>) async {
+    func installFiles(_ result: Result<[URL], any Error>) async {
         guard let client = app.client else { return }
         do {
-            let source = try await SourcePackage.install(from: result.get(), client: client)
-            installedFromFile = source.name
+            let urls = try result.get()
+            let summary = await SourcePackage.installAll(urls, client: client)
+            installedFromFile = summary.message
             await load()
         } catch {
             errorMessage = error.localizedDescription
