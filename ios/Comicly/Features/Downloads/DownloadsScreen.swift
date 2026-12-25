@@ -145,11 +145,11 @@ struct DownloadSettingsView: View {
                     Spacer()
                     Text(used.map { $0 == 0 ? String(localized: "Nothing downloaded") : byteText($0) } ?? "").foregroundStyle(palette.secondaryLabel)
                 }
-                if let free { HStack { Text("Free on this iPad"); Spacer(); Text(byteText(free)).foregroundStyle(palette.secondaryLabel) } }
+                if let free { HStack { Text("Free on this device"); Spacer(); Text(byteText(free)).foregroundStyle(palette.secondaryLabel) } }
             } header: {
                 Text("Storage")
             } footer: {
-                Text("Downloaded chapters stay in the app and read offline. Delete them from a title’s chapter list. Removing Comicly from the iPad removes them too.")
+                Text("Downloaded chapters stay in the app and read offline. Delete them from a title’s chapter list. Removing Comicly from the device removes them too.")
             }
             .themedRow()
             Section {

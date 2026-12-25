@@ -23,7 +23,7 @@ struct TrackingSettingsView: View {
                 } header: {
                     Text("Other trackers · edited by hand")
                 } footer: {
-                    Text("Edit these on a title’s tracking sheet. Sign-ins are kept in the Keychain of this iPad; passwords are never kept.")
+                    Text("Edit these on a title’s tracking sheet. Sign-ins are kept in the Keychain of this device; passwords are never kept.")
                 }
                 .themedRow()
             }
@@ -52,7 +52,7 @@ struct TrackingSettingsView: View {
         .confirmationDialog("Sign out of \(signingOut?.displayName ?? "")?", isPresented: Binding(get: { signingOut != nil }, set: { if !$0 { signingOut = nil } }), titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { if let tracker = signingOut { Task { await model?.signOut(tracker) } } }
         } message: {
-            Text("Comicly forgets the sign-in on this iPad. Your list on \(signingOut?.displayName ?? "") stays as it is.")
+            Text("Comicly forgets the sign-in on this device. Your list on \(signingOut?.displayName ?? "") stays as it is.")
         }
         .alert("Make \(switching?.displayName ?? "") your preferred tracker?", isPresented: Binding(get: { switching != nil }, set: { if !$0 { switching = nil } })) {
             Button("Switch to \(switching?.displayName ?? "")") {

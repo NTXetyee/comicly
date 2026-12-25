@@ -27,7 +27,7 @@ final class PageExport {
         Task {
             let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
             guard status == .authorized || status == .limited else {
-                return say(String(localized: "Allow Comicly to add photos in the iPad’s Settings first."))
+                return say(String(localized: "Allow Comicly to add photos in the device’s Settings first."))
             }
             do {
                 let image = try await Task.detached { try Self.portable(file).data }.value

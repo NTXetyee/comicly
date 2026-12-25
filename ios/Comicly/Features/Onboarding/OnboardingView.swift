@@ -140,7 +140,7 @@ struct WelcomeStep: View {
         } details: {
             VStack(alignment: .leading, spacing: 16) {
                 Feature(systemImage: "dot.radiowaves.left.and.right", title: "Your tracker is the hub", text: "Pick one tracker. Lists come in, progress goes out.")
-                Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling, done on this iPad.")
+                Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling, done on this device.")
                 Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Add any Aidoku-compatible source list or source file. Comicly includes none.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -260,7 +260,7 @@ struct UpscalingStep: View {
         let status = services.upscaler.status
         OnboardingPage(
             title: "Sharper pages, if you want them",
-            message: "Comicly can upscale pages on this iPad while you read, on whichever of its chips is faster. You can also turn it on for one title, from the reader’s settings."
+            message: "Comicly can upscale pages on this device while you read, on whichever of its chips is faster. You can also turn it on for one title, from the reader’s settings."
         ) {
             EmptyView()
         } details: {
