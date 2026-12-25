@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.24.0** (iOS). `Core::new` corrects the file paths kept in the database (downloads, upscaled pages, tracker
+  backups) when `data_dir` isn't the folder it was last time. iOS gives the app's folder a new path with every update,
+  so without this an update would lose every download. The last folder is kept in the setting `data_dir`; only paths
+  whose file is there under the new folder change. No API change, and nothing to do on Windows and Android.
 - **0.23.1** (Windows build only; no API change). The C runtime is linked into `comicly_core.dll`
   (`core/.cargo/config.toml`), so it no longer needs `vcruntime140.dll` on the PC. Android and iOS are unaffected.
 - **0.23.0** (W9.2). `upscale_store_file(key, file) -> path`: like `upscale_store`, for an upscaled page the

@@ -128,11 +128,9 @@ impl Core {
     #[uniffi::constructor]
     pub fn new(config: CoreConfig) -> Result<Arc<Self>, CoreError> {
         let dir = std::path::PathBuf::from(&config.data_dir);
-        Self::build(
-            db::Db::open(&dir.join("comicly.db"))?,
-            config.demo_sources,
-            dir,
-        )
+        let db = db::Db::open(&dir.join("comicly.db"))?;
+        db.relocate(&dir)?;
+        Self::build(db, config.demo_sources, dir)
     }
 
     /// In-memory core for previews and tests, with the demo source installed.
@@ -2524,6 +2522,77 @@ mod tests {
             }
             BakeOutcome::Done { png }
         }
+    }
+
+    /// iOS gives the app's folder a new path with every update: downloads must come along.
+    #[test]
+    fn downloads_and_upscaled_pages_survive_a_moved_data_folder() {
+        let base = serve_images();
+        let root = tempfile::tempdir().unwrap();
+        let (old, new) = (root.path().join("old"), root.path().join("new"));
+        std::fs::create_dir_all(&old).unwrap();
+        let sid = "test.dl".to_string();
+        let key = "m1".to_string();
+        let upscaled = UpscaleKey {
+            source_id: sid.clone(),
+            manga_key: key.clone(),
+            chapter_key: "c".into(),
+            page: 0,
+            model: UpscaleModel::AnimeVideoV3,
+            scale: 2,
+        };
+        let c1 = {
+            let core = Core::new(CoreConfig {
+                data_dir: old.to_string_lossy().into(),
+                demo_sources: false,
+            })
+            .unwrap();
+            core.loaded.lock().unwrap().insert(
+                sid.clone(),
+                Arc::new(DlSource {
+                    m: source::SourceManifest {
+                        id: sid.clone(),
+                        name: "DL".into(),
+                        version: 1,
+                        languages: vec!["en".into()],
+                        content_rating: SourceContentRating::Safe,
+                        base_url: None,
+                    },
+                    base,
+                }),
+            );
+            let full = core.manga_with_chapters(sid.clone(), key.clone()).unwrap();
+            let c1 = full.chapters[1].clone();
+            core.enqueue_downloads(sid.clone(), key.clone(), vec![c1.clone()])
+                .unwrap();
+            wait_for("c1 downloaded", || {
+                !core
+                    .downloaded_chapters(sid.clone(), key.clone())
+                    .unwrap()
+                    .is_empty()
+            });
+            core.upscale_store(upscaled.clone(), vec![1, 2, 3]).unwrap();
+            c1
+        };
+        std::fs::rename(&old, &new).unwrap();
+
+        let core = Core::new(CoreConfig {
+            data_dir: new.to_string_lossy().into(),
+            demo_sources: false,
+        })
+        .unwrap();
+        // The source isn't loaded here, so pages can only come from the disk.
+        let pages = core.pages(sid.clone(), key.clone(), c1).unwrap();
+        assert!(!pages.is_empty());
+        for p in &pages {
+            let Some(u) = &p.url else { continue };
+            let file = url::Url::parse(u).unwrap().to_file_path().unwrap();
+            assert!(file.starts_with(&new), "{u}");
+            assert!(file.exists(), "{u}");
+        }
+        assert!(core.download_size(None, None).unwrap() > 0);
+        let cached = core.upscale_cached(upscaled).unwrap().unwrap();
+        assert!(cached.starts_with(&*new.to_string_lossy()), "{cached}");
     }
 
     #[test]

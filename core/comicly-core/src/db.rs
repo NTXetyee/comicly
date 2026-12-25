@@ -316,6 +316,55 @@ impl Db {
         Self::init(Connection::open_in_memory()?)
     }
 
+    /// Corrects stored file paths when the app's folder has moved since the last start. iOS gives
+    /// the app a new folder path with every update; the files move along, the paths kept in the
+    /// database (downloads, upscaled pages, tracker backups) don't. Only paths whose file is there
+    /// under the new folder are changed.
+    pub fn relocate(&self, dir: &Path) -> Result<(), CoreError> {
+        let now = dir.to_string_lossy().to_string();
+        let before = self.get("data_dir")?;
+        if before.as_deref() == Some(now.as_str()) {
+            return Ok(());
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        if let Some(before) = before.filter(|b| !b.is_empty()) {
+            for (table, key, column) in [
+                ("downloaded", "rowid", "path"),
+                ("upscale_cache", "rowid", "path"),
+                ("setting", "rowid", "value"),
+            ] {
+                let rows: Vec<(i64, String)> = {
+                    let mut st = tx.prepare(&format!(
+                        "SELECT {key}, {column} FROM {table}
+                         WHERE typeof({column}) = 'text' AND substr({column}, 1, length(?1)) = ?1"
+                    ))?;
+                    let rows = st.query_map([&before], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                    rows.collect::<Result<_, _>>()?
+                };
+                for (id, old) in rows {
+                    let rest = &old[before.len()..];
+                    if !rest.starts_with(['/', '\\']) {
+                        continue;
+                    }
+                    let moved = format!("{now}{rest}");
+                    if Path::new(&moved).exists() {
+                        tx.execute(
+                            &format!("UPDATE {table} SET {column} = ?1 WHERE {key} = ?2"),
+                            rusqlite::params![moved, id],
+                        )?;
+                    }
+                }
+            }
+        }
+        tx.execute(
+            "INSERT INTO setting (key, value) VALUES ('data_dir', ?1)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            [now],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
     fn init(mut conn: Connection) -> Result<Self, CoreError> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         let version: usize = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
