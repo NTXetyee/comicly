@@ -12,7 +12,7 @@ Usage (Python 3.10+, `pip install coremltools onnx onnxruntime`; runs on Linux t
     python onnx_to_coreml.py <animevideov3.onnx> <output folder>
 
 The output goes to ios/Comicly/Resources/Models/ and is committed; rerun only to change the model. The
-folded weights are checked here against the ONNX file; the models themselves run in UpscaleOutputTests.
+folded weights are checked here against the ONNX file; the models themselves run in tools/upscale-on-mac.
 """
 
 import os
@@ -82,17 +82,22 @@ def build(convs, slopes, scale):
         y = mb.add(x=mb.mul(x=y, y=np.float32(255)), y=np.float32(ROUNDING))
         return mb.clip(x=y, alpha=np.float32(0), beta=np.float32(255), name="enlarged")
 
-    return ct.convert(
+    # ct.convert drops `outputs` for a network built here, without a word: the app would get numbers, not a picture.
+    network.functions["main"].set_output_types([ct.ImageType(name="enlarged", color_layout=ct.colorlayout.RGB)])
+    model = ct.convert(
         network,
         convert_to="mlprogram",
         minimum_deployment_target=ct.target.iOS17,
         compute_precision=ct.precision.FLOAT16,
         inputs=[ct.ImageType(name="tile", shape=(1, CHANNELS, TILE, TILE), scale=1 / 255, color_layout=ct.colorlayout.RGB)],
-        outputs=[ct.ImageType(name="enlarged", color_layout=ct.colorlayout.RGB)],
     )
+    output = model.get_spec().description.output[0].type
+    if output.WhichOneof("Type") != "imageType" or output.imageType.width != TILE * scale:
+        raise SystemExit(f"{scale}x: the output is no picture: {output}")
+    return model
 
 
-# UpscaleOutputTests compares with the original; Core ML rounds an image's values itself.
+# tools/upscale-on-mac compares with the original; Core ML rounds an image's values itself.
 ROUNDING = 0.0
 
 

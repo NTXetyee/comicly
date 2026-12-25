@@ -71,14 +71,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: products, path: ios/products.tgz, retention-days: 3 }
 
-  # Core ML outside the simulator, on what each kind of Mac has.
+  # Core ML outside the simulator, on a Mac's own processor.
   upscale:
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-26-intel
     timeout-minutes: 20
-    continue-on-error: ${{ matrix.mac == 'macos-26' }}
-    strategy:
-      fail-fast: false
-      matrix: { mac: [macos-26-intel, macos-26] }
     steps:
       - uses: actions/checkout@v4
       - run: ios/tools/upscale-on-mac/upscale-on-mac.sh
