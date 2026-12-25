@@ -3,9 +3,9 @@ name: iOS
 on:
   push:
     branches: [main, 'ios/**', 'claude/**']
-    paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'core/**', '.github/workflows/ios.yml', '.github/actions/ios-setup/**']
   pull_request:
-    paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'core/**', '.github/workflows/ios.yml', '.github/actions/ios-setup/**']
   workflow_dispatch:
     inputs:
       release_tag:

@@ -12,6 +12,10 @@ runs:
         xcode-version: latest-stable
     - shell: bash
       run: xcodebuild -version
+    # Xcode 26 leaves the shader compiler (Anime4K.metal) as a separate download.
+    - if: inputs.project == 'true'
+      shell: bash
+      run: xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
     - if: inputs.project == 'true'
       shell: bash
       working-directory: ios
