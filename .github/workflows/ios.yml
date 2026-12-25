@@ -19,9 +19,8 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 
-# Intel Macs where the chip doesn't matter: GitHub is often out of Apple-silicon ones and then drops
-# a job after 15 minutes. Both have the same Xcode. The unit tests measure the upscalers, so they
-# ask for Apple silicon.
+# Intel Macs: GitHub is often out of Apple-silicon ones and then drops a job after 15 minutes. Both
+# have the same Xcode.
 jobs:
   # The Rust core as an XCFramework with its Swift bindings; kept while core/ stays the same.
   core:
@@ -74,17 +73,20 @@ jobs:
 
   test:
     needs: build
-    runs-on: ${{ matrix.mac || 'macos-26-intel' }}
+    runs-on: macos-26-intel
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: unit, device: 'iPad mini (6th generation)', only: ComiclyTests, mac: macos-26 }
-          - { name: mini, device: 'iPad mini (6th generation)', only: ComiclyUITests/WalkthroughTests }
-          - { name: mini-looks, device: 'iPad mini (6th generation)', only: ComiclyUITests/LooksTests }
-          - { name: large, device: 'iPad Air 11-inch (M3)', only: ComiclyUITests/WalkthroughTests/testWideWindow }
-          - { name: iphone, device: 'iPhone 17 Pro', only: ComiclyUITests/WalkthroughTests/testPhone }
+          - { name: unit, device: 'iPad mini (6th generation)', only: 'ComiclyTests' }
+          - { name: mini, device: 'iPad mini (6th generation)', only: 'testTabBar testBrowseToLibrary testSelectChaptersAndDownload testSearch testChangeSource testOnboarding testRetappingSettingsGoesBack testWideWindow' }
+          - { name: mini-reader, device: 'iPad mini (6th generation)', only: 'testReadMangaUpright testReadTurned testLongStrip testAPageThatFails' }
+          - { name: mini-looks, device: 'iPad mini (6th generation)', only: 'ComiclyUITests/LooksTests' }
+          - { name: large, device: 'iPad Air 11-inch (M3)', only: 'testWideWindow' }
+          - { name: iphone, device: 'iPhone 17 Pro', only: 'testPhone' }
+    # The name alone: the list of tests would be in it.
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -101,9 +103,12 @@ jobs:
           id=$(python3 scripts/pick-simulator.py '${{ matrix.device }}')
           xcrun simctl boot "$id" || true
           xcrun simctl bootstatus "$id" -b > /dev/null
-          xcodebuild test-without-building -xctestrun "$(ls build/dd/Build/Products/*.xctestrun)" -destination "id=$id" \
-            -only-testing:${{ matrix.only }} -resultBundlePath build/${{ matrix.name }}.xcresult > test.log 2>&1 && status=0 || status=$?
-          grep -E "error:|✘|failed|passed \(|Executed|\*\* |Fatal|MEASURED" test.log | grep -v '^    ' | cut -c1-600 | tail -120
+          only=(); for t in ${{ matrix.only }}; do [[ $t == Comicly* ]] || t=ComiclyUITests/WalkthroughTests/$t; only+=("-only-testing:$t"); done
+          date; xcodebuild test-without-building -xctestrun "$(ls build/dd/Build/Products/*.xctestrun)" -destination "id=$id" \
+            "${only[@]}" -resultBundlePath build/${{ matrix.name }}.xcresult > test.log 2>&1 && status=0 || status=$?
+          date; grep -E "error:|✘|failed|passed \(|Executed|\*\* |Fatal|MEASURED|^TREE" test.log | grep -v '^    ' | cut -c1-600 | tail -300
+          # What the UI tests did just before each failure.
+          grep -B 14 'error: -\[' test.log | grep -E '^ +t = ' | cut -c1-220 | tail -120 || true
           exit $status
       # Sessions can't download artifacts: the pictures are in this step's log as base64.
       - name: Pictures

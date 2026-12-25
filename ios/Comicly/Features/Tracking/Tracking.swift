@@ -15,7 +15,7 @@ final class MemoryTokenStore: TokenStore, @unchecked Sendable {
     private var tokens: [Tracker: String] = [:]
 
     func load(_ tracker: Tracker) -> String? { lock.withLock { tokens[tracker] } }
-    func save(_ token: String, for tracker: Tracker) -> Bool { lock.withLock { tokens[tracker] = token; return true } }
+    @discardableResult func save(_ token: String, for tracker: Tracker) -> Bool { lock.withLock { tokens[tracker] = token; return true } }
     func delete(_ tracker: Tracker) { lock.withLock { tokens[tracker] = nil } }
 }
 

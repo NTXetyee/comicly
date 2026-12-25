@@ -15,7 +15,7 @@ struct SearchRoot: View {
         TabRootScroll(tab: .search) { if let model { content(model) } }
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $text, prompt: "Search library and sources")
+            .searchField($text, prompt: Text("Search library and sources"))
             .onSubmit(of: .search) { Task { await model?.search(text) } }
             .onChange(of: text) { _, newValue in if newValue.isEmpty { model?.clear() } }
             .task { if model == nil { model = SearchModel(client: app.client) } }

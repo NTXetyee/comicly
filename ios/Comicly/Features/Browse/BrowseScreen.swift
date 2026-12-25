@@ -158,7 +158,7 @@ struct BrowseRoot: View {
             }
         }
         .themedList()
-        .searchable(text: $query, prompt: "Find a source")
+        .searchField($query, prompt: Text("Find a source"))
         .refreshable { await model.refresh() }
     }
 

@@ -15,7 +15,7 @@ struct KeychainTokenStore: TokenStore {
         return String(data: data, encoding: .utf8)
     }
 
-    func save(_ token: String, for tracker: Tracker) -> Bool {
+    @discardableResult func save(_ token: String, for tracker: Tracker) -> Bool {
         let value: [CFString: Any] = [kSecValueData: Data(token.utf8), kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         let updated = SecItemUpdate(query(tracker) as CFDictionary, value as CFDictionary)
         if updated == errSecSuccess { return true }

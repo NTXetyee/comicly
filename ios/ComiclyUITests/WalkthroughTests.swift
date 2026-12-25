@@ -5,8 +5,9 @@ import XCTest
 final class WalkthroughTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
-    /// Opens a title of the demo source. Title 1 has 5 chapters of 6 pages and a page of text.
-    private func openTitle(_ driver: Driver, _ index: Int = 0) {
+    /// Opens a title of the demo source. The sixth is manga, with 40 chapters of 6 pages and a page of text; the first is a
+    /// long strip.
+    private func openTitle(_ driver: Driver, _ index: Int = 5) {
         driver.tab("Browse")
         let demo = driver.app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch
         XCTAssertTrue(demo.waitForExistence(timeout: 15))
@@ -172,14 +173,13 @@ final class WalkthroughTests: XCTestCase {
 
     func testLongStrip() {
         let driver = Driver("-ui-pages", "tall")
-        openTitle(driver, 1)
+        openTitle(driver, 0)
         driver.tap("title.read")
         driver.see("reader.slider", 15)
-        driver.tap("reader.settings")
-        driver.tap("reader.mode.webtoon")
-        driver.rest()
-        driver.tap(x: 0.1, y: 0.9)
         driver.rest(1.5)
+        driver.shot("strip-bars")
+        driver.tap(x: 0.5, y: 0.5)
+        driver.rest()
         driver.shot("strip-start")
         for _ in 0..<3 { driver.drag(from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.2)) }
         driver.rest(1.5)
@@ -289,6 +289,23 @@ final class WalkthroughTests: XCTestCase {
         driver.see("Your library is empty")
     }
 
+    /// Which tabs fit in the bar of an upright iPad.
+    func testTabBar() {
+        for tabs in ["four", "three", "bottom"] {
+            let driver = Driver("-ui-tabs", tabs)
+            driver.see("Your library is empty", 30)
+            driver.rest()
+            driver.shot("tabs-\(tabs)")
+            for line in driver.app.debugDescription.split(separator: "\n") where line.contains("Button") { print("TREE \(tabs) \(line)") }
+        }
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.openSidebar()
+        driver.rest()
+        driver.shot("sidebar")
+        for line in driver.app.debugDescription.split(separator: "\n") where line.contains("Settings") || line.contains("Button") { print("TREE sidebar \(line)") }
+    }
+
     func testRetappingSettingsGoesBack() {
         let driver = Driver()
         driver.see("Your library is empty", 30)
@@ -389,7 +406,7 @@ final class LooksTests: XCTestCase {
         let demo = driver.app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch
         XCTAssertTrue(demo.waitForExistence(timeout: 15))
         demo.tap()
-        driver.item("manga.tile").tap()
+        driver.item("manga.tile", 5).tap()
         driver.see("title.read")
         driver.rest()
         driver.shot("\(look)-title")

@@ -36,7 +36,7 @@ struct SourceScreen: View {
         .themedBackground()
         .navigationTitle(source.name)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: Text("Search \(source.name)"))
+        .searchField($searchText, prompt: Text("Search \(source.name)"))
         .onSubmit(of: .search) { Task { await model?.search(searchText) } }
         .onChange(of: searchText) { _, text in
             if text.isEmpty, model?.query.isEmpty == false { Task { await model?.search("") } }

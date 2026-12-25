@@ -55,10 +55,17 @@ struct Driver {
         return element
     }
 
-    /// A tab, in the bar at the top (iPad) or the bottom (iPhone).
+    /// The sidebar of an upright iPad, where the tabs are that don't fit in the bar.
+    func openSidebar() {
+        let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'sidebar' OR identifier CONTAINS[c] 'sidebar'")).firstMatch
+        if toggle.waitForExistence(timeout: 5) { toggle.tap() }
+    }
+
+    /// A tab, in the bar at the top (iPad) or the bottom (iPhone), or in the sidebar.
     func tab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let inBar = app.tabBars.buttons[name].firstMatch
         if inBar.waitForExistence(timeout: 3) { return inBar.tap() }
+        if app.frame.width > 700, app.frame.width < app.frame.height { openSidebar() }
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %d AND elementType != %d", name, XCUIElement.ElementType.staticText.rawValue, XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 5), "No tab \(name)", file: file, line: line)
         found.tap()

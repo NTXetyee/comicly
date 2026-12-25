@@ -13,7 +13,7 @@ extension Navigator {
 
 /// Invisible marker at the top of a tab's root scroll view.
 struct ScrollTopAnchor: View {
-    static let id = "scroll-top"
+    nonisolated static let id = "scroll-top"
     var body: some View {
         Color.clear.frame(height: 0).id(Self.id).accessibilityHidden(true)
     }
@@ -50,7 +50,11 @@ struct RootView: View {
     var body: some View {
         Group {
             if #available(iOS 18, *) {
-                AdaptiveTabs(isWide: sizeClass == .regular)
+                if UITesting.value("-ui-tabs") == "bottom" {
+                    AdaptiveTabs(isWide: false).environment(\.horizontalSizeClass, .compact)
+                } else {
+                    AdaptiveTabs(isWide: sizeClass == .regular)
+                }
             } else {
                 ClassicTabs(isWide: sizeClass == .regular)
             }
@@ -73,8 +77,8 @@ struct RootView: View {
     }
 }
 
-/// iOS 18+: TabView with a search tab. On iPad the bar also has Updates and Downloads, and turns into a sidebar with the
-/// folders.
+/// iOS 18+: TabView with a search tab. On iPad the bar turns into a sidebar with the folders. An upright iPad's bar has room
+/// for four names, so Downloads and Settings are only in the sidebar, which its first button opens.
 @available(iOS 18, *)
 private struct AdaptiveTabs: View {
     let isWide: Bool
@@ -87,10 +91,13 @@ private struct AdaptiveTabs: View {
             if isWide {
                 Tab("Updates", systemImage: "bell", value: AppTab.updates) { UpdatesScreen() }
                 Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) { DownloadsScreen() }
+                    .defaultVisibility(.hidden, for: .tabBar)
             }
             Tab("Browse", systemImage: "globe", value: AppTab.browse) { BrowseScreen() }
             Tab("History", systemImage: "clock", value: AppTab.history) { HistoryScreen() }
+                .defaultVisibility(isWide && UITesting.value("-ui-tabs") == "three" ? .hidden : .automatic, for: .tabBar)
             Tab("Settings", systemImage: "gear", value: AppTab.settings) { SettingsScreen() }
+                .defaultVisibility(isWide ? .hidden : .automatic, for: .tabBar)
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchScreen() }
             if isWide {
                 TabSection("Folders") {

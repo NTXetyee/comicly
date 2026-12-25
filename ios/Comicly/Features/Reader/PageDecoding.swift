@@ -24,22 +24,22 @@ final class PageDecoder: @unchecked Sendable {
         return width / size.width
     }
 
-    private func key(_ image: PageImageFile, _ scale: CGFloat) -> NSString {
-        "\(image.file.path)|\(Int(image.size.width))|\(Int((image.size.width * scale).rounded()))" as NSString
+    private func key(_ image: PageImageFile, _ scale: CGFloat) -> String {
+        "\(image.file.path)|\(Int(image.size.width))|\(Int((image.size.width * scale).rounded()))"
     }
 
     func cached(_ image: PageImageFile, width: CGFloat) -> CGImage? {
-        cache.object(forKey: key(image, Self.scale(image.size, width: width)))
+        cache.object(forKey: key(image, Self.scale(image.size, width: width)) as NSString)
     }
 
     /// Decodes a page off the main thread; nil when the file can't be read.
     func decode(_ image: PageImageFile, width: CGFloat) async -> CGImage? {
         let scale = Self.scale(image.size, width: width), key = key(image, scale)
-        if let found = cache.object(forKey: key) { return found }
+        if let found = cache.object(forKey: key as NSString) { return found }
         return await withCheckedContinuation { continuation in
-            queue.addOperation { [cache] in
+            queue.addOperation { [self] in
                 let decoded = Self.read(image, scale: scale)
-                if let decoded { cache.setObject(decoded, forKey: key, cost: decoded.bytesPerRow * decoded.height) }
+                if let decoded { cache.setObject(decoded, forKey: key as NSString, cost: decoded.bytesPerRow * decoded.height) }
                 continuation.resume(returning: decoded)
             }
         }
