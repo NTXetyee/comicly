@@ -102,7 +102,7 @@ extension PixelImage {
             for part in parts {
                 guard let deflated = part.deflated else { return nil }
                 data += deflated
-                adler = UInt(adler32_combine(uLong(adler), uLong(part.adler), off_t(part.length)))
+                adler = UInt(adler32_combine(uLong(adler), uLong(part.adler), part.length))
             }
             return (data, adler)
         }

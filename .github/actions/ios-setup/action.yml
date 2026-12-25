@@ -11,11 +11,24 @@ runs:
       with:
         xcode-version: latest-stable
     - shell: bash
-      run: xcodebuild -version
-    # Xcode 26 leaves the shader compiler (Anime4K.metal) as a separate download.
+      id: xcode
+      run: |
+        xcodebuild -version
+        echo "build=$(xcodebuild -version | awk '/Build/ {print $3}')" >> "$GITHUB_OUTPUT"
+    # Xcode 26 leaves the shader compiler (Anime4K.metal) as a separate download, which takes minutes.
+    - if: inputs.project == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/metal-toolchain
+        key: metal-toolchain-${{ steps.xcode.outputs.build }}
     - if: inputs.project == 'true'
       shell: bash
-      run: xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
+      run: |
+        if ! xcrun metal --version > /dev/null 2>&1; then
+          ls ~/metal-toolchain/*.exportedBundle > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain -exportPath ~/metal-toolchain
+          xcodebuild -importComponent MetalToolchain -importPath "$(ls -d ~/metal-toolchain/*.exportedBundle | head -1)"
+        fi
+        xcrun metal --version | head -1
     - if: inputs.project == 'true'
       shell: bash
       working-directory: ios
