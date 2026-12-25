@@ -34,6 +34,8 @@ final class AppModel {
     let coreVersion: String
     /// UI tests only: settings written to the in-memory core before the first load.
     var initialPreferences: Preferences?
+    /// Covers per row that suit an iPad, for its first start (the core's defaults are a phone's).
+    var firstColumns: (portrait: Int, landscape: Int)?
     /// UI tests only: custom folders created before the first load.
     var initialFolders: [String] = []
 
@@ -88,6 +90,12 @@ final class AppModel {
             if let initial = initialPreferences {
                 initialPreferences = nil
                 try await client.setPreferences(initial)
+            }
+            if let columns = firstColumns {
+                firstColumns = nil
+                var settings = try await client.preferences()
+                (settings.gridColumnsPortrait, settings.gridColumnsLandscape) = columns
+                try await client.setPreferences(settings)
             }
             let seed = initialFolders
             initialFolders = []

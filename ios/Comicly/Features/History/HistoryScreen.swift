@@ -23,8 +23,8 @@ struct HistoryRoot: View {
                     if app.preferences.incognito { IncognitoNote().padding(16) }
                     EmptyStateView(
                         systemImage: "clock",
-                        title: "Nothing read yet",
-                        message: "Titles you open show up here, newest first, so you can pick up where you left off."
+                        title: "No reading history",
+                        message: "Chapters you read show up here by day, so you can pick up where you left off."
                     )
                     .padding(.top, 40)
                 }
@@ -37,9 +37,8 @@ struct HistoryRoot: View {
                         ForEach(HistoryDay.group(entries)) { day in
                             Section(day.title) {
                                 ForEach(day.entries) { entry in
-                                    NavigationLink(value: AppRoute.title(entry.ref)) {
-                                        HistoryRow(entry: entry)
-                                    }
+                                    Button { open(entry) } label: { HistoryRow(entry: entry).contentShape(Rectangle()) }
+                                    .buttonStyle(.plain)
                                     .themedRow()
                                     .accessibilityIdentifier("history.entry")
                                     .id(entry.id == entries.first?.id && !app.preferences.incognito ? AnyHashable(ScrollTopAnchor.id) : AnyHashable(entry.id))
@@ -47,6 +46,7 @@ struct HistoryRoot: View {
                                         Button("Remove", role: .destructive) { Task { await remove(entry) } }
                                     }
                                     .contextMenu {
+                                        if entry.chapterKey != nil { Button("Go to title", systemImage: "info.circle") { navigator.push(.title(entry.ref)) } }
                                         Button("Remove from history", systemImage: "trash", role: .destructive) {
                                             Task { await remove(entry) }
                                         }
@@ -76,16 +76,21 @@ struct HistoryRoot: View {
         .confirmationDialog("Clear all history?", isPresented: $confirmsClear, titleVisibility: .visible) {
             Button("Clear history", role: .destructive) { Task { await clear() } }
         } message: {
-            Text("Your library and reading progress stay.")
+            Text("Titles stay in your library.")
         }
         .task(id: app.historyRevision) { await load() }
         .errorAlert($errorMessage)
     }
 
+    /// Goes on reading where the title was left; one that was only opened shows its page.
+    func open(_ entry: HistoryEntry) {
+        if let chapter = entry.chapterKey { navigator.reader = ReaderRequest(entry.ref, chapterKey: chapter) } else { navigator.push(.title(entry.ref)) }
+    }
+
     func load() async {
         guard let client = app.client else { return }
         do {
-            entries = try await client.history()
+            entries = try await client.history(limit: 500)
         } catch {
             errorMessage = error.localizedDescription
         }

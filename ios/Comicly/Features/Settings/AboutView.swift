@@ -34,7 +34,7 @@ struct AboutView: View {
                     }
                     .themedRow()
                 }
-                NavigationLink(value: SettingsRoute.licenses) {
+                NavigationLink(value: AppRoute.licenses) {
                     Text("Open source licenses").foregroundStyle(palette.label)
                 }
                 .themedRow()
@@ -84,13 +84,6 @@ struct AboutHeader: View {
             Text("Free and open source · GPL-3.0")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.accentText)
-            Text("Placeholder icon")
-                .font(.caption)
-                .foregroundStyle(palette.tertiaryLabel)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(palette.tertiaryLabel, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
-                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
@@ -175,6 +168,13 @@ struct LicensesView: View {
         ("rusqlite", "MIT", "SQLite bindings for Rust."),
         ("SQLite", "Public domain", "Embedded database."),
         ("thiserror", "MIT / Apache-2.0", "Error types in the core."),
+        ("reqwest, rustls", "MIT / Apache-2.0", "Network and encryption in the core."),
+        ("wasmi", "MIT / Apache-2.0", "Runs source files, without compiling them."),
+        ("scraper", "ISC", "Reads web pages for sources."),
+        ("aidoku-rs", "MIT / Apache-2.0", "The source format’s interface."),
+        ("libwebp", "BSD-3-Clause", "Saves upscaled downloads."),
+        ("Real-ESRGAN AnimeVideo v3", "BSD-3-Clause", "Upscaling model. Copyright (c) 2021, Xintao Wang."),
+        ("Anime4K", "MIT", "Upscaling shaders. Copyright (c) 2019-2021 bloc97."),
     ]
 
     var body: some View {

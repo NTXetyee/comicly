@@ -9,3 +9,4 @@ build/
 DerivedData/
 *.ipa
 xcuserdata/
+Comicly/Info.plist

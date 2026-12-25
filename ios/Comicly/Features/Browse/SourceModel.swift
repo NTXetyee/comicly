@@ -37,7 +37,8 @@ final class SourceModel {
     var isSearching: Bool { selectedListingID == nil }
     var activeFilterCount: Int { filterValues.count }
 
-    func start() async {
+    /// `query`: a search to begin with instead of the first listing.
+    func start(query: String? = nil) async {
         guard !didStart, let client else { return }
         didStart = true
         do {
@@ -46,7 +47,11 @@ final class SourceModel {
             errorMessage = error.localizedDescription
         }
         filters = (try? await client.filters(sourceID: source.id)) ?? []
-        selectedListingID = listings.first?.id
+        if let query {
+            self.query = query
+        } else {
+            selectedListingID = listings.first?.id
+        }
         await reload()
     }
 

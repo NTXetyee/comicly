@@ -83,9 +83,9 @@ enum UpscaleChoice {
 
 /// What can upscale now, and how fast.
 struct UpscaleStatus: Equatable, Sendable {
-    /// Tiles of animevideov3: 256 px in, of which 240 count.
+    /// Tiles of animevideov3: 256 px in, of which 224 count.
     static let videoTile = 256
-    static let videoOverlap = 8
+    static let videoOverlap = 16
     static let anime4kTile = 512
 
     /// nil until this device was tested.

@@ -26,8 +26,22 @@ targets:
       - path: Comicly
     dependencies:
       - package: ComiclyCore
+      # The PNG writer for upscaled pages.
+      - sdk: libz.tbd
+    info:
+      # Written by XcodeGen, not committed. Only what INFOPLIST_KEY_ settings can't express.
+      path: Comicly/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSPhotoLibraryAddUsageDescription: Comicly saves the pages you choose to Photos.
+        # Downloads that go on after the app is left (DownloadKeeper).
+        BGTaskSchedulerPermittedIdentifiers: [app.comicly.downloads]
+        UIBackgroundModes: [processing]
+        CADisableMinimumFrameDurationOnPhone: true
     settings:
       base:
+        SWIFT_OBJC_BRIDGING_HEADER: Comicly/Comicly-Bridging-Header.h
         PRODUCT_BUNDLE_IDENTIFIER: app.comicly
         PRODUCT_NAME: Comicly
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -48,6 +62,10 @@ targets:
     platform: iOS
     sources:
       - path: ComiclyTests
+      # What the upscalers have to give, made without any of the app's code (android/tools/upscale_references.py).
+      - path: ../android/app/src/androidTest/assets/upscale
+        buildPhase: resources
+        type: folder
     dependencies:
       - target: Comicly
     settings:

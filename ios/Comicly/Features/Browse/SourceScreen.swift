@@ -3,6 +3,8 @@ import SwiftUI
 /// B2/B3. A source's listings as chips, search with filters, and an endless cover grid.
 struct SourceScreen: View {
     let source: SourceInfo
+    /// A search to start with ("See all" in Search).
+    var query: String?
     @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
     @State var model: SourceModel?
@@ -59,8 +61,11 @@ struct SourceScreen: View {
             }
         }
         .task {
-            if model == nil { model = SourceModel(source: source, client: app.client) }
-            await model?.start()
+            guard model == nil else { return }
+            let new = SourceModel(source: source, client: app.client)
+            model = new
+            if let query { searchText = query }
+            await new.start(query: query)
         }
     }
 
@@ -69,11 +74,11 @@ struct SourceScreen: View {
         if model.isLoading {
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
         } else if let error = model.errorMessage {
-            EmptyStateView(systemImage: "exclamationmark.triangle", title: "Couldn’t load this source", message: LocalizedStringKey(error)) {
+            EmptyStateView(systemImage: "exclamationmark.triangle", title: "Couldn’t load this", message: LocalizedStringKey(error)) {
                 SecondaryButton("Try again") { Task { await model.reload() } }
             }
         } else if model.items.isEmpty {
-            EmptyStateView(systemImage: "magnifyingglass", title: "Nothing here", message: "Try another listing, search or filter.")
+            EmptyStateView(systemImage: "magnifyingglass", title: "Nothing found", message: "Try other words or fewer filters.")
         } else if model.hasNext {
             // Reaching the end of the grid loads the next page.
             Color.clear.frame(height: 1).onAppear { Task { await model.loadMore() } }
@@ -88,7 +93,7 @@ struct MangaGrid: View {
     @Environment(\.palette) var palette
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 10)], spacing: 14) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 118, maximum: 190), spacing: 12, alignment: .top)], spacing: 14) {
             ForEach(items) { item in
                 NavigationLink(value: AppRoute.title(item.ref)) {
                     CoverTile(sourceID: item.sourceId, coverURL: item.coverUrl, title: item.title, titleMode: app.preferences.coverTitle == .hidden ? .below : app.preferences.coverTitle) {
@@ -103,6 +108,7 @@ struct MangaGrid: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .hoverEffect(.lift)
                 .accessibilityHint(item.inLibrary != nil ? "In your library" : "")
                 .accessibilityIdentifier("manga.tile")
             }

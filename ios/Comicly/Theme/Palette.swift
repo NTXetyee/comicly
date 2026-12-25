@@ -92,6 +92,17 @@ struct Palette: Equatable, Sendable {
     )
 }
 
+extension Palette {
+    /// Colors around the reader's pages: Settings › Reader › Background, whatever the app's theme.
+    func surround(_ background: ReaderBackground) -> Surround {
+        switch background {
+        case .black: Surround(background: .black, text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(Color(hex: 0xB2D44A)))
+        case .gray: Surround(background: UIColor(Color(hex: 0x2B2D29)), text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(Color(hex: 0xB2D44A)))
+        case .white: Surround(background: .white, text: UIColor(Color(hex: 0x12150F)), accent: UIColor(Color(hex: 0x4E6B07)))
+        }
+    }
+}
+
 /// Fixed icon-tile colors for Settings rows (same in every theme, white glyph on top).
 enum SettingsTint {
     static let appearance = Color(hex: 0x6E5CE6)

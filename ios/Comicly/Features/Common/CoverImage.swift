@@ -8,8 +8,17 @@ actor ImageLoader {
     private let cache = NSCache<NSString, UIImage>()
     private var inFlight: [String: Task<UIImage?, Never>] = [:]
 
+    /// Covers stay on the device: the library shows them at once and without a network.
+    private let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(memoryCapacity: 4 << 20, diskCapacity: 300 << 20, directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("covers"))
+        configuration.requestCachePolicy = .returnCacheDataElseLoad
+        configuration.httpShouldSetCookies = false
+        return URLSession(configuration: configuration)
+    }()
+
     init() {
-        cache.totalCostLimit = 64 * 1024 * 1024
+        cache.totalCostLimit = 96 * 1024 * 1024
     }
 
     func image(client: CoreClient, sourceID: String, url: String) async -> UIImage? {
@@ -17,6 +26,12 @@ actor ImageLoader {
         if let cached = cache.object(forKey: cacheKey) { return cached }
         if let task = inFlight[cacheKey as String] { return await task.value }
 
+        if UITesting.isOn {
+            let drawn = UITesting.cover(UITesting.seed(url))
+            cache.setObject(drawn, forKey: cacheKey, cost: 300 * 450 * 4)
+            return drawn
+        }
+        let session = session
         let task = Task<UIImage?, Never> {
             guard let request = try? await client.imageRequest(sourceID: sourceID, url: url),
                   let target = URL(string: request.url) else { return nil }
@@ -24,7 +39,7 @@ actor ImageLoader {
             for (name, value) in request.headers {
                 urlRequest.setValue(value, forHTTPHeaderField: name)
             }
-            guard let response = try? await URLSession.shared.data(for: urlRequest),
+            guard let response = try? await session.data(for: urlRequest),
                   let image = UIImage(data: response.0) else { return nil }
             return await image.byPreparingThumbnail(ofSize: CGSize(width: 480, height: 720)) ?? image
         }
@@ -57,7 +72,6 @@ struct CoverImage: View {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
-                        .transition(.opacity)
                 } else {
                     Image(systemName: "book.closed")
                         .font(.title2)
@@ -67,9 +81,11 @@ struct CoverImage: View {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .accessibilityHidden(true)
             .task(id: url) {
-                guard let url, let client = app.client else { return }
-                let loaded = await ImageLoader.shared.image(client: client, sourceID: sourceID, url: url)
-                withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+                guard let url, let client = app.client else {
+                    image = nil
+                    return
+                }
+                image = await ImageLoader.shared.image(client: client, sourceID: sourceID, url: url)
             }
     }
 }

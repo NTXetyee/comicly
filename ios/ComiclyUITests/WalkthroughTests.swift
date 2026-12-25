@@ -1,0 +1,422 @@
+import XCTest
+
+/// Uses the app like a reader would, on the demo source, and photographs every step.
+@MainActor
+final class WalkthroughTests: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = false }
+
+    /// Opens a title of the demo source. Title 1 has 5 chapters of 6 pages and a page of text.
+    private func openTitle(_ driver: Driver, _ index: Int = 0) {
+        driver.tab("Browse")
+        let demo = driver.app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 15))
+        demo.tap()
+        driver.item("manga.tile", index).tap()
+        driver.see("title.read")
+    }
+
+    func testBrowseToLibrary() {
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.shot("library-empty")
+        driver.tab("Browse")
+        driver.rest()
+        driver.shot("browse")
+        openTitle(driver)
+        driver.rest()
+        driver.shot("title")
+        driver.tap("title.add")
+        driver.tap("folderPicker.reading")
+        driver.shot("folder-picker")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.shot("title-in-library")
+
+        // A second title, and both in the library.
+        driver.back()
+        driver.item("manga.tile", 1).tap()
+        driver.tap("title.add")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.tab("Library")
+        XCTAssertEqual(driver.app.descendants(matching: .any).matching(identifier: "library.tile").count, 2)
+        driver.rest()
+        driver.shot("library")
+        driver.tap("library.display")
+        driver.rest()
+        driver.shot("library-display")
+        driver.tap(x: 0.1, y: 0.9)
+
+        // Selecting: a long press on a cover, then the bar.
+        driver.item("library.tile").press(forDuration: 1)
+        driver.see("Select")
+        driver.rest()
+        driver.shot("library-menu")
+        driver.tap("library.select")
+        driver.see("Download unread")
+        driver.item("library.tile", 1).tap()
+        driver.see("2 selected")
+        driver.shot("library-selection")
+        driver.tap("Mark read")
+        driver.see("Library")
+        driver.rest()
+        driver.shot("library-marked")
+    }
+
+    /// The reader in manga direction, which is how the owner reads.
+    func testReadMangaUpright() {
+        let driver = Driver()
+        openTitle(driver)
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.rest(1.5)
+        driver.shot("reader-first-page")
+
+        // The left side goes forward: the next page comes in from the left.
+        driver.tap(x: 0.1, y: 0.5)
+        driver.chip("Ch. 1 · 28%")
+        driver.shot("reader-tapped")
+        // Swiping to the right turns too, and back the other way.
+        driver.drag(from: CGVector(dx: 0.25, dy: 0.5), to: CGVector(dx: 0.8, dy: 0.5))
+        driver.chip("Ch. 1 · 42%")
+        driver.drag(from: CGVector(dx: 0.75, dy: 0.5), to: CGVector(dx: 0.2, dy: 0.5))
+        driver.chip("Ch. 1 · 28%")
+        driver.tap(x: 0.9, y: 0.5)
+        driver.chip("Ch. 1 · 14%")
+
+        // Quick taps all count.
+        for _ in 0..<3 { driver.tap(x: 0.1, y: 0.5) }
+        driver.chip("Ch. 1 · 57%")
+        driver.rest()
+        driver.shot("reader-wide-page")
+
+        // Zoom in the middle, move the page, and out again.
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        driver.rest()
+        driver.shot("reader-zoomed")
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        driver.rest()
+
+        // The middle brings the bars.
+        driver.tap(x: 0.5, y: 0.6)
+        driver.see("reader.slider")
+        driver.tap("reader.chapters")
+        driver.rest()
+        driver.shot("reader-chapters")
+        driver.tap(x: 0.1, y: 0.9)
+        driver.rest(0.5)
+        driver.tap("reader.settings")
+        driver.rest()
+        driver.shot("reader-settings")
+        driver.tap(x: 0.1, y: 0.9)
+        driver.rest(0.5)
+
+        // The page's menu.
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 1)
+        driver.see("Save image")
+        driver.rest()
+        driver.shot("reader-page-menu")
+        driver.tap(x: 0.04, y: 0.97)
+        driver.rest()
+
+        // On to the end of the chapter: page 5 to 7, the end page, the next chapter.
+        if driver.has("reader.slider") { driver.tap(x: 0.5, y: 0.6) }
+        for _ in 0..<3 { driver.tap(x: 0.1, y: 0.5); driver.rest(0.4) }
+        driver.chip("Ch. 1 · 100%")
+        driver.shot("reader-text-page")
+        driver.tap(x: 0.1, y: 0.5)
+        driver.see("reader.continue")
+        driver.rest()
+        driver.shot("reader-end")
+        driver.drag(from: CGVector(dx: 0.25, dy: 0.3), to: CGVector(dx: 0.8, dy: 0.3))
+        driver.chip("Ch. 2 · 14%")
+        // Back past the first page: the last chapter's end.
+        driver.drag(from: CGVector(dx: 0.75, dy: 0.3), to: CGVector(dx: 0.2, dy: 0.3))
+        driver.chip("Ch. 1 · 100%")
+
+        driver.tap(x: 0.5, y: 0.6)
+        driver.tap("reader.close")
+        driver.see("title.read")
+        driver.rest()
+        driver.shot("title-after-reading")
+
+        driver.tab("History")
+        driver.rest()
+        driver.shot("history")
+    }
+
+    func testReadTurned() {
+        let driver = Driver()
+        openTitle(driver)
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.tap(x: 0.1, y: 0.5)
+        driver.chip("Ch. 1 · 28%")
+        // Turning the iPad keeps the page and shows it with its neighbour.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        driver.rest(2)
+        driver.chip("Ch. 1 · 42%")
+        driver.shot("reader-two-pages")
+        driver.tap(x: 0.1, y: 0.5)
+        driver.rest()
+        driver.shot("reader-wide-alone")
+        driver.tap(x: 0.5, y: 0.6)
+        driver.rest()
+        driver.shot("reader-two-pages-bars")
+        XCUIDevice.shared.orientation = .portrait
+        driver.rest(2)
+        driver.shot("reader-turned-back")
+        driver.tap("reader.close")
+        driver.see("title.read")
+    }
+
+    func testLongStrip() {
+        let driver = Driver("-ui-pages", "tall")
+        openTitle(driver, 1)
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.tap("reader.settings")
+        driver.tap("reader.mode.webtoon")
+        driver.rest()
+        driver.tap(x: 0.1, y: 0.9)
+        driver.rest(1.5)
+        driver.shot("strip-start")
+        for _ in 0..<3 { driver.drag(from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.2)) }
+        driver.rest(1.5)
+        driver.shot("strip-scrolled")
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        driver.rest()
+        driver.shot("strip-zoomed")
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        driver.rest()
+        for _ in 0..<14 where !driver.has("reader.continue", 0.1) { driver.drag(from: CGVector(dx: 0.5, dy: 0.85), to: CGVector(dx: 0.5, dy: 0.1)) }
+        driver.rest(1)
+        driver.shot("strip-end")
+        driver.tap("reader.continue")
+        driver.see("reader.slider", 15)
+    }
+
+    func testAPageThatFails() {
+        let driver = Driver("-ui-fail-page", "2")
+        openTitle(driver)
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.tap(x: 0.1, y: 0.5)
+        driver.see("reader.retryPage")
+        driver.rest()
+        driver.shot("reader-failed-page")
+    }
+
+    func testSelectChaptersAndDownload() {
+        let driver = Driver()
+        openTitle(driver)
+        driver.item("title.chapter").press(forDuration: 1)
+        driver.see("Select")
+        driver.rest()
+        driver.shot("chapter-menu")
+        driver.tap("title.select")
+        driver.item("title.chapter", 1).tap()
+        driver.see("2 selected")
+        driver.shot("chapter-selection")
+        driver.tap("Download")
+        driver.see("title.read")
+        driver.rest(2)
+        driver.shot("title-downloading")
+        driver.tab("Downloads")
+        driver.rest()
+        driver.shot("downloads")
+        driver.tab("Updates")
+        driver.rest()
+        driver.shot("updates")
+    }
+
+    func testSearch() {
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.tab("Search")
+        driver.rest()
+        driver.shot("search")
+        let field = driver.app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("crimson\n")
+        driver.see("search.result")
+        driver.rest()
+        driver.shot("search-results")
+    }
+
+    func testChangeSource() {
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.tab("Browse")
+        driver.tap("browse.get.comicly.demo-ja")
+        driver.rest(1.5)
+        openTitle(driver)
+        driver.tap("title.add")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.tap("title.more")
+        driver.rest()
+        driver.shot("title-more")
+        driver.tap("Change source")
+        driver.item("candidate").tap()
+        driver.rest(1.5)
+        driver.shot("change-source")
+        driver.tap("changeSource.switch")
+        driver.see("title.inLibrary", 15)
+        driver.rest()
+        driver.shot("changed-source")
+        driver.tap("title.tracking")
+        driver.rest(1.5)
+        driver.shot("tracking-signed-out")
+    }
+
+    func testOnboarding() {
+        let driver = Driver("-ui-onboarding")
+        driver.see("Welcome to Comicly", 30)
+        driver.shot("welcome")
+        driver.tap("onboarding.getStarted")
+        driver.see("Pick your preferred tracker")
+        driver.shot("onboarding-tracker")
+        driver.tap("onboarding.skip")
+        driver.see("Add where to read from")
+        driver.shot("onboarding-sources")
+        driver.tap("onboarding.continue")
+        driver.see("Sharper pages, if you want them")
+        driver.rest(12)
+        driver.shot("onboarding-upscaling")
+        driver.tap("onboarding.finish")
+        driver.see("Your library is empty")
+    }
+
+    func testRetappingSettingsGoesBack() {
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.tab("Settings")
+        driver.tap("settings.appearance")
+        driver.see("settings.trueBlack")
+        driver.tab("Settings")
+        driver.see("settings.reader")
+        XCTAssertFalse(driver.has("settings.trueBlack"))
+    }
+
+    // MARK: Other sizes
+
+    func testWideWindow() {
+        let driver = Driver(orientation: .landscapeLeft)
+        openTitle(driver)
+        driver.rest()
+        driver.shot("title-wide")
+        driver.tap("title.add")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.tab("Library")
+        driver.rest()
+        driver.shot("library-wide")
+        driver.tab("Settings")
+        driver.rest()
+        driver.shot("settings-wide")
+        driver.tap("settings.reader")
+        driver.rest()
+        driver.shot("settings-reader-wide")
+        openTitle(driver)
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.tap(x: 0.1, y: 0.5)
+        driver.rest(1.5)
+        driver.shot("reader-wide")
+    }
+
+    func testPhone() {
+        let driver = Driver()
+        openTitle(driver)
+        driver.rest()
+        driver.shot("title")
+        driver.tap("title.add")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.rest(1)
+        driver.shot("reader")
+        driver.tap(x: 0.1, y: 0.5)
+        driver.chip("Ch. 1 · 28%")
+        driver.shot("reader-hidden-bars")
+        driver.tap(x: 0.5, y: 0.6)
+        driver.tap("reader.settings")
+        driver.rest()
+        driver.shot("reader-settings")
+        driver.drag(from: CGVector(dx: 0.5, dy: 0.55), to: CGVector(dx: 0.5, dy: 0.98))
+        driver.rest()
+        driver.tap("reader.close")
+        driver.tab("Library")
+        driver.rest()
+        driver.shot("library")
+        driver.tab("Settings")
+        driver.rest()
+        driver.shot("settings")
+        driver.tap("settings.tracking")
+        driver.rest()
+        driver.shot("tracking")
+    }
+}
+
+/// Every settings page, and the looks: light, true black, very large text.
+@MainActor
+final class LooksTests: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = true }
+
+    func testSettingsPages() {
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.tab("Settings")
+        driver.rest()
+        driver.shot("settings")
+        for page in ["appearance", "library", "reader", "downloads", "tracking", "sourceLists", "advanced", "about"] {
+            driver.tap("settings.\(page)")
+            driver.rest(0.7)
+            driver.shot("settings-\(page)")
+            driver.back()
+            driver.rest(0.4)
+        }
+        driver.tap("settings.upscaling")
+        driver.rest(12)
+        driver.shot("settings-upscaling")
+    }
+
+    private func tour(_ driver: Driver, _ look: String) {
+        driver.tab("Browse")
+        let demo = driver.app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 15))
+        demo.tap()
+        driver.item("manga.tile").tap()
+        driver.see("title.read")
+        driver.rest()
+        driver.shot("\(look)-title")
+        driver.tap("title.add")
+        driver.rest(0.6)
+        driver.shot("\(look)-folders")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.tap("title.read")
+        driver.see("reader.close", 15)
+        driver.rest(1.5)
+        driver.shot("\(look)-reader")
+        driver.tap("reader.settings")
+        driver.rest()
+        driver.shot("\(look)-reader-settings")
+        driver.tap(x: 0.1, y: 0.95)
+        driver.rest(0.5)
+        driver.tap("reader.close")
+        driver.tab("Library")
+        driver.rest()
+        driver.shot("\(look)-library")
+        driver.tab("Settings")
+        driver.rest()
+        driver.shot("\(look)-settings")
+    }
+
+    func testLight() { tour(Driver("-ui-theme", "light"), "light") }
+    func testTrueBlack() { tour(Driver("-ui-theme", "black"), "black") }
+    func testLargeText() { tour(Driver("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"), "large-text") }
+}

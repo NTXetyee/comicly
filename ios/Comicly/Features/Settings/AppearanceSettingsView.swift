@@ -51,22 +51,6 @@ struct AppearanceSettingsView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isSelected)
                 .themedRow()
-
-                HStack(spacing: 12) {
-                    Circle()
-                        .strokeBorder(palette.tertiaryLabel, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                        .frame(width: 26, height: 26)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Custom accent")
-                        Text("Coming in a later version").font(.footnote)
-                    }
-                    Spacer()
-                    Text("Later")
-                }
-                .foregroundStyle(palette.tertiaryLabel)
-                .accessibilityElement(children: .combine)
-                .themedRow()
             }
 
             Section {
@@ -91,8 +75,6 @@ struct AppearanceSettingsView: View {
                 .themedRow()
             } header: {
                 Text("Library grid")
-            } footer: {
-                Text("Landscape columns also apply on iPad.")
             }
         }
         .themedList()

@@ -2,162 +2,171 @@ name: iOS
 
 on:
   push:
-    branches: [main, 'ios/**']
+    branches: [main, 'ios/**', 'claude/**']
     paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']
   pull_request:
     paths: ['ios/**', 'core/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Publish Comicly.ipa as a pre-release with this tag, once every job passed (empty: just build)'
+        default: ''
+
+permissions:
+  contents: read
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build, test, package
-    runs-on: macos-latest
-    timeout-minutes: 75
-    env:
-      DERIVED: ${{ github.workspace }}/ios/build/DerivedData
+  # The Rust core as an XCFramework with its Swift bindings; kept while core/ stays the same.
+  core:
+    runs-on: macos-26
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
-      - name: Select latest Xcode
-        uses: maxim-lobanov/setup-xcode@v1
+      - uses: actions/cache@v4
+        id: built
         with:
-          xcode-version: latest-stable
-
-      - name: Show toolchain
-        run: |
-          xcodebuild -version
-          xcrun simctl list runtimes | grep -i ios || true
-
-      - name: Rust toolchain
+          path: |
+            ios/Core/ComiclyCoreFFI.xcframework
+            ios/Core/Sources/ComiclyCore
+          key: ios-core-${{ hashFiles('core/**/*.rs', 'core/**/*.toml', 'core/Cargo.lock', 'core/scripts/build-apple.sh') }}
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-
-      - uses: Swatinem/rust-cache@v2
+          core/scripts/build-apple.sh
+      - uses: actions/upload-artifact@v4
         with:
-          workspaces: core
+          name: core
+          path: ios/Core
+          retention-days: 3
 
-      - name: Build core (XCFramework + Swift bindings)
-        run: core/scripts/build-apple.sh
-        env:
-          PROFILE: release
-
-      - name: Generate Xcode project
-        working-directory: ios
-        run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          command -v xcbeautify >/dev/null || brew install xcbeautify
-          xcodegen generate
-
-      - name: Pick simulator
-        id: sim
-        run: echo "udid=$(xcrun simctl list devices available -j | python3 ios/scripts/pick-simulator.py)" >> "$GITHUB_OUTPUT"
-
-      - name: Unit + UI tests (simulator)
+  # Compiles the app and its tests once for the simulators; the test jobs only run them.
+  build:
+    needs: core
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: core, path: ios/Core }
+      - uses: ./.github/actions/ios-setup
+      - name: Build for testing
         working-directory: ios
         run: |
           set -o pipefail
-          mkdir -p build
-          xcodebuild test \
-            -project Comicly.xcodeproj -scheme Comicly \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath "$DERIVED" \
-            -resultBundlePath build/Tests.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            | tee build/test.log | xcbeautify --renderer github-actions
-        env:
-          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/build/screenshots
+          xcodebuild build-for-testing -project Comicly.xcodeproj -scheme Comicly \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -E 'error:|fatal error|\*\* ' build.log | sort -u | head -150; exit 1; }
+          grep -E 'warning: ' build.log | grep -v 'xcframework\|Metadata extraction\|appintents' | sort -u | head -40 || true
+          tar -C build/dd/Build -czf products.tgz Products
+      - uses: actions/upload-artifact@v4
+        with: { name: products, path: ios/products.tgz, retention-days: 3 }
 
-      - name: Screenshots on iPad
+  test:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: unit, device: 'iPad mini (6th generation)', only: ComiclyTests }
+          - { name: mini, device: 'iPad mini (6th generation)', only: ComiclyUITests/WalkthroughTests }
+          - { name: mini-looks, device: 'iPad mini (6th generation)', only: ComiclyUITests/LooksTests }
+          - { name: large, device: 'iPad Air 11-inch (M3)', only: ComiclyUITests/WalkthroughTests/testWideWindow }
+          - { name: iphone, device: 'iPhone 17 Pro', only: ComiclyUITests/WalkthroughTests/testPhone }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: products, path: ios }
+      - uses: ./.github/actions/ios-setup
+        with: { project: 'false' }
+      - name: Run
         working-directory: ios
-        continue-on-error: true
         env:
-          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/ios/build/screenshots
+          TEST_RUNNER_SHOTS: ${{ github.workspace }}/ios/shots
         run: |
           set -o pipefail
-          IPAD=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py iPad)
-          xcodebuild test-without-building \
-            -project Comicly.xcodeproj -scheme Comicly \
-            -destination "id=$IPAD" \
-            -derivedDataPath "$DERIVED" \
-            -only-testing:ComiclyUITests/ScreenshotTests \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee build/ipad.log | xcbeautify --renderer github-actions
-
-      - name: Print screenshots (base64, for reviewing without artifact access)
+          mkdir -p build/dd/Build shots && tar -C build/dd/Build -xzf products.tgz
+          id=$(python3 scripts/pick-simulator.py '${{ matrix.device }}')
+          xcrun simctl boot "$id" || true
+          xcrun simctl bootstatus "$id" -b > /dev/null
+          xcodebuild test-without-building -xctestrun "$(ls build/dd/Build/Products/*.xctestrun)" -destination "id=$id" \
+            -only-testing:${{ matrix.only }} -resultBundlePath build/${{ matrix.name }}.xcresult > test.log 2>&1 && status=0 || status=$?
+          grep -E "error:|✘|failed|passed \(|Executed|\*\* |Fatal|MEASURED" test.log | grep -v '^    ' | cut -c1-600 | tail -120
+          exit $status
+      # Sessions can't download artifacts: the pictures are in this step's log as base64.
+      - name: Pictures
         if: always()
-        working-directory: ios/build
+        working-directory: ios
         run: |
-          [ -d screenshots ] || exit 0
-          mkdir -p small
-          for f in screenshots/*.png; do
-            n=$(basename "$f" .png)
-            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out "small/$n.jpg" >/dev/null
-            echo "=====SHOT $n====="
-            base64 -i "small/$n.jpg" | tr -d '\n'
-            echo
-            echo "=====END $n====="
+          for f in shots/*.png; do
+            [ -f "$f" ] || continue
+            sips -Z 1000 -s format jpeg -s formatOptions 72 "$f" --out shot.jpg > /dev/null
+            echo "SHOT $(basename "$f" .png)"; base64 -i shot.jpg | fold -w 4000; echo ENDSHOT
           done
-
-      - name: Upload screenshots
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: ios/build/screenshots
-          if-no-files-found: ignore
+        with: { name: 'pictures-${{ matrix.name }}', path: ios/shots, if-no-files-found: ignore }
 
-      - name: Package simulator build
-        working-directory: ios
-        run: |
-          cd "$DERIVED/Build/Products/Debug-iphonesimulator"
-          ditto -c -k --keepParent Comicly.app "$GITHUB_WORKSPACE/ios/build/Comicly-simulator.zip"
-
-      - name: Build for device (unsigned, Release)
+  # The app for real devices, unsigned: AltStore and SideStore sign it.
+  ipa:
+    needs: core
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: core, path: ios/Core }
+      - uses: ./.github/actions/ios-setup
+      - name: Build
         working-directory: ios
         run: |
           set -o pipefail
-          xcodebuild build \
-            -project Comicly.xcodeproj -scheme Comicly \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath "$DERIVED" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            | tee build/device.log | xcbeautify --renderer github-actions
+          xcodebuild build -project Comicly.xcodeproj -scheme Comicly -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} > build.log 2>&1 \
+            || { grep -E 'error:|fatal error|\*\* ' build.log | sort -u | head -150; exit 1; }
+          mkdir -p ipa/Payload && cp -R build/dd/Build/Products/Release-iphoneos/Comicly.app ipa/Payload/
+          (cd ipa && zip -qry ../Comicly.ipa Payload)
+          echo "SIZE Comicly.ipa $(stat -f %z Comicly.ipa) installed $(du -sk ipa/Payload | cut -f1) KB"
+          plutil -p ipa/Payload/Comicly.app/Info.plist
+          ls -la ipa/Payload/Comicly.app
+      - uses: actions/upload-artifact@v4
+        with: { name: Comicly-ipa, path: ios/Comicly.ipa, if-no-files-found: error }
 
-      - name: Package Comicly.ipa
-        working-directory: ios
+  release:
+    needs: [test, ipa]
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Comicly-ipa }
+      - name: Publish the pre-release
         run: |
-          rm -rf build/ipa && mkdir -p build/ipa/Payload
-          cp -R "$DERIVED/Build/Products/Release-iphoneos/Comicly.app" build/ipa/Payload/
-          (cd build/ipa && zip -qry ../Comicly.ipa Payload)
-          ls -lh build/Comicly.ipa
-
-      - name: Upload Comicly.ipa
-        uses: actions/upload-artifact@v4
-        with:
-          name: Comicly-ipa
-          path: ios/build/Comicly.ipa
-          if-no-files-found: error
-
-      - name: Upload simulator build
-        uses: actions/upload-artifact@v4
-        with:
-          name: Comicly-simulator
-          path: ios/build/Comicly-simulator.zip
-          if-no-files-found: error
-
-      - name: Upload test results
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: |
-            ios/build/Tests.xcresult
-            ios/build/*.log
-          if-no-files-found: ignore
+          [[ "$TAG" =~ ^ios-[a-z]+-v[0-9.]+$ ]] || { echo "::error::tag must look like ios-alpha-v0.1"; exit 1; }
+          notes="docs/releases/$TAG.md"
+          [ -f "$notes" ] || { echo "::error::$notes is missing"; exit 1; }
+          sha256sum Comicly.ipa | tee SHA256SUMS.txt
+          gh release create "$TAG" Comicly.ipa SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" \
+            --title "Comicly for iPhone and iPad — $(sed 's/^ios-//; s/-/ /' <<<"$TAG")" --notes-file "$notes"
+      # One address that stays the same: AltStore and SideStore look there for new versions.
+      - name: Update the AltStore source
+        run: |
+          gh release download altstore --pattern source.json || true
+          python3 ios/scripts/altstore-source.py source.json "$TAG" Comicly.ipa "docs/releases/$TAG.md"
+          gh release view altstore > /dev/null 2>&1 || gh release create altstore --prerelease --target "$GITHUB_SHA" \
+            --title "AltStore source" --notes-file docs/releases/altstore.md
+          gh release upload altstore source.json --clobber

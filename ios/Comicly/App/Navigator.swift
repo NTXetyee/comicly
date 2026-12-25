@@ -74,6 +74,19 @@ final class Navigator {
         }
     }
 
+    /// The window has the sidebar's destinations (Updates, Downloads, folders) as tabs of their own.
+    var hasSidebar = false
+
+    /// Updates or Downloads: a tab on iPad, a page of Library on iPhone.
+    func openPage(_ page: AppTab) {
+        if hasSidebar {
+            tab = page
+        } else {
+            tab = .library
+            paths[.library] = [page == .updates ? .updates : .downloads]
+        }
+    }
+
     /// Pops `tab` to its root. Returns false when it was already there.
     @discardableResult
     func popToRoot(_ tab: AppTab) -> Bool {

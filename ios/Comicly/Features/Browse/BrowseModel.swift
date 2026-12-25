@@ -63,6 +63,24 @@ final class BrowseModel {
         await perform(source.id) { try await $0.setPreferredSource(id: source.preferred ? nil : source.id) }
     }
 
+    /// Languages of the sources that can be installed, for the filter.
+    var languages: [String] { Array(Set(available.flatMap(\.languages))).sorted { Self.languageName($0) < Self.languageName($1) } }
+    /// Some source in the lists has 18+ content.
+    var hasAdult: Bool { available.contains { $0.contentRating != .safe } }
+
+    /// Available sources for the filters: a language (nil = all; sources in several languages always pass) and 18+.
+    static func filter(_ sources: [SourceInfo], language: String?, adult: Bool) -> [SourceInfo] {
+        sources.filter { source in
+            (adult || source.contentRating != .primarilyNsfw)
+                && (language == nil || source.languages.contains(language!) || source.languages.contains("multi") || source.lang == "multi")
+        }
+    }
+
+    /// "English", "Turkish"; "Multiple languages".
+    static func languageName(_ code: String) -> String {
+        code == "multi" ? String(localized: "Multiple languages") : Locale.current.localizedString(forIdentifier: code)?.capitalized ?? code.uppercased()
+    }
+
     /// Sources whose name or id matches the Browse search field.
     static func filter(_ sources: [SourceInfo], query: String) -> [SourceInfo] {
         let q = query.trimmingCharacters(in: .whitespaces)
