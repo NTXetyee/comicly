@@ -144,8 +144,8 @@ final class PageContentView: UIView {
         CATransaction.setDisableActions(true)
         place()
         CATransaction.commit()
-        // A strip page can be taller than the screen: what it says goes near its top.
-        let center = CGPoint(x: bounds.midX, y: min(bounds.midY, 300))
+        // A strip page can be taller than the screen: what it says goes half a screen below its top.
+        let center = CGPoint(x: bounds.midX, y: min(bounds.midY, window?.bounds.midY ?? 300))
         spinner?.center = center
         if let failure {
             failure.bounds.size = failure.systemLayoutSizeFitting(CGSize(width: min(bounds.width - 32, 320), height: 200))

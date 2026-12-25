@@ -27,8 +27,12 @@ struct ChaptersPane: View {
                 .scrollContentBackground(.hidden)
                 .background(palette.surface)
                 .task {
-                    proxy.scrollTo(model.chapter?.key, anchor: .center)
                     rows = await model.chapterRows()
+                    // The list can scroll once it has laid itself out.
+                    for wait in [50, 200] {
+                        try? await Task.sleep(for: .milliseconds(wait))
+                        if let key = model.chapter?.key { proxy.scrollTo(key, anchor: .center) }
+                    }
                 }
             }
             .navigationTitle("Chapters")

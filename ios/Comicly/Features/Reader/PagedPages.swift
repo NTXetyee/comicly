@@ -106,6 +106,8 @@ final class PagedController: UIViewController, PageControls, UICollectionViewDat
         } else if old != new {
             for cell in collection.visibleCells { (cell as? SpreadCell)?.update(new, actions) }
         }
+        // What is known about the next chapter can arrive while its page is on screen.
+        for cell in collection.visibleCells where !(cell is SpreadCell) { cell.contentConfiguration = end() }
     }
 
     private func reload() {
@@ -322,6 +324,8 @@ final class SpreadCell: UICollectionViewCell, UIScrollViewDelegate {
         view.textColor = surround.text
         view.backgroundColor = .clear
         view.isEditable = false
+        // Text that can be selected keeps the taps that turn pages for itself.
+        view.isSelectable = false
         if text == nil { contentView.addSubview(view) }
         text = view
     }

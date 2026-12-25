@@ -113,5 +113,7 @@ struct UpscaleError: LocalizedError {
     let message: String
     /// The graphics chip isn't the app's to use right now (it is in the background).
     var isTemporary = false
+    /// For tests and logs.
+    var detail = ""
     var errorDescription: String? { message }
 }

@@ -25,26 +25,48 @@ id=$(python3 scripts/pick-simulator.py "$device") || exit 1
 xcrun simctl boot "$id" 2> /dev/null || true
 xcrun simctl bootstatus "$id" -b > /dev/null
 echo "$(now) booted"
-
-xcodebuild test-without-building -xctestrun "$(ls build/dd/Build/Products/*.xctestrun)" -destination "id=$id" \
-  -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
-  -resultBundlePath "build/$name.xcresult" "$@" > "$log" 2>&1 &
-run=$!
-end=$((SECONDS + minutes * 60)) said=0 quiet=0 looks=0 before="" ended=""
-while kill -0 $run 2> /dev/null; do
-  sleep 5
-  last=$(tail -1 "$log" | cut -c1-170)
-  if [ "$last" = "$before" ]; then quiet=$((quiet + 5)); else quiet=0 before=$last; fi
-  if [ $quiet = 40 ] && [ $looks -lt 8 ] && pgrep -x Comicly > /dev/null; then looks=$((looks + 1)); look; fi
-  if [ $((SECONDS - said)) -ge 60 ]; then
-    said=$SECONDS
-    echo "$(now) $last  | $(ps -Ao pcpu=,comm= | sort -rn | head -3 | awk '{ n = split($0, p, "/"); print $1 "% " p[n] }' | tr '\n' ' ')"
-  fi
-  if [ $SECONDS -ge $end ] && [ -z "$ended" ]; then ended=yes; echo "$(now) ending it after $minutes minutes"; look; kill -INT $run; fi
-  if [ $SECONDS -ge $((end + 120)) ]; then kill -9 $run; fi
+# A fresh simulator is busy with itself for minutes, and the tests time out meanwhile.
+for _ in $(seq 60); do
+  load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
+  [ "$load" -lt 8 ] && break
+  sleep 10
 done
-wait $run; status=$?
-[ -z "$ended" ] || status=1
+echo "$(now) settled, load $(sysctl -n vm.loadavg)"
+# No video of the screen: making it takes half of the Mac. Failures have pictures of their own.
+python3 - build/dd/Build/Products/*.xctestrun <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f: run = plistlib.load(f)
+targets = [t for c in run["TestConfigurations"] for t in c["TestTargets"]] if "TestConfigurations" in run else [v for k, v in run.items() if not k.startswith("__")]
+for target in targets: target.update(PreferredScreenCaptureFormat="screenshots", SystemAttachmentLifetime="keepNever", UserAttachmentLifetime="keepNever")
+with open(sys.argv[1], "wb") as f: plistlib.dump(run, f)
+PY
+
+attempt() {
+  rm -rf "build/$name.xcresult"
+  xcodebuild test-without-building -xctestrun "$(ls build/dd/Build/Products/*.xctestrun)" -destination "id=$id" \
+    -parallel-testing-enabled NO -collect-test-diagnostics never \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
+    -resultBundlePath "build/$name.xcresult" "$@" > "$log" 2>&1 &
+  run=$!
+  end=$((SECONDS + minutes * 60)) said=$SECONDS changed=$SECONDS looks=0 before="" ended=""
+  while kill -0 $run 2> /dev/null; do
+    sleep 3
+    last=$(tail -1 "$log" | cut -c1-170)
+    if [ "$last" != "$before" ]; then changed=$SECONDS before=$last; fi
+    if [ $((SECONDS - changed)) -ge 20 ] && [ $looks -lt 6 ] && pgrep -x Comicly > /dev/null; then looks=$((looks + 1)) changed=$((SECONDS + 60)); look; fi
+    if [ $((SECONDS - said)) -ge 60 ]; then
+      said=$SECONDS
+      echo "$(now) $last  | $(ps -Ao pcpu=,comm= | sort -rn | head -3 | awk '{ n = split($0, p, "/"); print $1 "% " p[n] }' | tr '\n' ' ')"
+    fi
+    if [ $SECONDS -ge $end ] && [ -z "$ended" ]; then ended=yes; echo "$(now) ending it after $minutes minutes"; look; kill -INT $run; fi
+    if [ $SECONDS -ge $((end + 120)) ]; then kill -9 $run; fi
+  done
+  wait $run; status=$?
+  [ -z "$ended" ] || status=1
+}
+attempt "$@"
+# The simulator wasn't up to it: no test has run yet.
+if [ $status != 0 ] && grep -q 'failed to initialize for UI testing' "$log"; then echo "$(now) the test runner didn't start, once more"; attempt "$@"; fi
 
 echo "$(now) done, $status"
 grep -aE "error:|✘|failed|passed \(|Executed|\*\* |Fatal|MEASURED|recorded an issue|^TREE" "$log" | grep -v '^    ' | cut -c1-600 | tail -300

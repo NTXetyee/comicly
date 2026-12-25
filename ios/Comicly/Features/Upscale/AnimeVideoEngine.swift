@@ -77,9 +77,10 @@ final class AnimeVideoEngine: PageEngine, @unchecked Sendable {
             }
             let outputs = try model.predictions(fromBatch: MLArrayBatchProvider(array: inputs))
             for (index, tile) in row.enumerated() {
-                guard let buffer = outputs.features(at: index).featureValue(for: "enlarged")?.imageBufferValue,
+                let output = outputs.features(at: index).featureValue(for: "enlarged")
+                guard let buffer = output?.imageBufferValue,
                       CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA, CVPixelBufferGetWidth(buffer) == side * scale
-                else { throw UpscaleError(message: "The model gave no picture") }
+                else { throw UpscaleError(message: "The model gave no picture", detail: Self.described(output, outputs.features(at: index))) }
                 Self.locked(buffer, readOnly: true) { big.write(tile, scale: scale, from: $0, bytesPerRow: $1) }
             }
         }
@@ -89,6 +90,12 @@ final class AnimeVideoEngine: PageEngine, @unchecked Sendable {
             for x in 0..<big.width { line[x * 4 + 3] = 255 }
         }
         return big
+    }
+
+    private static func described(_ output: MLFeatureValue?, _ all: any MLFeatureProvider) -> String {
+        guard let output else { return "only \(all.featureNames)" }
+        guard let buffer = output.imageBufferValue else { return "type \(output.type.rawValue), array \(output.multiArrayValue?.shape ?? [])" }
+        return "format \(CVPixelBufferGetPixelFormatType(buffer)), \(CVPixelBufferGetWidth(buffer))×\(CVPixelBufferGetHeight(buffer))"
     }
 
     private static func buffer(side: Int) throws -> CVPixelBuffer {

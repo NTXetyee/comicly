@@ -5,7 +5,8 @@ extension View {
     func appDestinations() -> some View {
         navigationDestination(for: AppRoute.self) { route in
             switch route {
-            case .title(let ref): TitleScreen(ref: ref)
+            // Its own page for each title: after Change source another one takes this one's place.
+            case .title(let ref): TitleScreen(ref: ref).id(ref)
             case .source(let source, let query): SourceScreen(source: source, query: query)
             case .sourceLists: SourceListsView()
             case .updates: UpdatesPage()

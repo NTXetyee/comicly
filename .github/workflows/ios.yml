@@ -71,6 +71,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: products, path: ios/products.tgz, retention-days: 3 }
 
+  # Core ML outside the simulator, on what each kind of Mac has.
+  upscale:
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 20
+    continue-on-error: ${{ matrix.mac == 'macos-26' }}
+    strategy:
+      fail-fast: false
+      matrix: { mac: [macos-26-intel, macos-26] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: ios/tools/upscale-on-mac/upscale-on-mac.sh
+
   test:
     needs: build
     runs-on: macos-26-intel
@@ -79,12 +91,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: unit, device: 'iPad mini (6th generation)', tests: 'ComiclyTests -skip-testing:ComiclyTests/UpscaleOutputTests' }
-          - { name: upscale, device: 'iPad mini (6th generation)', tests: 'ComiclyTests/UpscaleOutputTests' }
-          - { name: mini, device: 'iPad mini (6th generation)', tests: 'testBrowseToLibrary testSelectChaptersAndDownload testChangeSource testSearch' }
-          - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails' }
-          - { name: mini-strip, device: 'iPad mini (6th generation)', tests: 'testReadTurned testLongStrip testSidebar testRetappingSettingsGoesBack testOnboarding testWideWindow' }
-          - { name: mini-looks, device: 'iPad mini (6th generation)', tests: 'ComiclyUITests/LooksTests' }
+          # The upscalers after the others: they take the whole processor.
+          - { name: unit, device: 'iPad mini (6th generation)', tests: 'ComiclyTests -skip-testing:ComiclyTests/UpscaleOutputTests', then: 'ComiclyTests/UpscaleOutputTests' }
+          - { name: mini, device: 'iPad mini (6th generation)', tests: 'testBrowseToLibrary testSelectChaptersAndDownload testChangeSource testSearch testSidebar testRetappingSettingsGoesBack' }
+          - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails testReadTurned testLongStrip' }
+          - { name: mini-looks, device: 'iPad mini (6th generation)', tests: 'ComiclyUITests/LooksTests testOnboarding testWideWindow' }
           - { name: large, device: 'iPad Air 11-inch (M3)', tests: 'testWideWindow' }
           - { name: iphone, device: 'iPhone 17 Pro', tests: 'testPhone' }
     # The name alone: the list of tests would be in it.
@@ -101,8 +112,14 @@ jobs:
           TEST_RUNNER_SHOTS: ${{ github.workspace }}/ios/shots
         run: |
           mkdir -p build/dd/Build shots && tar -C build/dd/Build -xzf products.tgz
-          tests=(); for t in ${{ matrix.tests }}; do case $t in -*|Comicly*) ;; *) t=ComiclyUITests/WalkthroughTests/$t ;; esac; [[ $t == -* ]] || t=-only-testing:$t; tests+=("$t"); done
-          scripts/run-tests.sh '${{ matrix.device }}' '${{ matrix.name }}' 40 "${tests[@]}"
+          run() {
+            tests=(); for t in "${@:2}"; do case $t in -*) ;; Comicly*) t=-only-testing:$t ;; *) t=-only-testing:ComiclyUITests/WalkthroughTests/$t ;; esac; tests+=("$t"); done
+            scripts/run-tests.sh '${{ matrix.device }}' "$1" 40 "${tests[@]}"
+          }
+          status=0
+          run '${{ matrix.name }}' ${{ matrix.tests }} || status=1
+          [ -z '${{ matrix.then }}' ] || run '${{ matrix.name }}-2' ${{ matrix.then }} || status=1
+          exit $status
       # Sessions can't download artifacts: the pictures are in this step's log as base64.
       - name: Pictures
         if: always()
@@ -144,7 +161,7 @@ jobs:
         with: { name: Comicly-ipa, path: ios/Comicly.ipa, if-no-files-found: error }
 
   release:
-    needs: [test, ipa]
+    needs: [test, ipa, upscale]
     if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:

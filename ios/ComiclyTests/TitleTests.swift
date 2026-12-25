@@ -125,10 +125,12 @@ struct TitleModelTests {
         #expect(model.resumeTarget == nil && model.allToDownload == 0 && model.exportable.isEmpty, "nothing dead is offered")
     }
 
-    @Test func aFailedExportSaysSoAndACancelledOneLeavesNothing() async {
+    @Test func aFailedExportSaysSoAndACancelledOneLeavesNothing() async throws {
         let model = await page()
-        // No network in tests: the pages can't be fetched.
-        await model.export([model.rows.last!])
+        // Without its source a chapter that isn't downloaded can't be fetched.
+        let row = model.rows.last!
+        try await client.uninstallSource(id: demoSource)
+        await model.export([row])
         if case .failed = model.export {} else { Issue.record("expected a failure, got \(String(describing: model.export))") }
         model.finishExport()
         #expect(model.export == nil)
