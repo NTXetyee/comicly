@@ -198,9 +198,12 @@ final class WalkthroughTests: XCTestCase {
         let goOn = driver.app.buttons["reader.continue"].firstMatch
         for _ in 0..<20 where !goOn.isHittable { driver.drag(from: CGVector(dx: 0.5, dy: 0.85), to: CGVector(dx: 0.5, dy: 0.1)) }
         driver.rest(1)
+        XCTAssertTrue(goOn.isHittable, "The strip ends with the next chapter")
         driver.shot("strip-end")
+        // The next chapter opens as you were reading: without the bars.
         driver.tap("reader.continue")
-        driver.see("reader.slider", 15)
+        driver.chip("Ch. 2 · 14%")
+        driver.shot("strip-next-chapter")
     }
 
     func testAPageThatFails() {
