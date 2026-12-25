@@ -1,5 +1,28 @@
 # Comicly handoff
 
+## Update 2026-12-25: iPad and iPhone caught up, alpha v0.1
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Branch:** `claude/eloquent-sagan-7k27er`, from `main` with the Android branch, `windows/m3` and `ios/icon` merged in. It has
+  M1 to M4 on iPad and iPhone. Nothing is merged to `main`: the owner merges, or asks for it.
+- **Core 0.24.0:** files of downloads and covers are found again after iOS moved the app's folder (`Db::relocate`). Windows and
+  Android are on 0.23.1 or older and need nothing from it.
+- **Released:** iOS alpha v0.1 (app 0.1.0), GitHub pre-release `ios-alpha-v0.1`, and an AltStore source in the release `altstore`.
+  The recipe: raise `MARKETING_VERSION` in `ios/project.yml`, write `docs/releases/<tag>.md`, run the iOS workflow by hand with
+  `release_tag`. It tests, publishes and updates the source by itself.
+- **How it was tested:** by a cloud session without an iPad. `docs/status/ios.md` has the Checked and Not checked lists, how the
+  app differs from Android, and how CI runs.
+- **iOS UI in cloud sessions works**, like Android's: the simulator in CI runs the real app and its pictures are in the job
+  logs. A round takes about 50 minutes, so test the logic on Linux first (`ios/scripts/linux-check.sh`).
+- **Learned on the way:** a Core ML model converted from Python code gives an array, not a picture, unless its output type is
+  set on the network itself; only running it on a Mac showed that. A test that needs a real image host fails when that host is
+  slow, and can hide a real problem.
+- **Android and Windows still have it:** after "Pause all" the button keeps saying "Pause all" until the running chapter has
+  stopped, up to a minute or more on a slow connection. iOS fixed it in 0407cd6 (`DownloadQueue.action`); the same rule is in
+  `queueAction()` (`DownloadsViewModel.kt`) and `IsPaused` (`DownloadsViewModels.cs`).
+- **Open items, in order:** owner feedback on an iPad mini 6; the Not checked list; whether the tab bar stays at the top
+  (question 42); then M5.
+
 ## Update 2026-12-24 (afternoon): beta v0.5.3 released
 **Read this section first**; the sections below it are still right except where this one differs.
 

@@ -6,12 +6,39 @@ iPad and iPhone have what Android alpha v0.1 has (M1–M4). The size that comes 
 manga direction, touch only, on iPadOS 26 (decision 40). It was built in a cloud session without an iPad, so "Checked"
 means seen on a simulator in CI, never on real hardware.
 
-## Checked by unit tests, with the real core
-Reader (chapter order, progress, resume point, spreads, page cache), title page, library, updates, search, download queue and
-its pauses, tracker flows with a stand-in for the tracker, moving titles between sources, tiling for upscaling.
+## Checked
+**Used on a simulated iPad mini 6 (iPadOS 26.5), step by step, with a picture of each (`WalkthroughTests`, `LooksTests`):**
+- Reader, right to left: tapping and swiping both ways, quick taps, a wide page, zoom, the chapter list (opens at your
+  chapter), settings, a page's menu, a page of text, the end page, on to the next chapter and back.
+- Long strip: scrolling, zoom, the end and on to the next chapter. A page that fails, with Try again.
+- Library: adding with a folder, display options, selecting, Mark read. Title page: selecting chapters, downloading, the menu.
+- Change source for one title, search, installing a source, all settings pages, the welcome steps, the sidebar.
+- Held sideways: title, library, settings, reader with two pages. The same on an iPad Air 11-inch; the main path on an
+  iPhone 17 Pro.
+- Light, true black and very large text: title, folders, reader, its settings, library, settings.
 
-## Not checked yet
-Everything on screen. The app has not been compiled by Xcode or run in a simulator yet: the first build is waiting in CI.
+**By unit tests, with the real core (125):** chapter order, progress, resume point, spreads, page cache, library, updates, search,
+the download queue and its pauses, tracker flows with a stand-in for the tracker, moving titles between sources.
+
+**Upscaling:** both upscalers against the reference pictures the Android app uses: Anime4K on a simulator's graphics chip,
+animevideov3 on a simulator and on a Mac's processor (`ios/tools/upscale-on-mac`). No pixel is more than 3 of 255 off.
+
+**The release:** both files downloaded as anyone would. Size, checksum, version, build number and icon address in the AltStore
+source match the app file.
+
+Changed after alpha v0.1, so in the next version: texts that said "this iPad" on an iPhone say "this device".
+
+## Not checked
+- **A real iPad.** How turning, zooming and scrolling feel, how fast it is, and battery.
+- **Upscaling on a real graphics chip and Neural Engine**, and so how long a page takes. No Mac in CI has either.
+- **Downloads after leaving the app** and with the screen locked, above all after AltStore gave the app another bundle ID.
+- **Installing with AltStore**, and the source file it reads: written after what other sources look like.
+- **Signing in to real trackers**, and syncing with them. The screens are drawn with a stand-in.
+- **Real sources** and a site's browser check. Only the built-in demo source was used.
+- VoiceOver, Split View and Stage Manager, a keyboard, an Apple Pencil.
+- "Pause all" turning into "Resume all" at once on a slow connection: by unit tests, also against a server that never answers,
+  not by a tap on screen.
+- Moving several titles, linking titles, the sync center and the tracking sheet: drawn and looked at, not clicked through.
 
 ## How it behaves, where iPad differs from Android
 - **Reader.** Tapping the left or right third turns the page, the middle shows or hides the bars; swiping turns too. Settings
