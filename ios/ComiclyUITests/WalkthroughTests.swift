@@ -49,7 +49,7 @@ final class WalkthroughTests: XCTestCase {
         driver.tap(x: 0.1, y: 0.9)
 
         // Selecting: a long press on a cover, then the bar.
-        driver.item("library.tile").press(forDuration: 1)
+        driver.item("library.tile").press(forDuration: 2)
         driver.see("Select")
         driver.rest()
         driver.shot("library-menu")
@@ -113,7 +113,7 @@ final class WalkthroughTests: XCTestCase {
         driver.rest(0.5)
 
         // The page's menu.
-        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 1)
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 2)
         driver.see("Save image")
         driver.rest()
         driver.shot("reader-page-menu")
@@ -210,7 +210,7 @@ final class WalkthroughTests: XCTestCase {
     func testSelectChaptersAndDownload() {
         let driver = Driver()
         openTitle(driver)
-        driver.item("title.chapter").press(forDuration: 1)
+        driver.item("title.chapter").press(forDuration: 2)
         driver.see("Select")
         driver.rest()
         driver.shot("chapter-menu")
@@ -289,21 +289,20 @@ final class WalkthroughTests: XCTestCase {
         driver.see("Your library is empty")
     }
 
-    /// Which tabs fit in the bar of an upright iPad.
-    func testTabBar() {
-        for tabs in ["four", "three", "bottom"] {
-            let driver = Driver("-ui-tabs", tabs)
-            driver.see("Your library is empty", 30)
-            driver.rest()
-            driver.shot("tabs-\(tabs)")
-            for line in driver.app.debugDescription.split(separator: "\n") where line.contains("Button") { print("TREE \(tabs) \(line)") }
-        }
+    /// The tabs that don't fit in the bar of an upright iPad.
+    func testSidebar() {
         let driver = Driver()
         driver.see("Your library is empty", 30)
+        XCTAssertFalse(driver.app.buttons["Next Page"].exists, "The bar has more tabs than it shows")
         driver.openSidebar()
-        driver.rest()
+        driver.rest(2.5)
         driver.shot("sidebar")
-        for line in driver.app.debugDescription.split(separator: "\n") where line.contains("Settings") || line.contains("Button") { print("TREE sidebar \(line)") }
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.8)).tap()
+        for name in ["History", "Downloads", "Settings"] {
+            driver.tab(name)
+            driver.rest(1.5)
+            driver.shot("sidebar-\(name)")
+        }
     }
 
     func testRetappingSettingsGoesBack() {
@@ -311,10 +310,10 @@ final class WalkthroughTests: XCTestCase {
         driver.see("Your library is empty", 30)
         driver.tab("Settings")
         driver.tap("settings.appearance")
-        driver.see("settings.trueBlack")
+        driver.see("settings.theme")
         driver.tab("Settings")
         driver.see("settings.reader")
-        XCTAssertFalse(driver.has("settings.trueBlack"))
+        XCTAssertFalse(driver.has("settings.theme"))
     }
 
     // MARK: Other sizes

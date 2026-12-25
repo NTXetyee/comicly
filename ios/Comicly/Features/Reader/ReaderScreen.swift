@@ -262,12 +262,13 @@ struct ReaderTopBar: View {
                     .popover(isPresented: $showsChapters) {
                         ChaptersPane(model: model) { showsChapters = false }
                             .frame(idealWidth: 400, idealHeight: 640)
+                            .onSheet()
                     }
             }
             BarButton(title: "Reader settings", systemImage: "textformat.size") { showsSettings.toggle() }
                 .accessibilityIdentifier("reader.settings")
                 .popover(isPresented: $showsSettings) {
-                    ReaderSettingsPane(model: model).frame(idealWidth: 400, idealHeight: 680)
+                    ReaderSettingsPane(model: model).frame(idealWidth: 400, idealHeight: 680).onSheet()
                 }
         }
         .padding(6)

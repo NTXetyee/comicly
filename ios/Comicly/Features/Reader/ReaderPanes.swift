@@ -148,12 +148,12 @@ private struct ModePicker: View {
                     .accessibilityIdentifier("reader.mode.\(tile.mode)")
                 }
             }
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 chip("Default", .default)
                 chip("Automatic", .automatic)
                 // What Default or Automatic comes down to for this title.
                 if model.titleMode == .default || model.titleMode == .automatic {
-                    Text(model.mode.label).font(.subheadline).foregroundStyle(palette.secondaryLabel)
+                    Text(model.mode.label).font(.subheadline).foregroundStyle(palette.secondaryLabel).frame(minHeight: 36)
                 }
             }
         }
@@ -190,7 +190,7 @@ struct ReaderSettingsRows {
             Text("Single").tag(PageLayout.single)
             Text("Two pages").tag(PageLayout.double)
         } label: {
-            RowLabel(title: "Page layout", note: preferences.pageLayout == .auto ? "Auto shows two pages side by side on an iPad in landscape." : nil)
+            RowLabel(title: "Page layout", note: preferences.pageLayout == .auto ? "Two pages on a sideways iPad" : nil)
         }
     }
 

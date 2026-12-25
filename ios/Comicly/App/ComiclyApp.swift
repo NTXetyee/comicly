@@ -110,7 +110,7 @@ struct BrowserCheckSheet: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sheet(item: Binding(get: { isActive ? browser.request : nil }, set: { _ in })) { request in
-            BrowserCheckView(url: request.url) { browser.finish($0) }
+            BrowserCheckView(url: request.url) { browser.finish($0) }.onSheet()
         }
     }
 }

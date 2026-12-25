@@ -13,6 +13,7 @@ final class Upscaler: PageUpscaling {
     /// The status for the core's thread.
     @ObservationIgnored let snapshot = StatusBox()
     @ObservationIgnored private let store: ProbeStore
+    @ObservationIgnored private let known: UpscaleProbe?
     @ObservationIgnored private var probing: Task<Void, Never>?
     @ObservationIgnored private let worker = UpscaleWorker(name: "reading")
     @ObservationIgnored private var failures = 0
@@ -21,7 +22,11 @@ final class Upscaler: PageUpscaling {
     nonisolated static let maxSide = 16383
     private static let maxFailures = 10
 
-    init(store: ProbeStore = ProbeStore()) { self.store = store }
+    /// `known`: what the test would find, for screens that are only looked at.
+    init(store: ProbeStore = ProbeStore(), known: UpscaleProbe? = nil) {
+        self.store = store
+        self.known = known
+    }
 
     /// Tests this device, unless that was done for this version of the app and the system.
     func ensureProbed() async {
@@ -32,6 +37,10 @@ final class Upscaler: PageUpscaling {
     }
 
     private func probe() async {
+        if let known {
+            status.probe = known
+            return
+        }
         let kept = store.read()
         if let kept, !kept.unlucky || kept.tries >= 3 {
             status.probe = kept

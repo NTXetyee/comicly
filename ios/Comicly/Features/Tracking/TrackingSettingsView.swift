@@ -47,8 +47,8 @@ struct TrackingSettingsView: View {
                 }
             }
         })
-        .sheet(isPresented: $showsChoices) { if let model { TrackerChoiceSheet(model: model, onPick: pick) } }
-        .sheet(isPresented: $showsProgress) { SyncProgressSheet() }
+        .sheet(isPresented: $showsChoices) { if let model { TrackerChoiceSheet(model: model, onPick: pick).onSheet() } }
+        .sheet(isPresented: $showsProgress) { SyncProgressSheet().onSheet() }
         .confirmationDialog("Sign out of \(signingOut?.displayName ?? "")?", isPresented: Binding(get: { signingOut != nil }, set: { if !$0 { signingOut = nil } }), titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { if let tracker = signingOut { Task { await model?.signOut(tracker) } } }
         } message: {

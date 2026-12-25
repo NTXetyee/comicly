@@ -188,8 +188,8 @@ struct LinkTitlesScreen: View {
             if model == nil { model = LinkTitlesModel(tracking: services.tracking) }
             await model?.load()
         }
-        .sheet(isPresented: Binding(get: { model?.link != nil }, set: { if !$0 { model?.closeLink() } })) { if let model { LinkSheet(model: model) } }
-        .sheet(item: $tracking) { TrackingSheet(titleID: $0.id) }
+        .sheet(isPresented: Binding(get: { model?.link != nil }, set: { if !$0 { model?.closeLink() } })) { if let model { LinkSheet(model: model).onSheet() } }
+        .sheet(item: $tracking) { TrackingSheet(titleID: $0.id).onSheet() }
         .errorAlert(Binding(get: { model?.errorMessage }, set: { model?.errorMessage = $0 }))
     }
 

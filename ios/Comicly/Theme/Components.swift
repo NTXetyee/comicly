@@ -132,6 +132,11 @@ extension View {
         modifier(AccentToggleModifier())
     }
 
+    /// For what a sheet or popover shows: the colors that stand out from the page behind it.
+    func onSheet() -> some View {
+        transformEnvironment(\.palette) { $0 = $0.raised }
+    }
+
     /// Screen background for non-list screens.
     func themedBackground() -> some View {
         modifier(ThemedBackgroundModifier())

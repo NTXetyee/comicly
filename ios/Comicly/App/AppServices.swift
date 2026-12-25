@@ -12,7 +12,7 @@ final class AppServices {
     let tracking: Tracking
     let downloads: DownloadKeeper
     let refresher: LibraryRefresher
-    let upscaler = Upscaler()
+    let upscaler: Upscaler
     let browser = BrowserCheck()
     let notifications = Notifications()
 
@@ -29,6 +29,7 @@ final class AppServices {
         pages = PageFiles(directory: caches.appendingPathComponent(isTesting ? "test-pages" : "pages", isDirectory: true), fetcher: fetcher)
         tracking = Tracking(client: client, tokens: isTesting ? MemoryTokenStore() : KeychainTokenStore(), service: trackers)
         refresher = LibraryRefresher(client: client)
+        upscaler = Upscaler(known: isTesting ? UITesting.probe : nil)
         downloads = DownloadKeeper(client: client, notifications: notifications, defaults: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
     }
 

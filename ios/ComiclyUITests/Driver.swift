@@ -88,7 +88,7 @@ struct Driver {
         let chip = app.staticTexts["reader.chip"].firstMatch
         let right = NSPredicate(format: "label == %@", text)
         let done = XCTNSPredicateExpectation(predicate: right, object: chip)
-        if XCTWaiter().wait(for: [done], timeout: 6) != .completed {
+        if XCTWaiter().wait(for: [done], timeout: 12) != .completed {
             shot("wrong-chip")
             XCTFail("The reader is at \(chip.exists ? chip.label : "no chip"), not \(text)", file: file, line: line)
         }

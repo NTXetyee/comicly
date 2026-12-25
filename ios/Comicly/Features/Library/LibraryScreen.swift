@@ -53,10 +53,10 @@ struct LibraryRoot: View {
                 Task { await model?.select(folderID: first.id) }
             }
             .sheet(item: $folderChoices) { list in
-                FolderChoiceSheet(choices: list.choices) { choices in Task { await model?.apply(choices) } }
+                FolderChoiceSheet(choices: list.choices) { choices in Task { await model?.apply(choices) } }.onSheet()
             }
-            .sheet(item: $moving) { moving in MoveTitlesScreen(titleIDs: moving.ids) { model?.endSelection() } }
-            .sheet(item: $changing) { entry in ChangeSourceSheet(titleID: entry.id) { _ in } }
+            .sheet(item: $moving) { moving in MoveTitlesScreen(titleIDs: moving.ids) { model?.endSelection() }.onSheet() }
+            .sheet(item: $changing) { entry in ChangeSourceSheet(titleID: entry.id) { _ in }.onSheet() }
             .confirmationDialog(
                 removing.count == 1 ? "Remove “\(removing[0].name)” from your library?" : "Remove \(counted(removing.count, "title", "titles")) from your library?",
                 isPresented: Binding(get: { !removing.isEmpty }, set: { if !$0 { removing = [] } }), titleVisibility: .visible
@@ -84,7 +84,7 @@ struct LibraryRoot: View {
                     }
                     .accessibilityValue(model.options.filterCount > 0 ? Text("\(model.options.filterCount) filters on") : Text(""))
                     .accessibilityIdentifier("library.display")
-                    .popover(isPresented: $showsDisplay) { LibraryDisplayPane(model: model).frame(idealWidth: 360, idealHeight: 520) }
+                    .popover(isPresented: $showsDisplay) { LibraryDisplayPane(model: model).frame(idealWidth: 360, idealHeight: 520).onSheet() }
                 }
             }
             if !navigator.hasSidebar {

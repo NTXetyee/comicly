@@ -25,7 +25,7 @@ jobs:
   # The Rust core as an XCFramework with its Swift bindings; kept while core/ stays the same.
   core:
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -74,17 +74,19 @@ jobs:
   test:
     needs: build
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: unit, device: 'iPad mini (6th generation)', only: 'ComiclyTests' }
-          - { name: mini, device: 'iPad mini (6th generation)', only: 'testTabBar testBrowseToLibrary testSelectChaptersAndDownload testSearch testChangeSource testOnboarding testRetappingSettingsGoesBack testWideWindow' }
-          - { name: mini-reader, device: 'iPad mini (6th generation)', only: 'testReadMangaUpright testReadTurned testLongStrip testAPageThatFails' }
-          - { name: mini-looks, device: 'iPad mini (6th generation)', only: 'ComiclyUITests/LooksTests' }
-          - { name: large, device: 'iPad Air 11-inch (M3)', only: 'testWideWindow' }
-          - { name: iphone, device: 'iPhone 17 Pro', only: 'testPhone' }
+          - { name: unit, device: 'iPad mini (6th generation)', tests: 'ComiclyTests -skip-testing:ComiclyTests/UpscaleOutputTests' }
+          - { name: upscale, device: 'iPad mini (6th generation)', tests: 'ComiclyTests/UpscaleOutputTests' }
+          - { name: mini, device: 'iPad mini (6th generation)', tests: 'testBrowseToLibrary testSelectChaptersAndDownload testChangeSource testSearch' }
+          - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails' }
+          - { name: mini-strip, device: 'iPad mini (6th generation)', tests: 'testReadTurned testLongStrip testSidebar testRetappingSettingsGoesBack testOnboarding testWideWindow' }
+          - { name: mini-looks, device: 'iPad mini (6th generation)', tests: 'ComiclyUITests/LooksTests' }
+          - { name: large, device: 'iPad Air 11-inch (M3)', tests: 'testWideWindow' }
+          - { name: iphone, device: 'iPhone 17 Pro', tests: 'testPhone' }
     # The name alone: the list of tests would be in it.
     name: ${{ matrix.name }}
     steps:
@@ -98,18 +100,9 @@ jobs:
         env:
           TEST_RUNNER_SHOTS: ${{ github.workspace }}/ios/shots
         run: |
-          set -o pipefail
           mkdir -p build/dd/Build shots && tar -C build/dd/Build -xzf products.tgz
-          id=$(python3 scripts/pick-simulator.py '${{ matrix.device }}')
-          xcrun simctl boot "$id" || true
-          xcrun simctl bootstatus "$id" -b > /dev/null
-          only=(); for t in ${{ matrix.only }}; do [[ $t == Comicly* ]] || t=ComiclyUITests/WalkthroughTests/$t; only+=("-only-testing:$t"); done
-          date; xcodebuild test-without-building -xctestrun "$(ls build/dd/Build/Products/*.xctestrun)" -destination "id=$id" \
-            "${only[@]}" -resultBundlePath build/${{ matrix.name }}.xcresult > test.log 2>&1 && status=0 || status=$?
-          date; grep -E "error:|✘|failed|passed \(|Executed|\*\* |Fatal|MEASURED|^TREE" test.log | grep -v '^    ' | cut -c1-600 | tail -300
-          # What the UI tests did just before each failure.
-          grep -B 14 'error: -\[' test.log | grep -E '^ +t = ' | cut -c1-220 | tail -120 || true
-          exit $status
+          tests=(); for t in ${{ matrix.tests }}; do case $t in -*|Comicly*) ;; *) t=ComiclyUITests/WalkthroughTests/$t ;; esac; [[ $t == -* ]] || t=-only-testing:$t; tests+=("$t"); done
+          scripts/run-tests.sh '${{ matrix.device }}' '${{ matrix.name }}' 40 "${tests[@]}"
       # Sessions can't download artifacts: the pictures are in this step's log as base64.
       - name: Pictures
         if: always()

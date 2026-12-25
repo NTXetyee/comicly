@@ -50,11 +50,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if #available(iOS 18, *) {
-                if UITesting.value("-ui-tabs") == "bottom" {
-                    AdaptiveTabs(isWide: false).environment(\.horizontalSizeClass, .compact)
-                } else {
-                    AdaptiveTabs(isWide: sizeClass == .regular)
-                }
+                AdaptiveTabs(isWide: sizeClass == .regular)
             } else {
                 ClassicTabs(isWide: sizeClass == .regular)
             }
@@ -78,7 +74,8 @@ struct RootView: View {
 }
 
 /// iOS 18+: TabView with a search tab. On iPad the bar turns into a sidebar with the folders. An upright iPad's bar has room
-/// for four names, so Downloads and Settings are only in the sidebar, which its first button opens.
+/// for three names; a fourth goes behind an arrow. Downloads, History and Settings are in the sidebar, which its first button
+/// opens.
 @available(iOS 18, *)
 private struct AdaptiveTabs: View {
     let isWide: Bool
@@ -95,7 +92,7 @@ private struct AdaptiveTabs: View {
             }
             Tab("Browse", systemImage: "globe", value: AppTab.browse) { BrowseScreen() }
             Tab("History", systemImage: "clock", value: AppTab.history) { HistoryScreen() }
-                .defaultVisibility(isWide && UITesting.value("-ui-tabs") == "three" ? .hidden : .automatic, for: .tabBar)
+                .defaultVisibility(isWide ? .hidden : .automatic, for: .tabBar)
             Tab("Settings", systemImage: "gear", value: AppTab.settings) { SettingsScreen() }
                 .defaultVisibility(isWide ? .hidden : .automatic, for: .tabBar)
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchScreen() }

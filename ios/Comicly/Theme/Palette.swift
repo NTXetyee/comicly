@@ -73,6 +73,27 @@ struct Palette: Equatable, Sendable {
         danger: Color(hex: 0xFF6B5E)
     )
 
+    /// Sheets and popovers over a dark or black page: a step lighter, so that their edges show.
+    static let raisedDark = Palette(
+        variant: .dark,
+        background: Color(hex: 0x171A13),
+        surface: Color(hex: 0x23271E),
+        surfaceRaised: Color(hex: 0x2F3429),
+        separator: Color(hex: 0xEBF5DC, opacity: 0.10),
+        label: Color(hex: 0xF3F6EE),
+        secondaryLabel: Color(hex: 0xEBF2E1, opacity: 0.62),
+        tertiaryLabel: Color(hex: 0xEBF2E1, opacity: 0.34),
+        accent: Color(hex: 0x9FC131),
+        accentText: Color(hex: 0xB2D44A),
+        onAccent: Color(hex: 0x11170A),
+        accentWash: Color(hex: 0x9FC131, opacity: 0.18),
+        fill: Color(hex: 0x8C987A, opacity: 0.22),
+        fillSecondary: Color(hex: 0x8C987A, opacity: 0.14),
+        danger: Color(hex: 0xFF6B5E)
+    )
+
+    var raised: Palette { isDark ? .raisedDark : self }
+
     static let light = Palette(
         variant: .light,
         background: Color(hex: 0xF1F2EC),

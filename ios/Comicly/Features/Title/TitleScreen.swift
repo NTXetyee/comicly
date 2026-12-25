@@ -53,10 +53,11 @@ struct TitleScreen: View {
                 FolderPickerSheet(mode: model.isInLibrary ? .edit : .add, initial: model.isInLibrary ? model.folderIDs : []) { ids in
                     Task { if model.isInLibrary { await model.setFolders(ids) } else { await model.add(folderIDs: ids) } }
                 }
+                .onSheet()
             }
         }
         .sheet(isPresented: $showsTracking, onDismiss: { Task { await model?.loadTracking() } }) {
-            if let id = model?.libraryID { TrackingSheet(titleID: id) }
+            if let id = model?.libraryID { TrackingSheet(titleID: id).onSheet() }
         }
         .sheet(isPresented: $showsChangeSource) {
             if let id = model?.libraryID {
@@ -65,6 +66,7 @@ struct TitleScreen: View {
                     if navigator.paths[navigator.tab]?.last == .title(ref) { navigator.paths[navigator.tab]?.removeLast() }
                     navigator.push(.title(moved))
                 }
+                .onSheet()
             }
         }
         .confirmationDialog("Remove “\(model?.title ?? ref.title)” from your library?", isPresented: $confirmsRemove, titleVisibility: .visible) {

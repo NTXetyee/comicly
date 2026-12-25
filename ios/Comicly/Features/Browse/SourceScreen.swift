@@ -58,6 +58,7 @@ struct SourceScreen: View {
                 FiltersSheet(filters: model.filters, values: model.filterValues) { values in
                     Task { await model.apply(filters: values) }
                 }
+                .onSheet()
             }
         }
         .task {

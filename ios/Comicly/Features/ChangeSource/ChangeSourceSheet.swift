@@ -169,7 +169,7 @@ struct MoveTitlesScreen: View {
             await model?.load()
         }
         .onDisappear { model?.stop() }
-        .sheet(item: $correcting, onDismiss: { model?.endCorrection() }) { row in if let model { CorrectionSheet(model: model, rowID: row.id) } }
+        .sheet(item: $correcting, onDismiss: { model?.endCorrection() }) { row in if let model { CorrectionSheet(model: model, rowID: row.id).onSheet() } }
     }
 
     @ToolbarContentBuilder

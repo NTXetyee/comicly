@@ -50,7 +50,7 @@ struct TrackerSignInFlow: ViewModifier {
                 tracker = nil
                 if wanted.usesPassword { form = wanted } else { Task { await signInOnWeb(wanted) } }
             }
-            .sheet(item: Binding(get: { form.map(FormTracker.init) }, set: { form = $0?.tracker })) { PasswordSignInSheet(tracker: $0.tracker) }
+            .sheet(item: Binding(get: { form.map(FormTracker.init) }, set: { form = $0?.tracker })) { PasswordSignInSheet(tracker: $0.tracker).onSheet() }
             .onChange(of: state) { _, state in
                 // The form shows its own errors.
                 if let done = state.done {

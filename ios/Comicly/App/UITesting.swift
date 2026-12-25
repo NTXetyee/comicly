@@ -10,6 +10,10 @@ enum UITesting {
         return arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
     }
 
+    /// What an iPad could be capable of. The real test is heavy work for a simulator, which draws on the processor, and has
+    /// tests of its own.
+    static let probe = UpscaleProbe(video: [.neuralEngine: ProbeResult(ms: 6), .gpu: ProbeResult(ms: 9)], anime4k: ProbeResult(ms: 14), overheadMs: 90)
+
     /// The same picture for the same words.
     static func seed(_ text: String) -> Int { Int(text.utf8.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1) } % 10_000) }
 
