@@ -1,0 +1,23 @@
+# Test fixture: a minimal Aidoku source that fetches from a base URL set through its defaults.
+# Built to ../net-test-source.wasm with:
+#   cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/net_test_source.wasm ../net-test-source.wasm
+[package]
+name = "net-test-source"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+aidoku = { git = "https://github.com/Aidoku/aidoku-rs", rev = "ae6485e3c14ecd1fd5497d170eae884c68d04a87" }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+strip = true
+lto = true
+
+# Not part of the core workspace.
+[workspace]

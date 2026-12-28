@@ -107,16 +107,6 @@
                         AutomationProperties.AutomationId="OnboardingPrimary"
                         Click="OnPrimaryClick"
                         Style="{StaticResource AccentButtonStyle}" />
-                    <Button
-                        x:Name="SecondaryButton"
-                        HorizontalAlignment="Stretch"
-                        AutomationProperties.AutomationId="OnboardingSecondary"
-                        Click="OnSecondaryClick" />
-                    <InfoBar
-                        x:Name="ComingInfo"
-                        IsOpen="False"
-                        Message="Importing backups arrives in M5."
-                        Severity="Informational" />
                     <TextBlock
                         x:Name="NoteText"
                         HorizontalAlignment="Center"

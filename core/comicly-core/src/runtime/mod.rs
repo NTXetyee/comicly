@@ -2,12 +2,13 @@
 //! iOS too).
 //!
 //! The host imports (`std`, `net`, `html`, `defaults`, `env`) are ported from the aidoku-rs test
-//! runner (MIT, see NOTICE). `js` and `canvas` are stubs that return error codes.
+//! runner (MIT, see NOTICE). `canvas` and `js`'s web views are stubs that return error codes.
 
 mod aidoku;
 mod defaults;
 mod html;
 mod imports;
+mod js;
 mod net_types;
 pub mod rate;
 mod store;
@@ -41,6 +42,8 @@ pub struct WasmEnv {
     pub defaults: UserDefaults,
     pub stdout: String,
     pub rate_limit: Option<Arc<rate::RateLimit>>,
+    /// URL of the first request in the current call that hit a browser challenge (B6).
+    pub challenge: Option<String>,
     source_id: String,
     db: Option<Arc<Mutex<Db>>>,
 }
@@ -85,6 +88,10 @@ pub trait Mem {
         let len = self.read_u32(ptr)?;
         self.read_bytes(ptr + 8, len.saturating_sub(8))
     }
+    // Clippy 1.98 suggests `as_chunks::<T::SIZE>()`, which doesn't compile for an associated
+    // constant of a generic type. `unknown_lints` keeps older toolchains (CI) quiet about the name.
+    #[allow(unknown_lints)]
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     fn read_values<T: FromLe>(&self, ptr: Ptr, len: u32) -> Result<Vec<T>> {
         let bytes = self.read_bytes(ptr, len * T::SIZE as u32)?;
         Ok(bytes.chunks_exact(T::SIZE).map(T::from_le).collect())
@@ -186,6 +193,7 @@ impl WasmSource {
             defaults,
             stdout: String::new(),
             rate_limit: None,
+            challenge: None,
             source_id: pkg.manifest.id.clone(),
             db,
         };
@@ -261,9 +269,13 @@ impl WasmSource {
                 read_result(store, instance, name, ret)
             }
         };
-        // Drop everything the call left in the descriptor store.
-        store.data_mut().store = GlobalStore::new();
+        store.data_mut().store.end_call();
         drop(rids);
+        // A challenge makes the result unreliable (often empty or a parse error): report it so the
+        // app can open the URL in a WebView and retry.
+        if let Some(url) = store.data_mut().challenge.take() {
+            return Err(CoreError::Challenge(url));
+        }
         out
     }
 
@@ -375,7 +387,7 @@ fn read_result(
             -2 => "not implemented",
             -3 => "request failed",
             -4 => "HTML error",
-            -5 => "JavaScript is not supported yet",
+            -5 => "its JavaScript didn't work",
             -6 => "canvas is not supported yet",
             -7 => "invalid UTF-8",
             -8 => "JSON parse error",
@@ -615,7 +627,62 @@ impl WasmSource {
                 })
             }),
         };
-        store.data_mut().store = GlobalStore::new();
+        store.data_mut().store.end_call();
+        if let Some(url) = store.data_mut().challenge.take() {
+            return Err(CoreError::Challenge(url));
+        }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A source that starts JavaScript once and uses it in every call, as those with their own code in JavaScript do.
+    /// It has nothing to return: "not implemented" (-2) says its engine is there, "didn't work" (-5) that it's gone.
+    const KEEPS_ITS_ENGINE: &str = r#"(module
+        (import "js" "context_create" (func $create (result i32)))
+        (import "js" "context_eval" (func $eval (param i32 i32 i32) (result i32)))
+        (memory (export "memory") 1)
+        (data (i32.const 16) "n = 1")
+        (global $js (mut i32) (i32.const 0))
+        (func (export "start") (global.set $js (call $create)))
+        (func $use (result i32)
+            (if (result i32) (i32.lt_s (call $eval (global.get $js) (i32.const 16) (i32.const 5)) (i32.const 0))
+                (then (i32.const -5)) (else (i32.const -2))))
+        (func (export "get_search_manga_list") (param i32 i32 i32) (result i32) (call $use))
+        (func (export "get_image_request") (param i32 i32) (result i32) (call $use)))"#;
+
+    #[test]
+    fn a_source_keeps_its_javascript_whatever_is_called_in_between() {
+        let source = WasmSource::new(
+            &Package {
+                manifest: SourceManifest {
+                    id: "en.test".into(),
+                    name: "Test".into(),
+                    version: 1,
+                    languages: vec!["en".into()],
+                    content_rating: crate::SourceContentRating::Safe,
+                    base_url: None,
+                },
+                listings: vec![],
+                wasm: wat::parse_str(KEEPS_ITS_ENGINE).unwrap(),
+                filters_json: None,
+                settings_json: None,
+            },
+            None,
+        )
+        .unwrap();
+        let there = |e: CoreError| assert!(e.to_string().contains("not implemented"), "{e}");
+        there(source.search(None, 1, &[]).unwrap_err());
+        there(source.search(None, 1, &[]).unwrap_err());
+        // Loading a cover went another way, which threw the engine out (found in the app, 28 Dec).
+        there(
+            source
+                .image_request("https://example.org/1.jpg")
+                .unwrap_err(),
+        );
+        there(source.search(None, 1, &[]).unwrap_err());
     }
 }

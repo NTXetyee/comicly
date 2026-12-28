@@ -358,7 +358,14 @@ impl Db {
                         list_url: r.list_url.clone(),
                         update_available: avail
                             .is_some_and(|(_, e)| e.manifest.version > r.manifest.version),
-                        ..info(&r.manifest, r.icon_url.clone())
+                        // An install without its own icon (the seeded demo, some .aix files)
+                        // shows the list entry's icon.
+                        ..info(
+                            &r.manifest,
+                            r.icon_url
+                                .clone()
+                                .or_else(|| avail.and_then(|(_, e)| e.icon_url.clone())),
+                        )
                     }
                 })
                 .collect());
@@ -611,10 +618,62 @@ impl Db {
     }
 }
 
+impl Db {
+    // ---- web sessions (B6) ------------------------------------------------------------------
+
+    pub fn web_sessions(&self) -> Result<Vec<crate::WebSession>, CoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT host, cookies, user_agent, updated_at FROM web_session ORDER BY host",
+        )?;
+        let rows = st.query_map([], |r| {
+            let cookies: String = r.get(1)?;
+            Ok(crate::WebSession {
+                host: r.get(0)?,
+                cookies: serde_json::from_str(&cookies).unwrap_or_default(),
+                user_agent: r.get(2)?,
+                updated_at: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn set_web_session(
+        &self,
+        host: &str,
+        cookies: &[String],
+        user_agent: Option<&str>,
+    ) -> Result<(), CoreError> {
+        self.conn.execute(
+            "INSERT INTO web_session (host, cookies, user_agent, updated_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (host) DO UPDATE SET cookies = excluded.cookies,
+                 user_agent = excluded.user_agent, updated_at = excluded.updated_at",
+            params![
+                host,
+                serde_json::to_string(cookies).unwrap_or_else(|_| "[]".into()),
+                user_agent,
+                now()
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear_web_sessions(&self, host: Option<&str>) -> Result<(), CoreError> {
+        match host {
+            Some(h) => self
+                .conn
+                .execute("DELETE FROM web_session WHERE host = ?1", [h])?,
+            None => self.conn.execute("DELETE FROM web_session", [])?,
+        };
+        Ok(())
+    }
+}
+
 fn step_key(step: OnboardingStep) -> String {
     let k = match step {
         OnboardingStep::Welcome => "welcome",
         OnboardingStep::Sources => "sources",
+        OnboardingStep::Tracker => "tracker",
+        OnboardingStep::Upscaling => "upscaling",
     };
     format!("onboarding.{k}")
 }

@@ -3,12 +3,13 @@
     x:Class="Comicly.Views.SourceListsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="SourceListsPage">
 
     <!-- T9 Settings › Source Lists: add by URL, refresh, remove. Comicly ships with no lists (owner decision 21). -->
-    <Grid>
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -19,24 +20,27 @@
                 VerticalAlignment="Center"
                 AutomationProperties.HeadingLevel="Level1"
                 ItemClicked="OnCrumbClicked" />
-            <CommandBar HorizontalAlignment="Right" Background="Transparent" DefaultLabelPosition="Right">
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+            <TextBlock
+                VerticalAlignment="Center"
+                AutomationProperties.LiveSetting="Polite"
+                Style="{StaticResource SecondaryBodyTextStyle}"
+                Text="{x:Bind ViewModel.RefreshStatus, Mode=OneWay}" />
+            <CommandBar Background="Transparent" DefaultLabelPosition="Right">
                 <AppBarButton Click="OnRefreshClick" Label="Refresh" IsEnabled="{x:Bind NotBusy, Mode=OneWay}">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE72C;" />
                     </AppBarButton.Icon>
                 </AppBarButton>
             </CommandBar>
+            </StackPanel>
         </Grid>
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
-                <InfoBar
-                    AutomationProperties.AutomationId="SourceListError"
-                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                    Severity="Error" />
                 <TextBlock
                     Margin="1,0,0,6"
                     AutomationProperties.HeadingLevel="Level2"
@@ -80,7 +84,8 @@
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Add a source list" />
-                <toolkit:SettingsCard ContentAlignment="Left">
+                <!-- U21: a plain card so the box stretches instead of growing with its text. -->
+                <Border Padding="16,12" Style="{StaticResource OptionCardStyle}">
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -89,8 +94,9 @@
                         <TextBox
                             AutomationProperties.AutomationId="SourceListUrl"
                             AutomationProperties.Name="Source list address"
+                            x:Name="UrlBox"
                             InputScope="Url"
-                            KeyDown="OnUrlKeyDown"
+                            IsSpellCheckEnabled="False"
                             PlaceholderText="Paste a source list URL"
                             Text="{x:Bind ViewModel.NewUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <Button
@@ -101,9 +107,16 @@
                             IsEnabled="{x:Bind NotBusy, Mode=OneWay}"
                             Style="{StaticResource AccentButtonStyle}" />
                     </Grid>
-                </toolkit:SettingsCard>
+                </Border>
+                <!-- B21: errors show under the field they are about. -->
+                <InfoBar
+                    AutomationProperties.AutomationId="SourceListError"
+                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                    Severity="Error" />
                 <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Comicly ships with no sources. You add lists and install sources from them in Browse. Any Aidoku-compatible list works." />
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

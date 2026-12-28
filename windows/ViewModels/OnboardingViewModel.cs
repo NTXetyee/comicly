@@ -41,6 +41,28 @@ public sealed class InMemoryOnboardingStore : IOnboardingStore
     }
 }
 
+/// <summary>The O2 tracker step's wording: one tracker syncs both ways, the rest are edited by hand.</summary>
+public static class OnboardingTracker
+{
+    public const string Preferred = "AniList";
+
+    public const string PreferredText = "Syncs both ways: your lists come in, chapters you read go out.";
+
+    public const string OthersText =
+        "The trackers you don't pick, and MangaBaka, are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.";
+
+    /// <summary>What each choice says under its name.</summary>
+    public static string ChoiceText(Comicly.Core.Tracker t) => t switch
+    {
+        Comicly.Core.Tracker.AniList => "Signs in on AniList's page.",
+        Comicly.Core.Tracker.MyAnimeList => "Signs in on MyAnimeList's page.",
+        Comicly.Core.Tracker.Kitsu => "Signs in with your Kitsu email and password.",
+        _ => "Signs in with your MangaUpdates username and password. Its lists have no covers.",
+    };
+
+    public static string Status(string? account) => account is null ? "Not connected" : $"Signed in as {account}";
+}
+
 /// <summary>Texts and actions of one onboarding step (O1–O6).</summary>
 public sealed record OnboardingStepInfo(
     OnboardingStepKind Kind,
@@ -56,19 +78,18 @@ public sealed record OnboardingStepInfo(
     {
         OnboardingStepKind.Welcome => new(kind, "O1", "Welcome to Comicly",
             "A fast reader for manga, manhwa, manhua and webtoons that keeps your tracker up to date — and doesn’t mind you using other apps too.",
-            "Get started", "Import a backup", "Skip setup",
-            "Mihon, Tachiyomi, Aidoku, Paperback or Comicly backups"),
+            "Get started", null, "Skip setup", null),
         OnboardingStepKind.Sources => new(kind, "O4", "Add where to read from",
             "Comicly doesn’t include any sources. Add a source list, then install the sources you want.",
             "Continue", null, "Later", "You can add sources any time in Browse or Settings › Source Lists"),
         OnboardingStepKind.Tracker => new(kind, "O2", "Pick your preferred tracker",
-            "Changes you make there show up here. Chapters you read and titles you add go there.",
-            "Continue", null, "Skip", "You can change this later in Settings › Tracking"),
+            "Changes you make there show up here. Chapters you read and titles you add go there. Other trackers can still be edited by hand.",
+            "Continue", null, "Skip", "You can connect or change this later in Settings › Tracking"),
         OnboardingStepKind.FirstSync => new(kind, "O5", "Bringing in your lists",
             "Your lists become library folders. Each title is matched to your preferred source first.",
             "Continue in the background", null, "Later", null),
         _ => new(kind, "O6", "Sharper pages, if you want them",
-            "Comicly can upscale pages on this device. It runs on the NPU first, then the GPU, and turns itself off when neither is available.",
+            "Comicly can upscale pages on this device. It runs on the GPU first, then the NPU. When neither is fast enough, it runs on the fastest one here, which may be the much slower CPU.",
             "Finish", null, "Later", null),
     };
 }
@@ -104,6 +125,21 @@ public sealed partial class OnboardingViewModel(IOnboardingStore store) : Observ
         OnPropertyChanged(nameof(Current));
         OnPropertyChanged(nameof(ProgressText));
         IsActive = _steps.Count > 0;
+    }
+
+    /// <summary>
+    /// A tracker was connected during setup: O5 (the first sync with its progress) comes last.
+    /// It isn't a core step: it only shows when it follows a sign-in.
+    /// </summary>
+    public void AddFirstSync()
+    {
+        if (_steps.Any(s => s.Kind == OnboardingStepKind.FirstSync))
+        {
+            return;
+        }
+        _steps.Add(OnboardingStepInfo.For(OnboardingStepKind.FirstSync));
+        OnPropertyChanged(nameof(Steps));
+        OnPropertyChanged(nameof(ProgressText));
     }
 
     /// <summary>Primary button: this step is done, go on.</summary>

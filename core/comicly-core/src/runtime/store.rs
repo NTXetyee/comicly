@@ -13,6 +13,7 @@ pub enum StoreItem {
     HtmlNodeList(Vec<HtmlNode>),
     HtmlElementList(HtmlElementList),
     Encoded(Vec<u8>),
+    JsContext(super::js::JsContext),
 }
 
 impl StoreItem {
@@ -107,6 +108,22 @@ impl GlobalStore {
         self.storage.get_mut(&rid)
     }
 
+    /// Drops everything a call left behind, except JavaScript contexts: sources start one, load their code into it
+    /// (some 300 KB) and use it in later calls. One that starts another every time keeps the newest few.
+    pub fn end_call(&mut self) {
+        const KEPT: usize = 4;
+        self.storage
+            .retain(|_, item| matches!(item, StoreItem::JsContext(_)));
+        let mut contexts: Vec<Rid> = self.storage.keys().copied().collect();
+        contexts.sort_unstable();
+        for old in contexts.iter().rev().skip(KEPT) {
+            self.storage.remove(old);
+        }
+        if self.storage.is_empty() {
+            self.pointer = 1;
+        }
+    }
+
     pub fn remove(&mut self, rid: Rid) {
         self.storage.remove(&rid);
         if self.storage.is_empty() {
@@ -118,5 +135,31 @@ impl GlobalStore {
 impl Default for GlobalStore {
     fn default() -> Self {
         GlobalStore::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::runtime::js::JsContext;
+
+    #[test]
+    fn only_the_newest_javascript_contexts_outlive_a_call() {
+        let mut store = GlobalStore::new();
+        store.store(StoreItem::String("gone after the call".into()));
+        store.end_call();
+        // Nothing left: numbers start again, as before.
+        assert_eq!(store.store(StoreItem::String("a".into())), 1);
+        let js: Vec<Rid> = (0..6)
+            .map(|_| store.store(StoreItem::JsContext(JsContext::new().unwrap())))
+            .collect();
+        store.end_call();
+        assert!(store.get(1).is_none());
+        assert!(store.get(js[0]).is_none() && store.get(js[1]).is_none());
+        assert!(js[2..].iter().all(|r| store.get(*r).is_some()));
+        // A new item never takes the number of a context that is still there.
+        assert!(!js.contains(&store.store(StoreItem::String("b".into()))));
+        store.remove(js[5]);
+        assert!(store.get(js[5]).is_none());
     }
 }

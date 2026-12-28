@@ -4,7 +4,7 @@ namespace Comicly.ViewModels.Models;
 public sealed record FolderInfo(long Id, string Name, bool IsTracker, string? StatusKey, uint TitleCount);
 
 /// <summary>A library title as returned by <c>Core.Library()</c>.</summary>
-public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, string Key, uint UnreadCount, uint DownloadedCount);
+public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, string Key, uint UnreadCount, uint DownloadedCount, bool Tracked = false, bool TrackerRemoved = false);
 
 public enum CoreFailureKind
 {
@@ -19,6 +19,8 @@ public enum CoreFailureKind
     SourceRuntimeMissing,
     InvalidSourceList,
     DuplicateSourceList,
+    /// <summary>The site asks for a browser check (B6); <see cref="CoreFailure.Url"/> is the page to open.</summary>
+    ChallengeRequired,
     Unknown,
 }
 
@@ -29,4 +31,7 @@ public sealed class CoreFailure : Exception
         : base(message, inner) => Kind = kind;
 
     public CoreFailureKind Kind { get; }
+
+    /// <summary>For <see cref="CoreFailureKind.ChallengeRequired"/>: the URL to open in the in-app browser.</summary>
+    public string? Url { get; init; }
 }

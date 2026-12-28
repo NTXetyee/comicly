@@ -1,0 +1,4 @@
+# Windows: the C runtime goes into comicly_core.dll. Linked dynamically it needs vcruntime140.dll, which a PC only has
+# once some other program has installed the Visual C++ runtime. (A RUSTFLAGS variable would replace this.)
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -3,11 +3,12 @@
     x:Class="Comicly.Views.AppearancePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AppearancePage">
 
     <!-- T2 Settings › Appearance: reads and writes core.settings(). -->
-    <Grid>
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -18,9 +19,10 @@
             ItemClicked="OnCrumbClicked"
             ItemsSource="{x:Bind Crumbs}" />
         <ScrollViewer Grid.Row="1">
+            <!-- B3: a Grid between ScrollViewer and the MaxWidth column keeps it centred when maximized. -->
+            <Grid Margin="{StaticResource PageContentMargin}">
             <StackPanel
                 MaxWidth="{StaticResource SettingsMaxWidth}"
-                Margin="{StaticResource PageContentMargin}"
                 Spacing="{StaticResource SettingsCardSpacing}">
                 <InfoBar
                     IsClosable="False"
@@ -60,44 +62,7 @@
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                    Text="Accent color" />
-                <toolkit:SettingsCard Description="Pantone 14-0452 TCX · #9FC131" Header="Lime">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Foreground="{ThemeResource AccentFillColorDefaultBrush}" Glyph="&#xEA3B;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                    <FontIcon
-                        AutomationProperties.Name="Selected"
-                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                        Glyph="&#xE73E;" />
-                </toolkit:SettingsCard>
-                <toolkit:SettingsCard
-                    Description="Coming in a later version"
-                    Header="Custom accent"
-                    IsEnabled="False">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xEA3A;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                    <TextBlock Text="Later" />
-                </toolkit:SettingsCard>
-
-                <TextBlock
-                    AutomationProperties.HeadingLevel="Level2"
-                    Style="{StaticResource SettingsSectionHeaderTextStyle}"
                     Text="Library grid" />
-                <toolkit:SettingsCard Description="Covers per row in the library grid (2–10)" Header="Covers per row">
-                    <toolkit:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xF0E2;" />
-                    </toolkit:SettingsCard.HeaderIcon>
-                    <NumberBox
-                        MinWidth="120"
-                        AutomationProperties.AutomationId="GridColumns"
-                        AutomationProperties.Name="Covers per row"
-                        Maximum="10"
-                        Minimum="2"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Inline"
-                        Value="{x:Bind ViewModel.GridColumns, Mode=TwoWay}" />
-                </toolkit:SettingsCard>
                 <toolkit:SettingsCard Header="Title">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE8D2;" />
@@ -112,6 +77,7 @@
                     </ComboBox>
                 </toolkit:SettingsCard>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

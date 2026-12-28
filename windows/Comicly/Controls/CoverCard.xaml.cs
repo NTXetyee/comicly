@@ -39,6 +39,10 @@ public sealed partial class CoverCard : UserControl
     /// <summary>Extra screen-reader text (e.g. "In library").</summary>
     public string? Subtitle { get => (string?)GetValue(SubtitleProperty); set => SetValue(SubtitleProperty, value); }
 
+    public static readonly DependencyProperty TrackerFlagProperty = Register(nameof(TrackerFlag), typeof(string), null);
+    /// <summary>"Removed on AniList" / "Not on AniList" (LibraryCard.TrackerFlag), or null.</summary>
+    public string? TrackerFlag { get => (string?)GetValue(TrackerFlagProperty); set => SetValue(TrackerFlagProperty, value); }
+
     private static DependencyProperty Register(string name, Type type, object? fallback) =>
         DependencyProperty.Register(name, type, typeof(CoverCard), new PropertyMetadata(fallback, (d, _) => ((CoverCard)d).Refresh()));
 
@@ -52,6 +56,11 @@ public sealed partial class CoverCard : UserControl
         UnreadBadge.Visibility = string.IsNullOrEmpty(Unread) ? Visibility.Collapsed : Visibility.Visible;
         DownloadedText.Text = Downloaded ?? "";
         DownloadedBadge.Visibility = string.IsNullOrEmpty(Downloaded) ? Visibility.Collapsed : Visibility.Visible;
+        TrackerBadge.Visibility = string.IsNullOrEmpty(TrackerFlag) ? Visibility.Collapsed : Visibility.Visible;
+        var removed = TrackerFlag == ViewModels.LibraryCard.RemovedFlag;
+        TrackerGlyph.Glyph = removed ? "\uE7C1" : "\uE9CE";
+        TrackerGlyph.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[removed ? "ComiclyDangerBrush" : "TextFillColorSecondaryBrush"];
+        ToolTipService.SetToolTip(TrackerBadge, TrackerFlag);
         ImageLoader.SetSourceId(CoverImage, SourceId);
         ImageLoader.SetUrl(CoverImage, CoverUrl);
         var name = Title;
@@ -62,6 +71,10 @@ public sealed partial class CoverCard : UserControl
         if (!string.IsNullOrEmpty(Subtitle))
         {
             name += $", {Subtitle}";
+        }
+        if (!string.IsNullOrEmpty(TrackerFlag))
+        {
+            name += $", {TrackerFlag}";
         }
         AutomationProperties.SetName(this, name);
     }

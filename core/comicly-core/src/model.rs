@@ -28,6 +28,11 @@ pub struct LibraryItem {
     pub key: String,
     pub unread_count: u32,
     pub downloaded_count: u32,
+    /// Linked to an entry on the preferred tracker list (badge "not on AniList" when false and
+    /// signed in).
+    pub tracked: bool,
+    /// Its tracker entry was removed on the tracker (red flag badge, Sync center).
+    pub tracker_removed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -103,6 +108,77 @@ pub struct AppSettings {
     /// Incognito: no history, no tracker sync. Honoured by the core from M2/M3.
     #[uniffi(default = false)]
     pub incognito: bool,
+    // Reader defaults (T4, R3), 0.2.12. The enum fields have no binding default: uniffi-bindgen-cs
+    // can't express one (like `tap_on_cover`); platforms copy the core's settings, never build them.
+    /// Reading mode for titles set to "Default". None = automatic (see `effective_reading_mode`).
+    #[uniffi(default = None)]
+    pub reader_default_mode: Option<ReadingMode>,
+    /// One or two pages side by side in the paged modes.
+    pub reader_page_layout: PageLayout,
+    pub reader_background: ReaderBackground,
+    /// How a page fits the window in the paged modes.
+    pub reader_scaling: PageScaling,
+    /// What a click / tap on the page does.
+    pub reader_tap_zones: TapZones,
+    /// Swap the previous / next zones.
+    #[uniffi(default = false)]
+    pub reader_invert_tap_zones: bool,
+    /// Pages loaded ahead of the one on screen (0–10).
+    #[uniffi(default = 4)]
+    pub reader_preload_pages: u8,
+    /// Space between pages in the long strip.
+    #[uniffi(default = false)]
+    pub reader_strip_gaps: bool,
+    #[uniffi(default = true)]
+    pub reader_keep_screen_on: bool,
+    /// Hide the reader's bars while reading (scrolling or turning pages).
+    #[uniffi(default = true)]
+    pub reader_hide_bars: bool,
+    /// Leaving the reader on the last page of the last chapter asks to mark the title completed.
+    #[uniffi(default = true)]
+    pub reader_ask_mark_completed: bool,
+}
+
+/// Page layout in the paged modes (T4 "Page layout").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum PageLayout {
+    /// Two pages on wide windows, one otherwise.
+    #[default]
+    Auto,
+    Single,
+    Double,
+}
+
+/// Reader background (T4 / R3 "Background").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum ReaderBackground {
+    #[default]
+    Black,
+    Gray,
+    White,
+}
+
+/// How a page fits in the paged modes (T4 / R3 "Scaling").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum PageScaling {
+    #[default]
+    FitScreen,
+    FitWidth,
+    FitHeight,
+    /// The image's own size.
+    Original,
+}
+
+/// What clicking the page does (T4 / R3 "Tap zones").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum TapZones {
+    /// Left half previous, right half next (mirrored for right to left).
+    #[default]
+    Halves,
+    /// Outer thirds turn pages, the middle shows the controls.
+    Edges,
+    /// Clicks don't turn pages.
+    Off,
 }
 
 impl Default for AppSettings {
@@ -128,6 +204,17 @@ impl Default for AppSettings {
             notify_new_chapters: true,
             library_list_view: false,
             incognito: false,
+            reader_default_mode: None,
+            reader_page_layout: PageLayout::Auto,
+            reader_background: ReaderBackground::Black,
+            reader_scaling: PageScaling::FitScreen,
+            reader_tap_zones: TapZones::Halves,
+            reader_invert_tap_zones: false,
+            reader_preload_pages: 4,
+            reader_strip_gaps: false,
+            reader_keep_screen_on: true,
+            reader_hide_bars: true,
+            reader_ask_mark_completed: true,
         }
     }
 }
@@ -140,6 +227,42 @@ pub enum CoreEvent {
     /// Installed sources, source lists or available sources changed.
     SourcesChanged,
     HistoryChanged,
+    /// The download queue changed (added, removed, state, order).
+    DownloadsChanged,
+    /// Progress of the chapter downloading now (a few per second at most).
+    DownloadProgress {
+        id: i64,
+        pages_done: u32,
+        page_count: u32,
+    },
+    /// A chapter finished downloading.
+    ChapterDownloaded {
+        source_id: String,
+        manga_key: String,
+        chapter_key: String,
+    },
+    /// A tracker account was signed in or out, or its list or waiting changes changed (M3).
+    TrackersChanged,
+    /// The core refreshed a tracker's token (MyAnimeList): the platform replaces the one in its
+    /// secure store with `token`.
+    TrackerTokenChanged {
+        tracker: crate::Tracker,
+        token: String,
+    },
+    /// Finding sources for unlinked tracker titles (3.4): `done` of `total` searched, `linked`
+    /// so far. Ends with done == total.
+    TrackerMatching {
+        done: u32,
+        total: u32,
+        linked: u32,
+    },
+    /// Moving library titles to another source (`migrate_titles`): `done` of `total`, `moved` so
+    /// far. Ends with done == total.
+    Migrating {
+        done: u32,
+        total: u32,
+        moved: u32,
+    },
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -154,6 +277,11 @@ pub enum OnboardingStep {
     Welcome,
     /// O4 "Add where to read from" (source lists and sources).
     Sources,
+    /// O2/O3 "Pick your preferred tracker" (M3). Not shown while the preferred tracker is
+    /// signed in already.
+    Tracker,
+    /// O6 "Sharper pages, if you want them" (M4). Existing users see it once after updating.
+    Upscaling,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -431,4 +559,67 @@ pub struct Page {
     pub thumbnail: Option<String>,
     /// Caption shown under the page, if the source provides one.
     pub description: Option<String>,
+}
+
+/// Cookies and User-Agent the in-app browser handed over for a host (B6).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct WebSession {
+    /// Host without "www."; also covers its subdomains.
+    pub host: String,
+    /// Cookies as `Set-Cookie`-style strings ("name=value; Path=/; …").
+    pub cookies: Vec<String>,
+    pub user_agent: Option<String>,
+    /// Unix seconds.
+    pub updated_at: i64,
+}
+
+/// Reading progress of one chapter (M2).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ChapterProgress {
+    pub chapter_key: String,
+    pub read: bool,
+    /// Last page shown, 0-based.
+    pub page: u32,
+    pub page_count: Option<u32>,
+    /// Unix seconds.
+    pub updated_at: i64,
+}
+
+/// Where "Resume" / "Start" opens the reader.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ResumePoint {
+    pub chapter: Chapter,
+    /// 0-based page to open.
+    pub page: u32,
+    /// False when nothing of the title was read yet ("Start" instead of "Resume").
+    pub started: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AdjacentChapters {
+    pub previous: Option<Chapter>,
+    pub next: Option<Chapter>,
+}
+
+/// How the reader lays out pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ReadingMode {
+    LeftToRight,
+    RightToLeft,
+    Vertical,
+    Webtoon,
+}
+
+/// A title's reading mode choice (R3 "Reading mode · this title").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum TitleReadingMode {
+    /// Follow Settings › Reader › Reading mode.
+    Default,
+    /// What the title is: the source's reading direction, else its tags (manhwa, manhua, webtoon,
+    /// long strip → long strip), else right to left.
+    Automatic,
+    LeftToRight,
+    RightToLeft,
+    Vertical,
+    Webtoon,
 }

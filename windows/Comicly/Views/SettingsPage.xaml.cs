@@ -12,20 +12,57 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         BuildRows();
+        // Subscribed while shown (a cached page loads again and again).
+        Loaded += async (_, _) =>
+        {
+            App.Core.TrackersChanged += OnTrackersChanged;
+            App.Sync.PropertyChanged += OnSyncChanged;
+            await UpdateTrackerCardAsync();
+        };
+        Unloaded += (_, _) =>
+        {
+            App.Core.TrackersChanged -= OnTrackersChanged;
+            App.Sync.PropertyChanged -= OnSyncChanged;
+        };
     }
 
-    public SettingsRootViewModel ViewModel { get; } = new(App.Core);
+    private SettingsCard? _trackerCard;
 
-    protected override async void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    private async void OnTrackersChanged(object? sender, EventArgs e) => await UpdateTrackerCardAsync();
+
+    private async void OnSyncChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        base.OnNavigatedTo(e);
-        await ViewModel.LoadAsync();
+        if (e.PropertyName == nameof(TrackerSync.StatusText))
+        {
+            await UpdateTrackerCardAsync();
+        }
     }
 
-    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    /// <summary>Shows the signed-in account on the preferred tracker card (it said Connect regardless).</summary>
+    private async Task UpdateTrackerCardAsync()
     {
-        base.OnNavigatedFrom(e);
-        ViewModel.Dispose();
+        if (_trackerCard is not { } card)
+        {
+            return;
+        }
+        Comicly.Core.TrackerAccount? account = null;
+        try
+        {
+            account = await App.Core.GetTrackerAccountAsync(App.Core.Preferred);
+        }
+        catch (Comicly.ViewModels.Models.CoreFailure)
+        {
+        }
+        var (title, description, action) = SettingsCatalog.TrackerCard(account, App.Sync.StatusText, App.Core.PreferredName);
+        card.Header = title;
+        card.Description = description;
+        card.Content = action is null ? null : new TextBlock
+        {
+            Text = action,
+            Style = (Style)Application.Current.Resources["AccentBodyTextStyle"],
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(card, action is null ? $"{title}, {description}" : $"{title}, {description}, {action}");
     }
 
     private void BuildRows()
@@ -58,10 +95,6 @@ public sealed partial class SettingsPage : Page
 
     private SettingsCard CreateCard(SettingsRow row)
     {
-        if (row.Target == SettingsTarget.Toggle)
-        {
-            return CreateIncognitoCard(row);
-        }
         var card = new SettingsCard
         {
             Header = row.Title,
@@ -72,7 +105,8 @@ public sealed partial class SettingsPage : Page
         };
         if (row.Key == "tracker")
         {
-            // Preferred tracker card (design T1): larger, at the top.
+            // Preferred tracker card (design T1): larger, at the top. Filled in once the account is read.
+            _trackerCard = card;
             card.MinHeight = 76;
             card.Content = new TextBlock
             {
@@ -81,34 +115,19 @@ public sealed partial class SettingsPage : Page
                 VerticalAlignment = VerticalAlignment.Center,
             };
         }
-        AutomationProperties.SetName(card, row.AutomationName);
+        else if (row.Milestone is not null)
+        {
+            // U4: rows that open a "Coming in M…" page say so before they are clicked.
+            card.Content = new TextBlock
+            {
+                Text = "Soon",
+                Style = (Style)Application.Current.Resources["TertiaryCaptionTextStyle"],
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+        }
+        AutomationProperties.SetName(card, row.Milestone is not null && row.Key != "tracker" ? row.AutomationName + ", coming soon" : row.AutomationName);
         AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);
         card.Click += OnRowClick;
-        return card;
-    }
-
-    private SettingsCard CreateIncognitoCard(SettingsRow row)
-    {
-        var toggle = new ToggleSwitch();
-        AutomationProperties.SetName(toggle, row.Title);
-        AutomationProperties.SetAutomationId(toggle, "IncognitoToggle");
-        // Two-way by hand (the card is built in code, without x:Bind).
-        toggle.Toggled += (_, _) => ViewModel.Incognito = toggle.IsOn;
-        ViewModel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SettingsRootViewModel.Incognito) && toggle.IsOn != ViewModel.Incognito)
-            {
-                toggle.IsOn = ViewModel.Incognito;
-            }
-        };
-        var card = new SettingsCard
-        {
-            Header = row.Title,
-            Description = row.Description,
-            HeaderIcon = new FontIcon { Glyph = row.Glyph },
-            Content = toggle,
-        };
-        AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);
         return card;
     }
 
@@ -126,6 +145,18 @@ public sealed partial class SettingsPage : Page
                 break;
             case SettingsTarget.Library:
                 window.NavigateSub(typeof(LibrarySettingsPage));
+                break;
+            case SettingsTarget.Reader:
+                window.NavigateSub(typeof(ReaderSettingsPage));
+                break;
+            case SettingsTarget.Upscaling:
+                window.NavigateSub(typeof(UpscaleSettingsPage));
+                break;
+            case SettingsTarget.Downloads:
+                window.NavigateSub(typeof(DownloadSettingsPage));
+                break;
+            case SettingsTarget.Tracking:
+                window.NavigateSub(typeof(TrackingSettingsPage));
                 break;
             case SettingsTarget.About:
                 window.NavigateSub(typeof(AboutPage));

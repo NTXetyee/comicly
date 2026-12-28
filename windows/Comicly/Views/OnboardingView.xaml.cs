@@ -1,3 +1,4 @@
+using Comicly.Services;
 using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -37,18 +38,24 @@ public sealed partial class OnboardingView : UserControl
         BodyText.Text = step.Text;
         PrimaryButton.Content = step.PrimaryText;
         AutomationProperties.SetName(PrimaryButton, step.PrimaryText);
-        SecondaryButton.Content = step.SecondaryText;
-        SecondaryButton.Visibility = step.SecondaryText is null ? Visibility.Collapsed : Visibility.Visible;
         SkipButton.Content = step.SkipText;
         AutomationProperties.SetName(SkipButton, step.SkipText);
         NoteText.Text = step.Note ?? "";
         NoteText.Visibility = step.Note is null ? Visibility.Collapsed : Visibility.Visible;
         BackButton.Visibility = _vm.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
-        ComingInfo.IsOpen = false;
+        SkipButton.Visibility = Visibility.Visible;
+        if (step.Kind != OnboardingStepKind.FirstSync)
+        {
+            _firstSync?.Dispose();
+            _firstSync = null;
+        }
         StepBody.Content = step.Kind switch
         {
             OnboardingStepKind.Welcome => WelcomeBody(),
             OnboardingStepKind.Sources => SourcesBody(),
+            OnboardingStepKind.Tracker => TrackerBody(),
+            OnboardingStepKind.FirstSync => FirstSyncBody(),
+            OnboardingStepKind.Upscaling => UpscalingBody(),
             _ => null,
         };
         RenderDots();
@@ -73,14 +80,135 @@ public sealed partial class OnboardingView : UserControl
         var panel = new StackPanel { Spacing = 16 };
         foreach (var (glyph, title, text) in new[]
         {
-            ("", "Your tracker is the hub", "Pick one tracker. Lists come in, progress goes out."),
-            ("", "Sharper pages on device", "Optional AI upscaling on your NPU or GPU."),
+            ("", "Your tracker is the hub", "Pick one tracker: AniList, MyAnimeList, Kitsu or MangaUpdates. Lists come in, progress goes out."),
             ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
+            ("", "Sharper pages on device", "Optional AI upscaling on this PC."),
         })
         {
             panel.Children.Add(Feature(glyph, title, text));
         }
         return panel;
+    }
+
+    // O2/O3: pick the preferred tracker and sign in to it. The ones not picked are edited by hand.
+    private StackPanel TrackerBody()
+    {
+        var panel = new StackPanel { Spacing = 12 };
+        var choices = new RadioButtons { Header = "Preferred tracker" };
+        AutomationProperties.SetAutomationId(choices, "OnboardingTrackerChoice");
+        foreach (var t in App.Core.PreferredChoices)
+        {
+            var name = ViewModels.Models.TrackerNames.Name(t);
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = name, Style = StyleOf("BodyStrongTextBlockStyle") });
+            content.Children.Add(new TextBlock { Text = OnboardingTracker.ChoiceText(t), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+            var radio = new RadioButton { Content = content, Tag = t };
+            AutomationProperties.SetName(radio, $"{name}. {OnboardingTracker.ChoiceText(t)}");
+            AutomationProperties.SetAutomationId(radio, $"OnboardingTracker_{t}");
+            choices.Items.Add(radio);
+        }
+        choices.SelectedIndex = Math.Max(0, Array.IndexOf(App.Core.PreferredChoices, App.Core.Preferred));
+        panel.Children.Add(choices);
+
+        var card = new Grid { ColumnSpacing = 14 };
+        card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        card.ColumnDefinitions.Add(new ColumnDefinition());
+        card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        card.Children.Add(new FontIcon { Glyph = "\uE895", FontSize = 22, Style = StyleOf("AccentGlyphStyle"), VerticalAlignment = VerticalAlignment.Top });
+        var text = new StackPanel { Spacing = 2 };
+        var chosenName = new TextBlock { Style = StyleOf("BodyStrongTextBlockStyle") };
+        text.Children.Add(chosenName);
+        text.Children.Add(new TextBlock { Text = OnboardingTracker.PreferredText, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        var status = new TextBlock { Text = OnboardingTracker.Status(null), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        AutomationProperties.SetAutomationId(status, "OnboardingTrackerStatus");
+        text.Children.Add(status);
+        Grid.SetColumn(text, 1);
+        card.Children.Add(text);
+        var connect = new Button { Content = "Connect", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(connect, "OnboardingConnectTracker");
+        Grid.SetColumn(connect, 2);
+        card.Children.Add(connect);
+        var vm = new TrackingViewModel(App.Core);
+        Comicly.Core.Tracker Chosen() => choices.SelectedItem is RadioButton { Tag: Comicly.Core.Tracker t } ? t : App.Core.Preferred;
+        async Task ShowAsync()
+        {
+            var tracker = Chosen();
+            var name = ViewModels.Models.TrackerNames.Name(tracker);
+            chosenName.Text = name;
+            AutomationProperties.SetName(connect, $"Connect {name}");
+            Comicly.Core.TrackerAccount? account = null;
+            try
+            {
+                account = await App.Core.GetTrackerAccountAsync(tracker);
+                // Already signed in to the one picked: it becomes the preferred tracker now.
+                if (account is not null && App.Core.Preferred != tracker)
+                {
+                    await App.Core.SetPreferredTrackerAsync(tracker);
+                }
+            }
+            catch (ViewModels.Models.CoreFailure e)
+            {
+                status.Text = e.Message;
+            }
+            if (account is null || App.Core.Preferred == tracker)
+            {
+                status.Text = vm.ErrorMessage is { Length: > 0 } error && account is null ? error : OnboardingTracker.Status(account?.Name);
+            }
+            connect.Visibility = account is null ? Visibility.Visible : Visibility.Collapsed;
+            if (_vm?.Current?.Kind == OnboardingStepKind.Tracker)
+            {
+                var primary = account is not null && App.Core.Preferred == tracker ? $"Continue with {name}" : _vm.Current.PrimaryText;
+                PrimaryButton.Content = primary;
+                AutomationProperties.SetName(PrimaryButton, primary);
+            }
+            if (account is not null && App.Core.Preferred == tracker)
+            {
+                _vm?.AddFirstSync();
+                RenderDots();
+            }
+        }
+        _ = ShowAsync();
+        choices.SelectionChanged += async (_, _) => await ShowAsync();
+        connect.Click += async (_, _) =>
+        {
+            connect.IsEnabled = false;
+            choices.IsEnabled = false;
+            await TrackingSettingsPage.ConnectAsync(this, Chosen(), vm, sync: false);
+            connect.IsEnabled = true;
+            choices.IsEnabled = true;
+            await ShowAsync();
+        };
+        panel.Children.Add(new Border { Style = StyleOf("OptionCardSelectedStyle"), Child = card });
+        panel.Children.Add(new TextBlock { Text = OnboardingTracker.OthersText, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        return panel;
+    }
+
+    // O5: the first sync, after a tracker was connected in setup. Leaving it keeps the work going.
+    private SyncProgressViewModel? _firstSync;
+
+    private Controls.SyncProgressPanel FirstSyncBody()
+    {
+        _firstSync?.Dispose();
+        var vm = _firstSync = new SyncProgressViewModel(App.Core, App.Sync, App.Core.Preferred);
+        TitleText.Text = vm.Title;
+        BodyText.Text = vm.Intro;
+        SkipButton.Visibility = Visibility.Collapsed;
+        void Primary()
+        {
+            PrimaryButton.Content = vm.CloseText;
+            AutomationProperties.SetName(PrimaryButton, vm.CloseText);
+        }
+        Primary();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SyncProgressViewModel.CloseText) && _vm?.Current?.Kind == OnboardingStepKind.FirstSync)
+            {
+                Primary();
+            }
+        };
+        _ = vm.StartAsync(pull: true);
+        return new Controls.SyncProgressPanel(vm);
     }
 
     // O4 (owner decision 21): Comicly ships with no sources. Two ways in: a list URL or a source file.
@@ -137,26 +265,144 @@ public sealed partial class OnboardingView : UserControl
         AutomationProperties.SetName(add, "Add source list");
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        add.Click += async (_, _) =>
+        box.IsSpellCheckEnabled = false;
+        // W5: lists added here stay listed under the field (name and source count), so it is
+        // clear the add worked. Clearing the box raises TextChanged later, so only errors are
+        // hidden on edit.
+        var added = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetLiveSetting(added, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        void ShowAdded()
         {
+            added.Children.Clear();
+            foreach (var list in _lists!.Lists)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                line.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Style = StyleOf("AccentGlyphStyle") });
+                var count = list.SourceCount == 1 ? "1 source" : $"{list.SourceCount} sources";
+                var text = list.HasError ? $"{list.Name} · couldn't be read" : $"{list.Name} · {count}";
+                line.Children.Add(new TextBlock { Text = text, Style = StyleOf("BodyTextBlockStyle") });
+                AutomationProperties.SetName(line, $"Added {text}");
+                added.Children.Add(line);
+            }
+            added.Visibility = added.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        _ = _lists!.LoadAsync().ContinueWith(_ => ShowAdded(), TaskScheduler.FromCurrentSynchronizationContext());
+        box.TextChanged += (_, _) =>
+        {
+            if (box.Text.Length > 0)
+            {
+                error.Visibility = Visibility.Collapsed;
+            }
+        };
+        async Task AddAsync()
+        {
+            if (!add.IsEnabled)
+            {
+                return;
+            }
             _lists!.NewUrl = box.Text;
             add.IsEnabled = false;
             var message = await _lists.AddAsync();
             add.IsEnabled = true;
-            error.Text = message ?? "Added. Install its sources from Browse.";
-            error.Style = StyleOf(message is null ? "AccentBodyTextStyle" : "DangerBodyTextStyle");
-            error.Visibility = Visibility.Visible;
             if (message is null)
             {
                 box.Text = "";
+                error.Text = "Added. Install its sources from Browse.";
+                error.Style = StyleOf("AccentBodyTextStyle");
+                ShowAdded();
             }
-        };
+            else
+            {
+                error.Text = message;
+                error.Style = StyleOf("DangerBodyTextStyle");
+            }
+            error.Visibility = Visibility.Visible;
+        }
+        add.Click += async (_, _) => await AddAsync();
+        // B6: TextBox marks Enter as handled, so listen to handled key presses too.
+        box.AddHandler(KeyDownEvent, new Microsoft.UI.Xaml.Input.KeyEventHandler(async (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter)
+            {
+                e.Handled = true;
+                await AddAsync();
+            }
+        }), handledEventsToo: true);
         Grid.SetColumn(add, 1);
         row.Children.Add(box);
         row.Children.Add(add);
         panel.Children.Add(row);
         panel.Children.Add(error);
+        panel.Children.Add(added);
         return new Border { Style = StyleOf("OptionCardStyle"), Child = panel };
+    }
+
+    // O6: what this device can do; upscaling stays off unless turned on here.
+    private StackPanel UpscalingBody()
+    {
+        var panel = new StackPanel { Spacing = 12 };
+        var device = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var toggle = new ToggleSwitch { Header = "Upscale while reading" };
+        AutomationProperties.SetAutomationId(toggle, "OnboardingUpscaleToggle");
+        AutomationProperties.SetName(toggle, "Upscale while reading");
+        var hint = new TextBlock { Text = "You can also turn it on for one title, from the reader's settings.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap };
+        void Show()
+        {
+            if (_vm?.Current?.Kind != OnboardingStepKind.Upscaling)
+            {
+                Upscaler.Changed -= OnChanged;
+                return;
+            }
+            var probe = Upscaler.Probe;
+            var path = probe?.Device switch
+            {
+                UpscaleDevice.Npu => probe.Npu,
+                UpscaleDevice.Gpu => probe.Gpu,
+                UpscaleDevice.Cpu => probe.Cpu,
+                _ => null,
+            };
+            // Only Anime4K can run (a GPU too slow for animevideov3): that's what O6 offers.
+            var anime4kOnly = path is null && Upscaler.IsAvailable(Comicly.Core.UpscaleModel.Anime4K);
+            if (anime4kOnly)
+            {
+                path = probe!.Anime4K;
+            }
+            if (Upscaler.Available && path?.TileMs is { } tile)
+            {
+                var ms = anime4kOnly ? Upscaler.Anime4KPageMs(tile) : Upscaler.PageMs(tile);
+                device.Content = Option(probe!.Device == UpscaleDevice.Npu ? "\uE964" : probe.Device == UpscaleDevice.Cpu ? "\uE9D9" : "\uE7F4",
+                    anime4kOnly ? $"{Upscaler.DeviceLabelFor(Comicly.Core.UpscaleModel.Anime4K)} found · Anime4K"
+                    : Upscaler.OnCpu ? "Runs on the CPU" : $"{Upscaler.DeviceLabel} found",
+                    $"{path.Name} · about {(ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms")} a page", true, "OnboardingUpscaleDevice");
+            }
+            else
+            {
+                device.Content = Option("\uE7BA",
+                    Upscaler.IsProbing || probe is null ? "Checking this device…" : "This device can't upscale",
+                    Upscaler.IsProbing || probe is null ? "This takes a few seconds." : "Upscaling stays off.",
+                    false, "OnboardingUpscaleDevice");
+            }
+            toggle.Visibility = hint.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
+            // On the processor it's slow: say so next to the switch, with this PC's time a page.
+            var slow = Upscaler.SlowWarningFor(Comicly.Core.UpscaleModel.AnimeVideoV3);
+            hint.Text = slow.Length > 0 ? slow + " You can also turn it on for one title, from the reader's settings."
+                : "You can also turn it on for one title, from the reader's settings.";
+        }
+        void OnChanged() => DispatcherQueue.TryEnqueue(Show);
+        Upscaler.Changed += OnChanged;
+        toggle.Toggled += async (_, _) =>
+        {
+            var s = await App.Core.GetUpscaleSettingsAsync();
+            if (s.WhileReading != toggle.IsOn)
+            {
+                await App.Core.SetUpscaleSettingsAsync(s with { WhileReading = toggle.IsOn });
+            }
+        };
+        Show();
+        panel.Children.Add(device);
+        panel.Children.Add(toggle);
+        panel.Children.Add(hint);
+        return panel;
     }
 
     private static Grid Feature(string glyph, string title, string text)
@@ -174,7 +420,7 @@ public sealed partial class OnboardingView : UserControl
         return g;
     }
 
-    private static Border Option(string glyph, string title, string text, bool selected)
+    private static Border Option(string glyph, string title, string text, bool selected, string? id = null)
     {
         var g = new Grid { ColumnSpacing = 14 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -182,7 +428,12 @@ public sealed partial class OnboardingView : UserControl
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.Children.Add(new FontIcon { Glyph = glyph, FontSize = 22 });
         var t = new StackPanel();
-        t.Children.Add(new TextBlock { Text = title, Style = StyleOf("BodyStrongTextBlockStyle") });
+        var heading = new TextBlock { Text = title, Style = StyleOf("BodyStrongTextBlockStyle") };
+        if (id is not null)
+        {
+            AutomationProperties.SetAutomationId(heading, id); // UI tests find the step by it
+        }
+        t.Children.Add(heading);
         t.Children.Add(new TextBlock { Text = text, Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
@@ -224,6 +475,4 @@ public sealed partial class OnboardingView : UserControl
 
     private void OnBackClick(object sender, RoutedEventArgs e) => _vm?.Back();
 
-    // "Import a backup" on Welcome: arrives in M5.
-    private void OnSecondaryClick(object sender, RoutedEventArgs e) => ComingInfo.IsOpen = true;
 }

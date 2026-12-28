@@ -39,6 +39,11 @@
             <Color x:Key="TrueBlackCardColor">#FF141612</Color>
             <Color x:Key="TrueBlackCard2Color">#FF1B1D18</Color>
 
+            <!-- Reader backgrounds (Settings › Reader › Background): the reader's own, not the app theme. -->
+            <SolidColorBrush x:Key="ReaderBackgroundBlackBrush" Color="#FF050505" />
+            <SolidColorBrush x:Key="ReaderBackgroundGrayBrush" Color="#FF2B2B2B" />
+            <SolidColorBrush x:Key="ReaderBackgroundWhiteBrush" Color="#FFF5F5F5" />
+
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="ComiclyWindowBrush" Color="#FF1B1D18" />

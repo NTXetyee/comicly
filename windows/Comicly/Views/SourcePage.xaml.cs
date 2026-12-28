@@ -11,11 +11,13 @@ namespace Comicly.Views;
 
 public sealed partial class SourcePage : Page
 {
-    private const int Columns = 6;
+    // Covers per row: 6, or 3 when the page is taller than it is wide (design: compact window).
 
     public SourcePage()
     {
         InitializeComponent();
+        ResultsGrid.RegisterPropertyChangedCallback(Control.PaddingProperty, (_, _) => LayoutGrid());
+        ListingButtons.SizeChanged += (_, _) => SyncListingArrows();
     }
 
     public SourceBrowseViewModel ViewModel { get; private set; } = null!;
@@ -23,13 +25,34 @@ public sealed partial class SourcePage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        ViewModel = new SourceBrowseViewModel(App.Core, e.Parameter as string ?? "");
+        // From Search › See all the page opens with that query.
+        var (sourceId, query) = e.Parameter switch
+        {
+            SourceSearch s => (s.SourceId, s.Query),
+            string id => (id, ""),
+            _ => ("", ""),
+        };
+        // B5: the page is cached; coming back from a title keeps search, filters, listing and
+        // scroll position. Any other arrival starts fresh (the Frame may hand us a cached page).
+        if (e.NavigationMode == NavigationMode.Back && ViewModel is not null && ViewModel.SourceId == sourceId)
+        {
+            return;
+        }
+        QueryBox.Text = "";
+        ViewModel = new SourceBrowseViewModel(App.Core, sourceId);
         Bindings.Update();
         Crumbs.ItemsSource = new[] { "Browse", "…" };
         await ViewModel.LoadAsync();
+        if (query.Length > 0)
+        {
+            QueryBox.Text = query;
+            ViewModel.Query = query;
+            await ViewModel.SearchAsync();
+        }
         Crumbs.ItemsSource = new[] { "Browse", ViewModel.SourceName };
         BuildListingButtons();
         BuildFilters();
+        UpdateFiltersLabel();
         FiltersButton.Visibility = ViewModel.Filters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -53,6 +76,23 @@ public sealed partial class SourcePage : Page
         }
     }
 
+    // W28: the wheel scrolls the listing row sideways (Services/SmoothScroll.cs); arrows show where there is more.
+    private void OnListingLeftClick(object sender, RoutedEventArgs e) =>
+        ListingScroller.ChangeView(ListingScroller.HorizontalOffset - ListingScroller.ViewportWidth * 0.8, null, null);
+
+    private void OnListingRightClick(object sender, RoutedEventArgs e) =>
+        ListingScroller.ChangeView(ListingScroller.HorizontalOffset + ListingScroller.ViewportWidth * 0.8, null, null);
+
+    private void OnListingScrolled(object? sender, ScrollViewerViewChangedEventArgs e) => SyncListingArrows();
+
+    private void OnListingSizeChanged(object sender, SizeChangedEventArgs e) => SyncListingArrows();
+
+    private void SyncListingArrows()
+    {
+        ListingLeft.Visibility = ListingScroller.HorizontalOffset > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ListingRight.Visibility = ListingScroller.HorizontalOffset < ListingScroller.ScrollableWidth - 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void SyncListingButtons()
     {
         for (var i = 0; i < ListingButtons.Children.Count; i++)
@@ -71,15 +111,25 @@ public sealed partial class SourcePage : Page
     private async void OnApplyFiltersClick(object sender, RoutedEventArgs e)
     {
         FiltersFlyout.Hide();
+        UpdateFiltersLabel();
         ViewModel.Query = QueryBox.Text;
         await ViewModel.SearchAsync();
         SyncListingButtons();
+    }
+
+    // U8: "Filters (2)" while filters differ from the source's defaults.
+    private void UpdateFiltersLabel()
+    {
+        var active = ViewModel.CurrentFilterValues().Count;
+        FiltersLabel.Text = active == 0 ? "Filters" : $"Filters ({active})";
+        AutomationProperties.SetName(FiltersButton, active == 0 ? "Filters" : $"Filters, {active} active");
     }
 
     private void OnResetFiltersClick(object sender, RoutedEventArgs e)
     {
         ViewModel.ResetFilters();
         BuildFilters();
+        UpdateFiltersLabel();
     }
 
     // B3: one control per Aidoku filter kind.
@@ -202,11 +252,13 @@ public sealed partial class SourcePage : Page
         }
     }
 
-    private void OnGridSizeChanged(object sender, SizeChangedEventArgs e)
+    private void OnGridSizeChanged(object sender, SizeChangedEventArgs e) => LayoutGrid();
+
+    private void LayoutGrid()
     {
         if (ResultsGrid.ItemsPanelRoot is ItemsWrapGrid panel && ResultsGrid.ActualWidth > 0)
         {
-            var width = Math.Max(110, Math.Floor((ResultsGrid.ActualWidth - 72) / Columns) - 4);
+            var width = CoverGrid.CellWidth(ResultsGrid.ActualWidth - ResultsGrid.Padding.Left - ResultsGrid.Padding.Right);
             panel.ItemWidth = width;
             panel.ItemHeight = width * 1.5 + 64;
         }

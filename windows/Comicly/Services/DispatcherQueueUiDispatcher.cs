@@ -14,7 +14,19 @@ public sealed class DispatcherQueueUiDispatcher(DispatcherQueue queue) : IUiDisp
         }
         else
         {
-            queue.TryEnqueue(() => action());
+            queue.TryEnqueue(() =>
+            {
+                // An exception here would end the app with a native fail-fast and no log.
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    CrashLog.Write(e, "Core event");
+                    throw;
+                }
+            });
         }
     }
 }

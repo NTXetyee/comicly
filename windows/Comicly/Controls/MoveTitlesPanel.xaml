@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Comicly.Controls.MoveTitlesPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Moving many library titles to one source: each goes to its clear name match there. -->
+    <StackPanel Width="420" Spacing="10">
+        <TextBlock
+            Text="Each title moves to the same series on the source you pick, when its name is a clear match. The others stay where they are and are listed afterwards."
+            TextWrapping="Wrap" />
+        <ComboBox
+            HorizontalAlignment="Stretch"
+            AutomationProperties.AutomationId="MoveTitlesSource"
+            Header="Move to"
+            ItemsSource="{x:Bind ViewModel.Sources}"
+            SelectedItem="{x:Bind ViewModel.Target, Mode=TwoWay}" />
+        <CheckBox Content="Keep read chapters (matched by chapter number)" IsChecked="{x:Bind ViewModel.KeepRead, Mode=TwoWay}" />
+        <CheckBox Content="Keep my folders" IsChecked="{x:Bind ViewModel.KeepFolders, Mode=TwoWay}" />
+        <CheckBox Content="Delete the old sources' downloads" IsChecked="{x:Bind ViewModel.DeleteOldDownloads, Mode=TwoWay}" />
+        <TextBlock
+            Style="{StaticResource SecondaryBodyTextStyle}"
+            Text="Tracking moves with each title. Nothing changes on your trackers."
+            TextWrapping="Wrap" />
+        <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.IsMoving, Mode=OneWay}">
+            <ProgressBar Maximum="100" Value="{x:Bind ViewModel.Progress, Mode=OneWay}" />
+            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

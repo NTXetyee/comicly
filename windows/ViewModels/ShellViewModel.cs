@@ -59,7 +59,10 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial AppSettings Settings { get; set; } = Defaults;
 
     /// <summary>Used until the core's settings are read.</summary>
-    public static readonly AppSettings Defaults = new(Theme.System, false, 3, CoverTitle.OnCover, CoverTapAction.OpenDetails);
+    public static readonly AppSettings Defaults = new(
+        Theme.System, false, 3, CoverTitle.OnCover, CoverTapAction.OpenDetails,
+        // Reader enums have no binding default; these are the core's (model.rs AppSettings::default).
+        PageLayout.Auto, ReaderBackground.Black, PageScaling.FitScreen, TapZones.Halves);
 
     public string? StartupError => _core.OpenError;
 
