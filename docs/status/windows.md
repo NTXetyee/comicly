@@ -2,6 +2,23 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W15: owner feedback: clicks, arrow keys and full screen in the reader (2026-12-28)
+On `windows/m3`; the owner said not to release yet.
+- **Long strip and vertical:** a left click no longer scrolls; it does nothing. A finger's tap shows or hides the bars (it can't hover). The two
+  "Click zones" rows of the reader's pane are hidden there, and Settings › Reader says which modes they are for.
+- **Arrow keys** there are Up and Down, a step each as Left and Right were; Left and Right do nothing. The page modes keep all four.
+- **A double click** (mouse, left) toggles full screen wherever one click turns no page: anywhere in the strip modes, the middle with click zones
+  on Edges, everywhere on Off. With Halves every spot turns a page, so two quick clicks stay two turns: waiting to see whether a second click
+  comes would make every turn slow.
+- **Found on the way:** Windows reports the second of two quick clicks only as a double tap, which the reader ignored, so fast clicking lost page
+  turns. Each click counts once now.
+
+**Checked** with mouse and keys in all four modes: click, double click in and out of full screen, the four arrow keys, two and three quick clicks,
+catching a slide with a double click (no full screen), Edges' middle, Esc. With simulated fingers: 40 of 40 quick taps turned one step each,
+single and double pages, both directions; a tap in the strip toggles the bars. 130 app tests.
+**Not checked:** clicking and swapping zones on Off; a pen.
+**W14's trackpad fix:** the owner tried it on their own trackpad: "it feels right".
+
 ## W14: owner feedback: a trackpad is glitchy in the long strip (2026-12-28)
 Reported as the right-drag's slide getting in the way of two-finger scroll and zoom. **It wasn't:** a recording of the owner's trackpad (ELAN
 precision, 165 Hz, 125 % scaling) has no pointer, wheel or button event at all. Windows gives a trackpad's gestures straight to the
@@ -20,7 +37,7 @@ ScrollViewer over the strip, and the strip follows that. Two faults there, both 
 up through pages of very different heights that load above the view (no jump). 20 renderer tests, 130 app tests.
 With the mouse: right-drag's slide and catching it, the wheel taking over, zoom, the paged modes: as before (no missed refresh after the
 first second, on battery at 165 Hz).
-**Not checked:** the owner's own trackpad on this build; dragging the scroll bar; other refresh rates. **Known:** a busy moment on the app's own thread (30 ms while pages are built) still holds up a trackpad's scroll, unlike the wheel's.
+**Not checked:** dragging the scroll bar; other refresh rates. **Known:** a busy moment on the app's own thread (30 ms while pages are built) still holds up a trackpad's scroll, unlike the wheel's.
 
 ## W13: sources that need JavaScript (core 0.25.0, 2026-12-28)
 Sources that run plain JavaScript work (QuickJS in the core; no change in the app but the licence line in Settings › About). Not released.

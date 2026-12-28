@@ -24,6 +24,8 @@
   their branches' core (0.24.0) has to be merged with this one. Hidden web pages (`js::webview_*`) and `canvas` wait for the owner (QUESTIONS #40).
 - **Trackpad in the strip (W14):** pinch drew frames in the wrong place and scrolling was uneven, since v0.5.2; fixed on `windows/m3`, not
   released. `windows/tools/vm-testing/fingers.ps1` and `trace.py` measure it without a trackpad or the mouse.
+- **Clicks and keys in the reader (W15):** no click scrolling and Up / Down in the strip modes, double click for full screen. Not released: the
+  owner said to wait (2026-12-28).
 - **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
   feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
 

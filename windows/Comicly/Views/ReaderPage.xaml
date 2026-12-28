@@ -17,6 +17,7 @@
     <Grid
         x:Name="Root"
         Background="{StaticResource ReaderBackgroundBlackBrush}"
+        DoubleTapped="OnRootDoubleTapped"
         PointerMoved="OnRootPointerMoved"
         Tapped="OnRootTapped">
 
@@ -548,7 +549,7 @@
                     </Grid>
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Controls" />
-                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}" Visibility="{x:Bind ViewModel.IsPaged, Mode=OneWay}">
                         <TextBlock VerticalAlignment="Center" Text="Click zones" />
                         <ComboBox
                             x:Name="ZonesBox"
@@ -560,7 +561,7 @@
                             <x:String>Off</x:String>
                         </ComboBox>
                     </Grid>
-                    <Grid Style="{StaticResource ReaderSettingRowStyle}">
+                    <Grid Style="{StaticResource ReaderSettingRowStyle}" Visibility="{x:Bind ViewModel.IsPaged, Mode=OneWay}">
                         <TextBlock VerticalAlignment="Center" Text="Swap click zones" />
                         <ToggleSwitch
                             x:Name="InvertSwitch"

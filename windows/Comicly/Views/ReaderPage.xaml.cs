@@ -25,7 +25,7 @@ namespace Comicly.Views;
 /// <summary>
 /// Reader (R1/R2/R5, chapter 10). The view model owns the position (spreads, end page, chapter
 /// boundaries); this page draws it and turns input into page turns: keys, the wheel, clicks on
-/// the left / right half (W16), Ctrl+wheel zoom (W14), right-drag pan (W15) and a right-click menu
+/// the left / right half (W16), a double click for full screen, Ctrl+wheel zoom (W14), right-drag pan (W15) and a right-click menu
 /// (R7) when the right button didn't drag.
 /// </summary>
 public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
@@ -797,17 +797,18 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             case VirtualKey.F11:
                 ToggleFullScreen();
                 break;
-            case VirtualKey.Left:
+            // The strip goes up and down only.
+            case VirtualKey.Left when paged:
                 await LeftAsync();
                 break;
-            case VirtualKey.Right:
+            case VirtualKey.Right when paged:
                 await RightAsync();
                 break;
-            case VirtualKey.Down when paged:
+            case VirtualKey.Down:
             case VirtualKey.PageDown:
                 await ForwardAsync();
                 break;
-            case VirtualKey.Up when paged:
+            case VirtualKey.Up:
             case VirtualKey.PageUp:
                 await BackAsync();
                 break;
@@ -1156,6 +1157,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             e.Handled = true;
             return;
         }
+        if (_lastPressLeft)
+        {
+            _clicks++;
+        }
         if (point.Properties.IsLeftButtonPressed && !IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, SidePane, CompareView))
         {
             _suppressTap = _caught;
@@ -1287,14 +1292,30 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
-    // W16: a click on the left / right half turns the page (Settings › Tap zones).
-    private async void OnRootTapped(object sender, TappedRoutedEventArgs e)
+    // Clicks. Pages: the left / right half turns the page (W16, Settings › Click zones), at once, however quickly the
+    // next click follows. The strip scrolls, so a click there does nothing; a tap shows or hides the bars, which a
+    // finger can't bring back by hovering. A double click toggles full screen wherever a click turns no page.
+    private int _clicks;
+    private int _clickTaken;
+    private bool _clickIdle;
+    private bool _barsBefore;
+
+    private async void OnRootTapped(object sender, TappedRoutedEventArgs e) =>
+        await OnClickAsync(e.OriginalSource, e.GetPosition(Root), e.PointerDeviceType == PointerDeviceType.Mouse, second: false);
+
+    // Windows reports the second of two quick clicks here, and not as a tap.
+    private async void OnRootDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) =>
+        await OnClickAsync(e.OriginalSource, e.GetPosition(Root), e.PointerDeviceType == PointerDeviceType.Mouse, second: true);
+
+    private async Task OnClickAsync(object source, Point at, bool mouse, bool second)
     {
-        if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed, SidePane, CompareView))
+        var firstWasIdle = _clickIdle;
+        _clickIdle = false;
+        if (IsInside(source as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed, SidePane, CompareView))
         {
             return;
         }
-        InputLog.Write($"tapped left={_lastPressLeft} auto={_autoScroll} sinceMiddle={(DateTimeOffset.UtcNow - _lastMiddle).TotalMilliseconds:F0}ms");
+        InputLog.Write($"click {_clicks} second={second} taken={_clickTaken} mouse={mouse} left={_lastPressLeft} auto={_autoScroll} sinceMiddle={(DateTimeOffset.UtcNow - _lastMiddle).TotalMilliseconds:F0}ms");
         // Some mice report a middle click with an extra left click: ignore taps right after one.
         if (!_lastPressLeft || _autoScroll || DateTimeOffset.UtcNow - _lastMiddle < TimeSpan.FromMilliseconds(500))
         {
@@ -1313,7 +1334,38 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             ClosePane();
             return;
         }
-        var x = e.GetPosition(Root).X;
+        var zone = ViewModel.IsStrip ? 0 : ClickZone(at.X);
+        if (zone != 0)
+        {
+            if (_clickTaken != _clicks)
+            {
+                _clickTaken = _clicks;
+                await (zone < 0 ? LeftAsync() : RightAsync());
+                InputLog.Write($"click {_clickTaken} turned to spread {ViewModel.SpreadIndex} of {ViewModel.Spreads.Count}, page {ViewModel.CurrentPage} of {ViewModel.Pages.Count}, chapter {ViewModel.ChapterTitle}");
+            }
+            return;
+        }
+        if (second && firstWasIdle && mouse)
+        {
+            ToggleFullScreen();
+            if (_barsVisible != _barsBefore)
+            {
+                ToggleBars(); // The first click's doing.
+            }
+            return;
+        }
+        _clickTaken = _clicks;
+        _clickIdle = true;
+        _barsBefore = _barsVisible;
+        if (ViewModel.IsPaged || !mouse)
+        {
+            ToggleBars();
+        }
+    }
+
+    /// <summary>-1 for the page on the left, 1 for the one on the right, 0 where a click turns none.</summary>
+    private int ClickZone(double x)
+    {
         var width = Root.ActualWidth;
         var s = ViewModel.Settings;
         var zone = s.ReaderTapZones switch
@@ -1322,28 +1374,18 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             TapZones.Edges => x < width / 3 ? -1 : x > width * 2 / 3 ? 1 : 0,
             _ => 0,
         };
-        if (s.ReaderInvertTapZones)
+        return s.ReaderInvertTapZones ? -zone : zone;
+    }
+
+    private void ToggleBars()
+    {
+        if (_barsVisible)
         {
-            zone = -zone;
+            HideBars();
         }
-        switch (zone)
+        else
         {
-            case -1:
-                await LeftAsync();
-                break;
-            case 1:
-                await RightAsync();
-                break;
-            default:
-                if (_barsVisible)
-                {
-                    HideBars();
-                }
-                else
-                {
-                    ShowBars();
-                }
-                break;
+            ShowBars();
         }
     }
 
