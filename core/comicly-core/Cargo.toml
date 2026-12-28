@@ -40,4 +40,6 @@ rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }
 
 [dev-dependencies]
+# Tiny sources written as text, for tests.
+wat = "1"
 tempfile = "3"

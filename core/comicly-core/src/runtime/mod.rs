@@ -627,10 +627,62 @@ impl WasmSource {
                 })
             }),
         };
-        store.data_mut().store = GlobalStore::new();
+        store.data_mut().store.end_call();
         if let Some(url) = store.data_mut().challenge.take() {
             return Err(CoreError::Challenge(url));
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A source that starts JavaScript once and uses it in every call, as those with their own code in JavaScript do.
+    /// It has nothing to return: "not implemented" (-2) says its engine is there, "didn't work" (-5) that it's gone.
+    const KEEPS_ITS_ENGINE: &str = r#"(module
+        (import "js" "context_create" (func $create (result i32)))
+        (import "js" "context_eval" (func $eval (param i32 i32 i32) (result i32)))
+        (memory (export "memory") 1)
+        (data (i32.const 16) "n = 1")
+        (global $js (mut i32) (i32.const 0))
+        (func (export "start") (global.set $js (call $create)))
+        (func $use (result i32)
+            (if (result i32) (i32.lt_s (call $eval (global.get $js) (i32.const 16) (i32.const 5)) (i32.const 0))
+                (then (i32.const -5)) (else (i32.const -2))))
+        (func (export "get_search_manga_list") (param i32 i32 i32) (result i32) (call $use))
+        (func (export "get_image_request") (param i32 i32) (result i32) (call $use)))"#;
+
+    #[test]
+    fn a_source_keeps_its_javascript_whatever_is_called_in_between() {
+        let source = WasmSource::new(
+            &Package {
+                manifest: SourceManifest {
+                    id: "en.test".into(),
+                    name: "Test".into(),
+                    version: 1,
+                    languages: vec!["en".into()],
+                    content_rating: crate::SourceContentRating::Safe,
+                    base_url: None,
+                },
+                listings: vec![],
+                wasm: wat::parse_str(KEEPS_ITS_ENGINE).unwrap(),
+                filters_json: None,
+                settings_json: None,
+            },
+            None,
+        )
+        .unwrap();
+        let there = |e: CoreError| assert!(e.to_string().contains("not implemented"), "{e}");
+        there(source.search(None, 1, &[]).unwrap_err());
+        there(source.search(None, 1, &[]).unwrap_err());
+        // Loading a cover went another way, which threw the engine out (found in the app, 28 Dec).
+        there(
+            source
+                .image_request("https://example.org/1.jpg")
+                .unwrap_err(),
+        );
+        there(source.search(None, 1, &[]).unwrap_err());
     }
 }
