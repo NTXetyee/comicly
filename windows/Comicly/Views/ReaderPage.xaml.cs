@@ -81,6 +81,16 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 InputLog.Write($"prepared {e.Index} off={Strip.VerticalOffset:F0} extent={Strip.ExtentHeight:F0} h={((FrameworkElement)e.Element).ActualHeight:F0}");
             };
             PageList.ElementClearing += (_, e) => InputLog.Write($"clearing {PageList.GetElementIndex(e.Element)}");
+            Root.AddHandler(PointerMovedEvent, new PointerEventHandler((_, e) =>
+            {
+                if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || e.GetCurrentPoint(Root).Properties.IsRightButtonPressed)
+                {
+                    InputLog.Pointer("moved", e, Root);
+                }
+            }), handledEventsToo: true);
+            Strip.DirectManipulationStarted += (_, _) => InputLog.Write("viewer's own gesture starts");
+            Strip.DirectManipulationCompleted += (_, _) => InputLog.Write("viewer's own gesture ends");
+            var lastSeen = "";
             var lastFrame = System.Diagnostics.Stopwatch.StartNew();
             var second = System.Diagnostics.Stopwatch.StartNew();
             var (frames, worst) = (0, 0.0);
@@ -88,6 +98,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             {
                 var gap = lastFrame.Elapsed.TotalMilliseconds;
                 lastFrame.Restart();
+                var at = StripPosition();
+                var seen = $"FRAME viewer={Strip.VerticalOffset:F1},{Strip.HorizontalOffset:F1},{Strip.ZoomFactor:F4} strip={at.Y:F1},{at.X:F1},{at.Zoom:F4} moving={at.Moving} follow={_following}";
+                if (seen != lastSeen)
+                {
+                    InputLog.Write($"{seen} gap={gap:F1}");
+                    lastSeen = seen;
+                }
                 frames++;
                 worst = Math.Max(worst, gap);
                 if (second.ElapsedMilliseconds >= 1000)

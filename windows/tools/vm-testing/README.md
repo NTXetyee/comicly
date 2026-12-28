@@ -15,6 +15,8 @@ and UI Automation. Run them with `powershell -NoProfile -ExecutionPolicy Bypass 
 | `drive.ps1 <steps>` | Drives the running app with real input: `wheel:-120*5`, `ctrlwheel:120`, `key:Ctrl+D0`, `click:x,y`, `double:`, `right:`, `middle:`, `drag:right,x1,y1,x2,y2`, `flick:right,x1,y1,x2,y2,ms` (lets go while moving), `move:`, `size:w,h` or `size:max`, `id:` / `name:` / `button:` / `tap:` (a control), `wait:ms`, `shot:file.png`. Stops when another window comes to the front. |
 | `shot.ps1 -Out <file>` | Picture of the app's window as it is on screen, GPU-drawn pages included. |
 | `stripscroll.ps1 -Data <name> [-Pages <folder>] [-Anime4K] [-Back] [-Notches n] [-Burst n] [-Keep] [-Exe path]` | The scroll test: fresh data, the demo webtoon in the strip, upscaling on, real wheel input; prints missed refreshes from `input.log`. |
+| `fingers.ps1 -Data <folder> -Trace <file>` | Scrolls, flings and pinches the strip with simulated fingers, which go a trackpad's way (Windows can't simulate a trackpad). No mouse. |
+| `trace.py <file>` | Reads that trace: uneven steps while scrolling, frames drawn in the wrong place while pinching. |
 | `makepages.py` | Makes pages the size and weight of real ones for `-Pages`. |
 | `endsession.ps1` | Sends Comicly what Windows sends at shutdown, then ends it. |
 

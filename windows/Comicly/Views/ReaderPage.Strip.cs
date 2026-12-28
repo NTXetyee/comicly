@@ -94,6 +94,7 @@ public sealed partial class ReaderPage
     private void StopStrip()
     {
         EndFollow();
+        EndLed();
         _gpu?.Dispose();
         _gpu = null;
         _stripPages.Clear();
@@ -184,7 +185,7 @@ public sealed partial class ReaderPage
         PlaceStripPages(above ? (StripLayout.TopOf(anchor) - before) * zoom : 0);
         if (above)
         {
-            Follow();
+            Follow(); // During a gesture too: the viewer catches up in a few frames, and the gesture goes on.
         }
     }
 
@@ -590,11 +591,52 @@ public sealed partial class ReaderPage
         Follow();
     }
 
+    // While the viewer leads (a trackpad, a finger, the scroll bar): where it was last seen, and for how many frames.
+    private bool _led;
+    private int _ledFrames;
+    private (double X, double Y, double Zoom) _ledTo;
+
+    /// <summary>
+    /// W14: tells the renderer once per screen refresh where the viewer is. A pinch changes the zoom and the place in two
+    /// steps, with an event for each: passing on the first drew every third frame with the new zoom in the old place.
+    /// </summary>
+    private void OnLedFrame(object? sender, object e)
+    {
+        if (_gpu is null || _following)
+        {
+            EndLed(); // The renderer leads now (the wheel, a drag, a jump).
+            return;
+        }
+        var at = (X: Strip.HorizontalOffset, Y: Strip.VerticalOffset, Zoom: (double)Strip.ZoomFactor);
+        if (at != _ledTo)
+        {
+            (_ledTo, _ledFrames) = (at, 0);
+            _gpu.ComeAfter(at.X, at.Y, at.Zoom);
+        }
+        else if (++_ledFrames > 30)
+        {
+            EndLed();
+        }
+    }
+
+    private void EndLed()
+    {
+        if (_led)
+        {
+            _led = false;
+            CompositionTarget.Rendering -= OnLedFrame;
+        }
+    }
+
     private void OnStripViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
-        if (!_following)
+        if (!_following && !_led && _gpu is not null)
         {
-            _gpu?.Jump(Strip.HorizontalOffset, Strip.VerticalOffset, Strip.ZoomFactor);
+            _led = true;
+            _ledFrames = 0;
+            var (x, y, zoom, _) = _gpu.Position();
+            _ledTo = (x, y, zoom);
+            CompositionTarget.Rendering += OnLedFrame;
         }
         OnStripMoved();
         if (!e.IsIntermediate && ViewModel?.IsStrip == true && ViewModel.Settings.ReaderHideBars && _barsVisible && !_pointerNearEdge)

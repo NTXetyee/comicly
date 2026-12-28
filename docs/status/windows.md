@@ -2,6 +2,25 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W14: owner feedback: a trackpad is glitchy in the long strip (2026-12-28)
+Reported as the right-drag's slide getting in the way of two-finger scroll and zoom. **It wasn't:** a recording of the owner's trackpad (ELAN
+precision, 165 Hz, 125 % scaling) has no pointer, wheel or button event at all. Windows gives a trackpad's gestures straight to the
+ScrollViewer over the strip, and the strip follows that. Two faults there, both since W9.2 (v0.5.2):
+- **Pinch:** the viewer changes the zoom and the place in two steps, with a ViewChanged for each, and the strip drew the first: every third frame
+  (31 %) had the new zoom in the old place, about 140 px off and up to 490. The strip now asks once per screen refresh (`OnLedFrame`).
+- **Scrolling:** a trackpad gives 139–151 places a second, whatever the screen's rate, so some refreshes repeated one and others skipped one: steps
+  uneven by 48 % on the recording. The strip now comes after the viewer on a light spring in the renderer (`View::follow`), 14 ms behind.
+
+| Simulated fingers (`fingers.ps1`), 165 Hz | before | now |
+|---|---|---|
+| Pinch: frames in the wrong place | 90 of 393 | 0 of 523 |
+| Scroll and fling: uneven steps | 17–19 % | 8–13 % |
+
+**Checked** with simulated fingers, which go the same way as a trackpad: slow and steady scroll, fling, pinch out and in, scrolling while zoomed, scrolling
+up through pages of very different heights that load above the view (no jump). 20 renderer tests, 130 app tests.
+**Not checked:** the owner's own trackpad on this build; the wheel, right-drag and scroll bar after the change (they need the mouse); other
+refresh rates. **Known:** a busy moment on the app's own thread (30 ms while pages are built) still holds up a trackpad's scroll, unlike the wheel's.
+
 ## W13: sources that need JavaScript (core 0.25.0, 2026-12-28)
 Sources that run plain JavaScript work (QuickJS in the core; no change in the app but the licence line in Settings › About). Not released.
 **Checked** with the app's own steps through the core: four such sources from search to pictures; two of them in the app's window

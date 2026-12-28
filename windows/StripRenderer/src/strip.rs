@@ -386,6 +386,35 @@ impl Clock {
     }
 }
 
+/// Diagnostic: with COMICLY_STRIP_TRACE=<file>, where every frame was drawn, written whenever the strip rests:
+/// seconds, x, y, zoom, and the page in the middle of the window with its lower edge in pixels.
+struct Trace {
+    file: std::ffi::OsString,
+    lines: String,
+}
+
+impl Trace {
+    fn new() -> Option<Self> {
+        std::env::var_os("COMICLY_STRIP_TRACE").map(|file| Trace { file, lines: String::new() })
+    }
+
+    fn add(&mut self, at: f64, view: &View) {
+        let middle = view.height * view.scale / 2.0;
+        let page = view.placed(0.0).into_iter().find(|p| p.top <= middle && p.bottom > middle);
+        let (key, edge) = page.map_or((0, 0.0), |p| (p.key as u32, p.bottom));
+        self.lines += &format!("{at:.5} {:.3} {:.3} {:.5} {key} {edge:.2}\n", view.x, view.y, view.zoom);
+    }
+
+    fn save(&mut self) {
+        use std::io::Write;
+        if !self.lines.is_empty() {
+            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&self.file) {
+                let _ = file.write_all(std::mem::take(&mut self.lines).as_bytes());
+            }
+        }
+    }
+}
+
 fn render(shared: &Shared, mut painter: Painter) {
     let ready = unsafe {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
@@ -393,6 +422,7 @@ fn render(shared: &Shared, mut painter: Painter) {
     };
     let mut clock = Clock::new();
     let mut last: Option<Moved> = None;
+    let mut trace = Trace::new();
     loop {
         // Nothing to draw: sleep until there is, using no power.
         let idle = {
@@ -404,6 +434,9 @@ fn render(shared: &Shared, mut painter: Painter) {
         };
         if idle {
             last = None;
+            if let Some(t) = trace.as_mut() {
+                t.save();
+            }
             unsafe {
                 if WaitForSingleObject(shared.wake, REST_MS) == WAIT_TIMEOUT {
                     painter.trim();
@@ -415,6 +448,9 @@ fn render(shared: &Shared, mut painter: Painter) {
         unsafe { WaitForSingleObjectEx(ready, 1000, false) };
         let screen = painter.next_refresh();
         let frame = next_frame(&mut lock(&shared.state), &mut clock, &mut last, screen);
+        if let Some(t) = trace.as_mut() {
+            t.add(clock.now(), &lock(&shared.state).view);
+        }
         let (width, height, scale) = frame.size;
         let pixels = |v: f64| (v * scale).round() as u32;
         let drawn = if frame.resized { painter.resize(pixels(width), pixels(height), scale) } else { Ok(()) }

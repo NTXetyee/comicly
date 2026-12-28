@@ -7,6 +7,13 @@ use crate::glide::Glide;
 /// Time constant of the wheel's ease (W33); the reader's own feel, kept from the old strip.
 const EASE: f64 = 0.09;
 
+/// Time constant of the light spring that draws an even motion through a trackpad's or finger's positions. They come
+/// 140 to 150 times a second, whatever the screen's rate: shown as they are, some refreshes repeat one and others skip one.
+/// Measured on a real trackpad at 165 Hz (W14): steps uneven by 48 % before, 12 % with this, for 14 ms of delay.
+const SPRING: f64 = 0.008;
+/// Without a new position for this long the hand is still, and the strip settles on a whole pixel.
+const HELD: f64 = 0.1;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Page {
     pub key: u64,
@@ -21,6 +28,13 @@ enum Motion {
     To(f64),
     /// Constant speed in DIPs a second: autoscroll.
     Speed(f64, f64),
+    /// After the viewer above it, which a trackpad, a finger or the scroll bar moves: to x, y and zoom, each with its
+    /// speed, and the time since the last of them.
+    After {
+        to: [f64; 3],
+        speed: [f64; 3],
+        quiet: f64,
+    },
     /// Sliding on after a drag, from here, for so long already.
     Glide {
         from: (f64, f64),
@@ -112,6 +126,16 @@ impl View {
         self.motion = Motion::Speed(x, y);
     }
 
+    /// The viewer above has moved here; the strip comes after it. Place and zoom go the same way at every moment, so what
+    /// is under the fingers of a pinch stays there.
+    pub fn follow(&mut self, x: f64, y: f64, zoom: f64) {
+        let speed = match self.motion {
+            Motion::After { speed, .. } => speed,
+            _ => [0.0; 3],
+        };
+        self.motion = Motion::After { to: [x, y, zoom], speed, quiet: 0.0 };
+    }
+
     /// Slides on at this speed (DIPs a second), ever slower, as a page flung on Android.
     pub fn glide(&mut self, vx: f64, vy: f64) {
         // A direction it can't go in doesn't make it slide for longer.
@@ -147,6 +171,7 @@ impl View {
             Motion::To(t) => *t += shift,
             Motion::Still => self.y = self.whole(self.y),
             Motion::Glide { from, .. } => from.1 += shift,
+            Motion::After { to, .. } => to[1] += shift,
             Motion::Speed(..) => {}
         }
     }
@@ -167,6 +192,25 @@ impl View {
             Motion::Speed(vx, vy) => {
                 self.x = (self.x + vx * dt).clamp(0.0, self.max_x());
                 self.y = (self.y + vy * dt).clamp(0.0, self.max_y());
+            }
+            Motion::After { to, mut speed, quiet } => {
+                let mut at = [self.x, self.y, self.zoom];
+                let fade = (-dt / SPRING).exp();
+                for i in 0..3 {
+                    let off = at[i] - to[i];
+                    let push = (speed[i] + off / SPRING) * dt;
+                    speed[i] = (speed[i] - push / SPRING) * fade;
+                    at[i] = to[i] + (off + push) * fade;
+                }
+                let quiet = quiet + dt;
+                if quiet > HELD {
+                    self.jump(to[0], to[1], to[2]);
+                    return;
+                }
+                self.zoom = at[2];
+                self.x = at[0].clamp(0.0, self.max_x());
+                self.y = at[1].clamp(0.0, self.max_y());
+                self.motion = Motion::After { to, speed, quiet };
             }
             Motion::Glide { from, way, t } => {
                 let t = t + dt;
@@ -361,6 +405,69 @@ mod tests {
         settle(&mut a);
         settle(&mut b);
         assert!((b.y - a.y - 50.0).abs() < 1e-6);
+    }
+
+    /// The place and the zoom a hand gives, `rate` times a second, and what is drawn at 165 Hz.
+    fn by_hand(v: &mut View, rate: f64, seconds: f64, at: impl Fn(f64) -> (f64, f64, f64)) -> Vec<(f64, f64, f64)> {
+        let (mut drawn, mut sent) = (vec![], 0);
+        for frame in 1..=(seconds * 165.0) as usize {
+            let t = frame as f64 / 165.0;
+            let now = (t * rate) as usize;
+            if now > sent {
+                sent = now;
+                let (x, y, zoom) = at(now as f64 / rate);
+                v.follow(x, y, zoom);
+            }
+            v.advance(1.0 / 165.0);
+            drawn.push((v.x, v.y, v.zoom));
+        }
+        drawn
+    }
+
+    #[test]
+    fn a_trackpad_slower_than_the_screen_moves_the_strip_evenly() {
+        let mut v = view();
+        let drawn = by_hand(&mut v, 141.0, 1.0, |t| (0.0, 1500.0 * t, 1.0));
+        let steps: Vec<f64> = drawn[40..].windows(2).map(|w| w[1].1 - w[0].1).collect();
+        let mean = steps.iter().sum::<f64>() / steps.len() as f64;
+        assert!((mean - 1500.0 / 165.0).abs() < 0.1, "{mean}");
+        // As they come, one step in seven would be nothing at all.
+        assert!(steps.iter().all(|s| (s / mean - 1.0).abs() < 0.25), "{steps:?}");
+        // It isn't far behind the hand, and never ahead of it.
+        assert!(1500.0 - drawn.last().unwrap().1 < 1500.0 * 0.03 && drawn.last().unwrap().1 < 1500.0);
+    }
+
+    #[test]
+    fn what_is_under_a_pinch_stays_there() {
+        let mut v = view();
+        v.jump(0.0, 3000.0, 1.0);
+        // The point 400 DIPs down the window, 3400 into the strip, while the zoom doubles.
+        for (_, y, zoom) in by_hand(&mut v, 141.0, 0.8, |t| (0.0, 3400.0 * (1.0 + t) - 400.0, 1.0 + t)) {
+            assert!(((y + 400.0) / zoom - 3400.0).abs() < 0.01, "{y} at {zoom}");
+        }
+    }
+
+    #[test]
+    fn it_comes_to_rest_where_the_viewer_is_and_can_be_taken_over() {
+        let mut v = view();
+        v.follow(0.0, 700.4, 1.0);
+        for _ in 0..8 {
+            v.advance(1.0 / 165.0);
+        }
+        assert!(v.moving() && v.y > 600.0 && v.y < 700.4);
+        settle(&mut v);
+        assert!((v.y - 700.4).abs() <= 0.5 / 1.5 + 1e-9);
+        assert!((v.y * v.scale).fract().abs() < 1e-6);
+        // Past the end the viewer never goes, but it may be told of a page that grew first.
+        v.follow(0.0, 1e6, 1.0);
+        settle(&mut v);
+        assert_eq!(v.y, v.max_y());
+        v.follow(0.0, 500.0, 1.0);
+        v.advance(0.01);
+        let at = v.y;
+        v.scroll_by(-144.0);
+        settle(&mut v);
+        assert!((v.y - at + 144.0).abs() < 0.5);
     }
 
     #[test]

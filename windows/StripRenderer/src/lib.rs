@@ -139,6 +139,12 @@ pub extern "C" fn strip_stop(strip: &Strip) {
     guard((), || strip.view(|v| v.stop()));
 }
 
+/// The viewer above has moved here (a trackpad, a finger, the scroll bar): the strip comes after it, evenly.
+#[no_mangle]
+pub extern "C" fn strip_follow(strip: &Strip, x: f64, y: f64, zoom: f64) {
+    guard((), || strip.view(|v| v.follow(x, y, zoom)));
+}
+
 /// Slides on at this speed after a drag, ever slower.
 #[no_mangle]
 pub extern "C" fn strip_glide(strip: &Strip, x: f64, y: f64) {
