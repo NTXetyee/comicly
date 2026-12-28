@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.25.1** (no API change). Cached pages of Anime4K get a new key: on Windows it now restores a page before upscaling it, and pages
+  cached without that are upscaled again. A platform whose Anime4K only upscales should add the Restore shader too.
 - **0.25.0** (JavaScript for sources; no API change). The `js::context_*` imports run on QuickJS (`rquickjs`): a bare engine
   without page, network or timers, one thread per context, stopped after 30 s a call, at most 256 MB. A source's contexts now live on
   between its calls (the newest four). `js::webview_*` stays a stub ("a hidden web page is not supported yet"), and so does

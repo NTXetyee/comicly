@@ -2,6 +2,17 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W16: owner feedback: Anime4K looks like no upscaling (2026-12-28)
+Three screenshots of one page: animevideov3 clearly redraws it, Anime4K looks like "off". On `windows/m3`, not released.
+- **Cause:** it ran, and right (the original shaders give the same picture), but we shipped only Anime4K's Upscale shader, which keeps a page as
+  it is. Every mode Anime4K recommends has a Restore or denoise step first, and that one mends lines and takes out compression noise.
+- **Now** its mode A: Restore CNN (M), then Upscale CNN x2 (M); 4× runs Upscale a second time. Pages cached without Restore are upscaled again
+  (core 0.25.1: new cache key).
+
+**Checked** outside the app's window, with the app's own code on the Radeon 780M: at 2× at most 1 of 255 levels from the original shaders, also at
+the tile borders; 3× and 4× fit the 2×. A 1200×1600 page: 95 ms at 2×, 489 at 3×, 427 at 4× (without decoding and saving). 130 app tests, 89 core tests.
+**Not checked:** in the reader; the NVIDIA card. **Known:** faint halos around thin text; still lighter than animevideov3.
+
 ## W15: owner feedback: clicks, arrow keys and full screen in the reader (2026-12-28)
 Released in beta v0.5.4.
 - **Long strip and vertical:** a left click no longer scrolls; it does nothing. A finger's tap shows or hides the bars (it can't hover). The two

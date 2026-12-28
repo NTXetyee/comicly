@@ -12,7 +12,7 @@ use std::path::PathBuf;
 pub enum UpscaleModel {
     /// Real-ESRGAN AnimeVideo v3: NPU first, then GPU.
     AnimeVideoV3,
-    /// Anime4K shaders: GPU only, fastest, lighter cleanup.
+    /// Anime4K shaders: GPU only, fastest, lighter cleanup (its mode A: Restore, then Upscale).
     Anime4K,
 }
 
@@ -21,6 +21,14 @@ impl UpscaleModel {
         match self {
             UpscaleModel::AnimeVideoV3 => "animevideov3",
             UpscaleModel::Anime4K => "anime4k",
+        }
+    }
+
+    /// The model in a cached page's key. It changes when a model's result does, so pages from before are upscaled again.
+    fn cache_key(self) -> &'static str {
+        match self {
+            UpscaleModel::Anime4K => "anime4k-a",
+            m => m.key(),
         }
     }
 
@@ -108,7 +116,7 @@ impl UpscaleKey {
             self.manga_key,
             self.chapter_key,
             self.page,
-            self.model.key(),
+            self.model.cache_key(),
             self.scale
         )
     }
