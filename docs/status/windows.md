@@ -2,6 +2,14 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W13: sources that need JavaScript (core 0.25.0, 2026-12-28)
+Sources that run plain JavaScript work (QuickJS in the core; no change in the app but the licence line in Settings › About). Not released.
+**Checked** with the app's own steps through the core: four such sources from search to pictures; two of them in the app's window
+(open, search, title, chapter). 89 core tests, 130 app tests. The app's folder grows by 1.4 MB.
+**Found in the app:** loading a cover threw a source's engine out, so the next search failed. Fixed, with a test.
+**Not checked:** ARM64, and memory with many such sources open for long.
+**Open:** a handful of sources need a hidden web page (`js::webview_*`): on Windows a WebView2 that is never shown, behind a core callback.
+
 ## W12: the browser check on real sites (2026-12-28)
 First use of the in-app browser (B6) against real checks, passed by the owner by hand. Per-site results are in the private lab repo. Not released.
 - **Works:** the check opens, closes by itself once passed, and the source call goes on; the pass is kept for later calls and the reader's pages.

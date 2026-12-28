@@ -20,6 +20,8 @@
 - **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step). When a
   release build is tested, look at which card it upscales on, too.
 - **After the release (W12):** the in-app browser check was tried on real sites and fixed; on `windows/m3`, not released.
+- **JavaScript for sources (W13):** core 0.25.0 on `windows/m3`, not released. Android and iOS builds need libclang from here on, and
+  their branches' core (0.24.0) has to be merged with this one. Hidden web pages (`js::webview_*`) and `canvas` wait for the owner (QUESTIONS #40).
 - **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
   feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
 
