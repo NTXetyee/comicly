@@ -19,6 +19,7 @@
   The ARM64 core needs `clang`, which the owner's PC doesn't have: CI builds it.
 - **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step). When a
   release build is tested, look at which card it upscales on, too.
+- **After the release (W12):** the in-app browser check was tried on real sites and fixed; on `windows/m3`, not released.
 - **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
   feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
 

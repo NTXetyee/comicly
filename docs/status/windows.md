@@ -2,6 +2,20 @@
 
 Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## W12: the browser check on real sites (2026-12-28)
+First use of the in-app browser (B6) against real checks, passed by the owner by hand. Per-site results are in the private lab repo. Not released.
+- **Works:** the check opens, closes by itself once passed, and the source call goes on; the pass is kept for later calls and the reader's pages.
+- **Bug, fixed:** a check met by a source's data request (a POST) opened that address as a page: "0" or "Method not allowed", nothing to
+  pass, and Reload fetched it again. The browser now goes on to the site's front page (`CheckPages.Judge` / `FrontPage`).
+  A check is recognized by its `cf-mitigated` header and status, not only by an English title.
+- **Reload** lay on top of the site's name. It is left of the address now, and the check has the keyboard when the browser opens.
+- **Refused after the check:** the message says so, instead of "Try again to open it", which went round in circles.
+
+**Checked** in the app: the check, passing it, Cancel, the front page (two sites that failed before load now), the new layout in dark.
+**Not checked:** a click on Reload in its new place, light theme, a small window, a screen reader.
+**Open:** some sites check only the data request and show a browser no check at all, so there is no pass to get. To try: open the same
+request (method, headers, body) in the browser; the core would have to hand it over with `Challenge`.
+
 ## W11: a right-drag slides on (owner's request, 2026-12-24)
 "Give that movement a momentum ... just like on Android." Released in beta v0.5.3.
 - Let go while moving, the page slides on and slows down: Android's own fling (the constants and curve of its OverScroller;

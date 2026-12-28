@@ -485,8 +485,20 @@ public sealed class CoreHost : IDisposable
         {
             throw Translate(e);
         }
-        // The core judges the new session: a second check fails the call with the message.
-        return await Run(work).ConfigureAwait(false);
+        // The core judges the new session. "Try again to open it" would only go round in circles then.
+        try
+        {
+            return await Task.Run(work).ConfigureAwait(false);
+        }
+        catch (CoreException.Challenge c)
+        {
+            throw new CoreFailure(CoreFailureKind.ChallengeRequired,
+                $"{ChallengeGate.HostOf(c.Message)} still turns Comicly away after the browser check, so this source can't load right now.", c) { Url = c.Message };
+        }
+        catch (CoreException e)
+        {
+            throw Translate(e);
+        }
     }
 
     private static async Task<T> Run<T>(Func<T> work)
