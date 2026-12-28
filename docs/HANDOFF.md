@@ -1,5 +1,24 @@
 # Comicly handoff
 
+## Update 2026-12-28 (night): beta v0.5.4 released, `windows/m3` merged to `main`
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5.4 (app 0.5.4, core 0.25.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.4>, tag `windows-beta-v0.5.4` on
+  `89e05fc`, CI green. It brings, since v0.5.3:
+  - W12: the in-app browser check, tried on real sites and fixed;
+  - W13: sources that run plain JavaScript;
+  - W14: smooth trackpad scrolling and pinching in the long strip;
+  - W15: clicks and arrow keys that fit the mode, and a double click for full screen.
+- **Release recipe, one step more:** the README on the repo's main page has a "Latest releases" table. Update it with every
+  release, on `main` too.
+- **`main`:** the owner had `windows/m3` merged on 2026-12-28. The `ios/` and `android/` folders there are still the ones of
+  2026-12-15; the current apps are on `claude/eloquent-sagan-7k27er` (core 0.24.0) and still have to be merged with core 0.25.0.
+  Their builds need libclang from 0.25.0 on (see `core.yml`).
+- **Waiting for the owner:** sources that still refuse after a passed check (W12), hidden web pages and `canvas` (QUESTIONS #40).
+- **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free and plugged
+  in); owner feedback on beta v0.5.4; the Not checked lists of W9 to W15; then M5, starting with backups and import.
+
 ## Update 2026-12-24 (afternoon): beta v0.5.3 released
 **Read this section first**; the sections below it are still right except where this one differs.
 
@@ -19,13 +38,12 @@
   The ARM64 core needs `clang`, which the owner's PC doesn't have: CI builds it.
 - **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step). When a
   release build is tested, look at which card it upscales on, too.
-- **After the release (W12):** the in-app browser check was tried on real sites and fixed; on `windows/m3`, not released.
-- **JavaScript for sources (W13):** core 0.25.0 on `windows/m3`, not released. Android and iOS builds need libclang from here on, and
+- **After the release (W12):** the in-app browser check was tried on real sites and fixed; released in v0.5.4.
+- **JavaScript for sources (W13):** core 0.25.0, released in v0.5.4. Android and iOS builds need libclang from here on, and
   their branches' core (0.24.0) has to be merged with this one. Hidden web pages (`js::webview_*`) and `canvas` wait for the owner (QUESTIONS #40).
-- **Trackpad in the strip (W14):** pinch drew frames in the wrong place and scrolling was uneven, since v0.5.2; fixed on `windows/m3`, not
-  released. `windows/tools/vm-testing/fingers.ps1` and `trace.py` measure it without a trackpad or the mouse.
-- **Clicks and keys in the reader (W15):** no click scrolling and Up / Down in the strip modes, double click for full screen. Not released: the
-  owner said to wait (2026-12-28).
+- **Trackpad in the strip (W14):** pinch drew frames in the wrong place and scrolling was uneven, since v0.5.2; fixed in v0.5.4.
+  `windows/tools/vm-testing/fingers.ps1` and `trace.py` measure it without a trackpad or the mouse.
+- **Clicks and keys in the reader (W15):** no click scrolling and Up / Down in the strip modes, double click for full screen. Released in v0.5.4.
 - **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
   feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
 

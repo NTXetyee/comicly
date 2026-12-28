@@ -1,9 +1,9 @@
 # Windows — status
 
-Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
+Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
 ## W15: owner feedback: clicks, arrow keys and full screen in the reader (2026-12-28)
-On `windows/m3`; the owner said not to release yet.
+Released in beta v0.5.4.
 - **Long strip and vertical:** a left click no longer scrolls; it does nothing. A finger's tap shows or hides the bars (it can't hover). The two
   "Click zones" rows of the reader's pane are hidden there, and Settings › Reader says which modes they are for.
 - **Arrow keys** there are Up and Down, a step each as Left and Right were; Left and Right do nothing. The page modes keep all four.
@@ -20,7 +20,7 @@ single and double pages, both directions; a tap in the strip toggles the bars. 1
 **W14's trackpad fix:** the owner tried it on their own trackpad: "it feels right".
 
 ## W14: owner feedback: a trackpad is glitchy in the long strip (2026-12-28)
-Reported as the right-drag's slide getting in the way of two-finger scroll and zoom. **It wasn't:** a recording of the owner's trackpad (ELAN
+Reported as the right-drag's slide getting in the way of two-finger scroll and zoom. Fixed in beta v0.5.4. **It wasn't:** a recording of the owner's trackpad (ELAN
 precision, 165 Hz, 125 % scaling) has no pointer, wheel or button event at all. Windows gives a trackpad's gestures straight to the
 ScrollViewer over the strip, and the strip follows that. Two faults there, both since W9.2 (v0.5.2):
 - **Pinch:** the viewer changes the zoom and the place in two steps, with a ViewChanged for each, and the strip drew the first: every third frame
@@ -40,7 +40,7 @@ first second, on battery at 165 Hz).
 **Not checked:** dragging the scroll bar; other refresh rates. **Known:** a busy moment on the app's own thread (30 ms while pages are built) still holds up a trackpad's scroll, unlike the wheel's.
 
 ## W13: sources that need JavaScript (core 0.25.0, 2026-12-28)
-Sources that run plain JavaScript work (QuickJS in the core; no change in the app but the licence line in Settings › About). Not released.
+Sources that run plain JavaScript work (QuickJS in the core; no change in the app but the licence line in Settings › About). Released in beta v0.5.4.
 **Checked** with the app's own steps through the core: four such sources from search to pictures; two of them in the app's window
 (open, search, title, chapter). 89 core tests, 130 app tests. The app's folder grows by 1.4 MB.
 **Found in the app:** loading a cover threw a source's engine out, so the next search failed. Fixed, with a test.
@@ -48,7 +48,7 @@ Sources that run plain JavaScript work (QuickJS in the core; no change in the ap
 **Open:** a handful of sources need a hidden web page (`js::webview_*`): on Windows a WebView2 that is never shown, behind a core callback.
 
 ## W12: the browser check on real sites (2026-12-28)
-First use of the in-app browser (B6) against real checks, passed by the owner by hand. Per-site results are in the private lab repo. Not released.
+First use of the in-app browser (B6) against real checks, passed by the owner by hand. Per-site results are in the private lab repo. Released in beta v0.5.4.
 - **Works:** the check opens, closes by itself once passed, and the source call goes on; the pass is kept for later calls and the reader's pages.
 - **Bug, fixed:** a check met by a source's data request (a POST) opened that address as a page: "0" or "Method not allowed", nothing to
   pass, and Reload fetched it again. The browser now goes on to the site's front page (`CheckPages.Judge` / `FrontPage`).
