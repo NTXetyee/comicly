@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the core for Android ABIs with cargo-ndk and generates Kotlin bindings.
-# Needs ANDROID_NDK_HOME (or ANDROID_NDK_ROOT) and `cargo install cargo-ndk`.
+# Needs ANDROID_NDK_HOME (or ANDROID_NDK_ROOT), `cargo install cargo-ndk` and libclang.
 # Output: android/core/src/main/jniLibs/<abi>/libcomicly_core.so and android/core/src/main/kotlin/uniffi/...
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -12,7 +12,10 @@ ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64}"
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android >/dev/null
 cd "$CORE"
 args=(); for a in $ABIS; do args+=(-t "$a"); done
-cargo ndk "${args[@]}" --platform 26 -o "$MOD/jniLibs" build -p comicly-core $FLAG
+ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_ROOT}"
+export ANDROID_NDK_HOME
+. "$CORE/scripts/ndk-bindgen.sh"
+env "${NDK_BINDGEN[@]}" cargo ndk "${args[@]}" --platform "$NDK_API" -o "$MOD/jniLibs" build -p comicly-core $FLAG
 cargo build -p comicly-core $FLAG   # host build, used only to read the interface metadata
 case "$(uname)" in Darwin) LIB="target/$PROFILE/libcomicly_core.dylib" ;; *) LIB="target/$PROFILE/libcomicly_core.so" ;; esac
 cargo run -q -p uniffi-bindgen -- generate --library "$LIB" --language kotlin --out-dir "$MOD/kotlin"
