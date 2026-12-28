@@ -18,8 +18,9 @@ ScrollViewer over the strip, and the strip follows that. Two faults there, both 
 
 **Checked** with simulated fingers, which go the same way as a trackpad: slow and steady scroll, fling, pinch out and in, scrolling while zoomed, scrolling
 up through pages of very different heights that load above the view (no jump). 20 renderer tests, 130 app tests.
-**Not checked:** the owner's own trackpad on this build; the wheel, right-drag and scroll bar after the change (they need the mouse); other
-refresh rates. **Known:** a busy moment on the app's own thread (30 ms while pages are built) still holds up a trackpad's scroll, unlike the wheel's.
+With the mouse: right-drag's slide and catching it, the wheel taking over, zoom, the paged modes: as before (no missed refresh after the
+first second, on battery at 165 Hz).
+**Not checked:** the owner's own trackpad on this build; dragging the scroll bar; other refresh rates. **Known:** a busy moment on the app's own thread (30 ms while pages are built) still holds up a trackpad's scroll, unlike the wheel's.
 
 ## W13: sources that need JavaScript (core 0.25.0, 2026-12-28)
 Sources that run plain JavaScript work (QuickJS in the core; no change in the app but the licence line in Settings › About). Not released.
