@@ -17,8 +17,8 @@ below, add their paths to your platform's `.gitignore`, never commit them.
 ## Build scripts
 | Platform | Script | Runner needs |
 |---|---|---|
-| iOS | `core/scripts/build-apple.sh` | macOS, Xcode, rustup |
-| Android | `core/scripts/build-android.sh` | `ANDROID_NDK_HOME`, `cargo install cargo-ndk`, rustup |
+| iOS | `core/scripts/build-apple.sh` | macOS, Xcode (its libclang), rustup |
+| Android | `core/scripts/build-android.sh` | `ANDROID_NDK_HOME`, `cargo install cargo-ndk`, libclang (`apt install libclang-dev`), rustup |
 | Windows | `core/scripts/build-windows.ps1` | Windows, MSVC (VS Build Tools with ARM64), rustup |
 
 `PROFILE=debug` builds faster for PR checks; release is the default. Cache `core/target` and
@@ -76,6 +76,11 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.25.0** (JavaScript for sources; no API change). The `js::context_*` imports run on QuickJS (`rquickjs`): a bare engine
+  without page, network or timers, one thread per context, stopped after 30 s a call, at most 256 MB. A source's contexts now live on
+  between its calls (the newest four). `js::webview_*` stays a stub ("a hidden web page is not supported yet"), and so does
+  `canvas`. **Building for Android and iOS now needs libclang** (the bindings are generated there). 0.24.0 is on
+  the iOS branch (`006a5d3`) and not part of this one.
 - **0.23.1** (Windows build only; no API change). The C runtime is linked into `comicly_core.dll`
   (`core/.cargo/config.toml`), so it no longer needs `vcruntime140.dll` on the PC. Android and iOS are unaffected.
 - **0.23.0** (W9.2). `upscale_store_file(key, file) -> path`: like `upscale_store`, for an upscaled page the
@@ -681,7 +686,7 @@ sources: `comicly.demo` (English, installed at v1 so an update to v2 shows) and 
 Aidoku sources (`.aix`, current aidoku-rs API) run in **wasmi**, a pure-Rust interpreter (no JIT; iOS-safe).
 Networking is reqwest (blocking) + rustls with ring and the Mozilla roots, a cookie store, per-source rate
 limits and a Safari-like User-Agent. HTTP/1.1 only, gzip/deflate. Extra root certificates are read from `SSL_CERT_FILE` if set.
-`js` (JavaScript, WebView) and `canvas` imports return errors for now; sources that need them fail with
+`js`'s web views and `canvas` imports return errors for now (plain JavaScript works since 0.25.0); sources that need them fail with
 `Source(...)` on the affected call. HTML mutation imports (`set_text`, `remove`, `add_class`, …) also
 return errors, as in the upstream test runner. A source's `println!` output is kept in memory (64 KB) and
 the last line is appended to `Source(...)` errors. Source settings ("defaults") are seeded from the

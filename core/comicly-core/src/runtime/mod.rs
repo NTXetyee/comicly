@@ -2,12 +2,13 @@
 //! iOS too).
 //!
 //! The host imports (`std`, `net`, `html`, `defaults`, `env`) are ported from the aidoku-rs test
-//! runner (MIT, see NOTICE). `js` and `canvas` are stubs that return error codes.
+//! runner (MIT, see NOTICE). `canvas` and `js`'s web views are stubs that return error codes.
 
 mod aidoku;
 mod defaults;
 mod html;
 mod imports;
+mod js;
 mod net_types;
 pub mod rate;
 mod store;
@@ -268,8 +269,7 @@ impl WasmSource {
                 read_result(store, instance, name, ret)
             }
         };
-        // Drop everything the call left in the descriptor store.
-        store.data_mut().store = GlobalStore::new();
+        store.data_mut().store.end_call();
         drop(rids);
         // A challenge makes the result unreliable (often empty or a parse error): report it so the
         // app can open the URL in a WebView and retry.
@@ -387,7 +387,7 @@ fn read_result(
             -2 => "not implemented",
             -3 => "request failed",
             -4 => "HTML error",
-            -5 => "JavaScript is not supported yet",
+            -5 => "its JavaScript didn't work",
             -6 => "canvas is not supported yet",
             -7 => "invalid UTF-8",
             -8 => "JSON parse error",

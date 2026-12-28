@@ -8,6 +8,7 @@ use wasmi::{Error, Linker, Module, Val};
 mod defaults;
 mod env;
 mod html;
+mod js;
 mod net;
 mod std;
 
@@ -99,7 +100,13 @@ pub fn register(linker: &mut Linker<WasmEnv>, module: &Module) -> anyhow::Result
         "set_rate_limit" => net::set_rate_limit,
     });
 
-    // Everything else (js, canvas, imports from newer aidoku-rs versions) gets a stub that
+    register!(linker, done, "js", {
+        "context_create" => js::context_create,
+        "context_eval" => js::context_eval,
+        "context_get" => js::context_get,
+    });
+
+    // Everything else (web views, canvas, imports from newer aidoku-rs versions) gets a stub that
     // logs and returns an error code, so sources still load and fail only where they use it.
     for imp in module.imports() {
         let (m, n) = (imp.module().to_string(), imp.name().to_string());
@@ -110,7 +117,7 @@ pub fn register(linker: &mut Linker<WasmEnv>, module: &Module) -> anyhow::Result
             anyhow::bail!("unsupported import {m}::{n}");
         };
         let what = match m.as_str() {
-            "js" => "JavaScript is not supported yet",
+            "js" => "a hidden web page is not supported yet",
             "canvas" => "canvas is not supported yet",
             _ => "not supported by this runtime",
         };
