@@ -73,13 +73,15 @@ def numbers(text):
     return np.array([float(v) for v in text.split(",")])
 
 
-def anime4k_twice(folder, page):
-    """One 2x run on 8-bit RGB, 8-bit RGB out."""
+def anime4k_twice(folder, page, restore):
+    """One 2x run on 8-bit RGB, 8-bit RGB out. Without Restore, Upscale reads the page itself."""
     h, w = page.shape[:2]
     rgba = np.concatenate([page / 255.0, np.ones((h, w, 1))], -1)
-    textures = {"MAIN": rgba}
+    textures = {"MAIN": rgba, "RESTORED": rgba}
     with open(os.path.join(folder, "passes.txt"), encoding="utf-8") as f:
         passes = [line.split() for line in f if line.strip()]
+    if not restore:
+        passes = passes[[p[1] for p in passes].index("RESTORED") + 1:]
     for name, save, *_ in passes[:-1]:
         inputs, result = {}, np.zeros((h, w, 4))
         with open(os.path.join(folder, name), encoding="utf-8") as f:
@@ -95,6 +97,8 @@ def anime4k_twice(folder, page):
                     result += (np.maximum(v, 0) if relu else v) @ numbers(m.group(4)).reshape(4, 4)
                 elif m := BIAS.match(line):
                     result += numbers(m.group(1))
+        if save == "RESTORED":
+            result = np.clip(np.concatenate([result[..., :3] + rgba[..., :3], np.ones((h, w, 1))], -1), 0, 1)
         textures[save] = result
     last = textures[passes[-1][3]]
     detail = last.reshape(h, w, 2, 2).transpose(0, 2, 1, 3).reshape(2 * h, 2 * w)
@@ -107,7 +111,7 @@ def anime4k_twice(folder, page):
     y0, y1, fy = bilinear(h)
     x0, x1, fx = bilinear(w)
     fx, fy = fx[None, :, None], fy[:, None, None]
-    m = rgba[..., :3]
+    m = textures["RESTORED"][..., :3]
     smooth = (m[y0][:, x0] * (1 - fx) + m[y0][:, x1] * fx) * (1 - fy) + (m[y1][:, x0] * (1 - fx) + m[y1][:, x1] * fx) * fy
     return to_bytes(smooth + detail[..., None])
 
@@ -133,9 +137,9 @@ def main():
     save("animevideov3_x2.webp", to_bytes(averaged(four, (H * 2, W * 2))))
     for scale in (3, 4):
         save(f"animevideov3_x{scale}.webp", seam(to_bytes(averaged(four, (H * scale, W * scale))), scale))
-    twice = anime4k_twice(shaders, page)
+    twice = anime4k_twice(shaders, page, restore=True)
     save("anime4k_x2.webp", twice)
-    four = anime4k_twice(shaders, twice)
+    four = anime4k_twice(shaders, twice, restore=False)
     save("anime4k_x3.webp", seam(to_bytes(averaged(four / 255.0, (H * 3, W * 3))), 3))
     save("anime4k_x4.webp", seam(four, 4))
 

@@ -1,6 +1,7 @@
 """Turns the Windows app's Anime4K compute shaders (HLSL) into OpenGL ES 3.1 ones.
 
-windows/tools/anime4k_to_hlsl.py made the HLSL from the upstream mpv shader. This rewrites that
+windows/tools/anime4k_to_hlsl.py made the HLSL from the upstream mpv shaders
+(mode A: Restore, then Upscale). This rewrites that
 output line by line, so both apps run the same passes with the same weights: the numbers are copied,
 never retyped. An unknown line stops the script.
 
@@ -12,6 +13,7 @@ The output goes to app/src/main/assets/shaders/anime4k/ and is committed; rerun 
 Conventions of the generated shaders (upscale/Anime4K.kt follows them):
 - Inputs are samplers 0..N in the order of passes.txt; the output is image 0; `size` is uniform 0.
 - Every texture covers one tile; `size` is the part of it in use. Reads outside clamp to the edge.
+- Restore writes RESTORED, and Upscale reads it as its page. Without Restore the caller binds the page there.
 - Thread groups are 8x8.
 """
 
@@ -33,6 +35,9 @@ TEXTURE = re.compile(r"^Texture2D<float4> (\w+) : register\(t(\d+)\);$")
 DEFINE = re.compile(r"^#define (go_\d+\(x_off, y_off\)|g_\d+) \((.*)\)$")
 SUM = re.compile(r"^    (float4 result =|result \+=) mul\((go_\d+\([^()]*\)|g_\d+), float4x4\((.*)\)\);$")
 BIAS = re.compile(r"^    result \+= float4\((.*)\);$")
+
+# Restore's last pass: what it learned, added to the page.
+RESTORE = "    result = saturate(float4(result.rgb + at(MAIN, id).rgb, 1.0));"
 
 AT = "vec4 at(highp sampler2D t, ivec2 p) { return texelFetch(t, clamp(p, ivec2(0), size - 1), 0); }"
 
@@ -66,6 +71,8 @@ def convolution(name, lines):
             code.append(f"    {start} mat4({m.group(3)}) * {m.group(2)};")
         elif m := BIAS.match(line):
             code.append(f"    result += vec4({m.group(1)});")
+        elif line == RESTORE:
+            code.append("    result = clamp(vec4(result.rgb + at(MAIN, id).rgb, 1.0), 0.0, 1.0);")
         else:
             raise SystemExit(f"Unknown line in {name}: {line}")
     body = "\n".join(code)
