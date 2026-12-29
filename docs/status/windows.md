@@ -15,8 +15,10 @@ twice, 6,000 titles in under 2 s, creating and restoring a backup, the switch, t
 backup, restore on empty data, the restored source loads pages. 99 core tests, 133 app tests.
 **Fixed on the way (every version so far):** an error from one of Windows' file or folder dialogs closed the app. All eight places now say so instead
 (`Pickers.OrExplainAsync`), and folders (backups, downloads) use the standard in-app dialog (`FolderDialog`). Checked: choosing the backup folder, Cancel, the error.
-**Not checked:** real backup files from Mihon, Aidoku or Paperback; matching against real sources in bulk; "Send" with a signed-in tracker (core tests only); dropping a file;
-true black, large text, a screen reader; ARM64.
+**Checked later the same day:** a backup made by Mihon 0.21.3 itself (in the emulator; now a core test): read chapter, half-read page, category and
+history all match; dropping a file; 200 % text (the preview now scrolls into view); every button has a name for a screen reader.
+**Not checked:** real backup files from Aidoku or Paperback; matching against real sources in bulk; "Send" with a signed-in tracker (core tests only);
+true black, listening with a screen reader; ARM64.
 **Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
 
 ## W16: owner feedback: Anime4K looks like no upscaling (2026-12-28)
