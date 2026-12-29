@@ -112,7 +112,7 @@ class PageFiles(
             try {
                 fetcher.fetch(url, load.page.headers, part)
                 if (!looksLikeImage(part)) throw PageException("Not an image")
-                if (!part.renameTo(target)) throw PageException("Could not keep the page")
+                if (!part.renameTo(target) && !target.exists()) throw PageException("Could not keep the page")
             } finally {
                 part.delete()
             }
