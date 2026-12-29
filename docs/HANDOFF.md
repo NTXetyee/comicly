@@ -7,6 +7,8 @@
   `windows-v1.2` on `b5fe924`. New: `Comicly-Setup-v1.2-x64.exe` (`windows/installer/`, `docs/status/windows.md`).
 - **A release has two files now:** the setup from the CI artifact `comicly-windows-setup`, unchanged, and the zip, packed as before. CI installs and
   uninstalls that very setup file, so release only from a green run.
+- **The README on `main` and the release change at the same moment** (owner: never let them differ). Upload the files to a draft release, prepare the
+  merge for `main`, then push `main` and publish the draft in one command, and compare the live page.
 - **Never change the `AppId`** in `Comicly.iss`: updates find the installed Comicly by it.
 
 ## Update 2026-12-29 (evening): Windows v1.1 released
