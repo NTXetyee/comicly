@@ -30,6 +30,12 @@ public static class Program
             WinRT.ComWrappersSupport.InitializeComWrappers();
             return Upscaler.RunBenchmarkAsync(benchOut, images).GetAwaiter().GetResult();
         }
+        // For the setup program (Services/Uninstall.cs), no UI.
+        if (args is ["--close"] or ["--clean-up", ..])
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return Uninstall.Run(args);
+        }
         CrashLog.StartSession();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {

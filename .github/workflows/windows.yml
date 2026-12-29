@@ -244,3 +244,50 @@ jobs:
           path: windows/UITests/bin/**/screenshots/*.png
           if-no-files-found: ignore
 
+  # The setup program, built from the zips above and tried on a machine Comicly has never been on.
+  installer:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: comicly-windows-*64
+          path: zips
+
+      - name: Build the setup programs
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE) { throw 'Inno Setup is not there' } }
+          "Inno Setup $((Get-Item $iscc).VersionInfo.ProductVersion)"
+          foreach ($arch in 'x64', 'arm64') {
+            Expand-Archive "zips/comicly-windows-$arch/comicly-windows-$arch.zip" "app/$arch"
+            & $iscc /Qp "/DSource=$PWD\app\$arch" "/DArch=$arch" "/O$PWD\setup" windows/installer/Comicly.iss
+            if ($LASTEXITCODE) { throw "The $arch setup program failed" }
+          }
+          # The same app under a later version, to try an update.
+          & $iscc /Qp "/DSource=$PWD\app\x64" /DArch=x64 /DVersion=99.0.0 "/O$PWD\newer" windows/installer/Comicly.iss
+          if ($LASTEXITCODE) { throw 'The newer setup program failed' }
+          Get-ChildItem setup, newer | ForEach-Object { "SIZE {0} {1:N1} MB" -f $_.Name, ($_.Length/1MB) }
+
+      - name: Install, update, repair, uninstall
+        shell: powershell
+        run: |
+          $setup = (Get-Item setup/*-x64.exe).FullName; $newer = (Get-Item newer/*-x64.exe).FullName
+          ./windows/installer/test.ps1 -Setup $setup -Newer $newer -Shots "$PWD\shots"
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-installer-pictures
+          path: shots/
+
+      - name: Upload the setup programs
+        uses: actions/upload-artifact@v4
+        with:
+          name: comicly-windows-setup
+          path: setup/

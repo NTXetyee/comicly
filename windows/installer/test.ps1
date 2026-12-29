@@ -1,0 +1,152 @@
+# Installs, updates, repairs and uninstalls Comicly for real and compares the PC before and after. Only for a machine
+# nobody uses (GitHub's runner): it changes Program Files, the registry and the current user's Comicly data.
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$Newer, [Parameter(Mandatory)][string]$Shots)
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS) { throw 'This test is only for GitHub''s runner.' }
+$app = "$env:ProgramFiles\Comicly"; $exe = "$app\Comicly.exe"; $data = "$env:LOCALAPPDATA\Comicly"
+$docs = [Environment]::GetFolderPath('MyDocuments'); $picked = "$env:USERPROFILE\Picked"
+$key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E5B0C1A-7C0D-4B52-9C1F-6B9C0E6B7A31}_is1'
+$desktops = [Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('Desktop')
+$script:bad = 0
+New-Item -ItemType Directory -Force $Shots | Out-Null
+
+function Check([string]$What, [bool]$Ok) { if ($Ok) { "  ok    $What" } else { "  FAIL  $What"; $script:bad++ } }
+function Step([string]$What) { "`n== $What" }
+function Run([string]$File, [string[]]$With) {
+  $p = Start-Process $File $With -PassThru; if (-not $p.WaitForExit(240000)) { throw "$File didn't end" }; $p.ExitCode
+}
+function Remove-Comicly([string[]]$With) {
+  $code = Run "$app\unins000.exe" (@('/VERYSILENT', '/SUPPRESSMSGBOXES') + $With)
+  # The uninstaller goes on in a copy of itself.
+  for ($i = 0; $i -lt 120 -and ((Test-Path $app) -or (Get-Process '_unins*', '_iu*' -ErrorAction SilentlyContinue)); $i++) { Start-Sleep -Milliseconds 500 }
+  $code
+}
+function Shortcuts { @(Get-ChildItem $desktops -Filter '*omicly*' -ErrorAction SilentlyContinue).Count }
+# Everything that names Comicly outside the program folder and its data.
+function Traces {
+  $roots = "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu", $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:TEMP, $env:LOCALAPPDATA, $env:APPDATA, $env:ProgramData + '\Comicly'
+  $roots + $desktops | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Force -ErrorAction SilentlyContinue } |
+    Where-Object { $_.Name -like '*comicly*' } | ForEach-Object { "file $($_.FullName)" }
+  Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" -Filter '*omicly*' -Recurse | ForEach-Object { "file $($_.FullName)" }
+  foreach ($r in 'HKCU\Software', 'HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM\Software\Classes', 'HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths') {
+    reg query $r /s /f comicly 2>$null | Where-Object { $_ -like 'HKEY*' } | ForEach-Object { "registry $_" }
+  }
+}
+function SignIns {
+  [void][Windows.Security.Credentials.PasswordVault, Windows.Security.Credentials, ContentType = WindowsRuntime]
+  @((New-Object Windows.Security.Credentials.PasswordVault).RetrieveAll() | Where-Object Resource -eq 'Comicly').Count
+}
+function Open-Comicly {
+  $p = Start-Process $exe -PassThru
+  for ($i = 0; $i -lt 120; $i++) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited) { throw "Comicly ended with $($p.ExitCode)" }; if ($p.MainWindowHandle -ne 0) { break } }
+  Start-Sleep 8; $p
+}
+function Shot([string]$Name) {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+  $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save("$Shots\$Name.png"); $g.Dispose(); $bmp.Dispose()
+}
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$AE = [Windows.Automation.AutomationElement]
+function Find-In($Parent, [string]$Name, [int]$Seconds = 60) {
+  $c = New-Object Windows.Automation.PropertyCondition($AE::NameProperty, $Name)
+  for ($i = 0; $i -lt $Seconds * 4; $i++) { $e = $Parent.FindFirst('Descendants', $c); if ($e) { return $e }; Start-Sleep -Milliseconds 250 }
+  Shot 'not-found'; throw "Not on screen: $Name"
+}
+function Press($e) {
+  $p = $null
+  if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke() }
+  elseif ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle() }
+  else { throw "Can't press $($e.Current.Name)" }
+}
+
+Step 'Before'
+$before = @(Traces); $before
+Check 'no library yet' (-not (Test-Path $data))
+
+Step 'Install, as a reader does'
+$s = Start-Process $Setup -PassThru
+$install = Find-In $AE::RootElement 'Install'; Start-Sleep 1; Shot '1-setup'; Press $install
+$finish = Find-In $AE::RootElement 'Finish' 240; Start-Sleep 1; Shot '2-installed'
+Press $finish; [void]$s.WaitForExit(30000)
+for ($i = 0; $i -lt 60 -and -not (Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle); $i++) { Start-Sleep -Milliseconds 500 }
+Start-Sleep 8; Shot '3-opened'
+Check 'it opens after Finish' (@(Get-Process Comicly -ErrorAction SilentlyContinue).Count -gt 0)
+Check 'in Program Files' (Test-Path $exe)
+Check 'one desktop shortcut' ((Shortcuts) -eq 1)
+Check 'in the Start menu' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Comicly.lnk")
+$k = Get-ItemProperty $key; "  listed as $($k.DisplayName) $($k.DisplayVersion), $([int]($k.EstimatedSize / 1024)) MB, by $($k.Publisher)"
+Check 'under Installed apps' ($k.DisplayName -eq 'Comicly' -and $k.UninstallString -like '*/ASK')
+Check 'it made its library' (Test-Path "$data\comicly.db")
+
+Step 'Update while Comicly is open, without the desktop shortcut'
+Get-ChildItem $desktops -Filter '*omicly*' | Remove-Item
+$size = (Get-Item "$data\comicly.db").Length
+$code = Run $Newer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+Check 'the update ran' ($code -eq 0)
+Check 'the new version is listed' ((Get-ItemProperty $key).DisplayVersion -eq '99.0.0')
+Check 'Comicly was closed' (@(Get-Process Comicly -ErrorAction SilentlyContinue).Count -eq 0)
+Check 'and closed normally' (-not (Test-Path "$data\running"))
+Check 'the library is still there' ((Test-Path "$data\comicly.db") -and (Get-Item "$data\comicly.db").Length -ge $size)
+Check 'the deleted shortcut stays away' ((Shortcuts) -eq 0)
+Check 'listed once' (@(Get-ChildItem (Split-Path $key) | Where-Object { $_.GetValue('DisplayName') -eq 'Comicly' }).Count -eq 1)
+
+Step 'Repair: a missing file comes back'
+Remove-Item "$app\Comicly.Core.dll"
+Check 'setup ran' ((Run $Newer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
+Check 'the file is back' (Test-Path "$app\Comicly.Core.dll")
+$p = Open-Comicly; Check 'Comicly starts' (-not $p.HasExited)
+
+Step 'Uninstall and keep the library, while Comicly is open'
+Check 'Windows knew it for notifications' (@(reg query 'HKCU\Software\Classes\AppUserModelId' /s /f comicly 2>$null | Where-Object { $_ -like 'HKEY*' }).Count -gt 0)
+[void](Remove-Comicly @())
+Check 'the program folder is gone' (-not (Test-Path $app))
+Check 'the library stays' (Test-Path "$data\comicly.db")
+$left = @(Traces | Where-Object { $before -notcontains $_ -and $_ -ne "file $data" }); $left
+Check 'nothing else is left' ($left.Count -eq 0)
+
+Step 'Install again, with sign-ins, downloads and a backup; delete everything'
+Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
+Check 'the desktop shortcut is back' ((Shortcuts) -eq 1)
+$p = Open-Comicly; [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000)
+[void][Windows.Security.Credentials.PasswordVault, Windows.Security.Credentials, ContentType = WindowsRuntime]
+$vault = New-Object Windows.Security.Credentials.PasswordVault
+$vault.Add((New-Object Windows.Security.Credentials.PasswordCredential 'Comicly', 'test', 'not-a-real-token'))
+$vault.Add((New-Object Windows.Security.Credentials.PasswordCredential 'SomeoneElse', 'test', 'not-a-real-token'))
+New-Item -ItemType Directory -Force "$docs\Comicly\Backups", $picked | Out-Null
+Set-Content "$docs\Comicly\Backups\test.comicly" 'x'; Set-Content "$picked\mine.txt" 'x'
+$chapter = "$picked\test.source\0123456789abcdef\fedcba9876543210"
+New-Item -ItemType Directory -Force $chapter | Out-Null; Set-Content "$chapter\0001.jpg" 'x'; Set-Content "$chapter\manifest.json" '{}'
+@'
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("PRAGMA foreign_keys=OFF")
+db.execute("INSERT INTO downloaded (title_id, chapter_key, path, page_count, bytes, downloaded_at) VALUES (1, 'c', ?, 1, 1, 0)", [sys.argv[2]])
+db.commit()
+'@ | Set-Content "$env:RUNNER_TEMP\row.py"
+python "$env:RUNNER_TEMP\row.py" "$data\comicly.db" $chapter; if ($LASTEXITCODE) { throw 'no test download' }
+Check 'a sign-in is there' ((SignIns) -eq 1)
+# Through the command Windows' "Installed apps" runs.
+$command = (Get-ItemProperty $key).UninstallString; "  $command"
+Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
+$box = Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads'; Start-Sleep 1; Shot '4-uninstall'
+$t = $box.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+Check 'the box starts empty' ($t.Current.ToggleState -eq 'Off')
+Press (Find-In $AE::RootElement 'Cancel'); Start-Sleep 3
+Check 'Cancel changes nothing' ((Test-Path $exe) -and (Test-Path "$data\comicly.db"))
+Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
+Press (Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads')
+Press (Find-In $AE::RootElement 'Uninstall')
+$ok = Find-In $AE::RootElement 'OK' 90; Start-Sleep 1; Shot '5-uninstalled'; Press $ok; Start-Sleep 4
+Check 'the program folder is gone' (-not (Test-Path $app))
+Check 'the library is gone' (-not (Test-Path $data))
+Check 'the sign-in is gone' ((SignIns) -eq 0)
+Check 'another app''s sign-in stays' (@($vault.RetrieveAll() | Where-Object Resource -eq 'SomeoneElse').Count -eq 1)
+Check 'the download is gone' (-not (Test-Path "$picked\test.source"))
+Check 'the reader''s own file stays' (Test-Path "$picked\mine.txt")
+Check 'the backup stays' (Test-Path "$docs\Comicly\Backups\test.comicly")
+$left = @(Traces | Where-Object { $before -notcontains $_ }); $left
+Check 'nothing else is left' ($left.Count -eq 0)
+
+if ($script:bad) { throw "$($script:bad) checks failed" }
+"`nAll checks passed."
