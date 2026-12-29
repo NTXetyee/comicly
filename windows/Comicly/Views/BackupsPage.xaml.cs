@@ -1,3 +1,4 @@
+using Comicly.Services;
 using Comicly.ViewModels;
 using Comicly.ViewModels.Models;
 using Microsoft.UI.Xaml;
@@ -53,7 +54,7 @@ public sealed partial class BackupsPage : Page
         };
         picker.FileTypeChoices.Add("Comicly backup", [".comicly"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
-        if (await picker.PickSaveFileAsync() is { } file)
+        if (await picker.PickSaveFileAsync().OrExplainAsync() is { } file)
         {
             await ViewModel.CreateAsync(file.Path);
         }
@@ -74,12 +75,9 @@ public sealed partial class BackupsPage : Page
 
     private async void OnChangeFolderClick(object sender, RoutedEventArgs e)
     {
-        var picker = new Windows.Storage.Pickers.FolderPicker();
-        picker.FileTypeFilter.Add("*");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
-        if (await picker.PickSingleFolderAsync() is { } folder)
+        if (await FolderDialog.PickAsync(ViewModel.Folder) is { } folder)
         {
-            await ViewModel.SetFolderAsync(folder.Path);
+            await ViewModel.SetFolderAsync(folder);
         }
     }
 

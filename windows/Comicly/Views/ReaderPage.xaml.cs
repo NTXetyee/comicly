@@ -1917,9 +1917,16 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         };
         picker.FileTypeChoices.Add("Image", [extension]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
-        if (await picker.PickSaveFileAsync() is { } file)
+        if (await picker.PickSaveFileAsync().OrExplainAsync() is { } file)
         {
-            await FileIO.WriteBytesAsync(file, bytes);
+            try
+            {
+                await FileIO.WriteBytesAsync(file, bytes);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                await Pickers.ExplainAsync("The page wasn't saved", $"Windows couldn't write {file.Name} there: {e.Message}");
+            }
         }
     }
 

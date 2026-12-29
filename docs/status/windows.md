@@ -13,8 +13,10 @@ On `windows/m3`, not released. The owner approved the flow before it was built.
 **Checked** in the app (UI Automation, simulated taps; dark and light): files built in all four formats by a separate script, a wrong file, Cancel, Stop, the same file
 twice, 6,000 titles in under 2 s, creating and restoring a backup, the switch, the welcome screen, the needs-a-source page. Through the core with seven real sources:
 backup, restore on empty data, the restored source loads pages. 99 core tests, 133 app tests.
+**Fixed on the way (every version so far):** an error from one of Windows' file or folder dialogs closed the app. All eight places now say so instead
+(`Pickers.OrExplainAsync`), and folders (backups, downloads) use the standard in-app dialog (`FolderDialog`). Checked: choosing the backup folder, Cancel, the error.
 **Not checked:** real backup files from Mihon, Aidoku or Paperback; matching against real sources in bulk; "Send" with a signed-in tracker (core tests only); dropping a file;
-changing the folder with the picker; true black, large text, a screen reader; ARM64.
+true black, large text, a screen reader; ARM64.
 **Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
 
 ## W16: owner feedback: Anime4K looks like no upscaling (2026-12-28)

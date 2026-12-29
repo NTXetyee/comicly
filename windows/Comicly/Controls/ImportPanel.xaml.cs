@@ -1,3 +1,4 @@
+using Comicly.Services;
 using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -58,7 +59,7 @@ public sealed partial class ImportPanel : UserControl
         {
             picker.FileTypeFilter.Add(type);
         }
-        if (await picker.PickSingleFileAsync() is { } file)
+        if (await picker.PickSingleFileAsync().OrExplainAsync() is { } file)
         {
             await ViewModel.OpenAsync(file.Path);
         }

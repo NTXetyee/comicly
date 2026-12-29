@@ -544,7 +544,7 @@ public sealed partial class TrackingSettingsPage : Page
         };
         picker.FileTypeChoices.Add("JSON", [".json"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
-        if (await picker.PickSaveFileAsync() is not { } file)
+        if (await picker.PickSaveFileAsync().OrExplainAsync() is not { } file)
         {
             return;
         }

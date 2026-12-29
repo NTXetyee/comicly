@@ -216,7 +216,7 @@ public sealed partial class MainWindow : Window
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add(".aix");
-        var files = await picker.PickMultipleFilesAsync();
+        var files = await picker.PickMultipleFilesAsync().OrExplainAsync() ?? [];
         var result = new List<BrowseViewModel.SourceFile>();
         foreach (var file in files)
         {
