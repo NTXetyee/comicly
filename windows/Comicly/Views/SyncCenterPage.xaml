@@ -71,6 +71,7 @@
                                 TextWrapping="Wrap" />
                         </StackPanel>
                         <Button
+                            AutomationProperties.Name="Sync now"
                             Grid.Column="2"
                             VerticalAlignment="Center"
                             AutomationProperties.AutomationId="SyncNow"

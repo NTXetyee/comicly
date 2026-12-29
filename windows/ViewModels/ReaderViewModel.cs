@@ -30,6 +30,11 @@ public sealed record ReaderRef(
     /// </summary>
     public static async Task<ReaderRef?> ResumeAsync(CoreHost core, string sourceId, string key, string title)
     {
+        // Its chapters came with the backup, but there is nothing to read them from yet.
+        if (AnotherApp.Is(sourceId))
+        {
+            return null;
+        }
         IReadOnlyList<Chapter> chapters = await core.GetStoredChaptersAsync(sourceId, key);
         if (chapters.Count == 0)
         {

@@ -49,7 +49,7 @@ fn fold(c: char) -> char {
 }
 
 /// 3.4 normalisation: lowercase, accents and long vowels folded (ō/ou/oo → o), punctuation and
-/// articles dropped, "[Webtoon]"-style brackets and "(Official)" removed, words sorted.
+/// articles dropped, "+" read as a word, "[Webtoon]"-style brackets and "(Official)" removed, words sorted.
 pub(crate) fn normalize(name: &str) -> String {
     let lower = name.to_lowercase();
     let mut cleaned = String::with_capacity(lower.len());
@@ -59,6 +59,8 @@ pub(crate) fn normalize(name: &str) -> String {
             '[' => depth += 1,
             ']' => depth = (depth - 1).max(0),
             _ if depth > 0 => {}
+            // "Citrus+" is the sequel of "Citrus", not the same title.
+            '+' => cleaned.push_str(" plus "),
             _ => cleaned.push(c),
         }
     }
@@ -374,6 +376,14 @@ impl Core {
     /// A title was added to the library from a source: link it to an unlinked entry with a
     /// confidently matching name (no network).
     pub(crate) fn match_added_title(&self, title_id: i64) {
+        if !self.link_added_title(title_id) {
+            // Not on the list: put it there when the tracker has a confident match (M2).
+            self.request_track(title_id);
+        }
+    }
+
+    /// Whether an unlinked entry on the pulled list matches the title and got linked to it.
+    pub(crate) fn link_added_title(&self, title_id: i64) -> bool {
         let found = (|| -> Result<Option<(Tracker, i64)>, CoreError> {
             let db = self.db.lock().unwrap();
             let name: String =
@@ -435,9 +445,7 @@ impl Core {
         .ok()
         .flatten();
         let Some((tracker, media_id)) = found else {
-            // Not on the list: put it there when the tracker has a confident match (M2).
-            self.request_track(title_id);
-            return;
+            return false;
         };
         let ids = self
             .db
@@ -450,9 +458,10 @@ impl Core {
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
             )
             .ok();
-        if let Some((source_id, key)) = ids {
-            let _ = self.link_entry(tracker, media_id, source_id, key, false);
-        }
+        ids.is_some_and(|(source_id, key)| {
+            self.link_entry(tracker, media_id, source_id, key, false)
+                .is_ok()
+        })
     }
 
     /// A source was installed: entries it may have are worth another search.
@@ -468,6 +477,14 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sequel_named_with_a_plus_is_another_title() {
+        let found = ["Citrus+", "Citrus", "Citrus Days"];
+        let best = |name: &str| pick(&[normalize(name)], &found, |c| c, |c| c).copied();
+        assert_eq!(best("Citrus"), Some("Citrus"));
+        assert_eq!(best("Citrus +"), Some("Citrus+"));
+    }
 
     fn add_entry(core: &Core, media_id: i64, title: &str) {
         core.db.lock().unwrap().conn.execute(

@@ -359,10 +359,29 @@ public sealed class ViewModelTests
         var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
         Assert.Equal(
             ["Preferred tracker", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
-             "Tracking", "Source Lists", "Advanced", "About"],
+             "Tracking", "Source Lists", "Backups & import", "Advanced", "About"],
             titles);
         Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());
         Assert.All(SettingsCatalog.AllRows.Where(r => r.Target == SettingsTarget.ComingSoon), r => Assert.StartsWith("M", r.Milestone));
+    }
+
+    [Fact]
+    public void Day_headings_follow_the_windows_language()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            var today = new DateTime(2026, 12, 29);
+            System.Globalization.CultureInfo.CurrentCulture = new("en-US");
+            Assert.Equal("Saturday, December 26", Comicly.ViewModels.Models.Days.Heading(new(2026, 12, 26), today));
+            Assert.Contains("2024", Comicly.ViewModels.Models.Days.Heading(new(2024, 3, 9), today));
+            System.Globalization.CultureInfo.CurrentCulture = new("tr-TR");
+            Assert.Equal("Cumartesi, 26 Aralık", Comicly.ViewModels.Models.Days.Heading(new(2026, 12, 26), today));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
     }
 
     [Fact]
@@ -394,8 +413,8 @@ public sealed class ViewModelTests
     public void About_shows_app_and_core_versions()
     {
         var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
-        Assert.Equal("0.5.4", vm.AppVersion);
-        Assert.Equal("Version beta v0.5.4 · 0.5.4 (10) · sideloaded", vm.VersionLine);
+        Assert.Equal("1.0.0", vm.AppVersion);
+        Assert.Equal("Version 1.0.0 (11)", vm.VersionLine);
         Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
         Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
         Assert.Contains("GPL-3.0", vm.License);

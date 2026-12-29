@@ -36,7 +36,7 @@ module.exports = (P, num) => {
         <tr><td><b>Store edition</b></td><td>Not now. If we do it: no sources on install, or MangaDex only.</td></tr>
         <tr><td><b>Donation platform</b></td><td>GitHub Sponsors and/or Ko-fi link in Settings › About.</td></tr>
         <tr><td><b>Cross-device sync</b></td><td>Each device for now; tracker covers progress. Later: iCloud / file-based sync of settings and source links.</td></tr>
-        <tr><td><b>Real app icon & brand</b></td><td>Placeholder until 1.0.</td></tr>
+        <tr><td><b>Real app icon & brand</b></td><td>Decided 2026-12-29: the current icon is the real one.</td></tr>
         <tr><td><b>Public repo</b></td><td>Private until it works for you and friends, then GPL-3.0 public.</td></tr>
         <tr><td><b>macOS</b></td><td>After 1.0, reusing the SwiftUI app (iPad layout as the base).</td></tr>
       </table>

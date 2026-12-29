@@ -2,6 +2,53 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## M5: polish round for v1.0 (2026-12-29)
+Released in v1.0. Every screen was walked in dark, light and true black (21 screens, demo data).
+- **Names for a screen reader:** 13 icon-and-text buttons had none (Continue, Refresh, New folder, the selection bar of a title). None left on the walked screens.
+- **Speed:** a usable window after 1.1 to 1.7 s, the main pages in under 0.1 s, about 420 MB.
+- **Light theme:** the tracker and "Needs a source" signs on covers were white on white; also the browser check's address and a sign-in error took the wrong
+  theme's color. **Dates** in History and Updates follow Windows' order and say the year when it's another one. "1 sources" is "1 source".
+
+- **200 % text:** 21 screens walked. Titles under covers lost their second line, and the reader's pane broke words; both sizes follow the text now (`TextSize`).
+- **One graphics card** (Radeon 780M draws and upscales, plugged in, 60 Hz, pages of real size, real wheel): scrolling without a stop, no upscaling 0 missed
+  refreshes of 532, Anime4K 1 of 563 (16 pages upscaled), animevideov3 4 of 560 (none got ready in time); scrolling with pauses, animevideov3 20 of 881 with
+  9 pages upscaled, one refresh at a time.
+
+**Checked** in the running app: all of the above. **Not checked:** listening with a screen reader; one graphics card at 165 Hz.
+
+## M5: backups and import (T10, core 0.26.0, 2026-12-29)
+Released in v1.0. The owner approved the flow before it was built.
+- **Settings › Backups & import:** back up now, automatic backups (on; daily when something changed; `Documents\Comicly\Backups`, the last 7), and one
+  "Choose file…" for a backup of any app (the design had a row per app); dropping a file on the page does the same. Preview, Import, Stop, a result that stays.
+- **Welcome screen and empty library** have the same way in.
+- **Titles without a source** come in marked "Needs a source"; the page lists them with "Find sources", and the title page points to Change source.
+- **The tracker** hears nothing until "Send" is pressed there.
+
+**Checked** in the app (UI Automation, simulated taps; dark and light): files built in all four formats by a separate script, a wrong file, Cancel, Stop, the same file
+twice, 6,000 titles in under 2 s, creating and restoring a backup, the switch, the welcome screen, the needs-a-source page. Through the core with seven real sources:
+backup, restore on empty data, the restored source loads pages. 99 core tests, 133 app tests.
+**Fixed on the way (every version so far):** an error from one of Windows' file or folder dialogs closed the app. All eight places now say so instead
+(`Pickers.OrExplainAsync`), and folders (backups, downloads) use the standard in-app dialog (`FolderDialog`). Checked: choosing the backup folder, Cancel, the error.
+**Checked later the same day:** a backup made by Mihon 0.21.3 itself (in the emulator; now a core test): read chapter, half-read page, category and
+history all match; dropping a file; 200 % text (the preview now scrolls into view); every button has a name for a screen reader.
+**Owner's first real try (Citrus, 2026-12-29), all fixed:** "Citrus" and "Citrus+" counted as one name; another author's Citrus was linked (now the author and
+the chapters read must fit); the right one wasn't found where a source puts the author in the title, "Citrus (Saburo Uta)" (now it is); Send did nothing without a word, since AniList has two titles called Citrus (now they stay listed, to pick under Tracking).
+**Checked by the owner with their AniList:** Send wasn't sure (two titles called Citrus) and said to pick it on its page; picked under Tracking, it reached AniList.
+**Not checked:** Send adding a title by itself on a real account; real backup files from Aidoku or Paperback; matching against real sources in bulk;
+true black, listening with a screen reader; ARM64.
+**Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
+
+## W16: owner feedback: Anime4K looks like no upscaling (2026-12-28)
+Three screenshots of one page: animevideov3 clearly redraws it, Anime4K looks like "off". Released in v1.0.
+- **Cause:** it ran, and right (the original shaders give the same picture), but we shipped only Anime4K's Upscale shader, which keeps a page as
+  it is. Every mode Anime4K recommends has a Restore or denoise step first, and that one mends lines and takes out compression noise.
+- **Now** its mode A: Restore CNN (M), then Upscale CNN x2 (M); 4× runs Upscale a second time. Pages cached without Restore are upscaled again
+  (core 0.25.1: new cache key).
+
+**Checked** outside the app's window, with the app's own code on the Radeon 780M: at 2× at most 1 of 255 levels from the original shaders, also at
+the tile borders; 3× and 4× fit the 2×. A 1200×1600 page: 95 ms at 2×, 489 at 3×, 427 at 4× (without decoding and saving). 130 app tests, 89 core tests.
+**Not checked:** in the reader; the NVIDIA card. **Known:** faint halos around thin text; still lighter than animevideov3.
+
 ## W15: owner feedback: clicks, arrow keys and full screen in the reader (2026-12-28)
 Released in beta v0.5.4.
 - **Long strip and vertical:** a left click no longer scrolls; it does nothing. A finger's tap shows or hides the bars (it can't hover). The two

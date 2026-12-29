@@ -102,8 +102,7 @@ public sealed class BrowserCheck : IBrowserCheck
         var address = new TextBlock
         {
             Text = host,
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Style = (Style)Application.Current.Resources["SecondaryCaptionTextStyle"],
             VerticalAlignment = VerticalAlignment.Center,
         };
         address.TextTrimming = TextTrimming.CharacterEllipsis;

@@ -410,7 +410,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(Authors), nameof(StatusText), nameof(Description), nameof(Tags), nameof(CoverUrl), nameof(Url), nameof(HasDetails), nameof(ShowActions), nameof(ShowChapterHeader))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Authors), nameof(StatusText), nameof(Description), nameof(Tags), nameof(CoverUrl), nameof(Url), nameof(HasDetails), nameof(ShowActions), nameof(ShowChapterHeader), nameof(CanDownload))]
     public partial MangaDetails? Details { get; private set; }
 
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
@@ -421,8 +421,20 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     /// <summary>B11: the source was uninstalled; the page shows what the library knows and a way back to Browse.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(CanReinstall), nameof(HasResume))]
     public partial bool SourceMissing { get; private set; }
+
+    /// <summary>Imported from an app with other sources (Mihon, Paperback).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReinstall), nameof(CanDownload), nameof(ShowSavedNote))]
+    public partial bool FromAnotherApp { get; private set; }
+
+    public bool CanReinstall => SourceMissing && !FromAnotherApp;
+
+    public bool CanDownload => ShowChapterHeader && !FromAnotherApp;
+
+    /// <summary>"Showing the chapters saved last time": not for a title that never had a source here.</summary>
+    public bool ShowSavedNote => IsOffline && !FromAnotherApp;
 
     [ObservableProperty]
     public partial string SourceName { get; private set; } = "";
@@ -524,7 +536,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     [NotifyPropertyChangedFor(nameof(HasResume), nameof(ResumeText))]
     public partial ResumePoint? Resume { get; private set; }
 
-    public bool HasResume => Resume is not null;
+    public bool HasResume => Resume is not null && !SourceMissing;
 
     // W5.4 Mark as completed ----------------------------------------------------------------
 
@@ -687,7 +699,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     /// <summary>Showing stored chapters because the source couldn't be reached.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowActions), nameof(ShowChapterHeader))]
+    [NotifyPropertyChangedFor(nameof(ShowActions), nameof(ShowChapterHeader), nameof(ShowSavedNote), nameof(CanDownload))]
     public partial bool IsOffline { get; private set; }
 
     public bool ShowChapterHeader => HasDetails || IsOffline;
@@ -701,7 +713,15 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             SourceMissing = sources.All(s => s.Id != Ref.SourceId);
             if (SourceMissing)
             {
-                SourceName = Ref.SourceId;
+                var from = (await Core.GetTitlesWithoutSourceAsync()).FirstOrDefault(t => t.SourceId == Ref.SourceId && t.Key == Ref.Key)?.From;
+                SourceName = from is { Length: > 0 } ? from : Ref.SourceId;
+                // Another app's source can't be installed here; the way on is Change source.
+                FromAnotherApp = AnotherApp.Is(Ref.SourceId);
+                if (FromAnotherApp)
+                {
+                    // Not an error: the page says what to do instead.
+                    ErrorMessage = null;
+                }
             }
             var entries = await Core.GetLibraryAsync(null);
             TitleId = entries.FirstOrDefault(e => e.SourceId == Ref.SourceId && e.Key == Ref.Key)?.TitleId;
@@ -785,6 +805,9 @@ public sealed record HistoryRow(HistoryEntry Entry)
 public sealed class HistoryGroup(string header, IEnumerable<HistoryRow> rows) : ObservableCollection<HistoryRow>(rows)
 {
     public string Header { get; } = header;
+
+    /// <summary>What a screen reader says for the group.</summary>
+    public override string ToString() => Header;
 }
 
 /// <summary>History: titles opened, newest first, grouped by day. Incognito records nothing.</summary>
@@ -820,7 +843,7 @@ public sealed partial class HistoryViewModel : CoreViewModel, IDisposable
         {
             var header = day.Key == today ? "Today"
                 : day.Key == today.AddDays(-1) ? "Yesterday"
-                : day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture);
+                : Models.Days.Heading(day.Key, today);
             Groups.Add(new HistoryGroup(header, day.OrderByDescending(r => r.When)));
         }
         Count = entries.Length;

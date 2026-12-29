@@ -1,3 +1,4 @@
+using Comicly.Services;
 using Comicly.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -42,12 +43,9 @@ public sealed partial class DownloadSettingsPage : Page
 
     private async void OnChangeFolderClick(object sender, RoutedEventArgs e)
     {
-        var picker = new Windows.Storage.Pickers.FolderPicker();
-        picker.FileTypeFilter.Add("*");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
-        if (await picker.PickSingleFolderAsync() is { } folder)
+        if (await FolderDialog.PickAsync(ViewModel.Location) is { } folder)
         {
-            await ViewModel.SetLocationAsync(folder.Path);
+            await ViewModel.SetLocationAsync(folder);
         }
     }
 }

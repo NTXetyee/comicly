@@ -47,11 +47,14 @@ public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, strin
 {
     /// <summary>
     /// Tracker badge (M3): always for a title removed on the tracker (red flag, design 3.2); "not on your tracker"
-    /// for an untracked title while signed in and the tracker badge is on. Null hides it.
+    /// for an untracked title while signed in and the tracker badge is on. A title without an installed source says
+    /// that first: it can't be read. Null hides it.
     /// </summary>
-    public string? TrackerFlag => Entry.TrackerRemoved ? RemovedFlag
+    public string? TrackerFlag => Entry.NeedsSource ? NeedsSourceFlag
+        : Entry.TrackerRemoved ? RemovedFlag
         : SignedIn && Settings.BadgeTrackerStatus && !Entry.Tracked ? NotTrackedFlag : null;
 
+    public const string NeedsSourceFlag = "Needs a source";
     public const string RemovedFlag = "Removed on your tracker";
     public const string NotTrackedFlag = "Not on your tracker";
 

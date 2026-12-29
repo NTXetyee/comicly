@@ -203,7 +203,7 @@ public sealed partial class UpdatesViewModel : CoreViewModel, IDisposable
         {
             var header = day.Key == today ? "Today"
                 : day.Key == today.AddDays(-1) ? "Yesterday"
-                : day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture);
+                : Models.Days.Heading(day.Key, today);
             groups.Add(new UpdateGroup(header, day));
         }
         Groups.Clear();

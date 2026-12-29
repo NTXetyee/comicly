@@ -8,16 +8,18 @@ SwiftUI, Jetpack Compose and WinUI 3.
 
 | Platform | Version | Needs |
 |---|---|---|
-| **Windows** | [Beta v0.5.4](https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.4) | Windows 10 (1809) or 11, x64 |
+| **Windows** | [v1.0](https://github.com/NTXetyee/comicly/releases/tag/windows-v1.0) | Windows 10 (1809) or 11, x64 |
 | **iPhone and iPad** | [Alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) | iOS or iPadOS 17, [AltStore](https://altstore.io) |
-| **Android** | No release yet | |
+| **Android** | [Alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) | Android 8 or newer |
 
 - **Windows:** download the zip, unzip it anywhere and run `Comicly.exe`. The app isn't signed, so SmartScreen may warn:
   **More info → Run anyway**.
 - **iPhone and iPad:** in AltStore, open **Sources**, tap **+** and paste
   `https://github.com/NTXetyee/comicly/releases/download/altstore/source.json`. New versions show up there too.
+- **Android:** download `comicly-arm64-v8a.apk` on the phone or tablet and open it. If it won't install, take
+  `comicly-universal.apk`.
 
-These are early test versions. Each release page says what's new and what to look out for; older versions are under
+The iPhone, iPad and Android apps are early test versions. Each release page says what's new and what to look out for; older versions are under
 [all releases](https://github.com/NTXetyee/comicly/releases). Comicly comes with no sources: you add a source list yourself.
 
 ## For developers

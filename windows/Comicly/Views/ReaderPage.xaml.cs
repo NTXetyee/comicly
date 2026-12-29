@@ -1727,7 +1727,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        SidePane.Width = Math.Clamp(Root.ActualWidth * 0.2, 320, 420);
+        // Wider with larger text, so words stay whole; never more than most of a small window.
+        SidePane.Width = Math.Min(Math.Clamp(Root.ActualWidth * 0.2, 320, 420) * Math.Min(TextSize.Scale, 1.7), Math.Max(320, Root.ActualWidth * 0.8));
         SidePane.Margin = new Thickness(0, TopBar.ActualHeight, 0, BottomBar.ActualHeight);
     }
 
@@ -1917,9 +1918,16 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         };
         picker.FileTypeChoices.Add("Image", [extension]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
-        if (await picker.PickSaveFileAsync() is { } file)
+        if (await picker.PickSaveFileAsync().OrExplainAsync() is { } file)
         {
-            await FileIO.WriteBytesAsync(file, bytes);
+            try
+            {
+                await FileIO.WriteBytesAsync(file, bytes);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                await Pickers.ExplainAsync("The page wasn't saved", $"Windows couldn't write {file.Name} there: {e.Message}");
+            }
         }
     }
 

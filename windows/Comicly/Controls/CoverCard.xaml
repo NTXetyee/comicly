@@ -40,7 +40,11 @@
                 </Border>
                 <!-- M3: removed on the tracker (red flag) or not on the tracker list. -->
                 <Border x:Name="TrackerBadge" Style="{StaticResource TrackerBadgeStyle}" Visibility="Collapsed">
-                    <FontIcon x:Name="TrackerGlyph" FontSize="12" />
+                    <!-- Two icons, so each color follows the page's theme. -->
+                    <Grid>
+                        <FontIcon x:Name="TrackerGlyph" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <FontIcon x:Name="RemovedGlyph" FontSize="12" Foreground="{ThemeResource ComiclyDangerBrush}" Glyph="&#xE7C1;" />
+                    </Grid>
                 </Border>
             </StackPanel>
             <Border

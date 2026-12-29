@@ -8,6 +8,8 @@
 //! All calls are synchronous. Calls that touch a source may block on the network: call them off
 //! the UI thread.
 
+mod backup;
+mod backup_formats;
 mod bake;
 mod db;
 mod db_m1;
@@ -37,6 +39,8 @@ mod upscale;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
+pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
 pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
@@ -120,6 +124,7 @@ pub struct Core {
     sync_ctl: Arc<sync::Ctl>,
     /// The platform's upscaler for "Download upscaled" (`set_page_upscaler`).
     page_upscaler: Mutex<Option<Arc<dyn bake::PageUpscaler>>>,
+    importing: backup::Importing,
 }
 
 #[uniffi::export]
@@ -851,6 +856,7 @@ impl Core {
             downloads_ctl: Arc::new(downloads::Ctl::default()),
             sync_ctl: Arc::new(sync::Ctl::default()),
             page_upscaler: Mutex::new(None),
+            importing: backup::Importing::default(),
         };
         if demo {
             core.seed_demo()?;

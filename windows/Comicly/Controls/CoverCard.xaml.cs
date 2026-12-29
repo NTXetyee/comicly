@@ -58,8 +58,9 @@ public sealed partial class CoverCard : UserControl
         DownloadedBadge.Visibility = string.IsNullOrEmpty(Downloaded) ? Visibility.Collapsed : Visibility.Visible;
         TrackerBadge.Visibility = string.IsNullOrEmpty(TrackerFlag) ? Visibility.Collapsed : Visibility.Visible;
         var removed = TrackerFlag == ViewModels.LibraryCard.RemovedFlag;
-        TrackerGlyph.Glyph = removed ? "\uE7C1" : "\uE9CE";
-        TrackerGlyph.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[removed ? "ComiclyDangerBrush" : "TextFillColorSecondaryBrush"];
+        RemovedGlyph.Visibility = removed ? Visibility.Visible : Visibility.Collapsed;
+        TrackerGlyph.Visibility = removed ? Visibility.Collapsed : Visibility.Visible;
+        TrackerGlyph.Glyph = TrackerFlag == ViewModels.LibraryCard.NeedsSourceFlag ? "\uE7BA" : "\uE9CE";
         ToolTipService.SetToolTip(TrackerBadge, TrackerFlag);
         ImageLoader.SetSourceId(CoverImage, SourceId);
         ImageLoader.SetUrl(CoverImage, CoverUrl);

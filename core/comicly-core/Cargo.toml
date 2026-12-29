@@ -28,6 +28,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 anyhow = "1"
 getrandom = "0.2"
 sha2 = "0.10"
+# Backups from other apps: Mihon gzips its file, Aidoku writes a property list.
+flate2 = "1"
+plist = { version = "1", default-features = false, features = ["serde"] }
 # Download upscaled (M4): the platform hands back PNG, the core saves WebP lossless (libwebp, C).
 png = "0.17"
 libwebp-sys = "0.9"

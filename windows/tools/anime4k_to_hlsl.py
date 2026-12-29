@@ -1,13 +1,14 @@
-"""Ports an Anime4K CNN upscaler (mpv GLSL hooks) to HLSL compute shaders for Direct3D 11.
+"""Ports Anime4K's CNN shaders (mpv GLSL hooks) to HLSL compute shaders for Direct3D 11.
 
 Design 5.1: Anime4K runs as "HLSL compute via Direct3D" on Windows. The upstream shaders are mpv
 user shaders: a chain of passes, each a 3x3 (or 1x1) convolution written as `mat4(...) * go_n(dx, dy)`
 sums, then a depth-to-space pass that adds the learned detail to a bilinear 2x of the page. This
+Restore shader is such a chain too, at the page's own size, and adds its result to the page. This
 script turns each convolution pass into one compute shader mechanically (the weights are copied,
 never retyped) and writes the depth-to-space pass by hand.
 
 Usage:
-    python anime4k_to_hlsl.py <Anime4K_Upscale_CNN_x2_M.glsl> <output folder>
+    python anime4k_to_hlsl.py <Anime4K_Restore_CNN_M.glsl> <Anime4K_Upscale_CNN_x2_M.glsl> <output folder>
 
 The output goes to Comicly/Assets/Shaders/Anime4K/ and is committed; rerun only to change model.
 
@@ -15,6 +16,8 @@ Conventions of the generated shaders (Services/Anime4K.cs follows them):
 - Inputs are bound in //!BIND order to t0..tN; the output is u0; cbuffer b0 holds the region size.
 - Every texture covers one tile; `size` is the part of it in use. Reads outside clamp to the edge,
   like mpv's texture sampling at pixel centres.
+- Restore writes RESTORED, and Upscale reads it as its page (Anime4K's mode A). Without Restore the
+  caller binds the page itself there.
 - Thread groups are 8x8.
 """
 
@@ -91,6 +94,10 @@ def conv_pass(p, src):
             raise SystemExit(f"Unknown define in {p['desc']}: {s}")
         if s in ("vec4 hook() {", "}", "return result;"):
             continue
+        if s == "return result + MAIN_tex(MAIN_pos);":
+            # Restore's last pass: what it learned, added to the page.
+            code.append("    result = saturate(float4(result.rgb + at(MAIN, id).rgb, 1.0));")
+            continue
         m = MAT.match(line)
         if m:
             lhs = "float4 result =" if m.group(2).startswith("vec4") else "result +="
@@ -143,14 +150,23 @@ void main(uint3 tid : SV_DispatchThreadID)
 
 
 def main():
-    src_path, out_dir = sys.argv[1], sys.argv[2]
-    src = os.path.basename(src_path)
-    with open(src_path, encoding="utf-8") as f:
-        passes = parse_passes(f.read())
+    restore, upscale, out_dir = sys.argv[1:4]
+    passes = []
+    for src_path in (restore, upscale):
+        with open(src_path, encoding="utf-8") as f:
+            for p in parse_passes(f.read()):
+                p["src"] = os.path.basename(src_path)
+                if src_path == restore:
+                    p["save"] = "RESTORED" if p["save"] == "MAIN" else p["save"]
+                else:
+                    p["bind"] = ["RESTORED" if b == "MAIN" else b for b in p["bind"]]
+                    p["body"] = [line.replace("(MAIN_texOff(", "(RESTORED_texOff(") for line in p["body"]]
+                passes.append(p)
     os.makedirs(out_dir, exist_ok=True)
     order = []
     for i, p in enumerate(passes):
         name = f"pass{i}.hlsl"
+        src = p["src"]
         if "Depth-to-Space" in p["desc"]:
             text = depth_to_space(p, src)
         else:
