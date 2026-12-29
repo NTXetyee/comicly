@@ -67,6 +67,7 @@ class BackupImportTest : CoreTest() {
     private suspend fun backup(): ByteArray {
         val core = testCore(main.dispatcher)
         filled(core)
+        core.setSettings(core.settings().copy(libraryListView = true))
         val file = File(dir, "a.comicly")
         core.call { createBackup(file.path) }
         return file.readBytes()
@@ -237,6 +238,39 @@ class AutomaticBackupsTest : CoreTest() {
         automatic.run()
         assertFalse(store.failed)
         assertEquals(2, picked.size)
+    }
+
+    @Test
+    fun `a new folder gets the library as it is now, and an emptied one is filled again`() = runTest {
+        val core = testCore(main.dispatcher)
+        core.mangaWithChapters(DEMO, "demo-2")
+        core.addToLibrary(DEMO, "demo-2", emptyList())
+        val automatic = backups(core)
+        automatic.run()
+        // Later the same day: the core doesn't write a second one by itself.
+        filled(core)
+        automatic.run()
+        automatic.choose("content://tree", "Documents")
+        val file = File(folder(), "copied").apply { writeBytes(picked.values.single()) }
+        assertEquals(3u, core.call { readBackup(file.path) }.titles)
+        picked.clear()
+        automatic.run()
+        assertEquals(1, picked.size)
+    }
+
+    @Test
+    fun `after a reinstall, today's backup in the old folder stays`() = runTest {
+        val core = testCore(main.dispatcher)
+        filled(core)
+        val automatic = backups(core)
+        automatic.run()
+        val today = dir.list()!!.single()
+        picked[today] = "the old library".toByteArray()
+        automatic.choose("content://tree", "Documents")
+        assertEquals("the old library", picked.getValue(today).decodeToString())
+        assertEquals(2, picked.size)
+        automatic.run()
+        assertEquals("not copied again every hour", 2, picked.size)
     }
 
     @Test

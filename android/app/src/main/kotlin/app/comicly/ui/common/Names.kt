@@ -18,7 +18,8 @@ fun Chapter.displayName(resources: Resources): String {
         volume?.let { resources.getString(R.string.chapter_volume, number(it)) },
         number?.let { resources.getString(R.string.chapter_numbered, number(it)) },
     ).joinToString(" ")
-    val name = title?.takeIf { it.isNotBlank() }
+    // Many sources only repeat the number as the name.
+    val name = title?.takeIf { it.isNotBlank() && !(head.isNotEmpty() && it.trim().equals(number?.let { n -> resources.getString(R.string.chapter_numbered, number(n)) }, ignoreCase = true)) }
     return when {
         head.isEmpty() -> name ?: resources.getString(R.string.chapter_untitled)
         name == null -> head

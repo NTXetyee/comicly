@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 /** A folder the user picked in Android's own dialog. It can only be reached through the system, not by path. */
 interface BackupFolder {
     fun names(): List<String>
+    /** Makes a new file; there is none called [name] yet. */
     fun write(name: String, file: File)
     fun delete(name: String)
 }
@@ -65,9 +66,13 @@ class AutomaticBackups(
     private val one = Mutex()
 
     /** Failures are kept for the Backups page: the core's own in its settings, the folder's in [store]. */
-    suspend fun run() = one.withLock {
+    suspend fun run() = one.withLock { write(fresh = false) }
+
+    /** [fresh]: the newest one is written again, as the library is now, also when today's was made already. */
+    private suspend fun write(fresh: Boolean) {
         try {
-            core.call { automaticBackup(dir.path) }
+            val today = core.call { automaticBackup(dir.path) }
+            if (fresh && today == null) newest()?.let { file -> core.call { createBackup(file.path) } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -76,13 +81,16 @@ class AutomaticBackups(
         if (runCatching { core.call { backupSettings() }.automatic }.getOrDefault(false)) withContext(io) { copyNewest() }
     }
 
+    private fun newest(): File? = dir.listFiles().orEmpty().filter { it.name.isAutomaticBackup() }.maxByOrNull { it.name }
+
     private fun copyNewest() {
         val uri = store.uri ?: return
-        val newest = dir.listFiles().orEmpty().filter { it.name.isAutomaticBackup() }.maxByOrNull { it.name } ?: return
-        if (store.copied == newest.name) return
+        val newest = newest() ?: return
         store.failed = try {
             val folder = open(uri)
-            folder.write(newest.name, newest)
+            // Looked up every time: a folder that was deleted or emptied is noticed, and filled again.
+            val there = folder.names().toSet()
+            if (store.copied != newest.name || newest.name !in there) folder.write(freeName(newest.name, there), newest)
             // Their names sort by date. Only after the new one is safely there.
             folder.names().filter { it.isAutomaticBackup() }.sortedDescending().drop(KEEP).forEach { runCatching { folder.delete(it) } }
             store.copied = newest.name
@@ -93,6 +101,15 @@ class AutomaticBackups(
         }
     }
 
+    /**
+     * Never over a file that is there: after a reinstall, today's backup in the old folder holds the library
+     * that the user wants back.
+     */
+    private fun freeName(name: String, there: Set<String>): String {
+        val base = name.removeSuffix(".comicly")
+        return generateSequence(1) { it + 1 }.map { if (it == 1) name else "$base ($it).comicly" }.first { it !in there }
+    }
+
     /** The user picked another folder: it gets the newest backup at once, so the choice shows that it works. */
     suspend fun choose(uri: String, name: String) {
         one.withLock {
@@ -100,8 +117,8 @@ class AutomaticBackups(
             store.name = name
             store.copied = null
             store.failed = false
+            write(fresh = true)
         }
-        run()
     }
 
     companion object {
@@ -164,14 +181,13 @@ private class TreeFolder(context: Context, private val tree: Uri) : BackupFolder
     override fun names() = files().keys.toList()
 
     override fun write(name: String, file: File) {
-        val there = files()[name]
-        val target = there ?: DocumentsContract.createDocument(resolver, root, "application/octet-stream", name) ?: throw IOException("No new file")
+        val target = DocumentsContract.createDocument(resolver, root, "application/octet-stream", name) ?: throw IOException("No new file")
         try {
             val out = resolver.openOutputStream(target, "wt") ?: throw IOException("Can't write")
             out.use { to -> file.inputStream().use { it.copyTo(to) } }
         } catch (e: Exception) {
             // Half a backup must not look like one.
-            if (there == null) runCatching { DocumentsContract.deleteDocument(resolver, target) }
+            runCatching { DocumentsContract.deleteDocument(resolver, target) }
             throw e
         }
     }

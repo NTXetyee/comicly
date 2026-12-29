@@ -114,6 +114,7 @@ class TitleTextTest {
     fun `chapter names use what the source gives`() {
         assertEquals("Vol. 2 Chapter 5 · Home", chapter(5, volume = 2f, title = "Home").displayName(resources))
         assertEquals("Chapter 5", chapter(5).displayName(resources))
+        assertEquals("a name that only repeats the number", "Vol. 2 Chapter 5", chapter(5, volume = 2f, title = "Chapter 5").displayName(resources))
         assertEquals("Chapter 10.5", chapter(5).copy(number = 10.5f).displayName(resources))
         assertEquals("Extra", chapter(5, title = "Extra").copy(number = null).displayName(resources))
         assertEquals("Untitled chapter", chapter(5).copy(number = null).displayName(resources))
