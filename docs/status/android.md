@@ -26,12 +26,25 @@ reading, side by side with the original (sharper, with the faint halos Windows h
 **Not checked:** a real source: covers while it loads, a JavaScript source, a real browser check; upscaling and scrolling in the reader on the phone.
 **Known:** animevideov3 is slow even on this phone (over the 600 ms limit).
 
+## Backups and import (T10, 2026-12-29): built, not tested
+The owner approved the flow and asked to wait with testing, so this only compiles. **Nothing here has run yet**, not even its unit tests
+(`BackupTests`, `BackupScreenshots`).
+- **Settings › Backups & import:** back up now (Android's save dialog), automatic backups (on, daily when something changed, the last 7) and one
+  "Open a backup" for Comicly, Mihon/Tachiyomi, Aidoku and Paperback: preview, Import, Stop, a result that stays. An import goes on when the page is left.
+- **Automatic backups** are written inside the app. Once the user picks a folder the newest is copied there, since the core can't write to such a
+  folder (CORE_REQUESTS 21); a folder that is gone is reported there and tried again every hour.
+- **Welcome screen and empty library** have the same way in.
+- **Titles without a source:** a mark on the cover and "Needs a source" in the list, "Find sources" on the page, and Change source on the page of a
+  title from another app. Resume and History open that page instead of a reader that can't load anything.
+- **The tracker** hears nothing until "Send" is pressed on that page.
+
+**To test:** unit tests and screenshots; all four formats, a wrong file, Cancel, Stop; the save dialog and folder picker on the phone, a folder that is
+removed; an import that goes on in another tab and after turning the phone; thousands of titles; TalkBack, large text, light and true black, tablet; Send
+with a real account (the owner).
+
 ### Missing next to Windows v1.0, in order
-1. Backups and import, with "Needs a source" and "Send" to the tracker. The core has all of it.
-2. Titles whose source isn't installed: Resume and History open a reader that can't load; the title page tells imported titles to
-   install a source that can't be installed.
-3. animevideov3's speed, and its cost to scrolling (it runs in the app's own process, unlike on Windows).
-4. Small: "Export chapter as CBZ" in the reader, the sync line in the library, a way to the automatic tracker list backups, error texts that
+1. animevideov3's speed, and its cost to scrolling (it runs in the app's own process, unlike on Windows).
+2. Small: "Export chapter as CBZ" in the reader, the sync line in the library, a way to the automatic tracker list backups, error texts that
    tell "not found" from "no connection", QuickJS in the licences, the upscaling sign in the reader.
 
 ## Checked, on an emulator with the demo sources

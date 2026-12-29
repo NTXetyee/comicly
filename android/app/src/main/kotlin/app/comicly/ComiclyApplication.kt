@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import app.comicly.backup.installAutomaticBackups
 import app.comicly.core.Core
 import app.comicly.core.CoreConfig
 import app.comicly.data.CoreGateway
@@ -41,6 +42,7 @@ class ComiclyApplication : Application(), SingletonImageLoader.Factory {
             core = CoreGateway(Core(CoreConfig(dataDir = filesDir.absolutePath, demoSources = demo)))
             installLibraryRefresh(this, core!!)
             installUpscaling(this, core!!)
+            installAutomaticBackups(this, core!!)
             DownloadsRuntime.start(this, core!!)
             tracking = Tracking(this, core!!).also {
                 it.restoreTokens()

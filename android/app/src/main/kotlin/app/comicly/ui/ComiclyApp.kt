@@ -233,7 +233,19 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
     val openInSettings = remember { MutableSharedFlow<SettingsPage>(replay = 1) }
     val navigator = remember(appNav) {
         object : AppNavigator {
-            override fun openReader(request: ReaderRequest) = appNav.openReader(request)
+            override fun openReader(request: ReaderRequest) {
+                // Going on reading a title without a source leads to its page, which says what to do.
+                if (request.chapterKey != null || request.fromTitle) return appNav.openReader(request)
+                scope.launch {
+                    val opens = runCatching { core.canResume(request.sourceId, request.mangaKey) }.getOrDefault(true)
+                    when {
+                        opens -> appNav.openReader(request)
+                        // Settings has no pages for titles.
+                        selected == Destination.Settings -> openTitle(request.sourceId, request.mangaKey)
+                        else -> returnTo.tryEmit(request.sourceId to request.mangaKey)
+                    }
+                }
+            }
             override fun openSettings(page: SettingsPage) {
                 selected = Destination.Settings
                 openInSettings.tryEmit(page)
@@ -251,7 +263,7 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
     val resume: () -> Unit = {
         scope.launch {
             val last = runCatching { core.history(1, 0).firstOrNull() }.getOrNull()
-            if (last == null) showMessage(nothingToResume) else appNav.openReader(ReaderRequest(last.sourceId, last.key))
+            if (last == null) showMessage(nothingToResume) else navigator.openReader(ReaderRequest(last.sourceId, last.key))
         }
     }
 

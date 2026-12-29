@@ -45,6 +45,7 @@ import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
 import app.comicly.ui.common.TopLevelScaffold
+import app.comicly.ui.backup.BackupsPage
 import app.comicly.ui.browse.SourceListsPage
 import app.comicly.ui.downloads.DownloadSettingsPage
 import app.comicly.ui.reader.ReaderSettingsPage
@@ -68,6 +69,7 @@ enum class SettingsPage(
     Downloads("downloads", R.string.settings_downloads, R.drawable.ic_download),
     Tracking("tracking", R.string.settings_tracking, R.drawable.ic_sync),
     SourceLists("source_lists", R.string.settings_source_lists, R.drawable.ic_list_alt),
+    Backups("backups", R.string.settings_backups, R.drawable.ic_archive),
     Advanced("advanced", R.string.settings_advanced, R.drawable.ic_build),
     About("about", R.string.settings_about, R.drawable.ic_info),
     Licenses("licenses", R.string.settings_licenses, R.drawable.ic_code),
@@ -79,7 +81,7 @@ private const val ROUTE_SYNC_CENTER = "sync_center"
 private const val ROUTE_LINK_TITLES = "link_titles"
 
 private val GeneralPages = listOf(SettingsPage.Appearance, SettingsPage.Library, SettingsPage.Reader, SettingsPage.Upscaling, SettingsPage.Downloads)
-private val SyncPages = listOf(SettingsPage.Tracking, SettingsPage.SourceLists)
+private val SyncPages = listOf(SettingsPage.Tracking, SettingsPage.SourceLists, SettingsPage.Backups)
 private val OtherPages = listOf(SettingsPage.Advanced, SettingsPage.About)
 
 /** T1. Phones: one pane with a back stack. Tablets (expanded width): list–detail. */
@@ -195,6 +197,7 @@ private fun androidx.navigation.NavGraphBuilder.settingsPages(nav: NavHostContro
                     onLinkTitles = { nav.navigate(ROUTE_LINK_TITLES) },
                 )
                 SettingsPage.SourceLists -> SourceListsPage(onBack)
+                SettingsPage.Backups -> BackupsPage(onBack)
                 SettingsPage.Advanced -> AdvancedPage(onBack)
                 SettingsPage.Licenses -> LicensesPage(back)
             }

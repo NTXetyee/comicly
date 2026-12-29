@@ -46,10 +46,14 @@ import app.comicly.core.LibraryItem
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.theme.ComiclyTheme
 
-/** The tracker mark (design 3.2): always for a title removed on the tracker; "not on it" only when asked for. */
-enum class TrackerFlag { REMOVED, NOT_TRACKED }
+/**
+ * The mark on a cover: a title without a source first, for it can't be read. Then the tracker's (design 3.2):
+ * always for a title removed there; "not on it" only when asked for.
+ */
+enum class TrackerFlag { NEEDS_SOURCE, REMOVED, NOT_TRACKED }
 
 fun trackerFlag(item: LibraryItem, settings: AppSettings?, signedIn: Boolean): TrackerFlag? = when {
+    item.needsSource -> TrackerFlag.NEEDS_SOURCE
     item.trackerRemoved -> TrackerFlag.REMOVED
     signedIn && settings?.badgeTrackerStatus == true && !item.tracked -> TrackerFlag.NOT_TRACKED
     else -> null
@@ -63,7 +67,15 @@ private fun look(item: LibraryItem, settings: AppSettings?, signedIn: Boolean): 
     val unread = if (settings?.badgeUnread != false) item.unreadCount.toInt() else 0
     val downloaded = if (settings?.badgeDownloaded != false) item.downloadedCount.toInt() else 0
     val flag = trackerFlag(item, settings, signedIn)
-    val flagText = flag?.let { stringResource(if (it == TrackerFlag.REMOVED) R.string.badge_tracker_removed else R.string.badge_not_tracked) }
+    val flagText = flag?.let { 
+        stringResource(
+            when (it) {
+                TrackerFlag.NEEDS_SOURCE -> R.string.badge_needs_source
+                TrackerFlag.REMOVED -> R.string.badge_tracker_removed
+                TrackerFlag.NOT_TRACKED -> R.string.badge_not_tracked
+            },
+        )
+    }
     val spoken = listOfNotNull(
         item.name,
         if (unread > 0) pluralStringResource(R.plurals.badge_unread, unread, unread) else null,
@@ -157,7 +169,8 @@ fun LibraryCover(
 @Composable
 fun LibraryRow(
     item: LibraryItem,
-    sourceName: String,
+    /** Null when the source isn't installed. */
+    sourceName: String?,
     settings: AppSettings?,
     signedIn: Boolean,
     selecting: Boolean,
@@ -173,7 +186,7 @@ fun LibraryRow(
         Modifier
             .fillMaxWidth()
             .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
-            .selectableItem("${look.spoken}, $sourceName", selecting, isSelected, actions, onClick, onSelect)
+            .selectableItem(listOfNotNull(look.spoken, sourceName).joinToString(", "), selecting, isSelected, actions, onClick, onSelect)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -181,7 +194,7 @@ fun LibraryRow(
         CoverImage(item.sourceId, item.coverUrl, Modifier.width(46.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)))
         Column(Modifier.weight(1f)) {
             Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(sourceName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sourceName != null) Text(sourceName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             look.flagText?.let {
                 Text(
                     it,
@@ -215,7 +228,13 @@ private fun FlagBadge(flag: TrackerFlag) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painterResource(if (flag == TrackerFlag.REMOVED) R.drawable.ic_flag_fill else R.drawable.ic_link_off),
+            painterResource(
+                when (flag) {
+                    TrackerFlag.NEEDS_SOURCE -> R.drawable.ic_cloud_off
+                    TrackerFlag.REMOVED -> R.drawable.ic_flag_fill
+                    TrackerFlag.NOT_TRACKED -> R.drawable.ic_link_off
+                },
+            ),
             contentDescription = null,
             tint = if (flag == TrackerFlag.REMOVED) colors.onErrorContainer else ComiclyTheme.colors.warning,
             modifier = Modifier.size(14.dp),

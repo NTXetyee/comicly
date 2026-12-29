@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
+import app.comicly.backup.BackupImport
 import app.comicly.core.CoverTapAction
 import app.comicly.core.LibraryItem
 import app.comicly.library.LibraryRefresher
@@ -267,6 +268,10 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                             text = stringResource(R.string.library_empty_text),
                             primaryAction = stringResource(R.string.library_browse_sources) to onBrowse,
                             secondaryAction = stringResource(R.string.library_connect_tracker) to { app.openSettings(SettingsPage.Tracking) },
+                            linkAction = stringResource(R.string.library_open_backup) to {
+                                BackupImport.of(core).pickWhenShown = true
+                                app.openSettings(SettingsPage.Backups)
+                            },
                         )
                         state.nothingMatches -> EmptyState(
                             icon = R.drawable.ic_filter_list,
@@ -289,7 +294,8 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                     items(state.items, key = { it.titleId }, contentType = { "row" }) { item ->
                         LibraryRow(
                             item = item,
-                            sourceName = state.sourceNames[item.sourceId] ?: item.sourceId,
+                            // An id says nothing; the row says "Needs a source" instead.
+                            sourceName = state.sourceNames[item.sourceId],
                             settings = settings,
                             signedIn = state.signedIn,
                             selecting = state.selecting,

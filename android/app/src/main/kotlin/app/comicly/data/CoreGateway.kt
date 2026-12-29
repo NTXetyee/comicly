@@ -160,6 +160,18 @@ class CoreGateway(
      * something ([SourceImages]).
      */
     fun imageRequest(sourceId: String, url: String): ImageRequest = core.imageRequest(sourceId, url)
+
+    /** "Comicly backup 2026-12-29.comicly". Only looks at the clock. */
+    fun backupFileName(): String = core.backupFileName()
+
+    /**
+     * Whether Resume can open the title: its source is here, or the chapter it goes on with is downloaded.
+     * Imported titles without a source have nothing to load.
+     */
+    suspend fun canResume(sourceId: String, key: String): Boolean = call {
+        installedSources().any { it.id == sourceId } ||
+            resumePoint(sourceId, key)?.chapter?.key?.let { it in downloadedChapters(sourceId, key) } == true
+    }
 }
 
 /** The user passed the site's check and it still says no: "try again" would only go round in circles. */

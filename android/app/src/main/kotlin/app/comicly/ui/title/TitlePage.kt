@@ -221,7 +221,13 @@ private fun LazyListScope.chapters(state: TitleUiState, actions: TitleActions) {
     items(state.rows, key = { "c:${it.key}" }, contentType = { "chapter" }) { row ->
         val haptics = LocalHapticFeedback.current
         val show = LocalShowMessage.current
-        val why = stringResource(if (row.locked) R.string.chapter_locked_why else R.string.chapter_source_missing_why)
+        val why = stringResource(
+            when {
+                row.locked -> R.string.chapter_locked_why
+                state.fromAnotherApp -> R.string.chapter_other_app_why
+                else -> R.string.chapter_source_missing_why
+            },
+        )
         ChapterItem(
             row = row,
             opens = state.opens(row),
@@ -357,15 +363,30 @@ private fun Banner(state: TitleUiState, actions: TitleActions) {
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
     ) {
         val lines = listOfNotNull(
-            if (state.sourceMissing) stringResource(R.string.title_source_missing) else state.error?.text(),
-            if (state.offline) stringResource(R.string.title_offline) else null,
+            when {
+                state.fromAnotherApp -> stringResource(R.string.title_other_app)
+                state.sourceMissing -> stringResource(R.string.title_source_missing)
+                else -> state.error?.text()
+            },
+            if (state.offline && !state.fromAnotherApp) stringResource(R.string.title_offline) else null,
         )
         lines.forEach {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSecondaryContainer, modifier = Modifier.padding(end = 8.dp))
         }
+        if (state.fromAnotherApp && !state.inLibrary) return@Column
         AccentTextButton(
-            stringResource(if (state.sourceMissing) R.string.title_go_to_browse else R.string.retry),
-            if (state.sourceMissing) actions.browse else actions.retry,
+            stringResource(
+                when {
+                    state.fromAnotherApp -> R.string.title_change_source
+                    state.sourceMissing -> R.string.title_go_to_browse
+                    else -> R.string.retry
+                },
+            ),
+            when {
+                state.fromAnotherApp -> actions.changeSource
+                state.sourceMissing -> actions.browse
+                else -> actions.retry
+            },
             Modifier.align(Alignment.End),
             enabled = !state.loading,
         )
@@ -524,7 +545,8 @@ private fun TitleMenu(state: TitleUiState, actions: TitleActions, upscale: Upsca
             if (exportable.isNotEmpty()) {
                 Item(stringResource(R.string.title_export_all), R.drawable.ic_save_alt) { actions.export(exportable.map { it.key }) }
             }
-            if (state.inLibrary) Item(stringResource(R.string.title_change_source), R.drawable.ic_swap_horiz, actions.changeSource)
+            // Without a source of its own the page itself has the button.
+            if (state.inLibrary && !state.fromAnotherApp) Item(stringResource(R.string.title_change_source), R.drawable.ic_swap_horiz, actions.changeSource)
             if (state.inLibrary) Item(stringResource(R.string.title_remove), R.drawable.ic_delete, actions.remove)
         }
     }

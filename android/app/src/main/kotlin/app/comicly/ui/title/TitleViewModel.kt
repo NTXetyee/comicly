@@ -3,6 +3,7 @@ package app.comicly.ui.title
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.comicly.R
+import app.comicly.backup.isFromAnotherApp
 import app.comicly.core.Chapter
 import app.comicly.core.Core
 import app.comicly.core.CoreEvent
@@ -77,6 +78,9 @@ data class TitleUiState(
     val message: UiText? = null,
 ) {
     val inLibrary: Boolean get() = titleId != null
+
+    /** Imported from an app whose sources can't be installed here: only another source helps. */
+    val fromAnotherApp: Boolean get() = sourceMissing && isFromAnotherApp(sourceId)
     val selecting: Boolean get() = selected.isNotEmpty()
     val selectedRows: List<ChapterRow> by lazy { rows.filter { it.key in selected } }
 

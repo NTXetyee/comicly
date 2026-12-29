@@ -164,7 +164,8 @@ class LibraryViewModel(
                     if (markUnread && (item.unreadCount == 0u || (download && upscale))) continue
                     val read = chapterProgress(item.sourceId, item.key).filter { it.read }.mapTo(HashSet()) { it.chapterKey }
                     markUnread = markUnread || read.isNotEmpty()
-                    if ((!download || !upscale) && item.unreadCount > 0u) {
+                    // Without a source there is nothing to download from.
+                    if ((!download || !upscale) && item.unreadCount > 0u && !item.needsSource) {
                         val chapters = storedChapters(item.sourceId, item.key)
                         val have = downloadedChapters(item.sourceId, item.key).toHashSet()
                         have += queued[item.sourceId to item.key].orEmpty()
@@ -215,6 +216,7 @@ class LibraryViewModel(
         val refused = HashMap<String, CoreException>()
         val none = if (upscaled) R.string.upscale_nothing_to_download else R.string.result_nothing_to_download
         bulk(titles = null, chapters = R.plurals.result_queued, none = none) { item ->
+            if (item.needsSource) return@bulk 0
             refused[item.sourceId]?.let { throw it }
             val result = try {
                 core.mangaWithChapters(item.sourceId, item.key)
