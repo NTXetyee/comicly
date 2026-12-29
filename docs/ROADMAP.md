@@ -6,6 +6,8 @@ Agreed with the owner on 2026-12-29. Order matters inside each version.
 Released 2026-12-29.
 
 ## v1.1: scrolling never pays for upscaling (first, owner)
+Released 2026-12-29 with animevideov3 fixed; the rest below is for a later v1.x.
+
 The original page shows at once, upscaling works in the background, and the sharper page replaces it when it's ready. Scrolling must not lose a
 frame to it, also when one graphics card does both.
 - **There already:** upscaling is a process of its own with low processor priority; the strip draws on its own thread with high priority.
@@ -13,7 +15,8 @@ frame to it, also when one graphics card does both.
   of 881 refreshes, never two in a row; Anime4K 1 of 563 without pauses; no upscaling 0 of 532.
 - **Done (2026-12-29):** animevideov3 runs on the card's queue for calculations: 978 missed refreshes became 0 on the Radeon 780M. Graphics priorities
   and smaller pieces of work brought nothing. Details: `docs/status/windows.md`.
-- **Left:** the same check in the real reader, and Anime4K (about 1 % missed while it works without a break; needs Direct3D 12 for that queue).
+- **Checked by the owner** in the real reader: smooth at any speed.
+- **Left:** 60 Hz with the Radeon driving the screen, Intel graphics, and Anime4K (about 1 % missed while it works without a break; needs Direct3D 12 for that queue).
 - **Done when** a scroll with upscaling misses no more than one without it, on one card, at 60 Hz and at 165 Hz, with both models.
 
 ## v1.x: an installer (owner, 2026-12-29)

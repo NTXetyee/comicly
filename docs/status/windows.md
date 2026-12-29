@@ -17,7 +17,8 @@ upscaler both on the Radeon 780M; its picture is shown through the other card:
 | No upscaling | 0 to 35 a scroll | 18 ms |
 
 - **Checked:** the same pixels and speed as before on the Radeon and an RTX 5060; the speed test on both; 134 app and 20 renderer tests.
-- **Not checked:** the real reader; the Radeon driving the screen itself; 60 Hz; Intel graphics; ARM64.
+- **Checked by the owner** in the real reader, with their own library: smooth at any speed. Released as v1.1.
+- **Not checked:** the Radeon driving the screen itself; 60 Hz; Intel graphics; ARM64.
 - **Tried without a gain, not kept:** a lower graphics priority for the upscaling process with a higher one for the strip; Anime4K handed over pass by
   pass; fewer threads, idle priority or efficiency mode for the upscaling process.
 - **Careful when measuring:** without upscaling the count differs a lot between scrolls, so measure "no upscaling" in every round.
