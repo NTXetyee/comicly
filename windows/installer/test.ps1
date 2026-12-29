@@ -53,12 +53,20 @@ function Find-In($Parent, [string]$Name, [int]$Seconds = 60) {
   for ($i = 0; $i -lt $Seconds * 4; $i++) { $e = $Parent.FindFirst('Descendants', $c); if ($e) { return $e }; Start-Sleep -Milliseconds 250 }
   Shot 'not-found'; throw "Not on screen: $Name"
 }
-function Press($e) {
-  $p = $null
-  if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke() }
-  elseif ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle() }
-  else { throw "Can't press $($e.Current.Name)" }
+# The setup program's buttons are windows of their own that UI Automation can find but not press.
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Msg {
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 }
+'@
+function Press($e) {
+  $h = [IntPtr]$e.Current.NativeWindowHandle
+  if ($h -eq [IntPtr]::Zero) { throw "Can't press $($e.Current.Name)" }
+  [void][Msg]::PostMessageW($h, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) # BM_CLICK
+}
+function Test-Ticked($e) { [Msg]::SendMessageW([IntPtr]$e.Current.NativeWindowHandle, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]1 } # BM_GETCHECK
 
 Step 'Before'
 $before = @(Traces); $before
@@ -130,12 +138,12 @@ Check 'a sign-in is there' ((SignIns) -eq 1)
 $command = (Get-ItemProperty $key).UninstallString; "  $command"
 Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
 $box = Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads'; Start-Sleep 1; Shot '4-uninstall'
-$t = $box.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
-Check 'the box starts empty' ($t.Current.ToggleState -eq 'Off')
+Check 'the box starts empty' (-not (Test-Ticked $box))
 Press (Find-In $AE::RootElement 'Cancel'); Start-Sleep 3
 Check 'Cancel changes nothing' ((Test-Path $exe) -and (Test-Path "$data\comicly.db"))
 Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
-Press (Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads')
+$box = Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads'
+Press $box; Start-Sleep 1; Check 'the box can be ticked' (Test-Ticked $box)
 Press (Find-In $AE::RootElement 'Uninstall')
 $ok = Find-In $AE::RootElement 'OK' 90; Start-Sleep 1; Shot '5-uninstalled'; Press $ok; Start-Sleep 4
 Check 'the program folder is gone' (-not (Test-Path $app))
