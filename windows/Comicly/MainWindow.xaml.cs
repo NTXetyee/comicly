@@ -216,7 +216,7 @@ public sealed partial class MainWindow : Window
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add(".aix");
-        var files = await picker.PickMultipleFilesAsync();
+        var files = await picker.PickMultipleFilesAsync().OrExplainAsync() ?? [];
         var result = new List<BrowseViewModel.SourceFile>();
         foreach (var file in files)
         {
@@ -556,19 +556,6 @@ public sealed partial class MainWindow : Window
         {
             TitleSearchBox.Text = "";
         }
-        // Smooth wheel scrolling on the new page's scroll viewers (others attach on first use).
-        if (e.Content is FrameworkElement page)
-        {
-            page.Loaded += AttachScrollers;
-        }
-    }
-
-    private void AttachScrollers(object sender, RoutedEventArgs e)
-    {
-        var page = (FrameworkElement)sender;
-        page.Loaded -= AttachScrollers;
-        SmoothScroll.AttachAll(page);
-        SmoothScroll.AttachAll(Nav);
     }
 
     // Keeps the pane's selection in step with the page shown (also after Back).

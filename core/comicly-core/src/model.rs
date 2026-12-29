@@ -33,6 +33,9 @@ pub struct LibraryItem {
     pub tracked: bool,
     /// Its tracker entry was removed on the tracker (red flag badge, Sync center).
     pub tracker_removed: bool,
+    /// Its source isn't installed: an imported title not found on another source yet, or one whose
+    /// source was uninstalled. "Change source" gives it one.
+    pub needs_source: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -262,6 +265,13 @@ pub enum CoreEvent {
         done: u32,
         total: u32,
         moved: u32,
+    },
+    /// Searching sources for titles without one (`import_backup`, `find_missing_sources`): `done`
+    /// of `total`, `found` so far. `total` 0 while the file itself is being imported.
+    Importing {
+        done: u32,
+        total: u32,
+        found: u32,
     },
 }
 

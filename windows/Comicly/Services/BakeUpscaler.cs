@@ -52,11 +52,16 @@ public sealed class BakeUpscaler : Comicly.Core.PageUpscaler
             {
                 return new BakeOutcome.Unavailable();
             }
-            var (outcome, png) = Upscaler.UpscalePageAsync(image, run, (int)scale, (int)skipTallerThan, CancellationToken.None)
+            var (outcome, file) = Upscaler.UpscalePageAsync(image, run, (int)scale, (int)skipTallerThan, CancellationToken.None)
                 .GetAwaiter().GetResult();
+            if (outcome == Upscaler.Outcome.Done && file is not null)
+            {
+                var png = File.ReadAllBytes(file);
+                File.Delete(file);
+                return new BakeOutcome.Done(png);
+            }
             return outcome switch
             {
-                Upscaler.Outcome.Done when png is not null => new BakeOutcome.Done(png),
                 Upscaler.Outcome.Skipped => new BakeOutcome.Skipped(),
                 Upscaler.Outcome.Unavailable => new BakeOutcome.Unavailable(),
                 _ => new BakeOutcome.Failed("upscale failed"),

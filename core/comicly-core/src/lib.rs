@@ -8,6 +8,8 @@
 //! All calls are synchronous. Calls that touch a source may block on the network: call them off
 //! the UI thread.
 
+mod backup;
+mod backup_formats;
 mod bake;
 mod db;
 mod db_m1;
@@ -37,6 +39,8 @@ mod upscale;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
+pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
 pub use downloads::{DownloadItem, DownloadState};
 pub use error::CoreError;
@@ -120,6 +124,7 @@ pub struct Core {
     sync_ctl: Arc<sync::Ctl>,
     /// The platform's upscaler for "Download upscaled" (`set_page_upscaler`).
     page_upscaler: Mutex<Option<Arc<dyn bake::PageUpscaler>>>,
+    importing: backup::Importing,
 }
 
 #[uniffi::export]
@@ -851,6 +856,7 @@ impl Core {
             downloads_ctl: Arc::new(downloads::Ctl::default()),
             sync_ctl: Arc::new(sync::Ctl::default()),
             page_upscaler: Mutex::new(None),
+            importing: backup::Importing::default(),
         };
         if demo {
             core.seed_demo()?;
@@ -2013,6 +2019,20 @@ mod tests {
         assert!(core.upscale_cached(k(0)).unwrap().is_none());
         assert!(core.upscale_cached(k(1)).unwrap().is_some());
         assert_eq!(core.upscale_cache_size().unwrap(), 30 << 20);
+
+        // A page written to a file is moved in, over an older one with the same key.
+        let file = std::env::temp_dir().join(format!("comicly-store-{}.png", std::process::id()));
+        std::fs::write(&file, [7; 100]).unwrap();
+        let moved = core
+            .upscale_store_file(k(1), file.to_string_lossy().to_string())
+            .unwrap();
+        assert!(!file.exists());
+        assert_eq!(std::fs::read(&moved).unwrap(), vec![7; 100]);
+        assert_eq!(core.upscale_cached(k(1)).unwrap(), Some(moved));
+        assert_eq!(core.upscale_cache_size().unwrap(), 100);
+        assert!(core.upscale_store_file(k(2), "missing.png".into()).is_err());
+        assert!(core.upscale_cached(k(2)).unwrap().is_none());
+
         core.clear_upscale_cache().unwrap();
         assert_eq!(core.upscale_cache_size().unwrap(), 0);
         assert_eq!(core.upscale_order(1, 3, 3, true), vec![1, 2]);

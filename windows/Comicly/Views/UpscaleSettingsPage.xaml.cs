@@ -10,6 +10,9 @@ public sealed partial class UpscaleSettingsPage : Page
 {
     private bool _syncing;
 
+    /// <summary>What each line of the graphics card box stands for; null is Automatic.</summary>
+    private List<string?> _gpuNames = [];
+
     public UpscaleSettingsPage()
     {
         InitializeComponent();
@@ -48,6 +51,7 @@ public sealed partial class UpscaleSettingsPage : Page
         FormatBox.SelectedIndex = ViewModel.FormatIndex;
         ChargingSwitch.IsOn = ViewModel.OnlyWhileCharging;
         SaverSwitch.IsOn = ViewModel.PauseInBatterySaver;
+        SyncGpus();
         _syncing = false;
         // A PC without a battery is always charging: the switch would do nothing.
         ChargingCard.Visibility = HasBattery() ? Visibility.Visible : Visibility.Collapsed;
@@ -55,15 +59,23 @@ public sealed partial class UpscaleSettingsPage : Page
         var probe = Upscaler.Probe;
         ProbeRing.IsActive = Upscaler.IsProbing;
         ProbeRing.Visibility = Upscaler.IsProbing ? Visibility.Visible : Visibility.Collapsed;
-        DeviceCard.Header = Upscaler.Available ? "Ready" : Upscaler.IsProbing ? "Checking…" : "Unavailable";
-        DeviceCard.Description = Upscaler.Available
-            ? string.Join(" ", new[] { Comicly.Core.UpscaleModel.AnimeVideoV3, Comicly.Core.UpscaleModel.Anime4K }
+        // Another card was picked: the old one's numbers go while the new one is measured.
+        if (Upscaler.IsProbing)
+        {
+            probe = null;
+        }
+        DeviceCard.Header = Upscaler.IsProbing ? "Checking…" : Upscaler.Available ? "Ready" : "Unavailable";
+        DeviceCard.Description = Upscaler.IsProbing ? "Measuring how fast this PC upscales."
+            : Upscaler.Available ? string.Join(" ", new[] { Comicly.Core.UpscaleModel.AnimeVideoV3, Comicly.Core.UpscaleModel.Anime4K }
                 .Where(Upscaler.IsAvailable)
                 .Select(m => $"{Upscaler.ModelName(m)} runs on the {Upscaler.DeviceLabelFor(m)} ({Upscaler.DeviceNameFor(m)})."))
             : Upscaler.UnavailableReason;
         Describe(GpuCard, GpuRole, probe?.Gpu, probe?.Device == UpscaleDevice.Gpu, "Used first");
         Describe(NpuCard, NpuRole, probe?.Npu, probe?.Device == UpscaleDevice.Npu, "Fallback");
-        CpuCard.Visibility = probe?.Cpu is null ? Visibility.Collapsed : Visibility.Visible;
+        if (!Upscaler.IsProbing) // Rows don't jump while it measures.
+        {
+            CpuCard.Visibility = probe?.Cpu is null ? Visibility.Collapsed : Visibility.Visible;
+        }
         Describe(CpuCard, CpuRole, probe?.Cpu, probe?.Device == UpscaleDevice.Cpu, "Last resort", cpu: true);
         Describe(Anime4KCard, Anime4KRole, probe?.Anime4K, Upscaler.IsAvailable(Comicly.Core.UpscaleModel.Anime4K), "", anime4k: true);
 
@@ -98,6 +110,40 @@ public sealed partial class UpscaleSettingsPage : Page
         ToolTipService.SetToolTip(BakeGroup, reason);
     }
 
+    private void SyncGpus()
+    {
+        var picked = App.Prefs.UpscaleGpu;
+        var gpus = Upscaler.Gpus;
+        // A picked card that isn't there now stays in the list, so the choice can be seen and changed.
+        var missing = picked is not null && gpus.Count > 0 && !gpus.Contains(picked);
+        GpuPickCard.Visibility = gpus.Count > 1 || missing ? Visibility.Visible : Visibility.Collapsed;
+        GpuPickCard.Description = missing ? "Your card isn't available right now, so Comicly uses Automatic until it's back."
+            : "Automatic uses the fastest one.";
+        List<string?> names = [null, .. gpus];
+        List<string> lines = [$"Automatic ({gpus.FirstOrDefault()})", .. gpus];
+        if (missing)
+        {
+            names.Add(picked);
+            lines.Add($"{picked} (not available)");
+        }
+        // Filled again only when the cards changed: an open list would close.
+        if (!lines.SequenceEqual(GpuBox.Items.Cast<string>()))
+        {
+            GpuBox.Items.Clear();
+            lines.ForEach(GpuBox.Items.Add);
+        }
+        _gpuNames = names;
+        GpuBox.SelectedIndex = names.IndexOf(picked);
+    }
+
+    private async void OnGpuPicked(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing && GpuBox.SelectedIndex >= 0 && _gpuNames[GpuBox.SelectedIndex] is var name && name != App.Prefs.UpscaleGpu)
+        {
+            await Upscaler.PickGpuAsync(name);
+        }
+    }
+
     private static bool HasBattery()
     {
         try
@@ -114,7 +160,7 @@ public sealed partial class UpscaleSettingsPage : Page
     {
         if (r is null)
         {
-            card.Description = "";
+            card.Description = Upscaler.IsProbing ? "Checking…" : "";
             role.Text = "";
             return;
         }

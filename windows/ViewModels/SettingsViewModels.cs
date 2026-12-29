@@ -14,6 +14,7 @@ public enum SettingsTarget
     Tracking,
     About,
     SourceLists,
+    Backups,
     Advanced,
     /// <summary>Not built yet: opens the "Coming in M&lt;n&gt;" page.</summary>
     ComingSoon,
@@ -48,6 +49,7 @@ public static class SettingsCatalog
         [
             new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.Tracking),
             new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.SourceLists),
+            new("backups", "Backups & import", "Back up your library, or bring it from another app", "\uE777", SettingsTarget.Backups),
         ]),
         new("Other",
         [
@@ -124,10 +126,7 @@ public sealed class AboutViewModel
     public string AppVersion { get; }
     public string Build { get; }
     public string CoreVersion { get; }
-    /// <summary>The release name shown to testers; the assembly version stays numeric.</summary>
-    public const string ReleaseName = "beta v0.5.1";
-
-    public string VersionLine => $"Version {ReleaseName} · {AppVersion} ({Build}) · sideloaded";
+    public string VersionLine => $"Version {AppVersion} ({Build})";
     public string CoreLine => $"Core {CoreVersion}";
     public string License => "Free and open source · GPL-3.0";
 }

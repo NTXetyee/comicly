@@ -14,7 +14,11 @@ namespace Comicly.Services;
 /// App-wide smooth mouse-wheel scrolling and middle-click autoscroll (W33/W32 outside the reader).
 /// WinUI's own wheel animation restarts on every notch and leaps ahead for a frame; here each notch
 /// moves a target and the view eases towards it, once per screen refresh. A touchpad keeps the
-/// system's scrolling. The reader has its own copy of both (tied to its strip layout) and opts out.
+/// system's scrolling.
+///
+/// W9.1: every ScrollViewer gets it by itself. Styles.xaml's style for all of them sets
+/// <see cref="OnProperty"/>, also inside lists, dialogs, menus and drop-down lists, whenever they are
+/// made. The reader's two page viewers turn it off: they have their own.
 /// </summary>
 public static class SmoothScroll
 {
@@ -27,8 +31,10 @@ public static class SmoothScroll
     {
         _root = root;
         _marker = marker;
-        // Finds scroll viewers as the wheel reaches them; pages also attach theirs on load.
-        root.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnRootWheel), handledEventsToo: true);
+        if (InputLog.On)
+        {
+            root.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(LogWheel), handledEventsToo: true);
+        }
         root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPressed), handledEventsToo: true);
         root.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnRootReleased), handledEventsToo: true);
         root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnRootMoved), handledEventsToo: true);
@@ -37,38 +43,50 @@ public static class SmoothScroll
             if (_auto is not null && _autoMoved)
             {
                 StopAuto();
+                SetShield(false);
             }
         };
     }
 
-    /// <summary>Attaches every scroll viewer under <paramref name="tree"/> (a page that just loaded).</summary>
-    public static void AttachAll(DependencyObject tree)
-    {
-        var queue = new Queue<DependencyObject>([tree]);
-        while (queue.Count > 0)
+    public static readonly DependencyProperty OnProperty = DependencyProperty.RegisterAttached(
+        "On", typeof(bool), typeof(SmoothScroll), new PropertyMetadata(false, (d, e) =>
         {
-            var node = queue.Dequeue();
-            if (node is ScrollViewer sv)
+            if (d is ScrollViewer sv && (bool)e.NewValue)
             {
-                Attach(sv);
+                sv.Loaded += (_, _) => Attach(sv);
+                if (sv.IsLoaded)
+                {
+                    Attach(sv);
+                }
             }
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-            {
-                queue.Enqueue(VisualTreeHelper.GetChild(node, i));
-            }
-        }
-    }
+        }));
+
+    public static bool GetOn(DependencyObject o) => (bool)o.GetValue(OnProperty);
+
+    public static void SetOn(DependencyObject o, bool value) => o.SetValue(OnProperty, value);
 
     private static void Attach(ScrollViewer sv)
     {
-        if (Attached.TryGetValue(sv, out _) || IsInReader(sv) || sv.Content is not UIElement content)
+        // The template's root, not the content: the wheel works over the padding beside the content too
+        // (W8.6). It gets the wheel before the viewer does; handling it there stops the built-in scroll.
+        if (!GetOn(sv) || Attached.TryGetValue(sv, out _))
         {
+            return;
+        }
+        if (VisualTreeHelper.GetChildrenCount(sv) == 0 || VisualTreeHelper.GetChild(sv, 0) is not UIElement inside)
+        {
+            // Hidden until it has something to show: its template comes with its first size.
+            void OnSized(object sender, SizeChangedEventArgs e)
+            {
+                sv.SizeChanged -= OnSized;
+                Attach(sv);
+            }
+            sv.SizeChanged += OnSized;
             return;
         }
         var animator = new Animator(sv);
         Attached.Add(sv, animator);
-        // The content sees the wheel before its ScrollViewer does; handling it there stops the built-in scroll.
-        content.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(animator.OnWheel), handledEventsToo: false);
+        inside.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(animator.OnWheel), handledEventsToo: false);
         sv.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => animator.Stop()), handledEventsToo: true);
         sv.Unloaded += (_, _) => animator.Stop();
     }
@@ -99,12 +117,22 @@ public static class SmoothScroll
         return null;
     }
 
-    private static void OnRootWheel(object sender, PointerRoutedEventArgs e)
+    private static long _smoothAt;
+
+    /// <summary>Diagnostic: which wheel notches WinUI's own scrolling took.</summary>
+    private static void LogWheel(object sender, PointerRoutedEventArgs e)
     {
-        if (!e.Handled && ScrollerAt(e.OriginalSource as DependencyObject, vertical: true) is { } sv)
+        var page = "?";
+        for (var o = e.OriginalSource as DependencyObject; o is not null; o = VisualTreeHelper.GetParent(o))
         {
-            Attach(sv); // From the next notch on.
+            if (o is Page or NavigationView)
+            {
+                page = o.GetType().Name;
+                break;
+            }
         }
+        var how = Environment.TickCount64 - _smoothAt < 5 ? "SMOOTH" : e.Handled ? "ROUGH" : "nothing scrolls";
+        InputLog.Write($"WHEEL {how} on {page} over {e.OriginalSource?.GetType().Name}");
     }
 
     /// <summary>Lines per notch from Windows' mouse settings (3 by default; 0 or less means a screen).</summary>
@@ -133,51 +161,83 @@ public static class SmoothScroll
         private const double Ease = 0.09; // seconds
         private readonly System.Diagnostics.Stopwatch _clock = new();
         private bool _active;
+        private bool _sideways;
         private double _pos;
         private double _target;
+        private int _frames;
+        private double _worst;
+        private int _long;
+
+        private double Offset => _sideways ? sv.HorizontalOffset : sv.VerticalOffset;
+
+        private double End => _sideways ? sv.ScrollableWidth : sv.ScrollableHeight;
 
         public void OnWheel(object sender, PointerRoutedEventArgs e)
         {
             var point = e.GetCurrentPoint(sv);
-            if (e.KeyModifiers != Windows.System.VirtualKeyModifiers.None || !IsMouseNotch(point)
-                || sv.VerticalScrollMode == ScrollMode.Disabled || sv.ScrollableHeight <= 0)
+            if (e.KeyModifiers != Windows.System.VirtualKeyModifiers.None || !IsMouseNotch(point))
+            {
+                Stop(); // Zoom, or the touchpad's own scrolling.
+                return;
+            }
+            if (sv.ScrollableHeight > 0 && sv.ViewportHeight < sv.ActualHeight / 4)
+            {
+                return; // Counts in items, not pixels (WinUI's own drop-down panel): nothing in between to ease through.
+            }
+            var down = sv.VerticalScrollMode != ScrollMode.Disabled && sv.ScrollableHeight > 0;
+            // A row that only goes sideways scrolls sideways.
+            var sideways = !down && sv.HorizontalScrollMode != ScrollMode.Disabled && sv.ScrollableWidth > 0;
+            if (!down && !sideways)
             {
                 return;
             }
+            if (sideways != _sideways)
+            {
+                Stop();
+                _sideways = sideways;
+            }
             var delta = point.Properties.MouseWheelDelta;
             // At an end already: let an outer scroller have it.
-            if (!_active && (delta > 0 ? sv.VerticalOffset <= 0 : sv.VerticalOffset >= sv.ScrollableHeight))
+            if (!_active && (delta > 0 ? Offset <= 0 : Offset >= End))
             {
                 return;
             }
             e.Handled = true;
+            _smoothAt = Environment.TickCount64;
             if (!_active)
             {
-                _pos = _target = sv.VerticalOffset;
+                _pos = _target = Offset;
                 _active = true;
+                (_frames, _worst, _long) = (0, 0, 0);
                 _clock.Restart();
                 CompositionTarget.Rendering += OnFrame;
             }
             var lines = WheelLines();
-            var step = lines <= 0 ? sv.ViewportHeight * 0.85 : lines * 48.0;
-            _target = Math.Clamp(_target - delta / 120.0 * step, 0, sv.ScrollableHeight);
+            var step = lines <= 0 ? (_sideways ? sv.ViewportWidth : sv.ViewportHeight) * 0.85 : lines * 48.0;
+            _target = Math.Clamp(_target - delta / 120.0 * step, 0, End);
         }
 
         private void OnFrame(object? sender, object e)
         {
-            var dt = Math.Min(_clock.Elapsed.TotalSeconds, 0.05);
+            var gap = _clock.Elapsed.TotalSeconds;
             _clock.Restart();
-            _target = Math.Clamp(_target, 0, sv.ScrollableHeight);
+            _frames++;
+            _worst = Math.Max(_worst, gap);
+            _long += gap > 0.020 ? 1 : 0;
+            _target = Math.Clamp(_target, 0, End);
             var remaining = _target - _pos;
             if (Math.Abs(remaining) < 0.5)
             {
-                sv.ChangeView(null, _target, null, disableAnimation: true);
+                MoveTo(_target);
                 Stop();
                 return;
             }
-            _pos += remaining * (1 - Math.Exp(-dt / Ease));
-            sv.ChangeView(null, _pos, null, disableAnimation: true);
+            _pos += remaining * (1 - Math.Exp(-Math.Min(gap, 0.05) / Ease));
+            MoveTo(_pos);
         }
+
+        private void MoveTo(double offset) =>
+            sv.ChangeView(_sideways ? offset : null, _sideways ? null : offset, null, disableAnimation: true);
 
         public void Stop()
         {
@@ -185,6 +245,7 @@ public static class SmoothScroll
             {
                 _active = false;
                 CompositionTarget.Rendering -= OnFrame;
+                InputLog.Write($"SMOOTH {(_sideways ? "sideways" : "down")} to {_pos:F0} of {End:F0}, {_frames} frames, {_long} over 20 ms, longest {_worst * 1000:F0} ms, GCs so far {GC.CollectionCount(2)}");
             }
         }
     }
@@ -199,6 +260,28 @@ public static class SmoothScroll
     private static double _autoX;
     private static double _autoY;
     private static readonly System.Diagnostics.Stopwatch AutoClock = new();
+
+    // Lies over the window while it scrolls by itself, until the click that ends it is over: that click
+    // would otherwise also open the cover or press the button under it.
+    private static readonly Border Shield = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+
+    private static void SetShield(bool on)
+    {
+        if (_root is null || _root.Children.Contains(Shield) == on)
+        {
+            return;
+        }
+        if (on)
+        {
+            Grid.SetRowSpan(Shield, 100);
+            Grid.SetColumnSpan(Shield, 100);
+            _root.Children.Add(Shield);
+        }
+        else
+        {
+            _root.Children.Remove(Shield);
+        }
+    }
 
     private static void OnRootPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -234,6 +317,7 @@ public static class SmoothScroll
             _marker.Margin = new Thickness(point.Position.X - 16, point.Position.Y - 16, 0, 0);
             _marker.Visibility = Visibility.Visible;
         }
+        SetShield(true);
         _root.CapturePointer(e.Pointer);
         AutoClock.Restart();
         CompositionTarget.Rendering += OnAutoFrame;
@@ -254,8 +338,12 @@ public static class SmoothScroll
 
     private static void OnRootReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (_auto is null || _root is null
-            || e.GetCurrentPoint(_root).Properties.PointerUpdateKind != PointerUpdateKind.MiddleButtonReleased)
+        if (_auto is null)
+        {
+            SetShield(false);
+            return;
+        }
+        if (_root is null || e.GetCurrentPoint(_root).Properties.PointerUpdateKind != PointerUpdateKind.MiddleButtonReleased)
         {
             return;
         }
@@ -263,6 +351,7 @@ public static class SmoothScroll
         if (_autoMoved || DateTimeOffset.UtcNow - _autoStarted > TimeSpan.FromMilliseconds(400))
         {
             StopAuto();
+            SetShield(false);
         }
     }
 
@@ -275,6 +364,7 @@ public static class SmoothScroll
         if (sv.XamlRoot is null)
         {
             StopAuto(); // The page went away.
+            SetShield(false);
             return;
         }
         var dt = Math.Min(AutoClock.Elapsed.TotalSeconds, 0.05);

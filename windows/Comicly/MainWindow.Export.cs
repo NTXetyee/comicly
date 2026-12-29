@@ -1,3 +1,4 @@
+using Comicly.Services;
 using Comicly.Core;
 using Comicly.ViewModels.Models;
 using Microsoft.UI.Xaml;
@@ -42,7 +43,7 @@ public sealed partial class MainWindow
         };
         picker.FileTypeChoices.Add(cbz ? "Comic book archive" : "ZIP archive", [cbz ? ".cbz" : ".zip"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        if (await picker.PickSaveFileAsync() is not { } file)
+        if (await picker.PickSaveFileAsync().OrExplainAsync() is not { } file)
         {
             return;
         }

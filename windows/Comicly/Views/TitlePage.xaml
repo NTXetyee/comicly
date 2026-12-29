@@ -65,7 +65,12 @@
                     Severity="Error" />
                 <InfoBar
                     IsClosable="False"
-                    IsOpen="{x:Bind ViewModel.IsOffline, Mode=OneWay}"
+                    IsOpen="{x:Bind ViewModel.FromAnotherApp, Mode=OneWay}"
+                    Message="This title came from another app and needs a source. Pick one with Change source; your reading moves with it."
+                    Severity="Informational" />
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="{x:Bind ViewModel.ShowSavedNote, Mode=OneWay}"
                     Message="Showing the chapters saved last time. Downloaded chapters read offline."
                     Severity="Informational" />
                 <Grid ColumnSpacing="16">
@@ -248,6 +253,7 @@
 
                 <!-- M2: Start / Continue at the core's resume point. -->
                 <Button
+                    AutomationProperties.Name="{x:Bind ViewModel.ResumeText, Mode=OneWay}"
                     HorizontalAlignment="Stretch"
                     AutomationProperties.AutomationId="ResumeReading"
                     Click="OnResumeClick"
@@ -262,6 +268,7 @@
                 <!-- W5.4: at the end of a series, one click marks it all read, moves it to Completed
                      and sends that to the tracker. -->
                 <Button
+                    AutomationProperties.Name="Mark as completed"
                     HorizontalAlignment="Stretch"
                     AutomationProperties.AutomationId="MarkCompleted"
                     Click="OnMarkCompletedClick"
@@ -279,6 +286,7 @@
                     Visibility="{x:Bind ViewModel.ShowActions, Mode=OneWay}">
                     <!-- M10: move to the same series on another source (also in the library tile's menu). -->
                     <Button
+                        AutomationProperties.Name="Change source"
                         AutomationProperties.AutomationId="ChangeSourceButton"
                         Click="OnChangeSourceClick"
                         ToolTipService.ToolTip="Read this title from another source. Read chapters, folders and tracking move with it."
@@ -293,7 +301,7 @@
                         Click="OnGoToBrowseClick"
                         Content="Go to Browse"
                         ToolTipService.ToolTip="Reinstall the source from Browse"
-                        Visibility="{x:Bind ViewModel.SourceMissing, Mode=OneWay}" />
+                        Visibility="{x:Bind ViewModel.CanReinstall, Mode=OneWay}" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
@@ -325,7 +333,7 @@
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="TitleDownload"
                     AutomationProperties.Name="Download, options"
-                    Visibility="{x:Bind ViewModel.ShowChapterHeader, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.CanDownload, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xE896;" />
                         <TextBlock Text="Download" />
@@ -382,37 +390,37 @@
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
                         Spacing="4">
-                        <Button x:Name="SelDownload" AutomationProperties.AutomationId="SelectionDownload" Click="OnDownloadSelectedClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="Download" x:Name="SelDownload" AutomationProperties.AutomationId="SelectionDownload" Click="OnDownloadSelectedClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE896;" />
                                 <TextBlock Text="Download" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="SelDownloadUpscaled" AutomationProperties.AutomationId="SelectionDownloadUpscaled" Click="OnDownloadUpscaledClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="Download upscaled" x:Name="SelDownloadUpscaled" AutomationProperties.AutomationId="SelectionDownloadUpscaled" Click="OnDownloadUpscaledClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE945;" />
                                 <TextBlock Text="Download upscaled" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="SelMarkRead" AutomationProperties.AutomationId="SelectionMarkRead" Click="OnMarkReadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="Mark read" x:Name="SelMarkRead" AutomationProperties.AutomationId="SelectionMarkRead" Click="OnMarkReadClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE73E;" />
                                 <TextBlock Text="Mark read" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="SelMarkUnread" AutomationProperties.AutomationId="SelectionMarkUnread" Click="OnMarkUnreadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="Mark unread" x:Name="SelMarkUnread" AutomationProperties.AutomationId="SelectionMarkUnread" Click="OnMarkUnreadClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE7A7;" />
                                 <TextBlock Text="Mark unread" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="SelExport" AutomationProperties.AutomationId="SelectionExport" Click="OnExportClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="Export as CBZ" x:Name="SelExport" AutomationProperties.AutomationId="SelectionExport" Click="OnExportClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xEDE1;" />
                                 <TextBlock Text="Export as CBZ" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="SelDeleteDownload" AutomationProperties.AutomationId="SelectionDeleteDownload" Click="OnDeleteChapterDownloadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="Delete download" x:Name="SelDeleteDownload" AutomationProperties.AutomationId="SelectionDeleteDownload" Click="OnDeleteChapterDownloadClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE74D;" />
                                 <TextBlock Text="Delete download" />

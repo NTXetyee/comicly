@@ -17,8 +17,8 @@ below, add their paths to your platform's `.gitignore`, never commit them.
 ## Build scripts
 | Platform | Script | Runner needs |
 |---|---|---|
-| iOS | `core/scripts/build-apple.sh` | macOS, Xcode, rustup |
-| Android | `core/scripts/build-android.sh` | `ANDROID_NDK_HOME`, `cargo install cargo-ndk`, rustup |
+| iOS | `core/scripts/build-apple.sh` | macOS, Xcode (its libclang), rustup |
+| Android | `core/scripts/build-android.sh` | `ANDROID_NDK_HOME`, `cargo install cargo-ndk`, libclang (`apt install libclang-dev`), rustup |
 | Windows | `core/scripts/build-windows.ps1` | Windows, MSVC (VS Build Tools with ARM64), rustup |
 
 `PROFILE=debug` builds faster for PR checks; release is the default. Cache `core/target` and
@@ -76,6 +76,29 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.26.0** (M5: backups and imports; `backup.rs`, `backup_formats.rs`, migration 14).
+  - `create_backup(path)`, `backup_file_name()`; `backup_settings()` / `set_backup_settings()`, `automatic_backup(default_folder)`: call it after
+    start and hourly, the core decides whether one is due (once a day, when something changed; the last 7 are kept).
+  - `read_backup(path) -> BackupSummary` (changes nothing), `import_backup(path, use_settings) -> ImportResult` (blocks, network),
+    `cancel_import()`, event `Importing { done, total, found }`. Reads Comicly, Mihon/Tachiyomi, Aidoku and Paperback, told apart by content.
+    An import only adds; a backup goes to `<data>/backups/` first. Titles of Mihon and Paperback get source ids `mihon:<id>` and
+    `paperback:<name>` until they are matched to an installed source.
+  - `titles_without_source()`, `find_missing_sources()`; `LibraryItem.needs_source`.
+  - A match needs more than the name: the author must fit when both sides give one, and the source must go as far as was read.
+  - The tracker gets nothing from an import: `imported_titles_to_send()` lists them, `send_imported_titles()` sends the sure ones (the rest stay listed). Reading past the imported chapter sends as usual.
+  - Backups never hold sign-ins, site cookies, downloads, or source settings whose key looks like a sign-in.
+  - `CoreError::Backup`. Moving a title to another source no longer leaves its old History row behind.
+- **0.25.1** (no API change). Cached pages of Anime4K get a new key: on Windows it now restores a page before upscaling it, and pages
+  cached without that are upscaled again. A platform whose Anime4K only upscales should add the Restore shader too.
+- **0.25.0** (JavaScript for sources; no API change). The `js::context_*` imports run on QuickJS (`rquickjs`): a bare engine
+  without page, network or timers, one thread per context, stopped after 30 s a call, at most 256 MB. A source's contexts now live on
+  between its calls (the newest four). `js::webview_*` stays a stub ("a hidden web page is not supported yet"), and so does
+  `canvas`. **Building for Android and iOS now needs libclang** (the bindings are generated there). 0.24.0 is on
+  the iOS branch (`006a5d3`) and not part of this one.
+- **0.23.1** (Windows build only; no API change). The C runtime is linked into `comicly_core.dll`
+  (`core/.cargo/config.toml`), so it no longer needs `vcruntime140.dll` on the PC. Android and iOS are unaffected.
+- **0.23.0** (W9.2). `upscale_store_file(key, file) -> path`: like `upscale_store`, for an upscaled page the
+  platform already wrote to a file. The file is moved into the cache (copied when it is on another drive).
 - **0.22.0** (MangaDex no longer offered; owner, 2026-12-18, QUESTIONS #30). MangaDex rejects the
   sign-ins of personal API clients (B19), so it never worked for users. `manual_trackers` leaves it out,
   and `manual_search` / `manual_track` / `manual_save` / `manual_remove` refuse it ("MangaDex isn't
@@ -677,7 +700,7 @@ sources: `comicly.demo` (English, installed at v1 so an update to v2 shows) and 
 Aidoku sources (`.aix`, current aidoku-rs API) run in **wasmi**, a pure-Rust interpreter (no JIT; iOS-safe).
 Networking is reqwest (blocking) + rustls with ring and the Mozilla roots, a cookie store, per-source rate
 limits and a Safari-like User-Agent. HTTP/1.1 only, gzip/deflate. Extra root certificates are read from `SSL_CERT_FILE` if set.
-`js` (JavaScript, WebView) and `canvas` imports return errors for now; sources that need them fail with
+`js`'s web views and `canvas` imports return errors for now (plain JavaScript works since 0.25.0); sources that need them fail with
 `Source(...)` on the affected call. HTML mutation imports (`set_text`, `remove`, `add_class`, …) also
 return errors, as in the upstream test runner. A source's `println!` output is kept in memory (64 KB) and
 the last line is appended to `Source(...)` errors. Source settings ("defaults") are seeded from the

@@ -84,7 +84,7 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Controls" />
                     <toolkit:SettingsCard
-                        Description="Halves: left and right half. Edges: the outer thirds; the middle shows the bars."
+                        Description="Turn pages in the left to right and right to left modes. Halves: left and right half. Edges: the outer thirds; the middle shows the bars."
                         Header="Click zones">
                         <ComboBox
                             MinWidth="200"

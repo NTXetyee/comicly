@@ -48,6 +48,7 @@
                         <FontIcon Glyph="&#xE8B7;" />
                     </toolkit:SettingsExpander.HeaderIcon>
                     <Button
+                        AutomationProperties.Name="New folder"
                         AutomationProperties.AutomationId="NewFolder"
                         Click="OnNewFolderClick"
                         Style="{StaticResource AccentButtonStyle}">
@@ -113,6 +114,7 @@
                         MinWidth="200"
                         AutomationProperties.Name="Default folder for new titles"
                         ItemsSource="{x:Bind ViewModel.DefaultFolderOptions}"
+                        Style="{StaticResource LongComboBoxStyle}"
                         SelectedIndex="{x:Bind ViewModel.DefaultFolderIndex, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard

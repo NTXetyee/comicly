@@ -41,6 +41,7 @@
                     Height="18"
                     IsActive="{x:Bind ViewModel.Refresher.IsRefreshing, Mode=OneWay}" />
                 <Button
+                    AutomationProperties.Name="Refresh"
                     AutomationProperties.AutomationId="UpdatesRefresh"
                     Click="OnRefreshClick"
                     IsEnabled="{x:Bind ViewModel.Refresher.CanRefresh, Mode=OneWay}"

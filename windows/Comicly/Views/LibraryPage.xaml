@@ -148,6 +148,8 @@
             Grid.Row="2"
             AutomationProperties.AutomationId="LibraryEmptyState"
             Glyph="&#xE8F1;"
+            LinkClick="OnImportBackupClick"
+            LinkText="Open a backup from Comicly or another app…"
             PrimaryClick="OnBrowseSourcesClick"
             PrimaryText="Browse sources"
             SecondaryClick="OnConnectTrackerClick"
@@ -337,6 +339,7 @@
 
         <!-- Resume button (Settings › Library): continues the title read last. -->
         <Button
+            AutomationProperties.Name="{x:Bind ViewModel.ResumeButtonText, Mode=OneWay}"
             Grid.Row="2"
             Margin="0,0,36,28"
             HorizontalAlignment="Right"

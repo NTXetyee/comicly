@@ -111,6 +111,36 @@ public sealed class CoreHost : IDisposable
     /// <summary>Moving library titles to another source.</summary>
     public event EventHandler<CoreEvent.Migrating>? Migrating;
 
+    // Backups and imports (M5, core 0.26.0). -----------------------------------------------------
+
+    /// <summary>Searching sources for titles without one, during an import or on request.</summary>
+    public event EventHandler<CoreEvent.Importing>? Importing;
+
+    public string BackupFileName() => _core.BackupFileName();
+
+    public Task CreateBackupAsync(string path) => Run(() => { _core.CreateBackup(path); return true; });
+
+    public Task<BackupSummary> ReadBackupAsync(string path) => Run(() => _core.ReadBackup(path));
+
+    public Task<ImportResult> ImportBackupAsync(string path, bool useSettings) => Run(() => _core.ImportBackup(path, useSettings));
+
+    public void CancelImport() => _core.CancelImport();
+
+    public Task<BackupSettings> GetBackupSettingsAsync() => Run(() => _core.BackupSettings());
+
+    public Task SetBackupSettingsAsync(BackupSettings settings) => Run(() => { _core.SetBackupSettings(settings); return true; });
+
+    /// <summary>Writes today's backup when one is due; the file, or null.</summary>
+    public Task<string?> AutomaticBackupAsync(string defaultFolder) => Run(() => _core.AutomaticBackup(defaultFolder));
+
+    public Task<UnsourcedTitle[]> GetTitlesWithoutSourceAsync() => Run(() => _core.TitlesWithoutSource());
+
+    public Task<uint> FindMissingSourcesAsync() => Run(() => _core.FindMissingSources());
+
+    public Task<UnsourcedTitle[]> GetImportedTitlesToSendAsync() => Run(() => _core.ImportedTitlesToSend());
+
+    public Task<uint> SendImportedTitlesAsync() => Run(() => _core.SendImportedTitles());
+
     public string TrackerSignInUrl(Tracker tracker) => _core.TrackerSignInUrl(tracker);
 
     public string TrackerRedirectUri(Tracker tracker) => _core.TrackerRedirectUri(tracker);
@@ -210,7 +240,8 @@ public sealed class CoreHost : IDisposable
 
     public Task<string?> UpscaleCachedAsync(UpscaleKey key) => Run(() => _core.UpscaleCached(key));
 
-    public Task<string> UpscaleStoreAsync(UpscaleKey key, byte[] png) => Run(() => _core.UpscaleStore(key, png));
+    /// <summary>Moves an upscaled page's file into the cache; returns where it is now.</summary>
+    public Task<string> UpscaleStoreFileAsync(UpscaleKey key, string file) => Run(() => _core.UpscaleStoreFile(key, file));
 
     public Task<ulong> UpscaleCacheSizeAsync() => Run(() => _core.UpscaleCacheSize());
 
@@ -284,7 +315,7 @@ public sealed class CoreHost : IDisposable
 
     public Task<IReadOnlyList<LibraryEntry>> GetLibraryAsync(long? folderId) =>
         Run<IReadOnlyList<LibraryEntry>>(() => _core.Library(folderId)
-            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount, i.Tracked, i.TrackerRemoved))
+            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount, i.Tracked, i.TrackerRemoved, i.NeedsSource))
             .ToList());
 
     public Task<FolderInfo> CreateFolderAsync(string name) => Run(() => ToFolder(_core.CreateFolder(name)));
@@ -484,8 +515,20 @@ public sealed class CoreHost : IDisposable
         {
             throw Translate(e);
         }
-        // The core judges the new session: a second check fails the call with the message.
-        return await Run(work).ConfigureAwait(false);
+        // The core judges the new session. "Try again to open it" would only go round in circles then.
+        try
+        {
+            return await Task.Run(work).ConfigureAwait(false);
+        }
+        catch (CoreException.Challenge c)
+        {
+            throw new CoreFailure(CoreFailureKind.ChallengeRequired,
+                $"{ChallengeGate.HostOf(c.Message)} still turns Comicly away after the browser check, so this source can't load right now.", c) { Url = c.Message };
+        }
+        catch (CoreException e)
+        {
+            throw Translate(e);
+        }
     }
 
     private static async Task<T> Run<T>(Func<T> work)
@@ -572,6 +615,9 @@ public sealed class CoreHost : IDisposable
                 break;
             case CoreEvent.Migrating migrating:
                 _dispatcher.Post(() => Migrating?.Invoke(this, migrating));
+                break;
+            case CoreEvent.Importing importing:
+                _dispatcher.Post(() => Importing?.Invoke(this, importing));
                 break;
             case CoreEvent.DownloadProgress progress:
                 _dispatcher.Post(() => DownloadProgress?.Invoke(this, progress));

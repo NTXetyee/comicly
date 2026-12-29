@@ -12,7 +12,7 @@ use std::path::PathBuf;
 pub enum UpscaleModel {
     /// Real-ESRGAN AnimeVideo v3: NPU first, then GPU.
     AnimeVideoV3,
-    /// Anime4K shaders: GPU only, fastest, lighter cleanup.
+    /// Anime4K shaders: GPU only, fastest, lighter cleanup (its mode A: Restore, then Upscale).
     Anime4K,
 }
 
@@ -21,6 +21,14 @@ impl UpscaleModel {
         match self {
             UpscaleModel::AnimeVideoV3 => "animevideov3",
             UpscaleModel::Anime4K => "anime4k",
+        }
+    }
+
+    /// The model in a cached page's key. It changes when a model's result does, so pages from before are upscaled again.
+    fn cache_key(self) -> &'static str {
+        match self {
+            UpscaleModel::Anime4K => "anime4k-a",
+            m => m.key(),
         }
     }
 
@@ -108,7 +116,7 @@ impl UpscaleKey {
             self.manga_key,
             self.chapter_key,
             self.page,
-            self.model.key(),
+            self.model.cache_key(),
             self.scale
         )
     }
@@ -334,6 +342,29 @@ impl Core {
             "INSERT INTO upscale_cache (key, path, bytes, last_used) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (key) DO UPDATE SET path = excluded.path, bytes = excluded.bytes, last_used = excluded.last_used",
             params![key.text(), p, png.len() as i64, now()],
+        )?;
+        self.trim_upscale_cache()?;
+        Ok(p)
+    }
+
+    /// Like `upscale_store`, for a page the platform already wrote to a file: the file is moved into
+    /// the cache, so a large page doesn't pass through the app's memory.
+    pub fn upscale_store_file(&self, key: UpscaleKey, file: String) -> Result<String, CoreError> {
+        let failed = |e: std::io::Error| CoreError::Database(format!("upscale cache: {e}"));
+        let dir = self.upscale_dir();
+        std::fs::create_dir_all(&dir).map_err(failed)?;
+        let path = dir.join(key.file_name());
+        // A move only works on one drive; the temp folder can be on another.
+        if std::fs::rename(&file, &path).is_err() {
+            std::fs::copy(&file, &path).map_err(failed)?;
+            let _ = std::fs::remove_file(&file);
+        }
+        let bytes = std::fs::metadata(&path).map_err(failed)?.len();
+        let p = path.to_string_lossy().to_string();
+        self.db.lock().unwrap().conn.execute(
+            "INSERT INTO upscale_cache (key, path, bytes, last_used) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (key) DO UPDATE SET path = excluded.path, bytes = excluded.bytes, last_used = excluded.last_used",
+            params![key.text(), p, bytes as i64, now()],
         )?;
         self.trim_upscale_cache()?;
         Ok(p)

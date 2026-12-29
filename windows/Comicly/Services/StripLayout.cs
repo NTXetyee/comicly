@@ -54,6 +54,19 @@ public sealed class StripLayout : VirtualizingLayout
         return y;
     }
 
+    /// <summary>Top of every page at a width, and the height of them all together.</summary>
+    public (double[] Tops, double Total) Tops(int count, double width)
+    {
+        var tops = new double[count];
+        double y = 0;
+        for (var i = 0; i < count; i++)
+        {
+            tops[i] = y;
+            y += HeightOf(i, width) + (i < count - 1 ? _spacing : 0);
+        }
+        return (tops, y);
+    }
+
     /// <summary>The page at a height in the strip (the last one whose top is at or above it).</summary>
     public int IndexAt(double y)
     {

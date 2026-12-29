@@ -141,11 +141,11 @@ public sealed class SmokeTests
 
             // W29: the Incognito switch lives in the navigation pane, above Settings; its icon is a
             // vector shape (not a font glyph) and must draw.
-            Activate(Find(window, "Nav_incognito"));
+            Find(window, "Nav_incognito").Click(); // It never becomes selected, so UIA's Select does nothing.
             Thread.Sleep(500);
             Assert.EndsWith("on", Find(window, "Nav_incognito").Name);
             Shot(window, "T1-incognito-desktop");
-            Activate(Find(window, "Nav_incognito"));
+            Find(window, "Nav_incognito").Click();
 
             Activate(Find(window, "Settings_about"));
             var core = Find(window, "CoreVersion");
@@ -230,7 +230,7 @@ public sealed class SmokeTests
             }
             // W35: a click selects (the selection bar shows); a double click opens the chapter.
             chapter.Click();
-            Find(window, "ChapterSelectionBar");
+            Find(window, "SelectionDownload"); // The bar itself is a panel: no UIA element of its own.
             Shot(window, "M4-selection-desktop");
             chapter.DoubleClick();
             // The first demo title is a webtoon: Automatic opens it as a long strip.
@@ -321,7 +321,7 @@ public sealed class SmokeTests
                 Thread.Sleep(3000);
                 Shot(window, "M3-downloads-desktop");
                 Activate(Find(window, "Nav_downloads"));
-                Find(window, "DownloadsPage");
+                Find(window, "DownloadStorage");
                 Thread.Sleep(500);
                 Shot(window, "L11-desktop");
                 Keyboard.Press(VirtualKeyShort.ESCAPE);

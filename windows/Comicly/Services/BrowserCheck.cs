@@ -17,10 +17,6 @@ namespace Comicly.Services;
 /// </summary>
 public sealed class BrowserCheck : IBrowserCheck
 {
-    // Titles of challenge interstitials. Only decides when the pane closes by itself; whether the
-    // session works is the core's call on the retry.
-    private static readonly string[] ChallengeTitles = ["just a moment", "attention required", "checking your browser", "ddos-guard", "please wait"];
-
     private const string RuntimeUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
 
     private readonly DispatcherQueue _ui;
@@ -106,11 +102,12 @@ public sealed class BrowserCheck : IBrowserCheck
         var address = new TextBlock
         {
             Text = host,
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Style = (Style)Application.Current.Resources["SecondaryCaptionTextStyle"],
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var addressRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(2, 10, 0, 6) };
+        address.TextTrimming = TextTrimming.CharacterEllipsis;
+        // As in a browser: Reload first, then the address.
+        var addressRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 4) };
         addressRow.Children.Add(new FontIcon { Glyph = "", FontSize = 12 });
         addressRow.Children.Add(address);
 
@@ -136,18 +133,15 @@ public sealed class BrowserCheck : IBrowserCheck
         {
             Content = new FontIcon { Glyph = "", FontSize = 14 },
             Style = (Style)Application.Current.Resources["SubtleIconButtonStyle"],
-            HorizontalAlignment = HorizontalAlignment.Right,
         };
         AutomationProperties.SetName(reload, "Reload");
         ToolTipService.SetToolTip(reload, "Reload");
-        var title = new Grid();
-        title.Children.Add(new TextBlock { Text = host, VerticalAlignment = VerticalAlignment.Center });
-        title.Children.Add(reload);
+        addressRow.Children.Insert(0, reload);
 
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = title,
+            Title = host,
             Content = body,
             PrimaryButtonText = "Done",
             CloseButtonText = "Cancel",
@@ -172,17 +166,28 @@ public sealed class BrowserCheck : IBrowserCheck
             return true;
         }
 
+        // Whether the page in front is Cloudflare's check; its title is in the browser's language.
+        var mitigated = false;
+        var frontPageTried = false;
+        // Closes by itself once the site is there; whether the session works is the core's call on the retry.
         web.NavigationCompleted += async (_, e) =>
         {
-            if (closing || !e.IsSuccess || web.CoreWebView2 is not { } core)
+            // An error status counts as "not successful", so only a page without an answer is left out.
+            if (closing || e.HttpStatusCode == 0 || web.CoreWebView2 is not { } core)
             {
                 return;
             }
-            var status = e.HttpStatusCode;
-            var pageTitle = core.DocumentTitle ?? "";
-            if (status is >= 400 || ChallengeTitles.Any(t => pageTitle.Contains(t, StringComparison.OrdinalIgnoreCase)))
+            switch (CheckPages.Judge(e.HttpStatusCode, core.DocumentTitle ?? "", mitigated))
             {
-                return;
+                case CheckPage.Check:
+                    return;
+                case CheckPage.NotAPage:
+                    if (!frontPageTried && CheckPages.FrontPage(url) is { } front)
+                    {
+                        frontPageTried = true;
+                        core.Navigate(front);
+                    }
+                    return;
             }
             closing = true;
             if (await CaptureAsync())
@@ -229,8 +234,18 @@ public sealed class BrowserCheck : IBrowserCheck
                     a.Handled = true;
                     core.Navigate(a.Uri);
                 };
+                core.WebResourceResponseReceived += (_, a) =>
+                {
+                    if (a.Request.Uri == core.Source)
+                    {
+                        mitigated = a.Response.Headers.Contains("cf-mitigated")
+                            && a.Response.Headers.GetHeader("cf-mitigated").Contains("challenge", StringComparison.OrdinalIgnoreCase);
+                    }
+                };
                 core.DocumentTitleChanged += (_, _) => address.Text = $"{host} · {core.DocumentTitle}";
                 core.Navigate(url);
+                // The check has the keyboard, not Reload, the first button.
+                web.Focus(FocusState.Programmatic);
             }
             catch (Exception e)
             {
