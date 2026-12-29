@@ -149,6 +149,9 @@ public sealed partial class LibraryPage : Page
         }
     }
 
+    private void OnImportBackupClick(object sender, RoutedEventArgs e) =>
+        App.MainWindow.NavigateSub(typeof(BackupsPage), BackupsPage.OpenFile);
+
     private void OnOpenItemClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: LibraryCard card })

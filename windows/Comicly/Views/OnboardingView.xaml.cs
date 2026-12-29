@@ -75,7 +75,7 @@ public sealed partial class OnboardingView : UserControl
     }
 
     // O1: three features (design obWelcome).
-    private static StackPanel WelcomeBody()
+    private StackPanel WelcomeBody()
     {
         var panel = new StackPanel { Spacing = 16 };
         foreach (var (glyph, title, text) in new[]
@@ -87,6 +87,41 @@ public sealed partial class OnboardingView : UserControl
         {
             panel.Children.Add(Feature(glyph, title, text));
         }
+        // Moving in with a backup: it opens right here, and setup goes on after it.
+        var open = new Button { Content = "Open a backup…" };
+        AutomationProperties.SetAutomationId(open, "OnboardingImport");
+        var row = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(new TextBlock
+        {
+            Text = "Coming from Mihon, Tachiyomi, Aidoku, Paperback or another PC?",
+            Style = StyleOf("SecondaryBodyTextStyle"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        row.Children.Add(open);
+        // Kept, so the result is still there after going on and coming back.
+        _import ??= NewImport();
+        (_import.Parent as Panel)?.Children.Remove(_import);
+        row.Children.Add(_import);
+        void Update()
+        {
+            open.IsEnabled = _import.ViewModel.CanOpen;
+            PrimaryButton.IsEnabled = _import.ViewModel.CanOpen;
+            SkipButton.IsEnabled = _import.ViewModel.CanOpen;
+        }
+        _importChanged = Update;
+        Update();
+        open.Click += async (_, _) => await _import.PickAsync();
+        panel.Children.Add(row);
+        return panel;
+    }
+
+    private Controls.ImportPanel? _import;
+    private Action? _importChanged;
+
+    private Controls.ImportPanel NewImport()
+    {
+        var panel = new Controls.ImportPanel();
+        panel.StageChanged += (_, _) => _importChanged?.Invoke();
         return panel;
     }
 

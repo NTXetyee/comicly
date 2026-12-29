@@ -16,8 +16,10 @@
   2026-12-15; the current apps are on `claude/eloquent-sagan-7k27er` (core 0.24.0) and still have to be merged with core 0.25.0.
   Their builds need libclang from 0.25.0 on (see `core.yml`).
 - **Waiting for the owner:** sources that still refuse after a passed check (W12), hidden web pages and `canvas` (QUESTIONS #40).
+- **After the release, on `windows/m3`:** Anime4K restores before it upscales (W16, core 0.25.1); M5's backups and import (core 0.26.0,
+  `docs/status/windows.md`).
 - **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free and plugged
-  in); owner feedback on beta v0.5.4; the Not checked lists of W9 to W15; then M5, starting with backups and import.
+  in); owner feedback on beta v0.5.4; the Not checked lists of W9 to W16 and M5; then the rest of M5 (accessibility, performance, layouts, icon).
 
 ## Update 2026-12-24 (afternoon): beta v0.5.3 released
 **Read this section first**; the sections below it are still right except where this one differs.

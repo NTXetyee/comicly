@@ -2,6 +2,21 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## M5: backups and import (T10, core 0.26.0, 2026-12-29)
+On `windows/m3`, not released. The owner approved the flow before it was built.
+- **Settings › Backups & import:** back up now, automatic backups (on; daily when something changed; `Documents\Comicly\Backups`, the last 7), and one
+  "Choose file…" for a backup of any app (the design had a row per app); dropping a file on the page does the same. Preview, Import, Stop, a result that stays.
+- **Welcome screen and empty library** have the same way in.
+- **Titles without a source** come in marked "Needs a source"; the page lists them with "Find sources", and the title page points to Change source.
+- **The tracker** hears nothing until "Send" is pressed there.
+
+**Checked** in the app (UI Automation, simulated taps; dark and light): files built in all four formats by a separate script, a wrong file, Cancel, Stop, the same file
+twice, 6,000 titles in under 2 s, creating and restoring a backup, the switch, the welcome screen, the needs-a-source page. Through the core with seven real sources:
+backup, restore on empty data, the restored source loads pages. 99 core tests, 133 app tests.
+**Not checked:** real backup files from Mihon, Aidoku or Paperback; matching against real sources in bulk; "Send" with a signed-in tracker (core tests only); dropping a file;
+changing the folder with the picker; true black, large text, a screen reader; ARM64.
+**Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
+
 ## W16: owner feedback: Anime4K looks like no upscaling (2026-12-28)
 Three screenshots of one page: animevideov3 clearly redraws it, Anime4K looks like "off". On `windows/m3`, not released.
 - **Cause:** it ran, and right (the original shaders give the same picture), but we shipped only Anime4K's Upscale shader, which keeps a page as
