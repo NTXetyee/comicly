@@ -49,7 +49,7 @@ fn fold(c: char) -> char {
 }
 
 /// 3.4 normalisation: lowercase, accents and long vowels folded (ō/ou/oo → o), punctuation and
-/// articles dropped, "[Webtoon]"-style brackets and "(Official)" removed, words sorted.
+/// articles dropped, "+" read as a word, "[Webtoon]"-style brackets and "(Official)" removed, words sorted.
 pub(crate) fn normalize(name: &str) -> String {
     let lower = name.to_lowercase();
     let mut cleaned = String::with_capacity(lower.len());
@@ -59,6 +59,8 @@ pub(crate) fn normalize(name: &str) -> String {
             '[' => depth += 1,
             ']' => depth = (depth - 1).max(0),
             _ if depth > 0 => {}
+            // "Citrus+" is the sequel of "Citrus", not the same title.
+            '+' => cleaned.push_str(" plus "),
             _ => cleaned.push(c),
         }
     }
@@ -468,6 +470,14 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sequel_named_with_a_plus_is_another_title() {
+        let found = ["Citrus+", "Citrus", "Citrus Days"];
+        let best = |name: &str| pick(&[normalize(name)], &found, |c| c, |c| c).copied();
+        assert_eq!(best("Citrus"), Some("Citrus"));
+        assert_eq!(best("Citrus +"), Some("Citrus+"));
+    }
 
     fn add_entry(core: &Core, media_id: i64, title: &str) {
         core.db.lock().unwrap().conn.execute(
