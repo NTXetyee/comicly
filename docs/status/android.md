@@ -1,6 +1,6 @@
 # Android status
 
-Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) (2026-12-23)  
+Released: [alpha v0.2](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.2) (2026-12-29; before it alpha v0.1, 2026-12-23)  
 Branch: `claude/android-catch-up-0fab41` · Workflow: `.github/workflows/android.yml` · Core 0.26.1
 
 Android has what Windows beta v0.5.1 has (M1–M4), plus the round below. Alpha v0.1 was built in a cloud session
@@ -41,6 +41,7 @@ The owner approved the flow before it was built.
 History, a chapter tap and Change source of a title without a source; Aidoku and Paperback files made by a script, a wrong file, Cancel, the same file twice;
 "Find sources"; 6,000 titles in about 10 s while in another tab and turning the screen, and Stop; saving a backup; a folder for automatic backups, one that holds
 today's backup already, and one that was deleted; the whole library restored from Comicly's own file on empty data; dark, light, 200 % text, tablet size.
+**Checked** with the signed files of alpha v0.2 on the emulator: updating from the public v0.1 keeps a folder and the theme; then an import and a backup.
 **Fixed on the way:** a newly picked folder got this morning's backup instead of the library as it is, and could have replaced a file from before a
 reinstall; the preview left out titles on sources that the file doesn't list (core 0.26.1, Windows too); tab names broke in the middle with large text;
 "Chapter 5 · Chapter 5".

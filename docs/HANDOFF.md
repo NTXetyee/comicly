@@ -2,7 +2,11 @@
 
 ## Update 2026-12-29: Android catches up
 - **Branch:** `claude/android-catch-up-0fab41`: Android alpha v0.1 with `windows/m3` merged in (up to Windows v1.1) and a first round of fixes. State, what is missing and
-  how to build it on a Windows PC: `docs/status/android.md`. Not merged to `main`; nothing released.
+  how to build it on a Windows PC: `docs/status/android.md`. Not merged to `main`.
+- **Released:** Android alpha v0.2 (app 0.2.0, version code 68, core 0.26.1), pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.2>, tag on `2a38687`, all CI jobs green. The owner tests it before anything is
+  called v1. The signed files of the CI run were tried first (updating from v0.1) and then uploaded as they were, instead of a second build by the
+  release job. The README table on `main` still names alpha v0.1.
 - **Backups and import** (T10) are built there, with a core fix that Windows needs too (0.26.1: the import preview left out some titles).
 - **iOS** is still on `claude/eloquent-sagan-7k27er` with core 0.24.0 (`006a5d3`, downloads when the app's folder moves), which isn't in this branch.
 
