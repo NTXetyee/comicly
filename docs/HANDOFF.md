@@ -1,5 +1,14 @@
 # Comicly handoff
 
+## Update 2026-12-29 (night): Windows v1.2 released, with a setup program
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v1.2 (app 1.2.0, core 0.27.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v1.2>, tag
+  `windows-v1.2` on `b5fe924`. New: `Comicly-Setup-v1.2-x64.exe` (`windows/installer/`, `docs/status/windows.md`).
+- **A release has two files now:** the setup from the CI artifact `comicly-windows-setup`, unchanged, and the zip, packed as before. CI installs and
+  uninstalls that very setup file, so release only from a green run.
+- **Never change the `AppId`** in `Comicly.iss`: updates find the installed Comicly by it.
+
 ## Update 2026-12-29 (evening): Windows v1.1 released
 **Read this section first**; the sections below it are still right except where this one differs.
 
@@ -7,8 +16,6 @@
   `windows-v1.1` on `94733f8`. One change: animevideov3 upscales on the graphics card's queue for calculations, so scrolling no longer
   waits for it (`docs/status/windows.md`). The owner tried it in the real reader: smooth at any speed.
 - **Android** goes on in a session of its own, branch `claude/android-catch-up-0fab41` (core 0.26.0, backups and import). Not merged.
-- **Built, not released:** the setup program (`docs/status/windows.md`, v1.2). A release then has two files: the setup from the artifact
-  `comicly-windows-setup` and the zip as before.
 
 ## Update 2026-12-29: Windows v1.0 released
 **Read this section first**; the sections below it are still right except where this one differs.

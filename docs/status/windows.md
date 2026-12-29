@@ -3,7 +3,8 @@
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)
-`Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64. Not released yet.
+`Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64 (built in CI, not released).
+Released as v1.2.
 - **Install and update:** one page with "Install"; Program Files, a desktop shortcut (first install only) and the Start menu. An update closes Comicly
   first and keeps the library; the same version again repairs.
 - **Uninstall** (Windows' "Installed apps"): one question, unticked, whether library, tracker sign-ins and downloads go too. Backups always stay.
