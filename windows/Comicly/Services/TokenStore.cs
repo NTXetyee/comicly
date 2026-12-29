@@ -59,6 +59,16 @@ internal static class TokenStore
         }
     }
 
+    /// <summary>Every sign-in, also of trackers this version doesn't know (uninstalling).</summary>
+    public static void DeleteAll()
+    {
+        var vault = new PasswordVault();
+        foreach (var credential in vault.RetrieveAll().Where(c => c.Resource == Resource))
+        {
+            vault.Remove(credential);
+        }
+    }
+
     private static string? LoadOne(string name)
     {
         try

@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.27.0** (the Windows installer). `remove_all_downloads(data_dir)`, a function without a `Core`: deletes every downloaded chapter of
+  that library in whichever folder it is, for uninstalling. Additive.
 - **0.26.0** (M5: backups and imports; `backup.rs`, `backup_formats.rs`, migration 14).
   - `create_backup(path)`, `backup_file_name()`; `backup_settings()` / `set_backup_settings()`, `automatic_backup(default_folder)`: call it after
     start and hourly, the core decides whether one is due (once a day, when something changed; the last 7 are kept).

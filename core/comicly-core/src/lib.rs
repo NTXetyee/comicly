@@ -42,7 +42,7 @@ use std::sync::{Arc, Mutex};
 pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
 pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
-pub use downloads::{DownloadItem, DownloadState};
+pub use downloads::{remove_all_downloads, DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use export::ExportProgress;
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
@@ -2501,6 +2501,27 @@ mod tests {
             .downloaded_chapters(sid, key)
             .unwrap()
             .contains(&bad.key));
+
+        // Uninstalling: every chapter goes, also from a folder picked earlier; the reader's own files stay.
+        core.set_download_dir(dir.path().join("another").to_string_lossy().into())
+            .unwrap();
+        let data = dir.path().to_string_lossy().into_owned();
+        drop(core);
+        std::fs::write(dl_dir.join("mine.txt"), "x").unwrap();
+        let folders = |p: &std::path::Path| {
+            std::fs::read_dir(p)
+                .unwrap()
+                .filter(|e| e.as_ref().unwrap().path().is_dir())
+                .count()
+        };
+        assert_eq!(folders(&dl_dir), 1);
+        remove_all_downloads(data.clone()).unwrap();
+        assert_eq!(folders(&dl_dir), 0);
+        assert!(dl_dir.join("mine.txt").exists());
+        remove_all_downloads(data).unwrap();
+        let empty = dir.path().join("none").to_string_lossy().into_owned();
+        remove_all_downloads(empty.clone()).unwrap();
+        assert!(!std::path::Path::new(&empty).exists());
     }
 
     struct FakeUpscaler(bool);

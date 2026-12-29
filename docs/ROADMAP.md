@@ -20,6 +20,9 @@ frame to it, also when one graphics card does both.
 - **Done when** a scroll with upscaling misses no more than one without it, on one card, at 60 Hz and at 165 Hz, with both models.
 
 ## v1.x: an installer (owner, 2026-12-29)
+Built and tested on 2026-12-29 (`windows/installer/`, details in `docs/status/windows.md`); released with v1.2. The owner agreed to: one page
+without choices, a Start menu entry besides the desktop shortcut, and an uninstaller that asks once, unticked, about the library.
+
 One setup file that puts Comicly in Program Files, makes one desktop shortcut and lists it under Windows' installed apps. Uninstalling there leaves
 nothing behind.
 - **Outside the program folder** Comicly keeps: its data in `%LOCALAPPDATA%\Comicly` (library, cache, browser profile), tracker sign-ins in Credential
