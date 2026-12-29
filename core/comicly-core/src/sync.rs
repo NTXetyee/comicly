@@ -1188,6 +1188,10 @@ impl Core {
                 .title_id(&source_id, &key)?
                 .ok_or(CoreError::TitleNotFound)?;
             db.add_to_library(title_id, &[])?;
+            if manual {
+                db.conn
+                    .execute("DELETE FROM import_hold WHERE title_id = ?1", [title_id])?;
+            }
             db.conn.execute(
                 "UPDATE tracker_entry SET title_id = NULL WHERE title_id = ?1",
                 [title_id],

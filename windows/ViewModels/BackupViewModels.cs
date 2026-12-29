@@ -358,6 +358,7 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
 
     public async Task LoadAsync()
     {
+        _sent = null;
         await Attempt(async () =>
         {
             var s = await Core.GetBackupSettingsAsync();
@@ -440,11 +441,20 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
             }
             HasUnsourced = Unsourced.Count > 0;
             UnsourcedHeader = Unsourced.Count == 1 ? "1 title needs a source" : $"{ImportViewModel.N((uint)Unsourced.Count)} titles need a source";
-            var send = await Core.GetImportedTitlesToSendAsync();
+            var waiting = await Core.GetImportedTitlesToSendAsync();
+            if (!waiting.Select(t => t.TitleId).SequenceEqual(ToSend.Select(u => u.Title.TitleId)))
+            {
+                ToSend.Clear();
+                foreach (var t in waiting)
+                {
+                    ToSend.Add(new UnsourcedRow(t));
+                }
+            }
+            var send = (uint)waiting.Length;
             HasToSend = send > 0;
             var tracker = Core.PreferredName;
             SendHeader = send == 1 ? $"1 imported title isn't up to date on {tracker}" : $"{ImportViewModel.N(send)} imported titles aren't up to date on {tracker}";
-            if (!IsSending)
+            if (!IsSending && _sent is null)
             {
                 SendText = $"{tracker} hasn't been told about them. Sending adds the titles it doesn't have and raises progress; it never lowers it.";
             }
@@ -468,13 +478,31 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
             : $"{ImportViewModel.Count(found, "title")} found. {UnsourcedHint}";
     }
 
+    /// <summary>Imported titles the tracker hasn't been told about.</summary>
+    public ObservableCollection<UnsourcedRow> ToSend { get; } = [];
+
+    // Set once Send ran: the card then says what happened until the page is opened again.
+    private uint? _sent;
+
+    internal static string SentText(uint sent, uint left, string tracker) =>
+        (sent == 0 ? "" : $"{ImportViewModel.Count(sent, "title")} sent. ")
+        + (left == 1
+            ? $"Comicly isn't sure which title on {tracker} this one is: there may be several with its name, or none. Open it and choose under Tracking."
+            : $"Comicly isn't sure which titles on {tracker} these are: there may be several with the same name, or none. Open each and choose under Tracking.");
+
     public async Task SendAsync()
     {
         IsSending = true;
         SendText = "Sending…";
-        await Attempt(() => Core.SendImportedTitlesAsync(), busy: false);
+        uint sent = 0;
+        var error = await Attempt(async () => sent = await Core.SendImportedTitlesAsync(), busy: false);
         IsSending = false;
+        _sent = error is null ? sent : null;
         await LoadTitlesAsync();
+        if (_sent is not null)
+        {
+            SendText = SentText(sent, (uint)ToSend.Count, Core.PreferredName);
+        }
     }
 
     private void OnImporting(object? sender, CoreEvent.Importing e)

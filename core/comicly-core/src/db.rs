@@ -316,6 +316,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     );
     CREATE TABLE import_source (id TEXT PRIMARY KEY, name TEXT NOT NULL);
     "#,
+    // 15: authors of an imported title without a source, one a line: two series can share a name.
+    r#"
+    CREATE TABLE import_author (
+        title_id INTEGER PRIMARY KEY REFERENCES title (id) ON DELETE CASCADE,
+        names TEXT NOT NULL
+    );
+    "#,
 ];
 
 pub struct Db {

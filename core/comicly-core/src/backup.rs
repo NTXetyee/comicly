@@ -9,8 +9,8 @@
 //! Sign-ins, site cookies and downloads are never in a backup.
 
 use crate::backup_formats::{
-    parse, write, ArcChapter, ArcFolder, ArcHistory, ArcLink, ArcManual, ArcProgress, ArcSource,
-    ArcTitle, Archive, BackupApp, VERSION,
+    parse, people, write, ArcChapter, ArcFolder, ArcHistory, ArcLink, ArcManual, ArcProgress,
+    ArcSource, ArcTitle, Archive, BackupApp, VERSION,
 };
 use crate::db::Db;
 use crate::db_m1::now;
@@ -264,6 +264,7 @@ fn collect(db: &Db) -> Result<Archive, CoreError> {
         "SELECT tracker, CAST(media_id AS TEXT) FROM tracker_entry WHERE title_id = ?1 AND removed = 0
          UNION SELECT tracker, remote_id FROM import_link WHERE title_id = ?1 ORDER BY 1, 2",
     )?;
+    let mut authors = c.prepare("SELECT names FROM import_author WHERE title_id = ?1")?;
     let mut manual = c.prepare(
         "SELECT tracker, remote_id, title, cover_url, status, progress, score, chapters, updated_at
          FROM manual_track WHERE title_id = ?1 ORDER BY tracker",
@@ -326,6 +327,8 @@ fn collect(db: &Db) -> Result<Archive, CoreError> {
             })?
             .collect::<Result<_, _>>()?;
         t.links.extend(by_hand);
+        let names: Option<String> = authors.query_row([id], |r| r.get(0)).optional()?;
+        t.authors = names.iter().flat_map(|n| people(n)).collect();
     }
     // The built-in demo list and sources are for testing: they aren't the user's.
     a.source_lists = db
@@ -558,6 +561,13 @@ fn merge_now(db: &Db, a: &Archive) -> Result<Merged, CoreError> {
             continue;
         }
         m.ids.push(id);
+        if !t.authors.is_empty() {
+            c.execute(
+                "INSERT INTO import_author (title_id, names) VALUES (?1, ?2)
+                 ON CONFLICT (title_id) DO UPDATE SET names = excluded.names",
+                params![id, t.authors.join("\n")],
+            )?;
+        }
         let new = c.execute(
             "INSERT OR IGNORE INTO library_entry (title_id, added_at) VALUES (?1, ?2)",
             params![id, if t.added_at > 0 { t.added_at } else { now() }],
@@ -689,16 +699,35 @@ const NEED_SOURCE: &str =
 
 fn need_source(db: &Db) -> Result<Vec<UnsourcedTitle>, CoreError> {
     let mut st = db.conn.prepare(NEED_SOURCE)?;
-    let rows = st.query_map([], |r| {
-        Ok(UnsourcedTitle {
-            title_id: r.get(0)?,
-            name: r.get(1)?,
-            source_id: r.get(2)?,
-            key: r.get(3)?,
-            from: r.get(4)?,
-        })
-    })?;
+    let rows = st.query_map([], unsourced_row)?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn unsourced_row(r: &rusqlite::Row) -> rusqlite::Result<UnsourcedTitle> {
+    Ok(UnsourcedTitle {
+        title_id: r.get(0)?,
+        name: r.get(1)?,
+        source_id: r.get(2)?,
+        key: r.get(3)?,
+        from: r.get(4)?,
+    })
+}
+
+/// Whether two lists of authors have someone in common; None when that can't be told (one is
+/// empty, or they are in different scripts).
+fn same_people(a: &[String], b: &[String]) -> Option<bool> {
+    let names = |l: &[String]| -> Vec<String> {
+        l.iter()
+            .flat_map(|p| people(p))
+            .map(|p| normalize(&p).replace(' ', ""))
+            .filter(|p| !p.is_empty() && p.is_ascii())
+            .collect()
+    };
+    let (a, b) = (names(a), names(b));
+    if a.is_empty() || b.is_empty() {
+        return None;
+    }
+    Some(a.iter().any(|x| b.iter().any(|y| similarity(x, y) >= 0.85)))
 }
 
 /// Imported titles the preferred tracker doesn't know, or is behind on.
@@ -956,35 +985,74 @@ impl Core {
         Ok(n)
     }
 
-    /// How many imported titles the preferred tracker doesn't have, or is behind on. 0 while
-    /// signed out.
-    pub fn imported_titles_to_send(&self) -> Result<u32, CoreError> {
+    /// Imported titles the preferred tracker doesn't have, or is behind on. Empty while signed out.
+    pub fn imported_titles_to_send(&self) -> Result<Vec<UnsourcedTitle>, CoreError> {
         if self.signed_in(self.preferred()).is_err() {
-            return Ok(0);
+            return Ok(Vec::new());
         }
-        Ok(waiting(&self.db.lock().unwrap())?.len() as u32)
+        let db = self.db.lock().unwrap();
+        let mut st = db
+            .conn
+            .prepare("SELECT id, name, source_id, source_key, '' FROM title WHERE id = ?1")?;
+        waiting(&db)?
+            .into_iter()
+            .map(|id| Ok(st.query_row([id], unsourced_row)?))
+            .collect()
     }
 
     /// Sends imported titles and their progress to the preferred tracker, by the usual rules: a
-    /// title it doesn't have is added when its name is a confident match. 🌐
+    /// title it doesn't have is added when its name is a confident match. Returns how many went;
+    /// the others stay in `imported_titles_to_send`, for the user to pick their entry. 🌐
     pub fn send_imported_titles(&self) -> Result<u32, CoreError> {
         self.signed_in(self.preferred())?;
         let ids = waiting(&self.db.lock().unwrap())?;
-        for id in &ids {
-            let linked = {
+        let mut sent = 0;
+        for id in ids {
+            let (linked, hold) = {
                 let db = self.db.lock().unwrap();
+                let hold: i64 = db.conn.query_row(
+                    "SELECT progress FROM import_hold WHERE title_id = ?1",
+                    [id],
+                    |r| r.get(0),
+                )?;
                 db.conn
                     .execute("DELETE FROM import_hold WHERE title_id = ?1", [id])?;
-                sync::row_by_title(&db, *id)?.is_some()
+                (sync::row_by_title(&db, id)?.is_some(), hold)
             };
-            if linked {
-                self.sync_after_read(*id);
+            let went = if linked {
+                self.sync_after_read(id);
+                Ok(true)
+            } else if self.link_added_title(id) {
+                Ok(true)
             } else {
-                self.match_added_title(*id);
+                self.track_added_now(id)
+            };
+            if matches!(went, Ok(true)) {
+                sent += 1;
+                continue;
             }
+            // Several titles of that name, none, or no answer: it waits as before.
+            self.db.lock().unwrap().conn.execute(
+                "INSERT OR IGNORE INTO import_hold (title_id, progress) VALUES (?1, ?2)",
+                params![id, hold],
+            )?;
+            went?;
         }
-        Ok(ids.len() as u32)
+        self.emit(CoreEvent::TrackersChanged);
+        Ok(sent)
     }
+}
+
+/// What is known of an imported title besides its name.
+struct Facts {
+    authors: Vec<String>,
+    /// Highest chapter read.
+    read_to: Option<u32>,
+}
+
+fn written_by(authors: &[String], d: &crate::MangaDetails) -> Option<bool> {
+    let theirs: Vec<String> = d.authors.iter().chain(&d.artists).cloned().collect();
+    same_people(authors, &theirs)
 }
 
 /// State of the running import.
@@ -1199,9 +1267,18 @@ impl Core {
             delete_old_downloads: false,
         };
         let one = |t: &UnsourcedTitle| -> bool {
-            if let Some((source, key)) = self.same_name_in_library(&t.name) {
+            let known = self.imported_facts(t.title_id);
+            // Moves the title there when it is the same series.
+            let take = |source: &str, key: &str| -> Result<bool, CoreError> {
+                if !self.is_same_series(&known, source, key)? {
+                    return Ok(false);
+                }
                 let _m = moving.lock().unwrap();
-                if self.migrate_one(t.title_id, &source, &key, options).is_ok() {
+                self.migrate_fetched(t.title_id, source, key, options)?;
+                Ok(true)
+            };
+            if let Some((source, key)) = self.same_name_in_library(&t.name) {
+                if take(&source, &key).unwrap_or(false) {
                     return true;
                 }
             }
@@ -1218,29 +1295,36 @@ impl Core {
                 }
                 let hit = self
                     .migration_search(t.title_id, s.id.clone(), None)
-                    .map(|c| {
+                    .and_then(|found| {
                         let names = [normalize(&t.name)];
-                        pick(&names, &c, |c| &c.title, |c| &c.key).map(|c| c.key.clone())
-                    });
-                match hit {
-                    Ok(Some(key)) => {
-                        failed.store(0, Ordering::SeqCst);
-                        let _m = moving.lock().unwrap();
-                        match self.migrate_one(t.title_id, &s.id, &key, options) {
-                            Ok(_) => return true,
-                            Err(e) => {
-                                why.lock().unwrap().entry(&s.id).or_insert(e.to_string());
+                        if let Some(best) = pick(&names, &found, |c| &c.title, |c| &c.key) {
+                            return take(&s.id, &best.key);
+                        }
+                        // Several of the same name: the author tells them apart.
+                        if known.authors.is_empty() {
+                            return Ok(false);
+                        }
+                        for c in found.iter().filter(|c| c.score >= 0.98).take(3) {
+                            let d = self.manga_details(s.id.clone(), c.key.clone())?;
+                            if written_by(&known.authors, &d) == Some(true) {
+                                return take(&s.id, &c.key);
                             }
                         }
+                        Ok(false)
+                    });
+                match hit {
+                    Ok(true) => {
+                        failed.store(0, Ordering::SeqCst);
+                        return true;
                     }
-                    Ok(None) => failed.store(0, Ordering::SeqCst),
+                    Ok(false) => failed.store(0, Ordering::SeqCst),
                     Err(e) => {
                         if failed.fetch_add(1, Ordering::SeqCst) + 1 == GIVE_UP_AFTER {
                             let e = match e {
                                 CoreError::Challenge(_) => "it asks for a browser check".into(),
                                 e => e.to_string(),
                             };
-                            why.lock().unwrap().insert(&s.id, format!("gave up: {e}"));
+                            why.lock().unwrap().insert(&s.id, e);
                         }
                     }
                 }
@@ -1271,12 +1355,44 @@ impl Core {
         let why = why.into_inner().unwrap();
         for s in &sources {
             if let Some(e) = why.get(s.id.as_str()) {
-                if let Some(e) = e.strip_prefix("gave up: ") {
-                    problems.push(format!("{} couldn't be searched: {e}", s.name));
-                }
+                problems.push(format!("{} couldn't be searched: {e}", s.name));
             }
         }
         Ok(found.into_inner())
+    }
+
+    fn imported_facts(&self, title_id: i64) -> Facts {
+        let db = self.db.lock().unwrap();
+        let authors: Option<String> = db
+            .conn
+            .query_row(
+                "SELECT names FROM import_author WHERE title_id = ?1",
+                [title_id],
+                |r| r.get(0),
+            )
+            .ok();
+        Facts {
+            authors: authors.iter().flat_map(|a| people(a)).collect(),
+            read_to: sync::local_progress(&db, title_id).ok().flatten(),
+        }
+    }
+
+    /// Two series can share a name. Fetches the one found and says no when its author is someone
+    /// else, or when it doesn't go as far as was read.
+    fn is_same_series(&self, known: &Facts, source: &str, key: &str) -> Result<bool, CoreError> {
+        let m = self.manga_with_chapters(source.to_string(), key.to_string())?;
+        if written_by(&known.authors, &m.details) == Some(false) {
+            return Ok(false);
+        }
+        let last = m
+            .chapters
+            .iter()
+            .filter_map(|c| c.number)
+            .fold(-1.0, f32::max);
+        Ok(match known.read_to {
+            Some(read) if last >= 0.0 => last >= read as f32,
+            _ => true,
+        })
     }
 
     /// A library title with this very name on an installed source.
@@ -1578,5 +1694,37 @@ mod tests {
         assert!(core.import_backup(path, false).is_err());
         assert!(core.read_backup(dir.file("missing")).is_err());
         assert_eq!(core.library_count().unwrap(), 0);
+    }
+
+    #[test]
+    fn two_series_of_one_name_are_told_apart() {
+        let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            same_people(&v(&["Saburouta"]), &v(&["Saburo Uta"])),
+            Some(true)
+        );
+        assert_eq!(
+            same_people(&v(&["Oda Eiichiro"]), &v(&["Eiichirou Oda"])),
+            Some(true)
+        );
+        assert_eq!(same_people(&v(&["Saburouta"]), &v(&["Ayuko"])), Some(false));
+        assert_eq!(same_people(&v(&["Unknown"]), &v(&["Ayuko"])), None);
+        assert_eq!(same_people(&v(&["サブロウタ"]), &v(&["Saburouta"])), None);
+
+        let core = Core::in_memory().unwrap();
+        let t = find(&core, "crimson");
+        let d = core.manga_details(MAIN_ID.into(), t.key.clone()).unwrap();
+        let chapters = core.chapters(MAIN_ID.into(), t.key.clone()).unwrap().len() as u32;
+        let same = |authors: &[&str], read_to| {
+            let known = Facts {
+                authors: v(authors),
+                read_to,
+            };
+            core.is_same_series(&known, MAIN_ID, &t.key).unwrap()
+        };
+        assert!(same(&[], None));
+        assert!(same(&[&d.authors[0]], Some(1)));
+        assert!(!same(&["Somebody Else"], Some(1)));
+        assert!(!same(&[], Some(chapters + 40)));
     }
 }

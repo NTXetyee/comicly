@@ -69,6 +69,8 @@ pub(crate) struct ArcTitle {
     pub source: String,
     pub key: String,
     pub name: String,
+    /// Authors and artists, as far as the file says.
+    pub authors: Vec<String>,
     pub cover: Option<String>,
     pub url: Option<String>,
     pub status: Option<i64>,
@@ -343,6 +345,19 @@ fn number(v: f32) -> Option<f64> {
     (v.is_finite() && v >= 0.0).then(|| v.to_string().parse().unwrap_or(v as f64))
 }
 
+/// "One, Murata Yuusuke" as names. Placeholders for an unknown author are dropped.
+pub(crate) fn people(s: &str) -> Vec<String> {
+    s.split([',', ';', '/', '&', '、', '\n'])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .filter(|p| {
+            !["unknown", "unknown author", "n/a", "updating", "various"]
+                .contains(&p.to_lowercase().as_str())
+        })
+        .map(String::from)
+        .collect()
+}
+
 /// The id of a Mihon source here. Its titles need one of the user's own sources first.
 pub(crate) fn foreign(app: BackupApp, id: &str) -> String {
     let app = match app {
@@ -435,6 +450,7 @@ fn mihon_title(b: &[u8], categories: &[(i64, String)]) -> Res<Option<(i64, ArcTi
             1 => source = v.int(),
             2 => t.key = v.text(),
             3 => t.name = v.text(),
+            4 | 5 => t.authors.extend(people(&v.text())),
             8 => {
                 // Ongoing, completed, licensed, publishing finished, cancelled, hiatus.
                 t.status = match v.int() {
@@ -670,6 +686,11 @@ fn aidoku(data: &[u8]) -> Res<Archive> {
                 source: k.0,
                 name: text(&m["title"]).unwrap_or_else(|| k.1.clone()),
                 key: k.1,
+                authors: [&m["author"], &m["artist"]]
+                    .into_iter()
+                    .filter_map(text)
+                    .flat_map(|p| people(&p))
+                    .collect(),
                 cover: text(&m["cover"]),
                 url: text(&m["url"]),
                 status: m["status"].as_i64().filter(|s| (1..=4).contains(s)),
@@ -822,6 +843,11 @@ fn paperback(tables: &HashMap<&str, serde_json::Map<String, Value>>) -> Archive 
                 .find_map(text)
                 .unwrap_or_else(|| key.clone()),
             key,
+            authors: [&info["author"], &info["artist"]]
+                .into_iter()
+                .filter_map(text)
+                .flat_map(|p| people(&p))
+                .collect(),
             cover: text(&info["image"]),
             in_library: true,
             added_at: date(&entry["dateBookmarked"]).unwrap_or(0),

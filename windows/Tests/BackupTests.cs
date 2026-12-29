@@ -74,6 +74,8 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(
             ["1 new title in your library, 2 were there already.", "Added 5 read chapters.", "1 title found in your sources.", "1 title still needs a source."],
             ImportViewModel.Describe(r));
+        Assert.StartsWith("3 titles sent. Comicly isn't sure which title on AniList this one is", BackupsViewModel.SentText(3, 1, "AniList"));
+        Assert.StartsWith("Comicly isn't sure which titles", BackupsViewModel.SentText(0, 2, "AniList"));
         Assert.Equal("a, b, c, d, e, f, g, h and 2 more", ImportViewModel.Names("abcdefghij".Select(c => c.ToString()).ToList()));
     }
 }

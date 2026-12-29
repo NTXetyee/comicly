@@ -17,7 +17,9 @@ backup, restore on empty data, the restored source loads pages. 99 core tests, 1
 (`Pickers.OrExplainAsync`), and folders (backups, downloads) use the standard in-app dialog (`FolderDialog`). Checked: choosing the backup folder, Cancel, the error.
 **Checked later the same day:** a backup made by Mihon 0.21.3 itself (in the emulator; now a core test): read chapter, half-read page, category and
 history all match; dropping a file; 200 % text (the preview now scrolls into view); every button has a name for a screen reader.
-**Not checked:** real backup files from Aidoku or Paperback; matching against real sources in bulk; "Send" with a signed-in tracker (core tests only);
+**Owner's first real try (Citrus, 2026-12-29), all fixed:** "Citrus" and "Citrus+" counted as one name; another author's Citrus was linked (now the author and
+the chapters read must fit); Send did nothing without a word, since AniList has two titles called Citrus (now they stay listed, to pick under Tracking).
+**Not checked:** the Send card with a signed-in tracker; real backup files from Aidoku or Paperback; matching against real sources in bulk;
 true black, listening with a screen reader; ARM64.
 **Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
 

@@ -290,7 +290,20 @@ impl Core {
         Ok(Some(true))
     }
 
-    pub(crate) fn migrate_one(
+    fn migrate_one(
+        &self,
+        title_id: i64,
+        source_id: &str,
+        key: &str,
+        options: MigrateOptions,
+    ) -> Result<MigrateResult, CoreError> {
+        // Details and chapters of the new title, stored.
+        self.manga_with_chapters(source_id.to_string(), key.to_string())?;
+        self.migrate_fetched(title_id, source_id, key, options)
+    }
+
+    /// `migrate_one` to a title whose details and chapters were fetched just now.
+    pub(crate) fn migrate_fetched(
         &self,
         title_id: i64,
         source_id: &str,
@@ -304,8 +317,6 @@ impl Core {
                 read_moved: 0,
             });
         }
-        // Details and chapters of the new title, stored.
-        self.manga_with_chapters(source_id.to_string(), key.to_string())?;
         let old_downloads: Vec<String>;
         let (new_id, read_moved) = {
             let mut db = self.db.lock().unwrap();

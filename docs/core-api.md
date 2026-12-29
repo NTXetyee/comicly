@@ -84,7 +84,8 @@ mutating call; hop to the UI thread yourself.
     An import only adds; a backup goes to `<data>/backups/` first. Titles of Mihon and Paperback get source ids `mihon:<id>` and
     `paperback:<name>` until they are matched to an installed source.
   - `titles_without_source()`, `find_missing_sources()`; `LibraryItem.needs_source`.
-  - The tracker gets nothing from an import: `imported_titles_to_send()` / `send_imported_titles()`. Reading past the imported chapter sends as usual.
+  - A match needs more than the name: the author must fit when both sides give one, and the source must go as far as was read.
+  - The tracker gets nothing from an import: `imported_titles_to_send()` lists them, `send_imported_titles()` sends the sure ones (the rest stay listed). Reading past the imported chapter sends as usual.
   - Backups never hold sign-ins, site cookies, downloads, or source settings whose key looks like a sign-in.
   - `CoreError::Backup`. Moving a title to another source no longer leaves its old History row behind.
 - **0.25.1** (no API change). Cached pages of Anime4K get a new key: on Windows it now restores a page before upscaling it, and pages

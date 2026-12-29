@@ -616,6 +616,9 @@ impl Core {
     ) -> Result<(), CoreError> {
         let tracker = r.tracker;
         let mut db = self.db.lock().unwrap();
+        // Putting this one title on the tracker is asking for its progress there, imported or not.
+        db.conn
+            .execute("DELETE FROM import_hold WHERE title_id = ?1", [title_id])?;
         if !sync::in_library(&db, title_id)? {
             return Err(CoreError::Tracker("add it to your library first".into()));
         }

@@ -137,7 +137,7 @@ public sealed class CoreHost : IDisposable
 
     public Task<uint> FindMissingSourcesAsync() => Run(() => _core.FindMissingSources());
 
-    public Task<uint> GetImportedTitlesToSendAsync() => Run(() => _core.ImportedTitlesToSend());
+    public Task<UnsourcedTitle[]> GetImportedTitlesToSendAsync() => Run(() => _core.ImportedTitlesToSend());
 
     public Task<uint> SendImportedTitlesAsync() => Run(() => _core.SendImportedTitles());
 

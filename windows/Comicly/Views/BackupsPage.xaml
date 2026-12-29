@@ -132,20 +132,30 @@
                             </DataTemplate>
                         </toolkit:SettingsExpander.ItemTemplate>
                     </toolkit:SettingsExpander>
-                    <toolkit:SettingsCard
+                    <toolkit:SettingsExpander
                         AutomationProperties.AutomationId="SendImported"
                         Description="{x:Bind ViewModel.SendText, Mode=OneWay}"
                         Header="{x:Bind ViewModel.SendHeader, Mode=OneWay}"
+                        ItemsSource="{x:Bind ViewModel.ToSend}"
                         Visibility="{x:Bind ViewModel.HasToSend, Mode=OneWay}">
-                        <toolkit:SettingsCard.HeaderIcon>
+                        <toolkit:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE895;" />
-                        </toolkit:SettingsCard.HeaderIcon>
+                        </toolkit:SettingsExpander.HeaderIcon>
                         <Button
                             AutomationProperties.AutomationId="SendImportedButton"
                             Click="OnSendClick"
                             Content="Send"
                             IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" />
-                    </toolkit:SettingsCard>
+                        <toolkit:SettingsExpander.ItemTemplate>
+                            <DataTemplate x:DataType="vm:UnsourcedRow">
+                                <toolkit:SettingsCard
+                                    Click="OnUnsourcedClick"
+                                    Header="{x:Bind Name}"
+                                    IsClickEnabled="True"
+                                    Tag="{x:Bind}" />
+                            </DataTemplate>
+                        </toolkit:SettingsExpander.ItemTemplate>
+                    </toolkit:SettingsExpander>
                 </StackPanel>
             </Grid>
         </ScrollViewer>
