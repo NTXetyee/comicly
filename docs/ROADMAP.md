@@ -3,7 +3,7 @@
 Agreed with the owner on 2026-12-29. Order matters inside each version.
 
 ## v1.0 (Windows)
-Everything in it is built; what's left is testing GitHub's build and the owner's OK to publish.
+Released 2026-12-29.
 
 ## v1.1: scrolling never pays for upscaling (first, owner)
 The original page shows at once, upscaling works in the background, and the sharper page replaces it when it's ready. Scrolling must not lose a

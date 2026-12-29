@@ -1,5 +1,17 @@
 # Comicly handoff
 
+## Update 2026-12-29: Windows v1.0 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v1.0 (app 1.0.0, core 0.26.0), a full GitHub release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-v1.0>, tag `windows-v1.0` on `14b2ca3`. It brings backups and
+  import (M5), Anime4K with its Restore step (W16) and the polish round (`docs/status/windows.md`).
+- **From here on** tags are `windows-vX.Y` and files `Comicly-vX.Y-win-x64.zip`, no longer "beta". The rest of the release
+  recipe stays; `windows/m3` was merged to `main` again.
+- **What's next:** `docs/ROADMAP.md`. First in v1.1: scrolling must never pay for upscaling on one graphics card.
+- **Owner's own work:** `windows/tools/anime4k/net.py` and `train.py` may have local edits. Leave them out of commits: add files by name,
+  not with `git add windows`.
+
 ## Update 2026-12-28 (night): beta v0.5.4 released, `windows/m3` merged to `main`
 **Read this section first**; the sections below it are still right except where this one differs.
 

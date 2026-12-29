@@ -3,7 +3,7 @@
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
 ## M5: polish round for v1.0 (2026-12-29)
-On `windows/m3`, not released. Every screen was walked in dark, light and true black (21 screens, demo data).
+Released in v1.0. Every screen was walked in dark, light and true black (21 screens, demo data).
 - **Names for a screen reader:** 13 icon-and-text buttons had none (Continue, Refresh, New folder, the selection bar of a title). None left on the walked screens.
 - **Speed:** a usable window after 1.1 to 1.7 s, the main pages in under 0.1 s, about 420 MB.
 - **Light theme:** the tracker and "Needs a source" signs on covers were white on white; also the browser check's address and a sign-in error took the wrong
@@ -17,7 +17,7 @@ On `windows/m3`, not released. Every screen was walked in dark, light and true b
 **Checked** in the running app: all of the above. **Not checked:** listening with a screen reader; one graphics card at 165 Hz.
 
 ## M5: backups and import (T10, core 0.26.0, 2026-12-29)
-On `windows/m3`, not released. The owner approved the flow before it was built.
+Released in v1.0. The owner approved the flow before it was built.
 - **Settings › Backups & import:** back up now, automatic backups (on; daily when something changed; `Documents\Comicly\Backups`, the last 7), and one
   "Choose file…" for a backup of any app (the design had a row per app); dropping a file on the page does the same. Preview, Import, Stop, a result that stays.
 - **Welcome screen and empty library** have the same way in.
@@ -39,7 +39,7 @@ true black, listening with a screen reader; ARM64.
 **Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
 
 ## W16: owner feedback: Anime4K looks like no upscaling (2026-12-28)
-Three screenshots of one page: animevideov3 clearly redraws it, Anime4K looks like "off". On `windows/m3`, not released.
+Three screenshots of one page: animevideov3 clearly redraws it, Anime4K looks like "off". Released in v1.0.
 - **Cause:** it ran, and right (the original shaders give the same picture), but we shipped only Anime4K's Upscale shader, which keeps a page as
   it is. Every mode Anime4K recommends has a Restore or denoise step first, and that one mends lines and takes out compression noise.
 - **Now** its mode A: Restore CNN (M), then Upscale CNN x2 (M); 4× runs Upscale a second time. Pages cached without Restore are upscaled again
