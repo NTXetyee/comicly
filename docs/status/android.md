@@ -1,10 +1,37 @@
 # Android status
 
 Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) (2026-12-23)  
-Branch: `claude/nice-lamport-517njk` · Workflow: `.github/workflows/android.yml` · Core 0.22.0
+Branch: `claude/android-catch-up-0fab41` · Workflow: `.github/workflows/android.yml` · Core 0.26.0
 
-Android has what Windows beta v0.5.1 has (M1–M4). It was built in a cloud session without a phone, so
-"Checked" means seen on an emulator in CI, never on real hardware.
+Android has what Windows beta v0.5.1 has (M1–M4), plus the round below. Alpha v0.1 was built in a cloud session
+without a phone; since 2026-12-29 the work runs on a PC with an emulator and a real phone.
+
+## Catching up with Windows v1.0, round 1 (2026-12-29)
+`windows/m3` is merged in (core 0.26.0). Nothing new to see in the app; these are fixes:
+- **Anime4K looked like no upscaling** (Windows' W16, the same cause): only its Upscale shader was shipped. Now mode A, Restore then Upscale.
+- **Browser check** (Windows' W12): a check met by a data request goes on to the site's front page instead of showing "Method not
+  allowed", and a site that refuses after the check says so.
+- **Covers could hold up the screen.** They asked the core for their headers on the main thread, and the core answers only when the source is done
+  loading. It happens on the network threads now (`SourceImages`), and a host that refuses the source's browser name is asked once more, as pages do.
+- **Reader:** each of several quick taps turns a page; a tap that stops a sliding page only stops it; "Return to title" opens the
+  title's page in the tab the reader was opened from.
+
+**Checked** on a Galaxy S24 Ultra (Android 17, Adreno 750): Anime4K against the original shaders at 2×, 3× and 4× (at most 2 of 255 apart);
+the browser check with the phone's own WebView and a small site on the phone (check, data address, refusing site); the core, the
+Keystore, the speed test (animevideov3 about 1.4 s a page, so it warns that it's slow); the welcome steps, Browse, covers, a title, the reader.
+**Checked** on an emulator (Android 17, 16 KB memory pages): the whole walk through the app; three taps 60 ms apart turn three pages; "Return to
+title" from History, and Back from there.
+**Unit tests only:** the tap that stops a sliding page, the retry of refused covers.
+**Not checked:** a real source: covers while it loads, a JavaScript source, a real browser check; Anime4K and scrolling in the reader on the phone.
+**Known:** animevideov3 is slow even on this phone (over the 600 ms limit).
+
+### Missing next to Windows v1.0, in order
+1. Backups and import, with "Needs a source" and "Send" to the tracker. The core has all of it.
+2. Titles whose source isn't installed: Resume and History open a reader that can't load; the title page tells imported titles to
+   install a source that can't be installed.
+3. animevideov3's speed, and its cost to scrolling (it runs in the app's own process, unlike on Windows).
+4. Small: "Export chapter as CBZ" in the reader, the sync line in the library, a way to the automatic tracker list backups, error texts that
+   tell "not found" from "no connection", QuickJS in the licences, the upscaling sign in the reader.
 
 ## Checked, on an emulator with the demo sources
 The app ran shrunk, as it is released, on Android 14 as a phone and as a tablet. Every picture was looked at.
@@ -33,7 +60,7 @@ check's decision when to show.
 ## Not checked
 - **Real tracker accounts:** signing in, syncing, editing an entry. Sessions never sign in; needs the owner.
 - **A real phone:** how page turns, zoom, scrolling and the Compare handle feel; haptics; battery.
-- **Upscaling on a real graphics chip:** which way the speed test picks, how fast and how it looks.
+- **Upscaling in the reader on a real graphics chip:** how it looks and what it costs while scrolling.
 - **Real sites:** any source from a real source list (the walk uses the demo sources), a browser check passed by hand,
   unusual image hosts.
 - TalkBack, a keyboard or D-pad, foldables, the SD card, a file picked with the phone's own picker, Save image and
@@ -70,6 +97,13 @@ check's decision when to show.
   from upstream Anime4K by `android/tools/anime4k_to_gles.py`. `android/tools/upscale_references.py` makes the
   pictures `UpscaleOutputTest` compares with.
 
+### On a Windows PC
+In Git Bash, with LLVM in `C:/Program Files/LLVM`, `cargo install cargo-ndk`, and Java 21 as `JAVA_HOME`:
+`ANDROID_NDK_HOME=C:/Users/<you>/AppData/Local/Android/Sdk/ndk/<version> LIBCLANG_PATH="C:/Program Files/LLVM/bin" ABIS="x86_64 arm64-v8a" core/scripts/build-android.sh`,
+then `./gradlew -Pcomicly.forks=5 testMinifiedUnitTest assembleMinified assembleMinifiedAndroidTest` in `android/`. `android/tools/emulator-tests.sh` runs the
+device tests. **Never run it, or `WalkthroughTest`, on someone's own phone:** it changes the screen size and switches the network off. Every device
+test clears the app's data first.
+
 ## CI
 `.github/workflows/android.yml` runs on every push that touches `android/`, `core/` or the workflow.
 - **core**: the core for four ABIs and its bindings, cached while `core/` stays the same.
@@ -96,4 +130,4 @@ The `SIZE` lines of the **apks** job.
 ## Known gaps
 - A failed download is tried again on the Downloads page, not from the title's chapter list (as on Windows).
 - Tracker error texts come from the core and some name internals (CORE_REQUESTS 20).
-- Not ported from Windows: the upscaling chip in the reader's top bar, the upscaled badge on library covers.
+- Not ported from Windows: the upscaling chip in the reader's top bar.
