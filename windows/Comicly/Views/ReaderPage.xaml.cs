@@ -1727,7 +1727,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        SidePane.Width = Math.Clamp(Root.ActualWidth * 0.2, 320, 420);
+        // Wider with larger text, so words stay whole; never more than most of a small window.
+        SidePane.Width = Math.Min(Math.Clamp(Root.ActualWidth * 0.2, 320, 420) * Math.Min(TextSize.Scale, 1.7), Math.Max(320, Root.ActualWidth * 0.8));
         SidePane.Margin = new Thickness(0, TopBar.ActualHeight, 0, BottomBar.ActualHeight);
     }
 

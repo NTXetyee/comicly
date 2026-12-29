@@ -260,7 +260,7 @@ public sealed partial class SourcePage : Page
         {
             var width = CoverGrid.CellWidth(ResultsGrid.ActualWidth - ResultsGrid.Padding.Left - ResultsGrid.Padding.Right);
             panel.ItemWidth = width;
-            panel.ItemHeight = width * 1.5 + 64;
+            panel.ItemHeight = width * 1.5 + Services.TextSize.TitleBelowCover;
         }
     }
 

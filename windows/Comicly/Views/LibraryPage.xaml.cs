@@ -60,7 +60,7 @@ public sealed partial class LibraryPage : Page
         var room = Grid.ActualWidth - Grid.Padding.Left - Grid.Padding.Right;
         var width = CoverGrid.CellWidth(room);
         panel.ItemWidth = width;
-        panel.ItemHeight = width * 1.5 + (ViewModel.TitleBelowCover ? 64 : 16); // cover (+ two title lines)
+        panel.ItemHeight = width * 1.5 + (ViewModel.TitleBelowCover ? Services.TextSize.TitleBelowCover : 16); // cover (+ two title lines)
         panel.MaximumRowsOrColumns = CoverGrid.Columns(room);
     }
 

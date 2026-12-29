@@ -9,7 +9,12 @@ On `windows/m3`, not released. Every screen was walked in dark, light and true b
 - **Light theme:** the tracker and "Needs a source" signs on covers were white on white; also the browser check's address and a sign-in error took the wrong
   theme's color. **Dates** in History and Updates follow Windows' order and say the year when it's another one. "1 sources" is "1 source".
 
-**Not checked yet:** these last fixes in the running app; 200 % text on every screen; listening with a screen reader; scrolling on one graphics card.
+- **200 % text:** 21 screens walked. Titles under covers lost their second line, and the reader's pane broke words; both sizes follow the text now (`TextSize`).
+- **One graphics card** (Radeon 780M draws and upscales, plugged in, 60 Hz, pages of real size, real wheel): scrolling without a stop, no upscaling 0 missed
+  refreshes of 532, Anime4K 1 of 563 (16 pages upscaled), animevideov3 4 of 560 (none got ready in time); scrolling with pauses, animevideov3 20 of 881 with
+  9 pages upscaled, one refresh at a time.
+
+**Checked** in the running app: all of the above. **Not checked:** listening with a screen reader; one graphics card at 165 Hz.
 
 ## M5: backups and import (T10, core 0.26.0, 2026-12-29)
 On `windows/m3`, not released. The owner approved the flow before it was built.
