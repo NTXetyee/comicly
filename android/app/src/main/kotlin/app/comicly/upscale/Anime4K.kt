@@ -23,6 +23,7 @@ internal class Anime4K private constructor(assets: AssetManager) : PageEngine {
     private class Pass(val program: Int, val save: String, val bind: List<String>)
 
     private val egl = Egl()
+    override val holdsUpDrawing: Boolean get() = !egl.givesWay
 
     /** The GPU's name, like "Adreno (TM) 740". */
     val deviceName: String
@@ -211,6 +212,10 @@ private class Egl : AutoCloseable {
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
 
+    /** The driver lets drawing go first. */
+    var givesWay = false
+        private set
+
     init {
         try {
             check(EGL14.eglInitialize(display, IntArray(1), 0, IntArray(1), 0)) { "No display" }
@@ -221,10 +226,20 @@ private class Egl : AutoCloseable {
                 EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_NONE,
             )
             check(EGL14.eglChooseConfig(display, wanted, 0, configs, 0, 1, count, 0) && count[0] > 0) { "No OpenGL ES 3" }
+            // Drawing goes first, where the driver knows priorities (nearly every phone's does).
+            val priority = if ("EGL_IMG_context_priority" in EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS).orEmpty().split(' ')) {
+                intArrayOf(EGL_CONTEXT_PRIORITY_LEVEL_IMG, EGL_CONTEXT_PRIORITY_LOW_IMG)
+            } else {
+                intArrayOf()
+            }
             context = EGL14.eglCreateContext(
-                display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0,
+                display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, *priority, EGL14.EGL_NONE), 0,
             )
             check(context != EGL14.EGL_NO_CONTEXT) { "No OpenGL ES 3 context" }
+            if (priority.isNotEmpty()) {
+                val level = IntArray(1)
+                givesWay = EGL14.eglQueryContext(display, context, EGL_CONTEXT_PRIORITY_LEVEL_IMG, level, 0) && level[0] == EGL_CONTEXT_PRIORITY_LOW_IMG
+            }
             surface = EGL14.eglCreatePbufferSurface(display, configs[0], intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
             check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "The OpenGL context can't be used" }
         } catch (e: Throwable) {
@@ -245,5 +260,7 @@ private class Egl : AutoCloseable {
 
     private companion object {
         const val EGL_OPENGL_ES3_BIT = 0x40
+        const val EGL_CONTEXT_PRIORITY_LEVEL_IMG = 0x3100
+        const val EGL_CONTEXT_PRIORITY_LOW_IMG = 0x3103
     }
 }

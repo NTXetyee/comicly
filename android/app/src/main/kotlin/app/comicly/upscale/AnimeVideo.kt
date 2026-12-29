@@ -18,7 +18,7 @@ internal interface TileModel : AutoCloseable {
  * 16 px on each side; only a tile's core is kept, so no seams show. The model files have the scale
  * built in (android/tools/onnx_to_litert.py).
  */
-internal class AnimeVideo(private val open: (scale: Int) -> TileModel) : PageEngine {
+internal class AnimeVideo(override val holdsUpDrawing: Boolean = false, private val open: (scale: Int) -> TileModel) : PageEngine {
     private var model: TileModel? = null
     private var modelScale = 0
 
@@ -129,6 +129,8 @@ internal class LiteRtModel private constructor(
         /** Throws when the model can't run on [device]. */
         fun open(context: Context, scale: Int, device: UpscaleDevice): LiteRtModel {
             val options = when (device) {
+                // At the usual priority: with GpuOptions.Priority.LOW drawing does go first, but the chip also slows
+                // down (81 ms a tile instead of 22 on an Adreno 750, with nothing else to do). See ScreenMotion.
                 UpscaleDevice.GPU -> CompiledModel.Options(Accelerator.GPU)
                 UpscaleDevice.CPU -> CompiledModel.Options(Accelerator.CPU).apply {
                     // The fast cores; the rest stay free for the reader.

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
@@ -37,6 +38,7 @@ import app.comicly.ui.onboarding.OnboardingViewModel
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.theme.isDark
+import app.comicly.upscale.ScreenMotion
 import app.comicly.upscale.Upscaler
 
 class MainActivity : ComponentActivity(), KeyHost {
@@ -45,6 +47,11 @@ class MainActivity : ComponentActivity(), KeyHost {
     // Public in Activity; AndroidX only marks its own override as internal.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = keyHandler?.invoke(event) == true || super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        ScreenMotion.touched()
+        return super.dispatchTouchEvent(event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

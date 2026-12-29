@@ -49,7 +49,9 @@ import app.comicly.core.PageScaling
 import app.comicly.core.ReadingMode
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import app.comicly.upscale.ScreenMotion
 import kotlinx.coroutines.launch
 
 /** What taps, keys and the slider do to the pages, whichever mode shows them. */
@@ -107,6 +109,9 @@ fun PagedReader(
     }
     LaunchedEffect(pager) {
         snapshotFlow { latest.value.getOrNull(pager.currentPage)?.last }.filterNotNull().distinctUntilChanged().collect(vm::report)
+    }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage to pager.currentPageOffsetFraction }.drop(1).collect { ScreenMotion.moved() }
     }
     LaunchedEffect(pager) {
         pager.interactionSource.interactions.collect { if (it is DragInteraction.Start) turned() }

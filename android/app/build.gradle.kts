@@ -65,6 +65,8 @@ android {
             matchingFallbacks += listOf("release")
             proguardFile("proguard-minified-rules.pro")
             testProguardFiles("proguard-test-rules.pro")
+            // Beside the real app on someone's phone: -Pcomicly.suffix=.test
+            applicationIdSuffix = providers.gradleProperty("comicly.suffix").orNull
         }
     }
     testBuildType = "minified"
