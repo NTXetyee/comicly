@@ -1,7 +1,7 @@
 # Android status
 
 Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) (2026-12-23)  
-Branch: `claude/android-catch-up-0fab41` · Workflow: `.github/workflows/android.yml` · Core 0.26.0
+Branch: `claude/android-catch-up-0fab41` · Workflow: `.github/workflows/android.yml` · Core 0.26.1
 
 Android has what Windows beta v0.5.1 has (M1–M4), plus the round below. Alpha v0.1 was built in a cloud session
 without a phone; since 2026-12-29 the work runs on a PC with an emulator and a real phone.
@@ -26,9 +26,8 @@ reading, side by side with the original (sharper, with the faint halos Windows h
 **Not checked:** a real source: covers while it loads, a JavaScript source, a real browser check; upscaling and scrolling in the reader on the phone.
 **Known:** animevideov3 is slow even on this phone (over the 600 ms limit).
 
-## Backups and import (T10, 2026-12-29): built, not tested
-The owner approved the flow and asked to wait with testing, so this only compiles. **Nothing here has run yet**, not even its unit tests
-(`BackupTests`, `BackupScreenshots`).
+## Backups and import (T10, core 0.26.1, 2026-12-29)
+The owner approved the flow before it was built.
 - **Settings › Backups & import:** back up now (Android's save dialog), automatic backups (on, daily when something changed, the last 7) and one
   "Open a backup" for Comicly, Mihon/Tachiyomi, Aidoku and Paperback: preview, Import, Stop, a result that stays. An import goes on when the page is left.
 - **Automatic backups** are written inside the app. Once the user picks a folder the newest is copied there, since the core can't write to such a
@@ -38,9 +37,15 @@ The owner approved the flow and asked to wait with testing, so this only compile
   title from another app. Resume and History open that page instead of a reader that can't load anything.
 - **The tracker** hears nothing until "Send" is pressed on that page.
 
-**To test:** unit tests and screenshots; all four formats, a wrong file, Cancel, Stop; the save dialog and folder picker on the phone, a folder that is
-removed; an import that goes on in another tab and after turning the phone; thousands of titles; TalkBack, large text, light and true black, tablet; Send
-with a real account (the owner).
+**Checked** in the app on an emulator (Android 17, demo sources), used by tapping: the welcome screen with a backup made by Mihon itself; the mark, Resume,
+History, a chapter tap and Change source of a title without a source; Aidoku and Paperback files made by a script, a wrong file, Cancel, the same file twice;
+"Find sources"; 6,000 titles in about 10 s while in another tab and turning the screen, and Stop; saving a backup; a folder for automatic backups, one that holds
+today's backup already, and one that was deleted; the whole library restored from Comicly's own file on empty data; dark, light, 200 % text, tablet size.
+**Fixed on the way:** a newly picked folder got this morning's backup instead of the library as it is, and could have replaced a file from before a
+reinstall; the preview left out titles on sources that the file doesn't list (core 0.26.1, Windows too); tab names broke in the middle with large text;
+"Chapter 5 · Chapter 5".
+**Not checked:** a real phone; Send with a real account; real files from Aidoku or Paperback; matching against real sources; TalkBack; an import while the
+app is in the background for long (Android may end it; what was added by then stays).
 
 ### Missing next to Windows v1.0, in order
 1. animevideov3's speed, and its cost to scrolling (it runs in the app's own process, unlike on Windows).

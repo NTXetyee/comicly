@@ -1,9 +1,9 @@
 # Comicly handoff
 
 ## Update 2026-12-29: Android catches up
-- **Branch:** `claude/android-catch-up-0fab41`: Android alpha v0.1 with `windows/m3` merged in (core 0.26.0) and a first round of fixes. State, what is missing and
+- **Branch:** `claude/android-catch-up-0fab41`: Android alpha v0.1 with `windows/m3` merged in (up to Windows v1.1) and a first round of fixes. State, what is missing and
   how to build it on a Windows PC: `docs/status/android.md`. Not merged to `main`; nothing released.
-- **Next:** backups and import on Android, once the owner has approved the flow.
+- **Backups and import** (T10) are built there, with a core fix that Windows needs too (0.26.1: the import preview left out some titles).
 - **iOS** is still on `claude/eloquent-sagan-7k27er` with core 0.24.0 (`006a5d3`, downloads when the app's folder moves), which isn't in this branch.
 
 ## Update 2026-12-29 (evening): Windows v1.1 released

@@ -2,7 +2,7 @@
 
 | Platform | State | Get it |
 |---|---|---|
-| Windows | v1.0 | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `windows-v…` |
+| Windows | v1.1 | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `windows-v…` |
 | Android | alpha v0.1 (M1–M4) | [Releases](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) → `comicly-arm64-v8a.apk` |
 | iOS / iPadOS | M1 only: no reader yet | [iOS workflow](https://github.com/NTXetyee/comicly/actions/workflows/ios.yml?query=branch%3Amain) → `Comicly-ipa` |
 
@@ -48,7 +48,7 @@ Comicly ships with no sources (decision 21), so you bring your own.
 6. Settings › Upscaling: see what the device can do, switch it on, long-press a page → **Compare**.
 7. Check dark, light and true black, large text, and the screen reader.
 
-Not there yet: backups and import on Android. On iOS everything after M1.
+Backups and import on Android come after alpha v0.1. On iOS everything after M1 is missing.
 
 ## Feedback
 Send it in chat, one item per message is fine. Open decisions live in [`docs/QUESTIONS.md`](../QUESTIONS.md).

@@ -440,7 +440,7 @@ class WalkthroughTest {
 
     private fun settings() {
         step("settings") { tapTag("nav_Settings") }
-        for (page in listOf("appearance", "library", "reader", "upscaling", "downloads", "tracking", "source_lists", "advanced", "about")) {
+        for (page in listOf("appearance", "library", "reader", "upscaling", "downloads", "tracking", "source_lists", "backups", "advanced", "about")) {
             step("settings_$page") { openSettings(page) }
         }
     }
