@@ -25,10 +25,19 @@ public sealed partial class ImportPanel : UserControl
                     Bindings.Update();
                     break;
                 case nameof(ImportViewModel.Stage):
-                    if (ViewModel.IsPreview)
+                    if (ViewModel.Stage != ImportStage.None)
                     {
-                        // Enter imports, and the card scrolls into view.
-                        DispatcherQueue.TryEnqueue(() => ImportButton.Focus(FocusState.Programmatic));
+                        // Low: once the new card has its size, so all of it scrolls into view (large text, small windows).
+                        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                        {
+                            UpdateLayout();
+                            StartBringIntoView();
+                            if (ViewModel.IsPreview)
+                            {
+                                // Enter imports.
+                                ImportButton.Focus(FocusState.Programmatic);
+                            }
+                        });
                     }
                     StageChanged?.Invoke(this, EventArgs.Empty);
                     break;

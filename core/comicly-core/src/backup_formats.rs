@@ -1042,6 +1042,33 @@ pub(crate) mod tests {
         check(parse(&b).unwrap());
     }
 
+    /// Written by Mihon 0.21.3 itself: three local titles, one chapter read, one at its second page.
+    #[test]
+    fn reads_a_real_mihon_file() {
+        let a = parse(include_bytes!("../tests/fixtures/mihon-0.21.3.tachibk")).unwrap();
+        assert_eq!(a.titles.len(), 3);
+        assert_eq!(a.sources[0].name, "Local source");
+        let t = a
+            .titles
+            .iter()
+            .find(|t| t.name == "The Crimson Garden")
+            .unwrap();
+        assert_eq!(t.folders, ["Weekly reads"]);
+        assert_eq!(t.chapters.len(), 5);
+        assert_eq!(
+            (t.chapters[0].number, t.chapters[4].number),
+            (Some(5.0), Some(1.0))
+        );
+        let at = |n: f64| {
+            let key = &t.chapters.iter().find(|c| c.number == Some(n)).unwrap().key;
+            t.progress.iter().find(|p| &p.key == key).unwrap()
+        };
+        assert!(at(1.0).read && at(1.0).at > 0);
+        assert_eq!((at(2.0).read, at(2.0).page), (false, 1));
+        let last = t.history.as_ref().unwrap();
+        assert_eq!(last.label.as_deref(), Some("Chapter 2"));
+    }
+
     #[test]
     fn reads_paperback() {
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
