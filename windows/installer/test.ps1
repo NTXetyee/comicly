@@ -121,9 +121,14 @@ Check 'the library is still there' ((Test-Path "$data\comicly.db") -and (Get-Ite
 Check 'the deleted shortcut stays away' ((Shortcuts) -eq 0)
 Check 'listed once' (@(Get-ChildItem (Split-Path $key) | Where-Object { $_.GetValue('DisplayName') -eq 'Comicly' }).Count -eq 1)
 
-Step 'Repair: a missing file comes back'
+Step 'Repair, by window: a missing file comes back'
 Remove-Item "$app\Comicly.Core.dll"
-Check 'setup ran' ((Run $Newer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
+$s = Start-Process $Newer -PassThru
+$install = Find-In $AE::RootElement 'Install'; Start-Sleep 1; Shot '2-update'; Press $install
+$finish = Find-In $AE::RootElement 'Finish' 240; Start-Sleep 1; Shot '2-updated'
+Press (Find-In $AE::RootElement 'Open Comicly'); Start-Sleep 1; Press $finish
+Check 'setup ran' ($s.WaitForExit(30000)); Start-Sleep 3
+Check 'unticked, Comicly stays closed' (@(Get-Process Comicly -ErrorAction SilentlyContinue).Count -eq 0)
 Check 'the file is back' (Test-Path "$app\Comicly.Core.dll")
 $p = Open-Comicly; Check 'Comicly starts' (-not $p.HasExited)
 

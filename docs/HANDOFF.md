@@ -7,7 +7,8 @@
   `windows-v1.1` on `94733f8`. One change: animevideov3 upscales on the graphics card's queue for calculations, so scrolling no longer
   waits for it (`docs/status/windows.md`). The owner tried it in the real reader: smooth at any speed.
 - **Android** goes on in a session of its own, branch `claude/android-catch-up-0fab41` (core 0.26.0, backups and import). Not merged.
-- **What's next on Windows:** the installer (`docs/ROADMAP.md`), its flow first.
+- **Built, not released:** the setup program (`docs/status/windows.md`, v1.2). A release then has two files: the setup from the artifact
+  `comicly-windows-setup` and the zip as before.
 
 ## Update 2026-12-29: Windows v1.0 released
 **Read this section first**; the sections below it are still right except where this one differs.

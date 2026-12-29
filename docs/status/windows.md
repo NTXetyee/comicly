@@ -2,6 +2,20 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## v1.2: a setup program (core 0.27.0, 2026-12-29)
+`Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64. Not released yet.
+- **Install and update:** one page with "Install"; Program Files, a desktop shortcut (first install only) and the Start menu. An update closes Comicly
+  first and keeps the library; the same version again repairs.
+- **Uninstall** (Windows' "Installed apps"): one question, unticked, whether library, tracker sign-ins and downloads go too. Backups always stay.
+- **Comicly does what only it knows** (`Services/Uninstall.cs`): `--close`, and `--clean-up [--data]` for its notification entries, temp files, sign-ins,
+  library and every downloaded chapter, also in folders picked earlier (core: `remove_all_downloads`). It works as the user whose desktop it is, also
+  when another administrator uninstalls. **Never run `--clean-up --data` on a PC in use:** it deletes the real sign-ins, whatever `COMICLY_DATA_DIR` says.
+- **Checked** on GitHub's clean Windows, in every CI run (`installer/test.ps1`, job `installer`): installing and uninstalling by window, updating while
+  Comicly is open, repairing, both answers of the uninstaller, Cancel, another administrator, and what is left on the PC afterwards.
+- **Left behind on purpose:** three entries Windows keeps by itself for programs it has seen (JumplistData, UFH\SHC, MuiCache).
+- **Not checked:** the ARM64 setup (built only), Windows 10, SmartScreen's warning, a PC with several users' libraries (only the desktop's user is cleaned up).
+- **Only the setup program changed?** Run the workflow by hand with `app_run` = the id of an earlier run: it skips building the app.
+
 ## v1.1: scrolling beside upscaling (2026-12-29)
 animevideov3 now runs on the graphics card's queue for calculations (`Services/ComputeQueue.cs`). ONNX Runtime's DirectML takes the queue that
 draws, where a tile (29 ms on built-in graphics) held up every frame. If a card refuses, the runtime's own way is used as before.
