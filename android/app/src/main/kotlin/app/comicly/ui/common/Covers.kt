@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.comicly.core.CoverTitle
-import app.comicly.ui.LocalCoreGateway
+import app.comicly.data.SourceImages
 import app.comicly.ui.theme.ComiclyTheme
 import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
@@ -38,17 +38,15 @@ import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 
-/** A cover image loaded with the source's request headers (`image_request`). Never tinted. */
+/** A cover image loaded with the source's request headers ([SourceImages]). Never tinted. */
 @Composable
 fun CoverImage(sourceId: String, url: String?, modifier: Modifier = Modifier) {
-    val core = LocalCoreGateway.current
     val context = LocalContext.current
     val request = remember(sourceId, url) {
         url?.let {
-            val signed = runCatching { core.imageRequest(sourceId, it) }.getOrNull()
             ImageRequest.Builder(context)
-                .data(signed?.url ?: it)
-                .httpHeaders(NetworkHeaders.Builder().apply { signed?.headers?.forEach { (k, v) -> set(k, v) } }.build())
+                .data(it)
+                .httpHeaders(NetworkHeaders.Builder().set(SourceImages.SOURCE, sourceId).build())
                 .crossfade(true)
                 .build()
         }

@@ -87,13 +87,18 @@ class CoreGateway(
 
     /**
      * Like [call], for calls that load from a source: when the site asks for a browser check, it is
-     * shown and the call runs once more. Closing the browser fails the call with the original error.
+     * shown and the call runs once more. Closing the browser fails the call with the original error; a
+     * site that asks again right after the check has refused ([refusedAfterCheck]).
      */
     suspend fun <T> sourceCall(block: Core.() -> T): T = try {
         call(block)
     } catch (e: CoreException.Challenge) {
         challenges.pass(e.message.orEmpty()) ?: throw e
-        call(block)
+        try {
+            call(block)
+        } catch (again: CoreException.Challenge) {
+            throw again.apply { addSuppressed(e) }
+        }
     }
 
     // Folders & library
@@ -150,9 +155,15 @@ class CoreGateway(
     suspend fun removeHistory(entryId: Long) = call { removeHistory(entryId) }
     suspend fun clearHistory() = call { clearHistory() }
 
-    /** Synchronous and local: URL plus the source's headers for covers. */
+    /**
+     * URL plus the source's headers for covers. Never on the main thread: it waits while the source loads
+     * something ([SourceImages]).
+     */
     fun imageRequest(sourceId: String, url: String): ImageRequest = core.imageRequest(sourceId, url)
 }
+
+/** The user passed the site's check and it still says no: "try again" would only go round in circles. */
+val CoreException.Challenge.refusedAfterCheck: Boolean get() = suppressed.any { it is CoreException.Challenge }
 
 /** User-facing message for a core error. */
 @StringRes
@@ -173,6 +184,7 @@ fun CoreException.messageRes(): Int = when (this) {
     is CoreException.Challenge -> R.string.error_challenge
     is CoreException.Tracker -> R.string.error_tracker
     is CoreException.TrackerSignedOut -> R.string.error_tracker_signed_out
+    is CoreException.Backup -> R.string.error_backup
 }
 
 /** Message for any failure in a core call (core errors, or anything unexpected). */

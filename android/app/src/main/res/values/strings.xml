@@ -263,8 +263,10 @@
     <string name="error_title_not_found">This title couldn’t be found.</string>
     <string name="error_challenge">This site asks for a quick browser check. Try again to open it.</string>
     <string name="error_challenge_host">%1$s asks for a quick browser check. Try again to open it.</string>
+    <string name="error_challenge_refused">%1$s still turns Comicly away after the browser check, so this source can’t load right now.</string>
     <string name="error_tracker">The tracker ran into a problem.</string>
     <string name="error_tracker_signed_out">Sign in to your tracker again.</string>
+    <string name="error_backup">The backup couldn’t be read or written.</string>
 
     <!-- Browser check (B6) -->
     <string name="browser_done">Done</string>

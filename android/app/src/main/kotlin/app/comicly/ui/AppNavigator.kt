@@ -12,6 +12,8 @@ data class ReaderRequest(
     val mangaKey: String,
     val chapterKey: String? = null,
     val page: Int? = null,
+    /** Opened from the title's own page, which is still there underneath. */
+    val fromTitle: Boolean = false,
 )
 
 /** Navigation that leaves the current tab. Pages inside a tab use [app.comicly.ui.nav.TabNavigator]. */

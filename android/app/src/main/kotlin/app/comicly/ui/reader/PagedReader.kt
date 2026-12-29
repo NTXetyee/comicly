@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -89,6 +90,9 @@ fun PagedReader(
     val zooms = remember(pager) { HashMap<Int, ZoomState>() }
     val scope = rememberCoroutineScope()
     val turned by rememberUpdatedState(onTurn)
+    // Turns started by a tap or key that are still sliding. The pager would take a touch on it as a catch,
+    // and a second quick tap would be lost.
+    var turning by remember(pager) { mutableIntStateOf(0) }
 
     // Pages paired differently (the window turned, a wide page showed up): stay on the same page.
     val shown = remember(pager) { arrayOf(spreads) }
@@ -116,7 +120,14 @@ fun PagedReader(
             when {
                 target < 0 -> vm.previousChapterEnd()
                 target > latest.value.size -> vm.nextChapter()
-                else -> scope.launch { pager.animateScrollToPage(target, animationSpec = tween(TURN_MS)) }
+                else -> scope.launch {
+                    turning++
+                    try {
+                        pager.animateScrollToPage(target, animationSpec = tween(TURN_MS))
+                    } finally {
+                        turning--
+                    }
+                }
             }
         }
         val mine = object : PageControls {
@@ -156,6 +167,7 @@ fun PagedReader(
             state = pager,
             reverseLayout = rightToLeft,
             beyondViewportPageCount = 1,
+            userScrollEnabled = turning == 0,
             key = { index -> spreads.getOrNull(index)?.first ?: "end" },
             modifier = Modifier
                 .fillMaxSize()

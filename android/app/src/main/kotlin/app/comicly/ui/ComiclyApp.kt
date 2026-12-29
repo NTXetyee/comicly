@@ -130,7 +130,7 @@ enum class Destination(
 private val RailWidth = 96.dp
 
 private const val ROUTE_MAIN = "main"
-private const val ROUTE_READER = "reader/{sourceId}/{mangaKey}?chapter={chapter}&page={page}"
+private const val ROUTE_READER = "reader/{sourceId}/{mangaKey}?chapter={chapter}&page={page}&fromTitle={fromTitle}"
 
 /** The tabs, and the reader over them (the only page that hides the navigation bar and rail). */
 @Composable
@@ -141,8 +141,10 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
     LaunchedEffect(openUpdates) { if (openUpdates) nav.popBackStack(ROUTE_MAIN, inclusive = false) }
     val openDownloads = DownloadsLink.requested.collectAsStateWithLifecycle().value
     LaunchedEffect(openDownloads) { if (openDownloads) nav.popBackStack(ROUTE_MAIN, inclusive = false) }
+    // "Return to title" for a reader that wasn't opened from the title's page: it opens in the tab in front.
+    val returnTo = remember { MutableSharedFlow<Pair<String, String>>(replay = 1) }
     NavHost(nav, startDestination = ROUTE_MAIN, modifier = modifier) {
-        composable(ROUTE_MAIN) { MainTabs(nav) }
+        composable(ROUTE_MAIN) { MainTabs(nav, returnTo) }
         composable(
             ROUTE_READER,
             arguments = listOf(
@@ -150,6 +152,7 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                 navArgument("mangaKey") { type = NavType.StringType },
                 navArgument("chapter") { type = NavType.StringType; nullable = true },
                 navArgument("page") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("fromTitle") { type = NavType.BoolType; defaultValue = false },
             ),
         ) { entry ->
             val args = entry.arguments
@@ -161,6 +164,12 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                     page = args?.getInt("page", -1)?.takeIf { it >= 0 },
                 ),
                 onClose = { nav.popBackStack(ROUTE_MAIN, inclusive = false) },
+                onReturnToTitle = {
+                    if (args?.getBoolean("fromTitle") != true) {
+                        returnTo.tryEmit(args?.getString("sourceId").orEmpty() to args?.getString("mangaKey").orEmpty())
+                    }
+                    nav.popBackStack(ROUTE_MAIN, inclusive = false)
+                },
             )
         }
     }
@@ -170,6 +179,7 @@ private fun NavHostController.openReader(request: ReaderRequest) {
     val query = listOfNotNull(
         request.chapterKey?.let { "chapter=${Uri.encode(it)}" },
         request.page?.let { "page=$it" },
+        "fromTitle=true".takeIf { request.fromTitle },
     ).joinToString("&", prefix = "?").takeIf { it.length > 1 }.orEmpty()
     navigate("reader/${Uri.encode(request.sourceId)}/${Uri.encode(request.mangaKey)}$query") { launchSingleTop = true }
 }
@@ -189,7 +199,7 @@ fun rememberShowMessage(host: SnackbarHostState): (String) -> Unit {
 }
 
 @Composable
-private fun MainTabs(appNav: NavHostController) {
+private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair<String, String>>) {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val widthClass = widthClassOf(windowWidth)
     val wide = widthClass != WidthClass.Compact
@@ -309,14 +319,14 @@ private fun MainTabs(appNav: NavHostController) {
             ) {
                 stateHolder.SaveableStateProvider(current.name) {
                     when (current) {
-                        Destination.Library -> TabNavHost(Destination.Library, openRequests = openInLibrary) { nav ->
+                        Destination.Library -> TabNavHost(Destination.Library, returnTo, openRequests = openInLibrary) { nav ->
                             LibraryScreen(nav, onBrowse = { selected = Destination.Browse })
                         }
-                        Destination.Updates -> TabNavHost(Destination.Updates) { UpdatesScreen(it, onBack = null) }
-                        Destination.Downloads -> TabNavHost(Destination.Downloads) { DownloadsScreen(it, onBack = null) }
-                        Destination.Browse -> TabNavHost(Destination.Browse) { BrowseScreen(it) }
-                        Destination.History -> TabNavHost(Destination.History) { HistoryScreen(it) }
-                        Destination.Search -> TabNavHost(Destination.Search) { SearchScreen(it) }
+                        Destination.Updates -> TabNavHost(Destination.Updates, returnTo) { UpdatesScreen(it, onBack = null) }
+                        Destination.Downloads -> TabNavHost(Destination.Downloads, returnTo) { DownloadsScreen(it, onBack = null) }
+                        Destination.Browse -> TabNavHost(Destination.Browse, returnTo) { BrowseScreen(it) }
+                        Destination.History -> TabNavHost(Destination.History, returnTo) { HistoryScreen(it) }
+                        Destination.Search -> TabNavHost(Destination.Search, returnTo) { SearchScreen(it) }
                         Destination.Settings -> SettingsScreen(openRequests = openInSettings)
                     }
                 }

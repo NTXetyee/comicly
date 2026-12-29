@@ -112,7 +112,7 @@ private enum class Pane { None, Settings, Chapters }
  * strip modes every tap toggles the bars. Pinch or double-tap zooms. Long-press opens the page's menu.
  */
 @Composable
-fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
+fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit, onReturnToTitle: () -> Unit = onClose) {
     val core = LocalCoreGateway.current
     val context = LocalContext.current
     val files = LocalPageFiles.current ?: remember { PageFiles.of(context.applicationContext, core) }
@@ -128,7 +128,7 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    val close by rememberUpdatedState(onClose)
+    val close by rememberUpdatedState(if (state.toTitle) onReturnToTitle else onClose)
     LaunchedEffect(state.closed) { if (state.closed) close() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flush() }
     BackHandler(enabled = !state.closed) { vm.close() }
@@ -215,7 +215,7 @@ fun ReaderScreen(request: ReaderRequest, onClose: () -> Unit) {
                 else -> {
                     val next = rememberNext(state, vm)
                     val end: @Composable (Modifier) -> Unit = { modifier ->
-                        ChapterEnd(chapter, next, surround, onContinue = vm::nextChapter, onReturn = vm::close, modifier)
+                        ChapterEnd(chapter, next, surround, onContinue = vm::nextChapter, onReturn = vm::returnToTitle, modifier)
                     }
                     // Page 1 of the next chapter is another page, even when the chapter opens without a wait.
                     key(state.generation) {

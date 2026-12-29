@@ -66,6 +66,8 @@ data class ReaderState(
     /** "Mark as completed?" is asked for this library title. */
     val askCompleted: Long? = null,
     val closed: Boolean = false,
+    /** Closing leads to the title's page, wherever the reader was opened from. */
+    val toTitle: Boolean = false,
 ) {
     val doublePage: Boolean get() = settings?.readerPageLayout?.isDouble(roomForTwo) ?: false
 
@@ -459,6 +461,12 @@ class ReaderViewModel(
     }
 
     // Leaving ------------------------------------------------------------------------------------
+
+    /** "Return to title" on the last chapter's end page. */
+    fun returnToTitle() {
+        _state.update { it.copy(toTitle = true) }
+        close()
+    }
 
     /**
      * Leaves the reader. At the end of the title's last chapter it first asks to mark the title

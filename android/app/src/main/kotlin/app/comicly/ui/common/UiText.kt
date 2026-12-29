@@ -9,6 +9,7 @@ import android.content.res.Resources
 import app.comicly.R
 import app.comicly.core.CoreException
 import app.comicly.data.ChallengeGate
+import app.comicly.data.refusedAfterCheck
 import app.comicly.data.userMessageRes
 import app.comicly.ui.LocalShowMessage
 import java.util.Locale
@@ -35,10 +36,11 @@ sealed interface UiText {
 @Composable
 fun UiText.text(): String = resolve(LocalResources.current)
 
-/** What to tell the user about a failed core call. Tracker errors carry their own words. */
+/** What to tell the user about a failed core call. Tracker and backup errors carry their own words. */
 fun Throwable.uiText(): UiText = when (this) {
-    is CoreException.Challenge -> UiText.res(R.string.error_challenge_host, ChallengeGate.hostOf(message.orEmpty()))
-    is CoreException.Tracker, is CoreException.TrackerSignedOut ->
+    is CoreException.Challenge ->
+        UiText.res(if (refusedAfterCheck) R.string.error_challenge_refused else R.string.error_challenge_host, ChallengeGate.hostOf(message.orEmpty()))
+    is CoreException.Tracker, is CoreException.TrackerSignedOut, is CoreException.Backup ->
         message?.takeIf { it.isNotBlank() }?.let { UiText.Plain(it.asSentence()) } ?: UiText.res(userMessageRes())
     else -> UiText.res(userMessageRes())
 }
