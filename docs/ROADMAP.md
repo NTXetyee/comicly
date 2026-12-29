@@ -15,6 +15,17 @@ frame to it, also when one graphics card does both.
   work, so a frame never waits long; holding upscaling back while the page moves.
 - **Done when** a scroll with upscaling misses no more than one without it, on one card, at 60 Hz and at 165 Hz, with both models.
 
+## v1.x: an installer (owner, 2026-12-29)
+One setup file that puts Comicly in Program Files, makes one desktop shortcut and lists it under Windows' installed apps. Uninstalling there leaves
+nothing behind.
+- **Outside the program folder** Comicly keeps: its data in `%LOCALAPPDATA%\Comicly` (library, cache, browser profile), tracker sign-ins in Credential
+  Manager, automatic backups in `Documents\Comicly\Backups`, and downloads, also in a folder the reader picked. The uninstaller has to know all of them.
+- **To decide with the owner** (flow first): the uninstaller asks once whether the library, sign-ins and downloads go too; backups in Documents stay unless
+  chosen; an update keeps everything; whether there is a Start menu entry as well.
+- **Moving over:** someone coming from the zip keeps their library, since the data folder is the same. The zip stays for those who want it.
+- **Good to know:** Program Files needs an administrator's OK at setup and at each update. Without code signing SmartScreen still warns.
+- **Done when** install, update, repair and uninstall are tested on a clean Windows, with a list of files, registry entries and sign-ins before and after.
+
 ## Later v1.x
 Bugs found in v1.0; real Aidoku and Paperback backups; a note when a new version is out (needs the owner's OK on the flow).
 
