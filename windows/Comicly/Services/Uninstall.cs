@@ -22,7 +22,10 @@ internal static class Uninstall
     private const string AppIds = @"Software\Classes\AppUserModelId";
     private const string Classes = @"Software\Classes\CLSID";
 
-    /// <returns>0 when everything went; 1 when something stayed (it is in the way of a file, say).</returns>
+    /// <returns>
+    /// 0 when everything went; 1 when something stayed (a file in use, say); 2 to 4 when the desktop's user is someone
+    /// else and nothing of theirs could be cleaned up.
+    /// </returns>
     public static int Run(string[] args)
     {
         // With the library, every copy that may have it open.
@@ -151,14 +154,18 @@ internal static class Uninstall
     /// <summary>Runs this again as the desktop's user when that is someone else; null when it's us.</summary>
     private static int? RunAsDesktopUser(string[] args)
     {
-        nint process = 0, token = 0, primary = 0;
+        nint process = 0, token = 0, primary = 0, environment = 0;
         try
         {
             _ = GetWindowThreadProcessId(GetShellWindow(), out var shell);
-            if (shell == 0 || (process = OpenProcess(QueryLimited, false, shell)) == 0
+            if (shell == 0)
+            {
+                return null; // Nobody has a desktop here.
+            }
+            if ((process = OpenProcess(QueryLimited, false, shell)) == 0
                 || !OpenProcessToken(process, TokenQuery | TokenDuplicate, out token))
             {
-                return null;
+                return 2; // Someone else's, and we may not ask whose.
             }
             using var desktop = new WindowsIdentity(token);
             using var me = WindowsIdentity.GetCurrent();
@@ -168,13 +175,15 @@ internal static class Uninstall
             }
             if (!DuplicateTokenEx(token, TokenForStart, 0, 2, 1, out primary))
             {
-                return 1;
+                return 3;
             }
+            // Their folders, not the administrator's.
+            _ = CreateEnvironmentBlock(out environment, primary, false);
             var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>() };
             var command = new System.Text.StringBuilder($"\"{Environment.ProcessPath}\" {string.Join(' ', args)}");
-            if (!CreateProcessWithTokenW(primary, 1, Environment.ProcessPath!, command, 0, 0, null, ref startup, out var started))
+            if (!CreateProcessWithTokenW(primary, 1, Environment.ProcessPath!, command, UnicodeEnvironment, environment, null, ref startup, out var started))
             {
-                return 1;
+                return 4;
             }
             _ = WaitForSingleObject(started.Process, 60_000);
             var code = GetExitCodeProcess(started.Process, out var c) ? c : 1;
@@ -184,6 +193,10 @@ internal static class Uninstall
         }
         finally
         {
+            if (environment != 0)
+            {
+                DestroyEnvironmentBlock(environment);
+            }
             foreach (var h in new[] { primary, token, process })
             {
                 if (h != 0)
@@ -195,6 +208,7 @@ internal static class Uninstall
     }
 
     private const uint QueryLimited = 0x1000;
+    private const uint UnicodeEnvironment = 0x400;
     private const uint TokenDuplicate = 0x2;
     private const uint TokenQuery = 0x8;
     private const uint TokenForStart = 0x18b; // assign, duplicate, query, adjust default and session
@@ -224,6 +238,9 @@ internal static class Uninstall
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
     [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(nint process, uint access, out nint token);
     [DllImport("advapi32.dll")] private static extern bool DuplicateTokenEx(nint token, uint access, nint attributes, int level, int type, out nint copy);
+
+    [DllImport("userenv.dll")] private static extern bool CreateEnvironmentBlock(out nint environment, nint token, bool inherit);
+    [DllImport("userenv.dll")] private static extern bool DestroyEnvironmentBlock(nint environment);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
     private static extern bool CreateProcessWithTokenW(nint token, uint logon, string app, System.Text.StringBuilder command, uint flags, nint environment, string? directory, ref StartupInfo startup, out Started started);

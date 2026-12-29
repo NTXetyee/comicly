@@ -125,8 +125,15 @@ $p = Open-Comicly; [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000)
 $password = ConvertTo-SecureString ('Aa1!' + [Guid]::NewGuid().ToString('N')) -AsPlainText -Force
 New-LocalUser 'other' -Password $password | Out-Null; Add-LocalGroupMember 'Administrators' 'other'
 $other = New-Object Management.Automation.PSCredential "$env:COMPUTERNAME\other", $password
-$p = Start-Process $exe '--clean-up', '--data' -Credential $other -WorkingDirectory 'C:\' -PassThru; [void]$p.WaitForExit(90000)
-Check 'the clean-up ended' $p.HasExited
+# As Windows does it: the other account, with its full administrator rights, on this user's desktop.
+Set-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\System' ConsentPromptBehaviorAdmin 0
+$said = "$env:PUBLIC\other.txt"
+"whoami > '$said'; (whoami /groups | Select-String 'Mandatory Label').Line >> '$said'
+`$p = Start-Process '$exe' '--clean-up', '--data' -PassThru; [void]`$p.WaitForExit(90000); 'code ' + `$p.ExitCode >> '$said'" | Set-Content "$env:PUBLIC\inner.ps1"
+$inner = "-NoProfile -ExecutionPolicy Bypass -File $env:PUBLIC\inner.ps1"
+$p = Start-Process powershell "-NoProfile -Command Start-Process powershell '$inner' -Verb RunAs -Wait" -Credential $other -WorkingDirectory 'C:\' -PassThru
+[void]$p.WaitForExit(120000); Get-Content $said | ForEach-Object { "  $_" }
+Check 'the clean-up says all is well' ((Get-Content $said -Raw) -match 'code 0')
 Check 'the library is gone' (-not (Test-Path $data))
 Check 'the notification entries are gone' (@(reg query 'HKCU\Software\Classes\AppUserModelId' /s /f comicly 2>$null | Where-Object { $_ -like 'HKEY*' }).Count -eq 0)
 [void](Remove-Comicly @()); Remove-LocalUser 'other'
