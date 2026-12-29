@@ -353,13 +353,15 @@ dependencies = [
 
 [[package]]
 name = "comicly-core"
-version = "0.25.1"
+version = "0.26.0"
 dependencies = [
  "anyhow",
  "chrono",
  "ego-tree",
+ "flate2",
  "getrandom 0.2.17",
  "libwebp-sys",
+ "plist",
  "png",
  "postcard",
  "reqwest",
@@ -1427,6 +1429,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
+name = "plist"
+version = "1.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "24b7d8d5181a0c291c2d97c98490da4bc3bd8968c4826523d80f6f5b04e60a0e"
+dependencies = [
+ "base64 0.23.1",
+ "indexmap",
+ "quick-xml",
+ "serde",
+ "time",
+]
+
+[[package]]
 name = "png"
 version = "0.17.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1514,6 +1529,15 @@ checksum = "6f42ea446cab60335f76979ec15e12619a2165b5ae2c12166bef27d283a9fadf"
 dependencies = [
  "idna",
  "psl-types",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -2464,7 +2488,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen"
-version = "0.25.1"
+version = "0.26.0"
 dependencies = [
  "uniffi",
 ]

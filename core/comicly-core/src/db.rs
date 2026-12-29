@@ -299,6 +299,23 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     ALTER TABLE download_new RENAME TO download;
     ALTER TABLE downloaded ADD COLUMN upscaled INTEGER NOT NULL DEFAULT 0;
     "#,
+    // 14: backups and imports (M5). `import_hold`: imported titles the tracker hears nothing about
+    // until the user sends them, with the highest chapter imported. `import_link`: tracker ids from
+    // a backup, linked once that entry is on the pulled list. `import_source`: names of sources a
+    // backup's titles came from.
+    r#"
+    CREATE TABLE import_hold (
+        title_id INTEGER PRIMARY KEY REFERENCES title (id) ON DELETE CASCADE,
+        progress INTEGER NOT NULL
+    );
+    CREATE TABLE import_link (
+        tracker TEXT NOT NULL,
+        remote_id TEXT NOT NULL,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        PRIMARY KEY (tracker, title_id)
+    );
+    CREATE TABLE import_source (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    "#,
 ];
 
 pub struct Db {
@@ -422,7 +439,8 @@ impl Db {
                         (SELECT 1 FROM chapter_progress p WHERE p.title_id = t.id
                             AND p.chapter_key = c.key AND p.read = 1)),
                     (SELECT COUNT(*) FROM downloaded d WHERE d.title_id = t.id), t.source_key,
-                    (SELECT e.removed FROM tracker_entry e WHERE e.title_id = t.id)
+                    (SELECT e.removed FROM tracker_entry e WHERE e.title_id = t.id),
+                    NOT EXISTS (SELECT 1 FROM installed_source s WHERE s.id = t.source_id)
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",
@@ -438,6 +456,7 @@ impl Db {
                 key: r.get(6)?,
                 tracked: r.get::<_, Option<i64>>(7)?.is_some(),
                 tracker_removed: r.get::<_, Option<i64>>(7)? == Some(1),
+                needs_source: r.get(8)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

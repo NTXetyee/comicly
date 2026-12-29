@@ -570,6 +570,9 @@ pub(crate) fn apply_progress(
             Some(n)
         }
         Reconcile::Push(n) => {
+            if crate::backup::held(db, title_id, n)? {
+                return Ok((changed, false));
+            }
             enqueue(
                 db,
                 tracker,
@@ -969,7 +972,9 @@ impl Core {
                  ON CONFLICT (key) DO UPDATE SET value = excluded.value",
                 params![backup_key(tracker), backup],
             )?;
-            apply_pull(&mut db, tracker, &entries)?
+            let result = apply_pull(&mut db, tracker, &entries)?;
+            crate::backup::apply_links(&mut db, tracker)?;
+            result
         };
         result.backup_path = Some(backup);
         self.emit(CoreEvent::LibraryChanged);
@@ -1230,6 +1235,9 @@ impl Core {
             let Some(local) = local_progress(&db, title_id)? else {
                 return Ok(false);
             };
+            if crate::backup::held(&db, title_id, local)? {
+                return Ok(false);
+            }
             // A lowered progress still waiting goes out as what's read now.
             let waiting = pending_progress(&db, tracker, row.media_id)?;
             if waiting.is_some_and(|w| w != local)

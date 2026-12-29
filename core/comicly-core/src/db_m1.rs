@@ -488,6 +488,8 @@ impl Db {
         let tx = self.conn.transaction()?;
         let n = tx.execute("DELETE FROM library_entry WHERE title_id = ?1", [title_id])?;
         tx.execute("DELETE FROM folder_entry WHERE title_id = ?1", [title_id])?;
+        tx.execute("DELETE FROM import_hold WHERE title_id = ?1", [title_id])?;
+        tx.execute("DELETE FROM import_link WHERE title_id = ?1", [title_id])?;
         tx.commit()?;
         if n == 0 {
             return Err(CoreError::TitleNotFound);

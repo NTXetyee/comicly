@@ -290,7 +290,7 @@ impl Core {
         Ok(Some(true))
     }
 
-    fn migrate_one(
+    pub(crate) fn migrate_one(
         &self,
         title_id: i64,
         source_id: &str,
@@ -386,7 +386,12 @@ impl Core {
                  WHERE id = ?2 AND reading_mode IS NULL",
                 params![title_id, new_id],
             )?;
-            // History moves unless the new title has its own.
+            // History moves with the title; when both have some, the newest stays.
+            tx.execute(
+                "DELETE FROM history WHERE title_id = ?2 AND read_at <
+                     (SELECT read_at FROM history WHERE title_id = ?1)",
+                params![title_id, new_id],
+            )?;
             tx.execute(
                 "UPDATE history SET title_id = ?2,
                      chapter_key = (SELECT n.key FROM chapter n JOIN chapter o
@@ -395,6 +400,7 @@ impl Core {
                  WHERE title_id = ?1 AND NOT EXISTS (SELECT 1 FROM history WHERE title_id = ?2)",
                 params![title_id, new_id],
             )?;
+            tx.execute("DELETE FROM history WHERE title_id = ?1", [title_id])?;
             // The tracker link moves; it was chosen for this series, so it stays manual.
             tx.execute(
                 "UPDATE tracker_entry SET title_id = ?2, match_state = ?3, last_synced_progress = NULL
@@ -403,6 +409,17 @@ impl Core {
             )?;
             tx.execute(
                 "UPDATE OR IGNORE manual_track SET title_id = ?2 WHERE title_id = ?1",
+                params![title_id, new_id],
+            )?;
+            tx.execute(
+                "INSERT INTO import_hold (title_id, progress)
+                     SELECT ?2, progress FROM import_hold WHERE title_id = ?1
+                 ON CONFLICT (title_id) DO UPDATE SET progress = MAX(progress, excluded.progress)",
+                params![title_id, new_id],
+            )?;
+            tx.execute("DELETE FROM import_hold WHERE title_id = ?1", [title_id])?;
+            tx.execute(
+                "UPDATE OR IGNORE import_link SET title_id = ?2 WHERE title_id = ?1",
                 params![title_id, new_id],
             )?;
             tx.execute("DELETE FROM download WHERE title_id = ?1", [title_id])?;
