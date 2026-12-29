@@ -126,11 +126,12 @@ Remove-Item "$app\Comicly.Core.dll"
 $s = Start-Process $Newer -PassThru
 $install = Find-In $AE::RootElement 'Install'; Start-Sleep 1; Shot '2-update'; Press $install
 $finish = Find-In $AE::RootElement 'Finish' 240; Start-Sleep 1; Shot '2-updated'
-Press (Find-In $AE::RootElement 'Open Comicly'); Start-Sleep 1; Press $finish
-Check 'setup ran' ($s.WaitForExit(30000)); Start-Sleep 3
-Check 'unticked, Comicly stays closed' (@(Get-Process Comicly -ErrorAction SilentlyContinue).Count -eq 0)
+Press $finish
+Check 'setup ran' ($s.WaitForExit(30000))
+for ($i = 0; $i -lt 60 -and -not ($p = Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle); $i++) { Start-Sleep -Milliseconds 500 }
+Start-Sleep 8
 Check 'the file is back' (Test-Path "$app\Comicly.Core.dll")
-$p = Open-Comicly; Check 'Comicly starts' (-not $p.HasExited)
+Check 'Comicly starts again' ($p -and -not $p.HasExited)
 
 Step 'Uninstall and keep the library, while Comicly is open'
 Check 'Windows knew it for notifications' (@(reg query 'HKCU\Software\Classes\AppUserModelId' /s /f comicly 2>$null | Where-Object { $_ -like 'HKEY*' }).Count -gt 0)
@@ -213,3 +214,4 @@ foreach ($round in 1..3) {
 
 if ($script:bad) { throw "$($script:bad) checks failed" }
 "`nAll checks passed."
+exit 0 # Not the code of the last search, which is 1 when it finds nothing.
