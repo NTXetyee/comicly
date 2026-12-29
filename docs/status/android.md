@@ -49,8 +49,29 @@ reinstall; the preview left out titles on sources that the file doesn't list (co
 **Not checked:** a folder for automatic backups on a real phone; Send with a real account; real files from Aidoku or Paperback; matching against real sources; TalkBack; an import while the
 app is in the background for long (Android may end it; what was added by then stays).
 
+## Owner feedback on alpha v0.2: turning and scrolling lag while upscaling (2026-12-29)
+**Cause:** both models used the graphics chip in the same line as drawing, and a tile of animevideov3 takes 22 to 27 ms there, three refreshes at 120 Hz. Pages were
+also prepared on every core, as important as the screen's own threads.
+**Now** animevideov3 holds the next tile back while a page moves (`ScreenMotion`; a finger on the screen counts already, so the running tile ends first), Anime4K has an
+OpenGL context of low priority, and preparing pages gets up to four threads that give way (`Workers`).
+
+Galaxy S24 Ultra at 120 Hz, a 1200×1700 page upscaled over and over at 2× (`android/tools/scroll-beside-upscaling.sh`). Frame time in ms, 90th / 99th percentile; a frame has 8.3:
+
+| | alpha v0.2 | now | no upscaling |
+|---|---|---|---|
+| animevideov3, long strip | 19.3 / 22.7 | 4.7 / 8.2 | 4.7 to 4.9 / 7.5 to 8.9 |
+| animevideov3, page turns | 20.2 / 23.9 | 12.3 / 21.9 | 12.8 to 13.5 / 22.1 to 23.2 |
+| Anime4K, long strip | 5.9 / 10.1 | 3.8 / 6.3 | as above |
+| Anime4K, page turns | 7.0 / 10.4 | 4.8 / 7.4 | as above |
+| Pages in 9 s with nothing moving, animevideov3 / Anime4K | 6 / 24 | 6 / 22 | |
+
+- **Tried, not kept:** LiteRT's low priority for animevideov3. As smooth, but the chip then slows down: 81 ms a tile instead of 22, also with nothing else to do.
+- **While a page moves without a pause** animevideov3 gets nothing done; it goes on 0.2 s after the last movement (0.4 s after a finger left).
+- **Page turns** begin with a slow frame with and without upscaling: the chip has just woken up.
+- **Not checked:** other phones, chips from Arm; a real chapter; Compose's test rule drives the app's drawing clock, so never measure with it.
+
 ### Missing next to Windows v1.0, in order
-1. animevideov3's speed, and its cost to scrolling (it runs in the app's own process, unlike on Windows).
+1. animevideov3's speed: about 1.4 s a page on the S24 Ultra.
 2. Small: "Export chapter as CBZ" in the reader, the sync line in the library, a way to the automatic tracker list backups, error texts that
    tell "not found" from "no connection", QuickJS in the licences, the upscaling sign in the reader.
 
