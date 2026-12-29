@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -198,6 +199,19 @@ fun rememberShowMessage(host: SnackbarHostState): (String) -> Unit {
     }
 }
 
+/**
+ * A tab's name on one line. Under an icon there is no room for the largest text sizes ("Brows-e"), so it grows
+ * less than the pages do, as in Android's own apps.
+ */
+@Composable
+private fun TabLabel(text: String, roomy: Boolean) {
+    val density = LocalDensity.current
+    val scale = if (roomy) density.fontScale else density.fontScale.coerceAtMost(1.3f)
+    CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+        Text(text, maxLines = 1, softWrap = false)
+    }
+}
+
 @Composable
 private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair<String, String>>) {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -283,7 +297,7 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
                             contentDescription = null,
                         )
                     },
-                    label = { Text(stringResource(destination.label)) },
+                    label = { TabLabel(stringResource(destination.label), roomy = railExpanded) },
                     navigationSuiteType = suiteType,
                     modifier = Modifier.testTag("nav_${destination.name}"),
                 )
