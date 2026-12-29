@@ -223,6 +223,69 @@ impl Db {
 
 // ---- API ------------------------------------------------------------------------------------------
 
+/// Deletes every downloaded chapter of the library in `data_dir` from the disk, in whichever folders
+/// they are; for uninstalling. Only chapter folders Comicly made go, and the folders above them once
+/// they are empty, never the picked folder itself. No `Core` may be open on that library: opening one
+/// would go on with its queue. Without a library there is nothing to do.
+#[uniffi::export]
+pub fn remove_all_downloads(data_dir: String) -> Result<(), CoreError> {
+    let data = PathBuf::from(data_dir);
+    if !data.join("comicly.db").exists() {
+        return Ok(());
+    }
+    let db = Db::open(&data.join("comicly.db"))?;
+    let mut chapters: Vec<PathBuf> = db
+        .conn
+        .prepare("SELECT path FROM downloaded")?
+        .query_map([], |r| r.get::<_, String>(0).map(PathBuf::from))?
+        .collect::<Result<_, _>>()?;
+    // Half-written chapters, had the app been ended while it was downloading.
+    let root = root_of(&db, &data)?;
+    for (_, title, key, ..) in db.queue_rows()? {
+        let (source, manga, _) = db.title_keys(title)?;
+        chapters.push(chapter_dir(&root, &source, &manga, &key).with_extension("tmp"));
+    }
+    let mut failed = None;
+    for dir in &chapters {
+        // <source>/<16 hex digits>/<16 hex digits>, whatever the database says.
+        let ours = |p: Option<&Path>| {
+            p.and_then(Path::file_stem)
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.len() == 16 && n.bytes().all(|b| b.is_ascii_hexdigit()))
+        };
+        if !ours(Some(dir)) || !ours(dir.parent()) {
+            continue;
+        }
+        if dir.exists() {
+            if let Err(e) = std::fs::remove_dir_all(dir) {
+                failed = Some(format!("{}: {e}", dir.display()));
+                continue; // The others still go.
+            }
+        }
+        // Fails for a folder that still holds something, which is meant to stay.
+        for up in dir.ancestors().skip(1).take(2) {
+            let _ = std::fs::remove_dir(up);
+        }
+    }
+    match failed {
+        Some(why) => Err(CoreError::Database(why)),
+        None => Ok(()),
+    }
+}
+
+fn root_of(db: &Db, data_dir: &Path) -> Result<PathBuf, CoreError> {
+    Ok(match db.get("download_dir")? {
+        Some(p) if !p.is_empty() => PathBuf::from(p),
+        _ => data_dir.join("downloads"),
+    })
+}
+
+fn chapter_dir(root: &Path, source_id: &str, manga_key: &str, chapter_key: &str) -> PathBuf {
+    root.join(safe(source_id))
+        .join(fnv(manga_key))
+        .join(fnv(chapter_key))
+}
+
 #[uniffi::export]
 impl Core {
     /// Folder new downloads go to. Default: `<data_dir>/downloads`.
@@ -510,11 +573,7 @@ impl Core {
 
 impl Core {
     pub(crate) fn download_root(&self) -> Result<PathBuf, CoreError> {
-        let configured = self.db.lock().unwrap().get("download_dir")?;
-        Ok(match configured {
-            Some(p) if !p.is_empty() => PathBuf::from(p),
-            _ => self.data_dir.join("downloads"),
-        })
+        root_of(&self.db.lock().unwrap(), &self.data_dir)
     }
 
     fn set_paused(&self, paused: bool) -> Result<(), CoreError> {
@@ -696,10 +755,7 @@ fn download_chapter(
         Ok(r) => r,
         Err(e) => return Outcome::Failed(e.to_string(), false),
     };
-    let dir = root
-        .join(safe(&source_id))
-        .join(fnv(&manga_key))
-        .join(fnv(key));
+    let dir = chapter_dir(&root, &source_id, &manga_key, key);
     let tmp = dir.with_extension("tmp");
     let _ = std::fs::remove_dir_all(&tmp);
     if let Err(e) = std::fs::create_dir_all(&tmp) {
