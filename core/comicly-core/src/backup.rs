@@ -1050,6 +1050,36 @@ struct Facts {
     read_to: Option<u32>,
 }
 
+/// The source goes at least as far as was read (or gives no chapter numbers).
+fn reaches(known: &Facts, chapters: &[crate::Chapter]) -> bool {
+    let last = chapters
+        .iter()
+        .filter_map(|c| c.number)
+        .fold(-1.0, f32::max);
+    known
+        .read_to
+        .is_none_or(|read| last < 0.0 || last >= read as f32)
+}
+
+/// `title` is `name` itself or `name` with one of its authors in brackets, the way sites keep
+/// series of one name apart. Other brackets ("Official Colored") are another edition.
+fn named_with_author(name: &str, authors: &[String], title: &str) -> bool {
+    if authors.is_empty() {
+        return false;
+    }
+    let same = |t: &str| similarity(&normalize(t), &normalize(name)) >= 0.98;
+    if same(title) {
+        return true;
+    }
+    let Some((base, rest)) = title.trim_end().split_once('(') else {
+        return false;
+    };
+    let Some(who) = rest.strip_suffix(')') else {
+        return false;
+    };
+    same(base) && same_people(authors, &people(who)) == Some(true)
+}
+
 fn written_by(authors: &[String], d: &crate::MangaDetails) -> Option<bool> {
     let theirs: Vec<String> = d.authors.iter().chain(&d.artists).cloned().collect();
     same_people(authors, &theirs)
@@ -1297,20 +1327,36 @@ impl Core {
                     .migration_search(t.title_id, s.id.clone(), None)
                     .and_then(|found| {
                         let names = [normalize(&t.name)];
-                        if let Some(best) = pick(&names, &found, |c| &c.title, |c| &c.key) {
-                            return take(&s.id, &best.key);
-                        }
-                        // Several of the same name: the author tells them apart.
-                        if known.authors.is_empty() {
-                            return Ok(false);
-                        }
-                        for c in found.iter().filter(|c| c.score >= 0.98).take(3) {
-                            let d = self.manga_details(s.id.clone(), c.key.clone())?;
-                            if written_by(&known.authors, &d) == Some(true) {
-                                return take(&s.id, &c.key);
+                        let best = pick(&names, &found, |c| &c.title, |c| &c.key);
+                        if let Some(best) = best {
+                            if take(&s.id, &best.key)? {
+                                return Ok(true);
                             }
                         }
-                        Ok(false)
+                        // Several of that name, or the author is part of it: "Citrus (Saburouta)".
+                        let mut longest: Option<(usize, &str)> = None;
+                        for c in found
+                            .iter()
+                            .filter(|c| best.is_none_or(|b| b.key != c.key))
+                            .filter(|c| named_with_author(&t.name, &known.authors, &c.title))
+                            .take(4)
+                        {
+                            let m = self.manga_with_chapters(s.id.clone(), c.key.clone())?;
+                            let same = normalize(&c.title) != names[0]
+                                || written_by(&known.authors, &m.details) == Some(true);
+                            if same
+                                && reaches(&known, &m.chapters)
+                                && longest.is_none_or(|l| m.chapters.len() > l.0)
+                            {
+                                longest = Some((m.chapters.len(), &c.key));
+                            }
+                        }
+                        let Some((_, key)) = longest else {
+                            return Ok(false);
+                        };
+                        let _m = moving.lock().unwrap();
+                        self.migrate_fetched(t.title_id, &s.id, key, options)?;
+                        Ok(true)
                     });
                 match hit {
                     Ok(true) => {
@@ -1384,15 +1430,7 @@ impl Core {
         if written_by(&known.authors, &m.details) == Some(false) {
             return Ok(false);
         }
-        let last = m
-            .chapters
-            .iter()
-            .filter_map(|c| c.number)
-            .fold(-1.0, f32::max);
-        Ok(match known.read_to {
-            Some(read) if last >= 0.0 => last >= read as f32,
-            _ => true,
-        })
+        Ok(reaches(known, &m.chapters))
     }
 
     /// A library title with this very name on an installed source.
@@ -1710,6 +1748,20 @@ mod tests {
         assert_eq!(same_people(&v(&["Saburouta"]), &v(&["Ayuko"])), Some(false));
         assert_eq!(same_people(&v(&["Unknown"]), &v(&["Ayuko"])), None);
         assert_eq!(same_people(&v(&["サブロウタ"]), &v(&["Saburouta"])), None);
+
+        let by = v(&["Saburouta"]);
+        for (title, same) in [
+            ("Citrus", true),
+            ("Citrus (Saburo Uta)", true),
+            ("citrus (SABUROUTA) ", true),
+            ("Citrus (Ayuko)", false),
+            ("Citrus (Official Colored)", false),
+            ("Citrus Plus (Saburouta)", false),
+            ("Citrus Comic Anthology", false),
+        ] {
+            assert_eq!(named_with_author("Citrus", &by, title), same, "{title}");
+        }
+        assert!(!named_with_author("Citrus", &[], "Citrus (Saburouta)"));
 
         let core = Core::in_memory().unwrap();
         let t = find(&core, "crimson");
