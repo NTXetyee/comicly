@@ -6,6 +6,15 @@
 - **Next:** backups and import on Android, once the owner has approved the flow.
 - **iOS** is still on `claude/eloquent-sagan-7k27er` with core 0.24.0 (`006a5d3`, downloads when the app's folder moves), which isn't in this branch.
 
+## Update 2026-12-29 (evening): Windows v1.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v1.1 (app 1.1.0, core 0.26.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v1.1>, tag
+  `windows-v1.1` on `94733f8`. One change: animevideov3 upscales on the graphics card's queue for calculations, so scrolling no longer
+  waits for it (`docs/status/windows.md`). The owner tried it in the real reader: smooth at any speed.
+- **Android** goes on in a session of its own, branch `claude/android-catch-up-0fab41` (core 0.26.0, backups and import). Not merged.
+- **What's next on Windows:** the installer (`docs/ROADMAP.md`), its flow first.
+
 ## Update 2026-12-29: Windows v1.0 released
 **Read this section first**; the sections below it are still right except where this one differs.
 

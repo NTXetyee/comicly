@@ -427,7 +427,10 @@ public static class Upscaler
         {
             options.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2);
         }
-        options.AppendExecutionProvider(OrtEnv.Instance(), devices, new Dictionary<string, string>());
+        if (device != UpscaleDevice.Gpu || !ComputeQueue.TryAppend(options, NameOf(devices[0])))
+        {
+            options.AppendExecutionProvider(OrtEnv.Instance(), devices, new Dictionary<string, string>());
+        }
         return new InferenceSession(ModelPath, options);
     }
 
