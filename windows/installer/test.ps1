@@ -22,6 +22,8 @@ function Remove-Comicly([string[]]$With) {
   $code
 }
 function Shortcuts { @(Get-ChildItem $desktops -Filter '*omicly*' -ErrorAction SilentlyContinue).Count }
+# Notes Windows keeps by itself about every program that ran or had a shortcut; it does so for other apps too.
+$windowsOwn = '*\Search\JumplistData', '*\UFH\SHC', '*\Shell\MuiCache'
 # Everything that names Comicly outside the program folder and its data.
 function Traces {
   $roots = "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu", $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:TEMP, $env:LOCALAPPDATA, $env:APPDATA, $env:ProgramData + '\Comicly'
@@ -29,7 +31,7 @@ function Traces {
     Where-Object { $_.Name -like '*comicly*' } | ForEach-Object { "file $($_.FullName)" }
   Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" -Filter '*omicly*' -Recurse | ForEach-Object { "file $($_.FullName)" }
   foreach ($r in 'HKCU\Software', 'HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM\Software\Classes', 'HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths') {
-    reg query $r /s /f comicly 2>$null | Where-Object { $_ -like 'HKEY*' } | ForEach-Object { "registry $_" }
+    reg query $r /s /f comicly 2>$null | Where-Object { $k = $_; $k -like 'HKEY*' -and -not ($windowsOwn | Where-Object { $k -like $_ }) } | ForEach-Object { "registry $_" }
   }
 }
 function SignIns {
@@ -58,6 +60,8 @@ Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Msg {
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 }
 '@
@@ -66,6 +70,8 @@ function Press($e) {
   if ($h -eq [IntPtr]::Zero) { throw "Can't press $($e.Current.Name)" }
   [void][Msg]::PostMessageW($h, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) # BM_CLICK
 }
+# A message box takes its answer as a command.
+function Answer($e) { $h = [IntPtr]$e.Current.NativeWindowHandle; [void][Msg]::PostMessageW([Msg]::GetParent($h), 0x111, [IntPtr][Msg]::GetDlgCtrlID($h), $h) }
 function Test-Ticked($e) { [Msg]::SendMessageW([IntPtr]$e.Current.NativeWindowHandle, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]1 } # BM_GETCHECK
 
 Step 'Before'
@@ -113,6 +119,18 @@ Check 'the library stays' (Test-Path "$data\comicly.db")
 $left = @(Traces | Where-Object { $before -notcontains $_ -and $_ -ne "file $data" }); $left
 Check 'nothing else is left' ($left.Count -eq 0)
 
+Step 'Another administrator uninstalls: the data of the desktop''s user goes'
+Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
+$p = Open-Comicly; [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000)
+$password = ConvertTo-SecureString ('Aa1!' + [Guid]::NewGuid().ToString('N')) -AsPlainText -Force
+New-LocalUser 'other' -Password $password | Out-Null; Add-LocalGroupMember 'Administrators' 'other'
+$other = New-Object Management.Automation.PSCredential "$env:COMPUTERNAME\other", $password
+$p = Start-Process $exe '--clean-up', '--data' -Credential $other -WorkingDirectory 'C:\' -PassThru; [void]$p.WaitForExit(90000)
+Check 'the clean-up ended' $p.HasExited
+Check 'the library is gone' (-not (Test-Path $data))
+Check 'the notification entries are gone' (@(reg query 'HKCU\Software\Classes\AppUserModelId' /s /f comicly 2>$null | Where-Object { $_ -like 'HKEY*' }).Count -eq 0)
+[void](Remove-Comicly @()); Remove-LocalUser 'other'
+
 Step 'Install again, with sign-ins, downloads and a backup; delete everything'
 Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
 Check 'the desktop shortcut is back' ((Shortcuts) -eq 1)
@@ -145,7 +163,8 @@ Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
 $box = Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads'
 Press $box; Start-Sleep 1; Check 'the box can be ticked' (Test-Ticked $box)
 Press (Find-In $AE::RootElement 'Uninstall')
-$ok = Find-In $AE::RootElement 'OK' 90; Start-Sleep 1; Shot '5-uninstalled'; Press $ok; Start-Sleep 4
+$ok = Find-In $AE::RootElement 'OK' 90; Start-Sleep 1; Shot '5-uninstalled'; Answer $ok; Start-Sleep 4
+Check 'the uninstaller has closed' (@(Get-Process '_unins*', 'unins*' -ErrorAction SilentlyContinue).Count -eq 0)
 Check 'the program folder is gone' (-not (Test-Path $app))
 Check 'the library is gone' (-not (Test-Path $data))
 Check 'the sign-in is gone' ((SignIns) -eq 0)

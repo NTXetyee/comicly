@@ -58,8 +58,10 @@ OutputBaseFilename=Comicly-Setup-v{#Short}-{#Arch}
 [Messages]
 ReadyLabel1=Comicly {#Short} is ready to install.
 ReadyLabel2b=Click Install to put Comicly in Program Files, with a shortcut on your desktop. A library you already have stays as it is.
-FinishedLabel=Comicly is installed. You find it on your desktop and in the Start menu.
-FinishedLabelNoIcons=Comicly is installed.
+FinishedHeadingLabel=Comicly is installed
+FinishedLabel=You find it on your desktop and in the Start menu.
+FinishedLabelNoIcons=You find it on your desktop and in the Start menu.
+ClickFinish=
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -91,6 +93,18 @@ begin
 end;
 
 // Installing or updating ------------------------------------------------------------------------
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if not WasInstalled then
+    Exit;
+  if CurPageID = wpReady then
+    WizardForm.ReadyLabel.Caption := 'Click Install to update Comicly. It closes if it is open, and your library stays as it is.';
+  if CurPageID = wpFinished then begin
+    WizardForm.FinishedHeadingLabel.Caption := 'Comicly is up to date';
+    WizardForm.FinishedLabel.Caption := 'This is Comicly {#Short}.';
+  end;
+end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
@@ -124,6 +138,7 @@ function AskReader: Boolean;
 var
   Form: TSetupForm;
   Title, Text: TNewStaticText;
+  Inner: Integer;
   Box: TNewCheckBox;
   Yes, No: TNewButton;
 begin
@@ -131,10 +146,11 @@ begin
   try
     Form.Caption := 'Uninstall Comicly';
     Form.Position := poScreenCenter;
+    Inner := Form.ClientWidth - ScaleX(40);
 
     Title := TNewStaticText.Create(Form);
     Title.Parent := Form;
-    Title.SetBounds(ScaleX(20), ScaleY(18), ScaleX(400), ScaleY(24));
+    Title.SetBounds(ScaleX(20), ScaleY(18), Inner, ScaleY(24));
     Title.Font.Size := 12;
     Title.Caption := 'Uninstall Comicly?';
 
@@ -142,28 +158,28 @@ begin
     Text.Parent := Form;
     Text.AutoSize := False;
     Text.WordWrap := True;
-    Text.SetBounds(ScaleX(20), ScaleY(50), ScaleX(400), ScaleY(34));
-    Text.Caption := 'Your library stays on this PC, so it is there if you install Comicly again. Backups in your Documents always stay.';
+    Text.SetBounds(ScaleX(20), ScaleY(50), Inner, ScaleY(34));
+    Text.Caption := 'Your library stays on this PC for the next time, unless you tick the box. Backups in your Documents always stay.';
 
     Box := TNewCheckBox.Create(Form);
     Box.Parent := Form;
-    Box.SetBounds(ScaleX(20), ScaleY(94), ScaleX(400), ScaleY(20));
+    Box.SetBounds(ScaleX(20), ScaleY(94), Inner, ScaleY(20));
     Box.Caption := 'Also delete my library, tracker sign-ins and downloads';
 
     Text := TNewStaticText.Create(Form);
     Text.Parent := Form;
-    Text.SetBounds(ScaleX(38), ScaleY(115), ScaleX(380), ScaleY(18));
+    Text.SetBounds(ScaleX(38), ScaleY(115), Inner - ScaleX(18), ScaleY(18));
     Text.Caption := 'This can''t be undone.';
 
     Yes := TNewButton.Create(Form);
     Yes.Parent := Form;
-    Yes.SetBounds(ScaleX(244), ScaleY(148), ScaleX(84), ScaleY(26));
+    Yes.SetBounds(Form.ClientWidth - ScaleX(196), ScaleY(148), ScaleX(84), ScaleY(26));
     Yes.Caption := 'Uninstall';
     Yes.ModalResult := mrOk;
 
     No := TNewButton.Create(Form);
     No.Parent := Form;
-    No.SetBounds(ScaleX(336), ScaleY(148), ScaleX(84), ScaleY(26));
+    No.SetBounds(Form.ClientWidth - ScaleX(104), ScaleY(148), ScaleX(84), ScaleY(26));
     No.Caption := 'Cancel';
     No.ModalResult := mrCancel;
     No.Cancel := True;
@@ -206,8 +222,8 @@ begin
     Text := Text + #13#10#13#10 + 'Some of your data couldn''t be deleted. Look in ' + ExpandConstant('{localappdata}') + '\Comicly and in your downloads folder.'
   else if not DeleteData then
     Text := Text + ' Your library is still on this PC.';
-  if DeleteData then
-    Text := Text + #13#10#13#10 + 'Backups Comicly made are still in Documents\Comicly\Backups.';
+  if DeleteData and DirExists(ExpandConstant('{userdocs}\Comicly\Backups')) then
+    Text := Text + #13#10#13#10 + 'Your backups are still in Documents\Comicly\Backups.';
   MsgBox(Text, mbInformation, MB_OK);
 end;
 
