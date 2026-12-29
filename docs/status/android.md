@@ -45,7 +45,8 @@ today's backup already, and one that was deleted; the whole library restored fro
 **Fixed on the way:** a newly picked folder got this morning's backup instead of the library as it is, and could have replaced a file from before a
 reinstall; the preview left out titles on sources that the file doesn't list (core 0.26.1, Windows too); tab names broke in the middle with large text;
 "Chapter 5 · Chapter 5".
-**Not checked:** a real phone; Send with a real account; real files from Aidoku or Paperback; matching against real sources; TalkBack; an import while the
+**Checked** on the Galaxy S24 Ultra with the signed alpha v0.2 (installed over Wi-Fi): the Mihon file on the welcome screen, saving a backup to Downloads.
+**Not checked:** a folder for automatic backups on a real phone; Send with a real account; real files from Aidoku or Paperback; matching against real sources; TalkBack; an import while the
 app is in the background for long (Android may end it; what was added by then stays).
 
 ### Missing next to Windows v1.0, in order
