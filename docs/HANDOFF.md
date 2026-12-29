@@ -8,6 +8,8 @@
   called v1. The signed files of the CI run were tried first (updating from v0.1) and then uploaded as they were, instead of a second build by the
   release job. The README table on `main` still names alpha v0.1.
 - **Backups and import** (T10) are built there, with a core fix that Windows needs too (0.26.1: the import preview left out some titles).
+- **Next Android release is v1.0, no alpha v0.3** (owner, 2026-12-29): only after the owner's own tests pass and with their OK for it. They test version code 70
+  (`c5ca690`, the upscaling lag fixed): real chapters with upscaling, real sources, their own backup, a folder for automatic backups, Send to AniList, a few days of use.
 - **Every release (relayed by the Windows session as the owner's rule, 2026-12-29):** the README on `main` and the GitHub release never show different versions.
   Upload to a draft, prepare the README commit for `main`, push it and publish the draft in one command, then check both live pages.
 - **iOS** is still on `claude/eloquent-sagan-7k27er` with core 0.24.0 (`006a5d3`, downloads when the app's folder moves), which isn't in this branch.
