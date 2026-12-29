@@ -19,7 +19,8 @@ backup, restore on empty data, the restored source loads pages. 99 core tests, 1
 history all match; dropping a file; 200 % text (the preview now scrolls into view); every button has a name for a screen reader.
 **Owner's first real try (Citrus, 2026-12-29), all fixed:** "Citrus" and "Citrus+" counted as one name; another author's Citrus was linked (now the author and
 the chapters read must fit); the right one wasn't found where a source puts the author in the title, "Citrus (Saburo Uta)" (now it is); Send did nothing without a word, since AniList has two titles called Citrus (now they stay listed, to pick under Tracking).
-**Not checked:** the Send card with a signed-in tracker; real backup files from Aidoku or Paperback; matching against real sources in bulk;
+**Checked by the owner with their AniList:** Send wasn't sure (two titles called Citrus) and said to pick it on its page; picked under Tracking, it reached AniList.
+**Not checked:** Send adding a title by itself on a real account; real backup files from Aidoku or Paperback; matching against real sources in bulk;
 true black, listening with a screen reader; ARM64.
 **Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
 
