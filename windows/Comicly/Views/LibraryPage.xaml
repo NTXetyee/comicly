@@ -339,6 +339,7 @@
 
         <!-- Resume button (Settings › Library): continues the title read last. -->
         <Button
+            AutomationProperties.Name="{x:Bind ViewModel.ResumeButtonText, Mode=OneWay}"
             Grid.Row="2"
             Margin="0,0,36,28"
             HorizontalAlignment="Right"

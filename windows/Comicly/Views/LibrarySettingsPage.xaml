@@ -48,6 +48,7 @@
                         <FontIcon Glyph="&#xE8B7;" />
                     </toolkit:SettingsExpander.HeaderIcon>
                     <Button
+                        AutomationProperties.Name="New folder"
                         AutomationProperties.AutomationId="NewFolder"
                         Click="OnNewFolderClick"
                         Style="{StaticResource AccentButtonStyle}">

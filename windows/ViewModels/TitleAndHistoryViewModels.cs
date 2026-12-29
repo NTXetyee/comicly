@@ -805,6 +805,9 @@ public sealed record HistoryRow(HistoryEntry Entry)
 public sealed class HistoryGroup(string header, IEnumerable<HistoryRow> rows) : ObservableCollection<HistoryRow>(rows)
 {
     public string Header { get; } = header;
+
+    /// <summary>What a screen reader says for the group.</summary>
+    public override string ToString() => Header;
 }
 
 /// <summary>History: titles opened, newest first, grouped by day. Incognito records nothing.</summary>
@@ -840,7 +843,7 @@ public sealed partial class HistoryViewModel : CoreViewModel, IDisposable
         {
             var header = day.Key == today ? "Today"
                 : day.Key == today.AddDays(-1) ? "Yesterday"
-                : day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture);
+                : Models.Days.Heading(day.Key, today);
             Groups.Add(new HistoryGroup(header, day.OrderByDescending(r => r.When)));
         }
         Count = entries.Length;

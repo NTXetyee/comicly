@@ -366,6 +366,25 @@ public sealed class ViewModelTests
     }
 
     [Fact]
+    public void Day_headings_follow_the_windows_language()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            var today = new DateTime(2026, 12, 29);
+            System.Globalization.CultureInfo.CurrentCulture = new("en-US");
+            Assert.Equal("Saturday, December 26", Comicly.ViewModels.Models.Days.Heading(new(2026, 12, 26), today));
+            Assert.Contains("2024", Comicly.ViewModels.Models.Days.Heading(new(2024, 3, 9), today));
+            System.Globalization.CultureInfo.CurrentCulture = new("tr-TR");
+            Assert.Equal("Cumartesi, 26 Aralık", Comicly.ViewModels.Models.Days.Heading(new(2026, 12, 26), today));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    [Fact]
     public void Library_sorts_and_filters()
     {
         LibraryEntry E(long id, string name, uint unread, uint downloaded) => new(id, name, null, "s", "k" + id, unread, downloaded);

@@ -437,7 +437,7 @@ public sealed partial class TrackingSettingsPage : Page
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
+            Style = (Style)Application.Current.Resources["DangerBodyTextStyle"],
         };
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
         var note = new TextBlock

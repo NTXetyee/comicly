@@ -2,6 +2,15 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## M5: polish round for v1.0 (2026-12-29)
+On `windows/m3`, not released. Every screen was walked in dark, light and true black (21 screens, demo data).
+- **Names for a screen reader:** 13 icon-and-text buttons had none (Continue, Refresh, New folder, the selection bar of a title). None left on the walked screens.
+- **Speed:** a usable window after 1.1 to 1.7 s, the main pages in under 0.1 s, about 420 MB.
+- **Light theme:** the tracker and "Needs a source" signs on covers were white on white; also the browser check's address and a sign-in error took the wrong
+  theme's color. **Dates** in History and Updates follow Windows' order and say the year when it's another one. "1 sources" is "1 source".
+
+**Not checked yet:** these last fixes in the running app; 200 % text on every screen; listening with a screen reader; scrolling on one graphics card.
+
 ## M5: backups and import (T10, core 0.26.0, 2026-12-29)
 On `windows/m3`, not released. The owner approved the flow before it was built.
 - **Settings › Backups & import:** back up now, automatic backups (on; daily when something changed; `Documents\Comicly\Backups`, the last 7), and one

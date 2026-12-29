@@ -268,7 +268,7 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
             Available.Add(r);
         }
         AvailableCountText = shown.Count == _available.Count
-            ? $"{_available.Count} sources"
+            ? _available.Count == 1 ? "1 source" : $"{_available.Count} sources"
             : $"{shown.Count} of {_available.Count} sources";
     }
 
