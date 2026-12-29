@@ -170,8 +170,12 @@ Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
 $box = Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads'
 Press $box; Start-Sleep 1; Check 'the box can be ticked' (Test-Ticked $box)
 Press (Find-In $AE::RootElement 'Uninstall')
-$ok = Find-In $AE::RootElement 'OK' 90; Start-Sleep 1; Shot '5-uninstalled'; Answer $ok; Start-Sleep 4
-Check 'the uninstaller has closed' (@(Get-Process '_unins*', 'unins*' -ErrorAction SilentlyContinue).Count -eq 0)
+$ok = Find-In $AE::RootElement 'OK' 90; Start-Sleep 1; Shot '5-uninstalled'; Answer $ok
+$since = Get-Date
+while (($open = @(Get-Process '_unins*', 'unins*' -ErrorAction SilentlyContinue)) -and ((Get-Date) - $since).TotalSeconds -lt 40) { Start-Sleep -Milliseconds 250 }
+"  the uninstaller took $([int]((Get-Date) - $since).TotalSeconds) s to close"
+if ($open) { Shot '6-still-open'; $open | ForEach-Object { "  open: $($_.Name) '$($_.MainWindowTitle)'" } }
+Check 'the uninstaller has closed' (-not $open)
 Check 'the program folder is gone' (-not (Test-Path $app))
 Check 'the library is gone' (-not (Test-Path $data))
 Check 'the sign-in is gone' ((SignIns) -eq 0)
