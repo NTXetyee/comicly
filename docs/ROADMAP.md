@@ -3,10 +3,19 @@
 Agreed with the owner on 2026-12-29. Order matters inside each version.
 
 ## v1.0 (Windows)
-Everything in it is built. One thing holds the release (owner): **upscaling must never slow scrolling down.** The original page shows at once,
-upscaling happens in the background, the sharper page replaces it when it's ready, also when one graphics card does both.
+Everything in it is built; what's left is testing GitHub's build and the owner's OK to publish.
 
-## v1.1, v1.2
+## v1.1: scrolling never pays for upscaling (first, owner)
+The original page shows at once, upscaling works in the background, and the sharper page replaces it when it's ready. Scrolling must not lose a
+frame to it, also when one graphics card does both.
+- **There already:** upscaling is a process of its own with low processor priority; the strip draws on its own thread with high priority.
+- **Missing:** the graphics card itself knows no such order. Measured on one card (Radeon 780M, 60 Hz, scrolling with pauses): animevideov3 costs 20
+  of 881 refreshes, never two in a row; Anime4K 1 of 563 without pauses; no upscaling 0 of 532.
+- **To try, in this order, measuring each:** a lower graphics priority for the upscaling process and a higher one for the strip; smaller pieces of
+  work, so a frame never waits long; holding upscaling back while the page moves.
+- **Done when** a scroll with upscaling misses no more than one without it, on one card, at 60 Hz and at 165 Hz, with both models.
+
+## Later v1.x
 Bugs found in v1.0; real Aidoku and Paperback backups; a note when a new version is out (needs the owner's OK on the flow).
 
 ## v2: one library on all your devices
