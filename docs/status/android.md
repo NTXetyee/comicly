@@ -20,9 +20,10 @@ without a phone; since 2026-12-29 the work runs on a PC with an emulator and a r
 the browser check with the phone's own WebView and a small site on the phone (check, data address, refusing site); the core, the
 Keystore, the speed test (animevideov3 about 1.4 s a page, so it warns that it's slow); the welcome steps, Browse, covers, a title, the reader.
 **Checked** on an emulator (Android 17, 16 KB memory pages): the whole walk through the app; three taps 60 ms apart turn three pages; "Return to
-title" from History, and Back from there.
-**Unit tests only:** the tap that stops a sliding page, the retry of refused covers.
-**Not checked:** a real source: covers while it loads, a JavaScript source, a real browser check; Anime4K and scrolling in the reader on the phone.
+title" from History, and Back from there; a tap that stops a sliding page only stops it, and turns the page once it is still; Anime4K while
+reading, side by side with the original (sharper, with the faint halos Windows has too).
+**Unit tests only:** the retry of refused covers.
+**Not checked:** a real source: covers while it loads, a JavaScript source, a real browser check; upscaling and scrolling in the reader on the phone.
 **Known:** animevideov3 is slow even on this phone (over the 600 ms limit).
 
 ### Missing next to Windows v1.0, in order
