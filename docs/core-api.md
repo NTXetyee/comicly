@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.26.1** (no API change). `read_backup` also counts titles on a source that the file doesn't list (it was uninstalled before the backup, or
+  Aidoku gave no name for it): `titles_to_match` and `sources_missing` left them out, so the preview promised less than the import then said.
 - **0.26.0** (M5: backups and imports; `backup.rs`, `backup_formats.rs`, migration 14).
   - `create_backup(path)`, `backup_file_name()`; `backup_settings()` / `set_backup_settings()`, `automatic_backup(default_folder)`: call it after
     start and hourly, the core decides whether one is due (once a day, when something changed; the last 7 are kept).

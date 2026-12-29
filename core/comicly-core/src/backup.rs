@@ -866,7 +866,17 @@ impl Core {
             has_settings: !a.settings.is_empty(),
             source_lists_added: Vec::new(),
         };
-        for src in &a.sources {
+        // Titles can be on sources the file doesn't list: uninstalled ones, or Aidoku's, which it has no names for.
+        let mut unlisted: Vec<ArcSource> = on
+            .keys()
+            .filter(|id| !a.sources.iter().any(|s| s.id == **id))
+            .map(|id| ArcSource {
+                id: id.to_string(),
+                ..ArcSource::default()
+            })
+            .collect();
+        unlisted.sort_by(|x, y| x.id.cmp(&y.id));
+        for src in a.sources.iter().chain(&unlisted) {
             if installed(&db, &src.id)? {
                 continue;
             }
@@ -1561,6 +1571,34 @@ mod tests {
             .unwrap()
             .count();
         assert_eq!(kept, 1);
+    }
+
+    /// A library keeps the titles of a source that was uninstalled; its backup has no source for them.
+    #[test]
+    fn the_preview_counts_titles_whose_source_the_file_does_not_list() {
+        let dir = Dir::new();
+        let (old, _) = used();
+        old.db
+            .lock()
+            .unwrap()
+            .conn
+            .execute("UPDATE title SET source_id = 'gone.source'", [])
+            .unwrap();
+        let path = dir.file("a.comicly");
+        old.create_backup(path.clone()).unwrap();
+        assert!(!open(&path)
+            .unwrap()
+            .sources
+            .iter()
+            .any(|s| s.id == "gone.source"));
+        let new = Core::in_memory().unwrap();
+        let s = new.read_backup(path.clone()).unwrap();
+        assert_eq!(
+            (s.titles_to_match, s.sources_missing),
+            (1, vec!["gone.source".to_string()])
+        );
+        let r = new.import_backup(path, false).unwrap();
+        assert_eq!(r.matched as usize + r.need_source.len(), 1);
     }
 
     #[test]
