@@ -224,7 +224,7 @@ begin
     Text := Text + ' Your library is still on this PC.';
   if DeleteData and DirExists(ExpandConstant('{userdocs}\Comicly\Backups')) then
     Text := Text + #13#10#13#10 + 'Your backups are still in Documents\Comicly\Backups.';
-  MsgBox(Text, mbInformation, MB_OK);
+  MsgBox(Text, mbInformation, MB_OK or MB_SETFOREGROUND);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

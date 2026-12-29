@@ -60,6 +60,7 @@ Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Msg {
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -73,6 +74,21 @@ function Press($e) {
 # A message box takes its answer as a command.
 function Answer($e) { $h = [IntPtr]$e.Current.NativeWindowHandle; [void][Msg]::PostMessageW([Msg]::GetParent($h), 0x111, [IntPtr][Msg]::GetDlgCtrlID($h), $h) }
 function Test-Ticked($e) { [Msg]::SendMessageW([IntPtr]$e.Current.NativeWindowHandle, 0xF0, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]1 } # BM_GETCHECK
+
+# The uninstaller's last message: on top of everything, and OK ends it.
+function Close-LastMessage([string]$Name) {
+  $c = New-Object Windows.Automation.AndCondition @(
+    (New-Object Windows.Automation.PropertyCondition($AE::ClassNameProperty, '#32770')), (New-Object Windows.Automation.PropertyCondition($AE::NameProperty, 'Uninstall')))
+  $box = $null; for ($i = 0; $i -lt 360 -and -not $box; $i++) { $box = $AE::RootElement.FindFirst('Descendants', $c); Start-Sleep -Milliseconds 250 }
+  if (-not $box) { Shot 'no-message'; throw 'The last message never came' }
+  Start-Sleep 1; Shot $Name
+  Check 'its last message is in front' ([Msg]::GetForegroundWindow() -eq [IntPtr]$box.Current.NativeWindowHandle)
+  Answer (Find-In $box 'OK' 5)
+  $since = Get-Date
+  while (($open = @(Get-Process '_unins*', 'unins*' -ErrorAction SilentlyContinue)) -and ((Get-Date) - $since).TotalSeconds -lt 40) { Start-Sleep -Milliseconds 250 }
+  if ($open) { Shot "$Name-still-open"; $open | ForEach-Object { "  open: $($_.Name) '$($_.MainWindowTitle)'" } }
+  Check 'the uninstaller has closed' (-not $open)
+}
 
 Step 'Before'
 $before = @(Traces); $before
@@ -170,12 +186,7 @@ Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
 $box = Find-In $AE::RootElement 'Also delete my library, tracker sign-ins and downloads'
 Press $box; Start-Sleep 1; Check 'the box can be ticked' (Test-Ticked $box)
 Press (Find-In $AE::RootElement 'Uninstall')
-$ok = Find-In $AE::RootElement 'OK' 90; Start-Sleep 1; Shot '5-uninstalled'; Answer $ok
-$since = Get-Date
-while (($open = @(Get-Process '_unins*', 'unins*' -ErrorAction SilentlyContinue)) -and ((Get-Date) - $since).TotalSeconds -lt 40) { Start-Sleep -Milliseconds 250 }
-"  the uninstaller took $([int]((Get-Date) - $since).TotalSeconds) s to close"
-if ($open) { Shot '6-still-open'; $open | ForEach-Object { "  open: $($_.Name) '$($_.MainWindowTitle)'" } }
-Check 'the uninstaller has closed' (-not $open)
+Close-LastMessage '5-uninstalled'
 Check 'the program folder is gone' (-not (Test-Path $app))
 Check 'the library is gone' (-not (Test-Path $data))
 Check 'the sign-in is gone' ((SignIns) -eq 0)
@@ -185,6 +196,15 @@ Check 'the reader''s own file stays' (Test-Path "$picked\mine.txt")
 Check 'the backup stays' (Test-Path "$docs\Comicly\Backups\test.comicly")
 $left = @(Traces | Where-Object { $before -notcontains $_ }); $left
 Check 'nothing else is left' ($left.Count -eq 0)
+
+foreach ($round in 1..3) {
+  Step "Once more through Windows' own way, keeping the library ($round)"
+  Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
+  $p = Open-Comicly
+  Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
+  Press (Find-In $AE::RootElement 'Uninstall'); Close-LastMessage "7-kept-$round"
+  Check 'the program is gone, the library stays' (-not (Test-Path $app) -and (Test-Path "$data\comicly.db"))
+}
 
 if ($script:bad) { throw "$($script:bad) checks failed" }
 "`nAll checks passed."
