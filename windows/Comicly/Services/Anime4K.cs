@@ -127,7 +127,7 @@ public sealed class Anime4K : IDisposable
     }
 
     /// <summary>The PC's GPUs as Windows ranks them, without its software one; the caller disposes them.</summary>
-    private static IEnumerable<IDXGIAdapter1> FastestFirst(IDXGIFactory6 factory)
+    internal static IEnumerable<IDXGIAdapter1> FastestFirst(IDXGIFactory6 factory)
     {
         for (uint i = 0; factory.EnumAdapterByGpuPreference(i, GpuPreference.HighPerformance, out IDXGIAdapter1? adapter).Success; i++)
         {
@@ -141,7 +141,7 @@ public sealed class Anime4K : IDisposable
         }
     }
 
-    private static string NameOf(IDXGIAdapter1 adapter) => adapter.Description1.Description.Trim();
+    internal static string NameOf(IDXGIAdapter1 adapter) => adapter.Description1.Description.Trim();
 
     /// <summary>
     /// The names of the PC's GPUs, fastest first as Windows ranks them, each once: a card that also draws for a

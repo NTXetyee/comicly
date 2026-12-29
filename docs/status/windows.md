@@ -2,6 +2,27 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## v1.1: scrolling beside upscaling (2026-12-29)
+animevideov3 now runs on the graphics card's queue for calculations (`Services/ComputeQueue.cs`). ONNX Runtime's DirectML takes the queue that
+draws, where a tile (29 ms on built-in graphics) held up every frame. If a card refuses, the runtime's own way is used as before.
+
+Measured with `StripRenderer/examples/window.rs`, scrolling 10 s at 165 Hz while pages are upscaled without a break, three times each. Strip and
+upscaler both on the Radeon 780M; its picture is shown through the other card:
+
+| | Missed refreshes | Longest frame |
+|---|---|---|
+| animevideov3 before | 978 (4117 frames drawn) | 30 ms |
+| animevideov3 now | 0 (5092 drawn) | 10 ms |
+| Anime4K (unchanged) | 68 (5089 drawn) | 12 ms |
+| No upscaling | 0 to 35 a scroll | 18 ms |
+
+- **Checked:** the same pixels and speed as before on the Radeon and an RTX 5060; the speed test on both; 134 app and 20 renderer tests.
+- **Not checked:** the real reader; the Radeon driving the screen itself; 60 Hz; Intel graphics; ARM64.
+- **Tried without a gain, not kept:** a lower graphics priority for the upscaling process with a higher one for the strip; Anime4K handed over pass by
+  pass; fewer threads, idle priority or efficiency mode for the upscaling process.
+- **Careful when measuring:** without upscaling the count differs a lot between scrolls, so measure "no upscaling" in every round.
+- **Left:** Anime4K uses Direct3D 11, which has no queue for calculations. Moving it there means Direct3D 12.
+
 ## M5: polish round for v1.0 (2026-12-29)
 Released in v1.0. Every screen was walked in dark, light and true black (21 screens, demo data).
 - **Names for a screen reader:** 13 icon-and-text buttons had none (Continue, Refresh, New folder, the selection bar of a title). None left on the walked screens.

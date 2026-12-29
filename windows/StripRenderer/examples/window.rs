@@ -1,6 +1,7 @@
 //! A window with nothing but the strip, to measure it: wheel notches as the reader's scroll test sends them, pages
 //! being "upscaled" (decoded and uploaded at 2x) all the while, and a UI thread that freezes on purpose.
-//!   cargo run --release --example window -- <folder of upscaled pages> [notches] [freeze ms]
+//!   cargo run --release --example window -- <folder of upscaled pages> [notches] [freeze ms] [ready]
+//! With "ready" every page is on the graphics card before the scroll begins, so what else costs frames shows.
 use comicly_strip::strip::{Event, Source, Strip};
 use comicly_strip::view::Page;
 use std::sync::mpsc;
@@ -20,6 +21,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let notches: usize = args.get(2).map_or(60, |a| a.parse().unwrap());
     let freeze: u64 = args.get(3).map_or(30, |a| a.parse().unwrap());
+    let ready = args.get(4).is_some_and(|a| a == "ready");
     let mut files: Vec<_> = std::fs::read_dir(&args[1]).unwrap().map(|f| f.unwrap().path().to_string_lossy().to_string()).collect();
     files.sort();
     unsafe {
@@ -49,6 +51,7 @@ fn main() -> Result<()> {
         let strip = Strip::new(Box::new(move |e, key, _, a, b| {
             let _ = tell.send((e, key, a, b, Instant::now()));
         }))?;
+        println!("card: {}", String::from_utf16_lossy(&strip.chain.GetDevice::<IDXGIDevice>()?.GetAdapter()?.GetDesc()?.Description).trim_end_matches('\0'));
         println!("device ready in {:.0} ms, software: {}", started.elapsed().as_secs_f64() * 1000.0, strip.software());
         let device: IDCompositionDevice = DCompositionCreateDevice(None::<&IDXGIDevice>)?;
         let target = device.CreateTargetForHwnd(window, true)?;
@@ -66,11 +69,20 @@ fn main() -> Result<()> {
         });
         strip.load(0, false, Source::File(files[0].clone()), true);
         strip.load(1, false, Source::File(files[1 % files.len()].clone()), false);
+        if ready {
+            for i in 2..count {
+                strip.load(i, false, Source::File(files[i as usize % files.len()].clone()), false);
+            }
+            let mut loaded = 0;
+            while loaded < count - 2 && events.recv_timeout(Duration::from_secs(20)).is_ok() {
+                loaded += 1;
+            }
+        }
         std::thread::sleep(Duration::from_millis(600));
         while events.try_recv().is_ok() {}
         strip.take_stats();
 
-        let mut asked = 1;
+        let mut asked = if ready { count } else { 1 };
         let mut loads = vec![];
         let mut sent = std::collections::HashMap::new();
         let begin = Instant::now();
