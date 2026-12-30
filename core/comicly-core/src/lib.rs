@@ -11,6 +11,7 @@
 mod backup;
 mod backup_formats;
 mod bake;
+mod borders;
 mod db;
 mod db_m1;
 mod db_m2;
@@ -42,6 +43,7 @@ use std::sync::{Arc, Mutex};
 pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
 pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
+pub use borders::{page_crop, PageCrop};
 pub use downloads::{remove_all_downloads, DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use export::ExportProgress;
@@ -2008,6 +2010,7 @@ mod tests {
             page,
             model: UpscaleModel::AnimeVideoV3,
             scale: 2,
+            cropped: false,
         };
         let p0 = core.upscale_store(k(0), vec![1; 30 << 20]).unwrap();
         assert_eq!(
@@ -2886,6 +2889,7 @@ mod tests {
             reader_invert_tap_zones: true,
             reader_preload_pages: 40,
             reader_strip_gaps: true,
+            reader_crop_borders: true,
             reader_keep_screen_on: false,
             reader_hide_bars: false,
             reader_ask_mark_completed: false,

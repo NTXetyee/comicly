@@ -264,6 +264,7 @@ public sealed class ViewModelTests
         vm.HideBars = false;
         vm.PreloadPages = 25;
         vm.StripGaps = true;
+        vm.CropBorders = true;
         vm.KeepScreenOn = false;
         await vm.PendingSave;
 
@@ -277,6 +278,7 @@ public sealed class ViewModelTests
         Assert.False(s.ReaderHideBars);
         Assert.Equal(10, s.ReaderPreloadPages);
         Assert.True(s.ReaderStripGaps);
+        Assert.True(s.ReaderCropBorders);
         Assert.False(s.ReaderKeepScreenOn);
 
         vm.ModeIndex = 0;

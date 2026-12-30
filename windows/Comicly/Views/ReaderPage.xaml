@@ -538,6 +538,16 @@
                             <x:String>White</x:String>
                         </ComboBox>
                     </Grid>
+                    <Grid x:Name="CropRow" Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="Crop borders" />
+                        <ToggleSwitch
+                            x:Name="CropSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="CropBorders"
+                            AutomationProperties.Name="Crop borders"
+                            Toggled="OnCropToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
                         <TextBlock VerticalAlignment="Center" Text="Gaps between strip pages" />
                         <ToggleSwitch

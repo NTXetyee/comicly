@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.28.0** (v2: crop borders). `page_crop(gray, width, height) -> PageCrop?`: the part of a decoded page without its empty margins (one byte of
+  brightness per pixel). Setting `reader_crop_borders` (off); platforms leave the long strip alone. `UpscaleKey.cropped` (default false) keeps upscaled
+  pages with and without margins apart. Additive.
 - **0.27.0** (the Windows installer). `remove_all_downloads(data_dir)`, a function without a `Core`: deletes every downloaded chapter of
   that library in whichever folder it is, for uninstalling. Additive.
 - **0.26.0** (M5: backups and imports; `backup.rs`, `backup_formats.rs`, migration 14).

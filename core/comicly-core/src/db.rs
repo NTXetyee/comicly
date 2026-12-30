@@ -571,6 +571,7 @@ impl Db {
                 .get_parsed("reader_preload_pages", d.reader_preload_pages)?
                 .min(10),
             reader_strip_gaps: self.get_bool("reader_strip_gaps", d.reader_strip_gaps)?,
+            reader_crop_borders: self.get_bool("reader_crop_borders", d.reader_crop_borders)?,
             reader_keep_screen_on: self
                 .get_bool("reader_keep_screen_on", d.reader_keep_screen_on)?,
             reader_hide_bars: self.get_bool("reader_hide_bars", d.reader_hide_bars)?,
@@ -695,6 +696,7 @@ impl Db {
                 s.reader_preload_pages.min(10).to_string(),
             ),
             ("reader_strip_gaps", b(s.reader_strip_gaps)),
+            ("reader_crop_borders", b(s.reader_crop_borders)),
             ("reader_keep_screen_on", b(s.reader_keep_screen_on)),
             ("reader_hide_bars", b(s.reader_hide_bars)),
             ("reader_ask_mark_completed", b(s.reader_ask_mark_completed)),

@@ -323,7 +323,7 @@ public sealed partial class ReaderPage
         var page = _stripPages[index] = known ?? new StripPage();
         page.Asked = true;
         var chapter = _stripChapter;
-        var bytes = await ImageLoader.GetPageBytesAsync(url, row.Headers);
+        var bytes = await ShownBytesAsync(url, row.Headers);
         // Scrolled away, or another chapter, meanwhile.
         if (_gpu is null || chapter != _stripChapter || !_stripPages.TryGetValue(index, out var now) || now != page)
         {
@@ -386,6 +386,24 @@ public sealed partial class ReaderPage
             UpdateStripCell(index);
         }
         LoadStripPage(index, visible: true);
+    }
+
+    /// <summary>The same chapter's pages, loaded another way (crop borders): back to the page in view.</summary>
+    private void ReloadStrip()
+    {
+        var page = _gpu is null ? -1 : VisibleStripPages().First;
+        OnStripChapterChanged();
+        _placedChapter = _stripChapter;
+        StripLayout.Refresh();
+        if (page >= 0)
+        {
+            ScrollStripTo(page);
+        }
+        for (var i = 0; i < ViewModel.Pages.Count; i++)
+        {
+            UpdateStripCell(i);
+        }
+        LoadStripPages();
     }
 
     private void OnStripChapterChanged()

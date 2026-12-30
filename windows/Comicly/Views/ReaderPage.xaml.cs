@@ -304,6 +304,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private void AfterModeChanged()
     {
         ResetZoom();
+        ApplyCrop();
         StartOrStopStrip();
         if (ViewModel.IsPaged)
         {
@@ -330,6 +331,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         ColorStrip();
         StripLayout.Spacing = StripSpacing();
         PlaceStripPages(0);
+        ApplyCrop();
         if (!s.ReaderHideBars)
         {
             ShowBars();
@@ -340,6 +342,38 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     /// <summary>Vertical keeps gaps between pages; long strip only with Settings › Gaps.</summary>
     private double StripSpacing() =>
         ViewModel.Settings.ReaderStripGaps || ViewModel.Mode == ReadingMode.Vertical ? 12 : 0;
+
+    // Crop borders -------------------------------------------------------------------------------
+
+    private bool _cropped;
+
+    /// <summary>Not in the long strip: its pictures are one long drawing, cut into pages of one width.</summary>
+    private bool CropWanted => ViewModel is not null && ViewModel.Settings.ReaderCropBorders && ViewModel.Mode != ReadingMode.Webtoon;
+
+    /// <summary>A page's bytes as the reader shows them.</summary>
+    private async Task<byte[]?> ShownBytesAsync(string url, IReadOnlyDictionary<string, string> headers) =>
+        _cropped ? (await CroppedPages.GetAsync(url, headers))?.Bytes : await ImageLoader.GetPageBytesAsync(url, headers);
+
+    /// <summary>The setting or the mode changed: the pages on screen are loaded the other way, and the reader stays where it is.</summary>
+    private void ApplyCrop()
+    {
+        if (CropWanted == _cropped)
+        {
+            return;
+        }
+        _cropped = CropWanted;
+        _decoded.Clear();
+        _decodedOrder.Clear();
+        if (!ViewModel.IsPaged)
+        {
+            ReloadStrip();
+        }
+        OnUpscaleChanged();
+        if (ViewModel.IsPaged)
+        {
+            _ = ShowSpreadAsync();
+        }
+    }
 
     // Paged modes: one spread at a time ----------------------------------------------------------
 
@@ -357,12 +391,17 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return cached;
         }
-        var bytes = await ImageLoader.GetPageBytesAsync(url, row.Headers);
+        var cropped = _cropped;
+        var bytes = await ShownBytesAsync(url, row.Headers);
         if (bytes is null)
         {
             return null;
         }
         var bitmap = await ImageLoader.DecodeAsync(bytes, 0);
+        if (cropped != _cropped)
+        {
+            return await BitmapAsync(row); // Switched meanwhile.
+        }
         if (_decoded.TryAdd(url, bitmap))
         {
             _decodedOrder.Enqueue(url);
@@ -426,11 +465,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         // A page wider than tall is a double spread on its own: it stands alone.
         var wide = new List<int>();
-        if (left.PixelWidth > left.PixelHeight)
+        bool IsWide(ReaderPageRow row, BitmapImage page) =>
+            _cropped && CroppedPages.Known(row.ImageUrl) is { Width: > 0 } whole ? whole.IsWide : page.PixelWidth > page.PixelHeight;
+        if (IsWide(leftRow, left))
         {
             wide.Add(leftRow.Index);
         }
-        if (right is not null && right.PixelWidth > right.PixelHeight)
+        if (right is not null && IsWide(rightRow!, right))
         {
             wide.Add(rightRow!.Index);
         }
@@ -483,7 +524,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private UpscaleKey KeyFor(ReaderPageRow row) => new(
         ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Chapter.Key, (uint)row.Index,
-        ModelFor(row), (uint)ViewModel.UpscaleScale);
+        ModelFor(row), (uint)ViewModel.UpscaleScale, _cropped);
 
     private BitmapImage? UpscaledFor(ReaderPageRow row) =>
         row.ImageUrl is { } url && _upscaled.TryGetValue(url, out var bitmap) ? bitmap : null;
@@ -580,7 +621,15 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         // Pages of a spread share one height; their widths follow their own aspect ratios.
         var ratios = images.Select(i => (double)((BitmapImage)i.Source).PixelWidth / ((BitmapImage)i.Source).PixelHeight).ToList();
-        var sum = ratios.Sum();
+        // Cut pages side by side keep one scale and stand as they stood: each has its part of the common height.
+        var parts = images.Select(_ => (Top: 0.0, Height: 1.0)).ToList();
+        if (_cropped && images.Count == 2 && CroppedPages.Known(_shownLeft?.ImageUrl) is { Height: > 0 } a && CroppedPages.Known(_shownRight?.ImageUrl) is { Height: > 0 } b)
+        {
+            var spans = new[] { a, b }.Select(p => (Top: (double)p.Shown.Top / p.Height, Bottom: (double)p.Shown.Bottom / p.Height)).ToList();
+            var (from, to) = (spans.Min(s => s.Top), spans.Max(s => s.Bottom));
+            parts = spans.Select(s => ((s.Top - from) / (to - from), (s.Bottom - s.Top) / (to - from))).ToList();
+        }
+        var sum = ratios.Zip(parts, (r, p) => r * p.Height).Sum();
         var scale = XamlRoot?.RasterizationScale ?? 1.0;
         var pageHeight = ViewModel.Settings.ReaderScaling switch
         {
@@ -591,8 +640,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         };
         for (var i = 0; i < images.Count; i++)
         {
-            images[i].Height = pageHeight;
-            images[i].Width = pageHeight * ratios[i];
+            images[i].Height = pageHeight * parts[i].Height;
+            images[i].Width = images[i].Height * ratios[i];
+            images[i].Margin = new Thickness(0, pageHeight * parts[i].Top, 0, 0);
+            images[i].VerticalAlignment = images.Count == 2 ? VerticalAlignment.Top : VerticalAlignment.Center;
         }
         SpreadHost.Width = Math.Max(width, pageHeight * sum);
         SpreadHost.Height = Math.Max(height, pageHeight);
@@ -1565,6 +1616,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         UpdateUpscaleStatus();
         HoldSwitch.IsOn = ViewModel.ShowOriginalWhileHeld;
         GapsSwitch.IsOn = s.ReaderStripGaps;
+        CropSwitch.IsOn = s.ReaderCropBorders;
+        CropRow.Visibility = ViewModel.Mode == ReadingMode.Webtoon ? Visibility.Collapsed : Visibility.Visible;
         InvertSwitch.IsOn = s.ReaderInvertTapZones;
         HideBarsSwitch.IsOn = s.ReaderHideBars;
         ScreenOnSwitch.IsOn = s.ReaderKeepScreenOn;
@@ -1595,6 +1648,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private async void OnGapsToggled(object sender, RoutedEventArgs e) =>
         await ChangeSettingAsync(s => s with { ReaderStripGaps = GapsSwitch.IsOn });
+
+    private async void OnCropToggled(object sender, RoutedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderCropBorders = CropSwitch.IsOn });
 
     private async void OnInvertToggled(object sender, RoutedEventArgs e) =>
         await ChangeSettingAsync(s => s with { ReaderInvertTapZones = InvertSwitch.IsOn });
@@ -1644,7 +1700,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        var signature = $"{UpscaleActive}|{RunModel}|{ViewModel.UpscaleScale}";
+        var signature = $"{UpscaleActive}|{RunModel}|{ViewModel.UpscaleScale}|{_cropped}";
         if (signature != _upscaleSignature)
         {
             _upscaleSignature = signature;
@@ -1966,7 +2022,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private async Task OpenCompareAsync(ReaderPageRow row)
     {
-        if (row.ImageUrl is not { } url || await PageBytesAsync(row) is not { } bytes)
+        if (row.ImageUrl is not { } url || await ShownBytesAsync(url, row.Headers) is not { } bytes)
         {
             return;
         }

@@ -115,6 +115,9 @@
                             SpinButtonPlacementMode="Inline"
                             Value="{x:Bind ViewModel.PreloadPages, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Description="Cuts empty white or black margins, so the page is larger. Not in the long strip." Header="Crop borders">
+                        <ToggleSwitch AutomationProperties.AutomationId="CropBorders" AutomationProperties.Name="Crop borders" IsOn="{x:Bind ViewModel.CropBorders, Mode=TwoWay}" />
+                    </toolkit:SettingsCard>
                     <toolkit:SettingsCard Header="Gaps in long strip">
                         <ToggleSwitch AutomationProperties.Name="Gaps in long strip" IsOn="{x:Bind ViewModel.StripGaps, Mode=TwoWay}" />
                     </toolkit:SettingsCard>

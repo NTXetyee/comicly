@@ -252,6 +252,7 @@ public static class ImageLoader
 
     public static void EvictPage(string url)
     {
+        CroppedPages.Evict(url);
         if (Decoded.Remove(url))
         {
             DecodedOrder.Remove(url);
