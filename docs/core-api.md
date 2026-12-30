@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.29.0** (v2, the language on every title; `languages.rs`). `title_languages() -> TitleLanguages`: a language code ("tr") or "multi" by source id, and
+  the titles of multi-language sources whose chapters are all in one language. Ask again after `SourcesChanged` and `LibraryChanged`, and keep it
+  in memory: covers look it up while scrolling. Additive.
 - **0.29.0** (v2, MangaBaka as the preferred tracker). `preferred_tracker_choices()` has `MangaBaka` too: platforms that build the list from it only
   need its texts, and a score out of 100. Its list comes in and changes go back like for the other four. Saving to MangaBaka sends only what
   differs, so "considering" and a half chapter stay as they are there; a "busy" answer is waited out. No new calls.
