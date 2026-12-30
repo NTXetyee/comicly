@@ -364,6 +364,7 @@ dependencies = [
  "plist",
  "png",
  "postcard",
+ "quick-xml",
  "reqwest",
  "rquickjs",
  "rusqlite",

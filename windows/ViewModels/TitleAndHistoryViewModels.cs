@@ -20,7 +20,7 @@ public sealed record ChapterActions(bool Download, bool DeleteDownload, bool Mar
 {
     /// <param name="canUpscale">This device can upscale (M4): "Download upscaled" shows only then.</param>
     public static ChapterActions For(IReadOnlyCollection<ChapterRow> rows, bool canUpscale = false) => new(
-        Download: rows.Any(r => !r.IsDownloaded && r.QueueState is null && !r.Chapter.Locked),
+        Download: rows.Any(r => !r.IsDownloaded && r.QueueState is null && !r.Chapter.Locked && !r.IsOwnFile),
         DeleteDownload: rows.Any(r => r.IsDownloaded),
         MarkRead: rows.Any(r => !r.IsRead),
         MarkUnread: rows.Any(r => r.IsRead || r.HasProgressText),
@@ -30,6 +30,9 @@ public sealed record ChapterActions(bool Download, bool DeleteDownload, bool Mar
 public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = null)
 {
     public bool IsRead => Progress?.Read == true;
+
+    /// <summary>One of the reader's own files: it is on this PC already.</summary>
+    public bool IsOwnFile { get; init; }
 
     /// <summary>All pages are on disk (reads offline).</summary>
     public bool IsDownloaded { get; init; }
@@ -46,10 +49,10 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
     public bool IsUpscaled => UpscaledScale > 0;
 
     /// <summary>"Download upscaled" would change something: not upscaled or on its way to it.</summary>
-    public bool CanDownloadUpscaled => !IsUpscaled && QueueUpscale == 0 && !Chapter.Locked;
+    public bool CanDownloadUpscaled => !IsUpscaled && QueueUpscale == 0 && !Chapter.Locked && !IsOwnFile;
 
     /// <summary>Export as CBZ: from the download, or from the source unless the chapter is locked there.</summary>
-    public bool CanExport => IsDownloaded || !Chapter.Locked;
+    public bool CanExport => (IsDownloaded || !Chapter.Locked) && !IsOwnFile;
 
     /// <summary>M1: " · " and "Upscaled 2×" after the date and group (the badge is in the accent colour).</summary>
     public string UpscaledSeparator => IsUpscaled && Subtitle.Length > 0 ? " · " : "";
@@ -416,7 +419,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText), nameof(ShowActions), nameof(TrackerLine), nameof(TrackingTileTip))]
+    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(CanChangeSource), nameof(LibraryButtonText), nameof(ShowActions), nameof(TrackerLine), nameof(TrackingTileTip))]
     public partial long? TitleId { get; private set; }
 
     /// <summary>B11: the source was uninstalled; the page shows what the library knows and a way back to Browse.</summary>
@@ -431,7 +434,14 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     public bool CanReinstall => SourceMissing && !FromAnotherApp;
 
-    public bool CanDownload => ShowChapterHeader && !FromAnotherApp;
+    public bool CanDownload => ShowChapterHeader && !FromAnotherApp && !IsOwnFiles;
+
+    /// <summary>Made of files on this PC: nothing to download, no other source, no web page.</summary>
+    public bool IsOwnFiles => Ref.SourceId == ComiclyCoreMethods.OwnFilesSource();
+
+    public bool HasWebPage => !IsOwnFiles;
+
+    public bool CanChangeSource => InLibrary && !IsOwnFiles;
 
     /// <summary>"Showing the chapters saved last time": not for a title that never had a source here.</summary>
     public bool ShowSavedNote => IsOffline && !FromAnotherApp;
@@ -463,7 +473,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
                 return "";
             }
             var people = Details.Authors.Concat(Details.Artists).Distinct().ToList();
-            return people.Count == 0 ? "Unknown author" : string.Join(", ", people);
+            return people.Count == 0 ? IsOwnFiles ? "" : "Unknown author" : string.Join(", ", people);
         }
     }
 
@@ -475,7 +485,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         MangaStatus.Completed => "Completed",
         MangaStatus.Cancelled => "Cancelled",
         MangaStatus.Hiatus => "On hiatus",
-        _ => "Unknown status",
+        _ => IsOwnFiles ? "" : "Unknown status",
     };
 
     public string ChapterCountText => Chapters.Count switch
@@ -495,7 +505,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             {
                 result = await Core.GetMangaWithChaptersAsync(Ref.SourceId, Ref.Key);
                 var sources = await Core.GetInstalledSourcesAsync();
-                SourceName = sources.FirstOrDefault(s => s.Id == Ref.SourceId)?.Name ?? Ref.SourceId;
+                SourceName = IsOwnFiles ? "Your files" : sources.FirstOrDefault(s => s.Id == Ref.SourceId)?.Name ?? Ref.SourceId;
             }, busy: false);
             if (result is null)
             {
@@ -508,7 +518,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             Chapters.Clear();
             foreach (var c in result.Chapters)
             {
-                Chapters.Add(new ChapterRow(c));
+                Chapters.Add(new ChapterRow(c) { IsOwnFile = IsOwnFiles });
             }
             OnPropertyChanged(nameof(ChapterCountText));
             await RefreshProgressAsync();
@@ -684,7 +694,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             Chapters.Clear();
             foreach (var c in stored)
             {
-                Chapters.Add(new ChapterRow(c));
+                Chapters.Add(new ChapterRow(c) { IsOwnFile = IsOwnFiles });
             }
             IsOffline = true;
             OnPropertyChanged(nameof(ChapterCountText));
@@ -710,7 +720,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         try
         {
             var sources = await Core.GetInstalledSourcesAsync();
-            SourceMissing = sources.All(s => s.Id != Ref.SourceId);
+            SourceMissing = !IsOwnFiles && sources.All(s => s.Id != Ref.SourceId);
             if (SourceMissing)
             {
                 var from = (await Core.GetTitlesWithoutSourceAsync()).FirstOrDefault(t => t.SourceId == Ref.SourceId && t.Key == Ref.Key)?.From;

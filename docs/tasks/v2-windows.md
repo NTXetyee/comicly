@@ -14,3 +14,9 @@ What isn't covered here: take the simplest choice that is easy to undo and write
 5. **Turkish.** "Language" in Settings › Appearance: System, English, Türkçe. The whole Windows app; the owner reads it over before a release.
 
 ## Decided on the way
+- **Crop borders** leaves the long strip alone: its pictures are one drawing cut into pages of one width, and cutting each by itself would make them jump
+  in size. The switch is hidden there. A side never loses more than a quarter; black only counts as a margin on both opposite sides.
+- **Your own files:** files of one series become one title with a chapter each (from the name, or from ComicInfo.xml and the EPUB's own data). A moved file
+  keeps its reading when it's added again. A title links to an entry that is already on the tracker's list, but none is added there because of a file's name.
+  CBR (RAR) isn't read and says so. The title page has "Folder" where others have "Browser".
+- **Accent colors:** text and buttons get readable shades of whatever was picked; Lime looks exactly as before.

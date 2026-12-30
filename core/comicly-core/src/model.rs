@@ -498,8 +498,9 @@ pub enum ContentRating {
 }
 
 /// Reading mode the source suggests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
 pub enum Viewer {
+    #[default]
     Unknown,
     LeftToRight,
     RightToLeft,

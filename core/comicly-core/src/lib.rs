@@ -28,6 +28,7 @@ mod manual;
 mod matching;
 mod migration;
 mod model;
+mod own_files;
 mod preferred;
 mod reader;
 mod runtime;
@@ -52,8 +53,10 @@ pub use export::ExportProgress;
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
 pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
 pub use model::*;
+pub use own_files::{own_files_source, own_page, AddFilesResult, FileProblem};
 pub use preferred::TrackerOverview;
-use source::{demo, package, DynSource};
+pub use source::files::PdfReader;
+use source::{demo, files, package, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
@@ -128,6 +131,8 @@ pub struct Core {
     sync_ctl: Arc<sync::Ctl>,
     /// The platform's upscaler for "Download upscaled" (`set_page_upscaler`).
     page_upscaler: Mutex<Option<Arc<dyn bake::PageUpscaler>>>,
+    /// The platform's way into PDFs (`set_pdf_reader`).
+    pdf: files::SharedPdf,
     importing: backup::Importing,
 }
 
@@ -860,6 +865,7 @@ impl Core {
             downloads_ctl: Arc::new(downloads::Ctl::default()),
             sync_ctl: Arc::new(sync::Ctl::default()),
             page_upscaler: Mutex::new(None),
+            pdf: files::SharedPdf::default(),
             importing: backup::Importing::default(),
         };
         if demo {
@@ -928,6 +934,12 @@ impl Core {
     fn source(&self, id: &str) -> Result<DynSource, CoreError> {
         if let Some(s) = self.loaded.lock().unwrap().get(id) {
             return Ok(s.clone());
+        }
+        if id == files::ID {
+            return Ok(Arc::new(files::FilesSource::new(
+                self.db.clone(),
+                self.pdf.clone(),
+            )));
         }
         let (row, pkg) = {
             let db = self.db.lock().unwrap();

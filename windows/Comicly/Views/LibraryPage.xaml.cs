@@ -1,3 +1,4 @@
+using Comicly.Controls;
 using Comicly.ViewModels;
 using Comicly.ViewModels.Models;
 using Comicly.Services;
@@ -37,6 +38,8 @@ public sealed partial class LibraryPage : Page
         base.OnNavigatedTo(e);
         App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
         App.MainWindow.PointerPressedAnywhere += OnWindowPointerPressed;
+        OwnFiles.BusyChanged += ShowAdding;
+        ShowAdding();
         ShowSortOptions();
         await ViewModel.LoadAsync(e.Parameter as long?);
     }
@@ -45,7 +48,16 @@ public sealed partial class LibraryPage : Page
     {
         base.OnNavigatedFrom(e);
         App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
+        OwnFiles.BusyChanged -= ShowAdding;
         ViewModel.Dispose();
+    }
+
+    private async void OnAddFilesClick(object sender, RoutedEventArgs e) => await OwnFiles.PickAsync(FolderId);
+
+    private void ShowAdding()
+    {
+        AddingFiles.Visibility = OwnFiles.Busy ? Visibility.Visible : Visibility.Collapsed;
+        AddFilesButton.IsEnabled = !OwnFiles.Busy;
     }
 
     // As many covers per row as fit (CoverGrid). The row is split evenly, covers keep 2:3.
@@ -165,14 +177,20 @@ public sealed partial class LibraryPage : Page
     private void OnDownloadUnreadUpscaledItemClick(object sender, RoutedEventArgs e) => DownloadUnread(sender, upscaled: true);
 
     // M4: "Download unread upscaled" only when this device can upscale (design 5).
+    // Your own files have nothing to download and no other source.
     private void OnCardMenuOpening(object sender, object e)
     {
+        var own = ((MenuFlyout)sender).Target is CoverCard { SourceId: var id } ? id == OwnFiles.SourceId
+            : ((MenuFlyout)sender).Items.FirstOrDefault() is { Tag: LibraryCard card } && card.SourceId == OwnFiles.SourceId;
         foreach (var item in ((MenuFlyout)sender).Items)
         {
-            if (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item) == "MenuDownloadUnreadUpscaled")
+            var show = Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item) switch
             {
-                item.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
-            }
+                "MenuDownloadUnread" or "MenuChangeSource" => !own,
+                "MenuDownloadUnreadUpscaled" => !own && Upscaler.Available,
+                _ => true,
+            };
+            item.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -223,6 +241,7 @@ public sealed partial class LibraryPage : Page
         }
         var v = on ? Visibility.Visible : Visibility.Collapsed;
         MoveSelectedButton.Visibility = v;
+        AddFilesButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         SelectAllButton.Visibility = v;
         UpdateSelectionLabel();
     }
@@ -302,19 +321,23 @@ public sealed partial class LibraryPage : Page
     private void UpdateSelectionLabel()
     {
         var n = IsSelecting ? Shown.SelectedItems.Count : 0;
-        MoveSelectedButton.IsEnabled = n > 0;
-        MoveSelectedButton.Label = n == 0 ? "Change source…" : n == 1 ? "Change source of 1…" : $"Change source of {n}…";
+        var movable = IsSelecting ? Movable.Count : 0;
+        MoveSelectedButton.IsEnabled = movable > 0;
+        MoveSelectedButton.Label = movable == 0 ? "Change source…" : movable == 1 ? "Change source of 1…" : $"Change source of {movable}…";
         SelectButton.Label = IsSelecting ? (n == 0 ? "Done" : $"{n} selected") : "Select";
     }
 
+    /// <summary>The selected titles that can have another source: not your own files.</summary>
+    private List<LibraryCard> Movable => Shown.SelectedItems.OfType<LibraryCard>().Where(c => c.SourceId != OwnFiles.SourceId).ToList();
+
     private async void OnMoveSelectedClick(object sender, RoutedEventArgs e)
     {
-        var ids = Shown.SelectedItems.OfType<LibraryCard>().Select(c => c.Entry.TitleId).ToList();
+        var ids = Movable.Select(c => c.Entry.TitleId).ToList();
         if (ids.Count == 0)
         {
             return;
         }
-        if (ids.Count == 1 && Shown.SelectedItems[0] is LibraryCard one)
+        if (ids.Count == 1 && Movable[0] is { } one)
         {
             await Services.MigrationDialogs.ChangeSourceAsync(this, one.Entry.TitleId, one.SourceId, one.Name);
         }
@@ -343,7 +366,9 @@ public sealed partial class LibraryPage : Page
         {
             XamlRoot = XamlRoot,
             Title = $"Remove “{card.Name}” from your library?",
-            Content = "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
+            Content = card.SourceId == OwnFiles.SourceId
+                ? "It leaves every folder and, once a tracker is connected, your tracker list too. Your files stay where they are."
+                : "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
             PrimaryButtonText = "Remove",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,

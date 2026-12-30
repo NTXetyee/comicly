@@ -8,7 +8,7 @@
 
     <!-- Navigation shell (design 2.2 / chapter 10): title bar with search, NavigationView with folders under Library. -->
     <!-- B12: Grid-level shortcuts showed a "Ctrl+K" tip wherever the mouse rested. -->
-    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}" KeyboardAcceleratorPlacementMode="Hidden" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

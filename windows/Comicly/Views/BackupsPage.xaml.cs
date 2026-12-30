@@ -102,11 +102,13 @@ public sealed partial class BackupsPage : Page
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
             e.DragUIOverride.Caption = "Open this backup";
+            e.Handled = true;
         }
     }
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
+        e.Handled = true;
         if (e.DataView.Contains(StandardDataFormats.StorageItems)
             && ViewModel.CanChoose
             && (await e.DataView.GetStorageItemsAsync()).OfType<Windows.Storage.StorageFile>().FirstOrDefault() is { } file)

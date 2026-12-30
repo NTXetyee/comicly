@@ -447,7 +447,8 @@ impl Db {
                             AND p.chapter_key = c.key AND p.read = 1)),
                     (SELECT COUNT(*) FROM downloaded d WHERE d.title_id = t.id), t.source_key,
                     (SELECT e.removed FROM tracker_entry e WHERE e.title_id = t.id),
-                    NOT EXISTS (SELECT 1 FROM installed_source s WHERE s.id = t.source_id)
+                    t.source_id <> 'comicly.files'
+                        AND NOT EXISTS (SELECT 1 FROM installed_source s WHERE s.id = t.source_id)
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",

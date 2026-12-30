@@ -266,7 +266,9 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         {
             XamlRoot = XamlRoot,
             Title = $"Remove “{ViewModel.Title}” from your library?",
-            Content = "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
+            Content = ViewModel.IsOwnFiles
+                ? "It leaves every folder and, once a tracker is connected, your tracker list too. Your files stay where they are."
+                : "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
             PrimaryButtonText = "Remove",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -350,6 +352,15 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
             return null;
         }
         return boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Choice.Id).ToList();
+    }
+
+    // The file of the chapter that's next, or the first one.
+    private async void OnShowInFolderClick(object sender, RoutedEventArgs e)
+    {
+        if ((ViewModel.Chapters.FirstOrDefault(c => c.IsResume) ?? ViewModel.Chapters.LastOrDefault()) is { } row)
+        {
+            await OwnFiles.ShowInFolderAsync(row.Chapter.Key);
+        }
     }
 
     private async void OnOpenInBrowserClick(object sender, RoutedEventArgs e)

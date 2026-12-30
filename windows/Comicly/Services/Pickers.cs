@@ -32,7 +32,7 @@ public static class Pickers
         return null;
     }
 
-    public static async Task ExplainAsync(string title, string text)
+    public static async Task ExplainAsync(string title, object text)
     {
         if (App.MainWindow.Content is not FrameworkElement { XamlRoot: { } root } content)
         {

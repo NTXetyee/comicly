@@ -108,6 +108,32 @@ public sealed partial class MainWindow : Window
         CrashInfoBar.IsOpen = false;
     }
 
+    /// <summary>The page on screen.</summary>
+    public object? CurrentPage => ContentFrame.Content;
+
+    // Your own comics dropped anywhere on the window go to the library (a page with a use of its own for files handles them first).
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Handled && OnboardingHost.Visibility != Visibility.Visible && !OwnFiles.Busy
+            && e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Link;
+            e.DragUIOverride.Caption = "Add to library";
+        }
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Handled || !e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+        e.Handled = true;
+        var folder = (ContentFrame.Content as LibraryPage)?.FolderId;
+        var items = await e.DataView.GetStorageItemsAsync();
+        await OwnFiles.AddAsync(items.Select(i => i.Path), folder);
+    }
+
     private IncognitoViewModel? _incognito;
 
     private void UpdateIncognito()

@@ -61,6 +61,16 @@
                         <FontIcon Glyph="&#xE8B3;" />
                     </AppBarButton.Icon>
                 </AppBarButton>
+                <AppBarButton
+                    x:Name="AddFilesButton"
+                    AutomationProperties.AutomationId="LibraryAddFiles"
+                    Click="OnAddFilesClick"
+                    Label="Add files…"
+                    ToolTipService.ToolTip="Add your own CBZ, ZIP, EPUB or PDF files. You can also drop files and folders on the window.">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8E5;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
                 <AppBarToggleButton
                     x:Name="SelectButton"
                     AutomationProperties.AutomationId="LibrarySelect"
@@ -135,6 +145,16 @@
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Sync.LineText, Mode=OneWay}" />
                 </StackPanel>
             </HyperlinkButton>
+            <StackPanel
+                x:Name="AddingFiles"
+                Margin="0,0,0,12"
+                AutomationProperties.AutomationId="LibraryAddingFiles"
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="Collapsed">
+                <ProgressRing Width="16" Height="16" />
+                <TextBlock AutomationProperties.LiveSetting="Polite" Text="Adding your files…" />
+            </StackPanel>
             <InfoBar
                 Margin="0,0,0,12"
                 IsClosable="False"
@@ -226,7 +246,7 @@
                                         <FontIcon Glyph="&#xE8A7;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUnread" Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE896;" />
                                     </MenuFlyoutItem.Icon>
@@ -236,7 +256,7 @@
                                         <FontIcon Glyph="&#xE945;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuChangeSource" Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8AB;" />
                                     </MenuFlyoutItem.Icon>
@@ -282,7 +302,7 @@
                                         <FontIcon Glyph="&#xE8A7;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUnread" Click="OnDownloadUnreadItemClick" Tag="{x:Bind}" Text="Download unread">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE896;" />
                                     </MenuFlyoutItem.Icon>
@@ -292,7 +312,7 @@
                                         <FontIcon Glyph="&#xE945;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuChangeSource" Click="OnChangeSourceItemClick" Tag="{x:Bind}" Text="Change source…">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8AB;" />
                                     </MenuFlyoutItem.Icon>

@@ -410,6 +410,9 @@ struct Merged {
 }
 
 fn installed(db: &Db, id: &str) -> Result<bool, CoreError> {
+    if id == crate::source::files::ID {
+        return Ok(true);
+    }
     Ok(db
         .conn
         .query_row("SELECT 1 FROM installed_source WHERE id = ?1", [id], |_| {
@@ -695,7 +698,8 @@ pub(crate) fn apply_links(db: &mut Db, tracker: Tracker) -> Result<bool, CoreErr
 const NEED_SOURCE: &str =
     "SELECT t.id, t.name, t.source_id, t.source_key, COALESCE(s.name, '') FROM library_entry l
      JOIN title t ON t.id = l.title_id LEFT JOIN import_source s ON s.id = t.source_id
-     WHERE NOT EXISTS (SELECT 1 FROM installed_source i WHERE i.id = t.source_id)
+     WHERE t.source_id <> 'comicly.files'
+       AND NOT EXISTS (SELECT 1 FROM installed_source i WHERE i.id = t.source_id)
      ORDER BY t.name COLLATE NOCASE";
 
 fn need_source(db: &Db) -> Result<Vec<UnsourcedTitle>, CoreError> {

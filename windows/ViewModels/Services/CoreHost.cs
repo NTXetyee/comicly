@@ -90,6 +90,11 @@ public sealed class CoreHost : IDisposable
     /// <summary>Called once at start; the core calls it from its bake thread.</summary>
     public void SetPageUpscaler(PageUpscaler upscaler) => _core.SetPageUpscaler(upscaler);
 
+    // Your own files (v2, core 0.28.0).
+    public void SetPdfReader(PdfReader reader) => _core.SetPdfReader(reader);
+
+    public Task<AddFilesResult> AddFilesAsync(string[] paths, long[] folderIds) => Run(() => _core.AddFiles(paths, folderIds));
+
     public void SetPowerState(bool onBattery, bool batterySaver) => _core.SetPowerState(onBattery, batterySaver);
 
     public Task PauseDownloadsAsync() => Run(() => { _core.PauseDownloads(); return true; });

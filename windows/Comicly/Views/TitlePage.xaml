@@ -150,7 +150,7 @@
                                         <FontIcon Glyph="&#xE8B7;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem AutomationProperties.AutomationId="ChangeSource" Click="OnChangeSourceClick" Text="Change source…">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="ChangeSource" Click="OnChangeSourceClick" Text="Change source…" Visibility="{x:Bind ViewModel.CanChangeSource, Mode=OneWay}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8AB;" />
                                     </MenuFlyoutItem.Icon>
@@ -191,10 +191,25 @@
                         Click="OnOpenInBrowserClick"
                         IsEnabled="{x:Bind ViewModel.HasDetails, Mode=OneWay}"
                         Style="{StaticResource TitleTileStyle}"
-                        ToolTipService.ToolTip="Open in browser">
+                        ToolTipService.ToolTip="Open in browser"
+                        Visibility="{x:Bind ViewModel.HasWebPage, Mode=OneWay}">
                         <StackPanel Spacing="4">
                             <FontIcon FontSize="18" Glyph="&#xE774;" />
                             <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Browser" />
+                        </StackPanel>
+                    </Button>
+                    <!-- Your own files have a folder where others have a web page. -->
+                    <Button
+                        Grid.Column="2"
+                        AutomationProperties.AutomationId="ShowInFolder"
+                        AutomationProperties.Name="Show in folder"
+                        Click="OnShowInFolderClick"
+                        Style="{StaticResource TitleTileStyle}"
+                        ToolTipService.ToolTip="Show the files in File Explorer"
+                        Visibility="{x:Bind ViewModel.IsOwnFiles}">
+                        <StackPanel Spacing="4">
+                            <FontIcon FontSize="18" Glyph="&#xE838;" />
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Folder" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -290,7 +305,7 @@
                         AutomationProperties.AutomationId="ChangeSourceButton"
                         Click="OnChangeSourceClick"
                         ToolTipService.ToolTip="Read this title from another source. Read chapters, folders and tracking move with it."
-                        Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
+                        Visibility="{x:Bind ViewModel.CanChangeSource, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon FontSize="14" Glyph="&#xE8AB;" />
                             <TextBlock Text="Change source" />

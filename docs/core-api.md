@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.28.0** (v2, your own files; `own_files.rs`, `source/files.rs`). `add_files(paths, folder_ids) -> AddFilesResult` (files and folders; blocks),
+  `own_files_source()` (the source id; it isn't among the installed sources), `own_page(url) -> bytes` for `comicly-file:` page and cover URLs. Pages of PDFs
+  are `comicly-pdf:///<path>?page=n`: the platform draws them, and tells the core how many there are (`set_pdf_reader`, call it at start).
+  `CoreError.File` says why a file can't be read. Titles of this source have nothing to download, no web page and no other source.
 - **0.28.0** (v2, also). Setting `accent_color` (0xRRGGBB, none = lime) and `accent_palette(color) -> AccentPalette`: the shades to draw with in dark and
   light themes, readable whatever was picked. Never use the raw color for text.
 - **0.28.0** (v2: crop borders). `page_crop(gray, width, height) -> PageCrop?`: the part of a decoded page without its empty margins (one byte of

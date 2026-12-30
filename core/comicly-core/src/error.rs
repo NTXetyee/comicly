@@ -41,6 +41,9 @@ pub enum CoreError {
     /// A backup couldn't be written, read or imported (the message says why, for the user).
     #[error("{0}")]
     Backup(String),
+    /// One of the reader's own files can't be read (the message says why, for the user).
+    #[error("{0}")]
+    File(String),
 }
 
 impl From<rusqlite::Error> for CoreError {
