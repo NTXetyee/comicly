@@ -8,6 +8,7 @@
 //! All calls are synchronous. Calls that touch a source may block on the network: call them off
 //! the UI thread.
 
+mod accent;
 mod backup;
 mod backup_formats;
 mod bake;
@@ -40,6 +41,7 @@ mod upscale;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+pub use accent::{accent_palette, AccentPalette};
 pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
 pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
@@ -2890,6 +2892,7 @@ mod tests {
             reader_preload_pages: 40,
             reader_strip_gaps: true,
             reader_crop_borders: true,
+            accent_color: Some(0x3E8EF7),
             reader_keep_screen_on: false,
             reader_hide_bars: false,
             reader_ask_mark_completed: false,

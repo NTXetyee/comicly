@@ -34,7 +34,7 @@ const GIVE_UP_AFTER: u32 = 3;
 
 /// Settings a backup carries: everything else in the table belongs to this device (accounts,
 /// folders on disk, sync markers).
-const SETTINGS: [&str; 13] = [
+const SETTINGS: [&str; 14] = [
     "theme",
     "true_black",
     "grid_columns_",
@@ -48,6 +48,7 @@ const SETTINGS: [&str; 13] = [
     "library_list_view",
     "reader_",
     "upscale_",
+    "accent_color",
 ];
 /// Source settings that look like a sign-in stay out of backups.
 const PRIVATE: [&str; 9] = [

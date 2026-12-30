@@ -17,6 +17,7 @@ public sealed class ThemeService(Window window, FrameworkElement root)
 {
     private static readonly string[] SwappedKeys = ["Window", "Layer", "Card", "Card2"];
     private bool? _trueBlackApplied;
+    private uint? _accentApplied;
 
     public bool MicaSupported { get; } = MicaController.IsSupported();
 
@@ -31,18 +32,26 @@ public sealed class ThemeService(Window window, FrameworkElement root)
 
         var dark = root.ActualTheme == ElementTheme.Dark;
         var trueBlack = settings.TrueBlack && dark;
+        var bounce = false;
         if (_trueBlackApplied != settings.TrueBlack)
         {
             SetDarkPalette(settings.TrueBlack);
             _trueBlackApplied = settings.TrueBlack;
-            if (dark)
-            {
-                // Theme resources are resolved once per theme; bounce the theme so every
-                // element picks up the swapped colors.
-                var requested = root.RequestedTheme;
-                root.RequestedTheme = ElementTheme.Light;
-                root.RequestedTheme = requested;
-            }
+            bounce = dark;
+        }
+        if (_accentApplied != settings.AccentColor)
+        {
+            SetAccent(settings.AccentColor);
+            _accentApplied = settings.AccentColor;
+            bounce = true;
+        }
+        if (bounce)
+        {
+            // Theme resources are resolved once per theme; bounce the theme so every
+            // element picks up the swapped colors.
+            var requested = root.RequestedTheme;
+            root.RequestedTheme = dark ? ElementTheme.Light : ElementTheme.Dark;
+            root.RequestedTheme = requested;
         }
 
         var useMica = MicaSupported && !trueBlack;
@@ -84,6 +93,47 @@ public sealed class ThemeService(Window window, FrameworkElement root)
                 brush.Color = source;
             }
         }
+    }
+
+    /// <summary>The reader's own accent color (null: lime), in the shades the core makes of it.</summary>
+    private static void SetAccent(uint? accent)
+    {
+        var p = ComiclyCoreMethods.AccentPalette(accent);
+        var resources = Application.Current.Resources;
+        foreach (var (theme, fill, on, text) in new[] { ("Dark", p.FillDark, p.OnFillDark, p.TextDark), ("Light", p.FillLight, p.OnFillLight, p.TextLight) })
+        {
+            var brushes = (ResourceDictionary)resources.ThemeDictionaries[theme];
+            void Set(string key, uint rgb, byte alpha = 0xFF)
+            {
+                if (brushes[key] is SolidColorBrush brush)
+                {
+                    brush.Color = FromRgb(rgb, alpha);
+                }
+            }
+            Set("ComiclyAccentFillBrush", fill);
+            Set("AccentFillColorSecondaryBrush", fill, 0xE6);
+            Set("AccentFillColorTertiaryBrush", fill, 0xCC);
+            Set("ComiclyOnAccentBrush", on);
+            Set("TextOnAccentFillColorSecondaryBrush", on, 0xB3);
+            Set("ComiclyAccentTextBrush", text);
+        }
+        // What WinUI's own controls make their shades of.
+        resources["SystemAccentColor"] = FromRgb(p.FillDark);
+        resources["SystemAccentColorLight1"] = Mix(p.FillDark, p.TextDark);
+        resources["SystemAccentColorLight2"] = FromRgb(p.TextDark);
+        resources["SystemAccentColorLight3"] = Mix(p.TextDark, 0xFFFFFF);
+        resources["SystemAccentColorDark1"] = Mix(p.FillLight, p.TextLight);
+        resources["SystemAccentColorDark2"] = FromRgb(p.TextLight);
+        resources["SystemAccentColorDark3"] = Mix(p.TextLight, 0);
+    }
+
+    internal static Color FromRgb(uint rgb, byte alpha = 0xFF) => Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+
+    /// <summary>A quarter of the way from one to the other.</summary>
+    private static Color Mix(uint from, uint to)
+    {
+        uint Channel(int shift) => (3 * (from >> shift & 0xFF) + (to >> shift & 0xFF)) / 4;
+        return Color.FromArgb(0xFF, (byte)Channel(16), (byte)Channel(8), (byte)Channel(0));
     }
 
     private void ApplyCaptionButtons(bool dark)

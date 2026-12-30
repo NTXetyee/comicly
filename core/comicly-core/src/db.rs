@@ -577,6 +577,9 @@ impl Db {
             reader_hide_bars: self.get_bool("reader_hide_bars", d.reader_hide_bars)?,
             reader_ask_mark_completed: self
                 .get_bool("reader_ask_mark_completed", d.reader_ask_mark_completed)?,
+            accent_color: self
+                .get("accent_color")?
+                .and_then(|v| u32::from_str_radix(&v, 16).ok()),
         })
     }
 
@@ -700,6 +703,12 @@ impl Db {
             ("reader_keep_screen_on", b(s.reader_keep_screen_on)),
             ("reader_hide_bars", b(s.reader_hide_bars)),
             ("reader_ask_mark_completed", b(s.reader_ask_mark_completed)),
+            (
+                "accent_color",
+                s.accent_color
+                    .map(|c| format!("{:06X}", c & 0xFF_FFFF))
+                    .unwrap_or_default(),
+            ),
         ];
         for (k, v) in pairs {
             self.conn.execute(

@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.28.0** (v2, also). Setting `accent_color` (0xRRGGBB, none = lime) and `accent_palette(color) -> AccentPalette`: the shades to draw with in dark and
+  light themes, readable whatever was picked. Never use the raw color for text.
 - **0.28.0** (v2: crop borders). `page_crop(gray, width, height) -> PageCrop?`: the part of a decoded page without its empty margins (one byte of
   brightness per pixel). Setting `reader_crop_borders` (off); platforms leave the long strip alone. `UpscaleKey.cropped` (default false) keeps upscaled
   pages with and without margins apart. Additive.

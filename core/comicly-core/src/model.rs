@@ -143,6 +143,9 @@ pub struct AppSettings {
     /// Leaving the reader on the last page of the last chapter asks to mark the title completed.
     #[uniffi(default = true)]
     pub reader_ask_mark_completed: bool,
+    /// The reader's own accent color, 0xRRGGBB; None is lime. See `accent_palette`.
+    #[uniffi(default = None)]
+    pub accent_color: Option<u32>,
 }
 
 /// Page layout in the paged modes (T4 "Page layout").
@@ -222,6 +225,7 @@ impl Default for AppSettings {
             reader_keep_screen_on: true,
             reader_hide_bars: true,
             reader_ask_mark_completed: true,
+            accent_color: None,
         }
     }
 }
