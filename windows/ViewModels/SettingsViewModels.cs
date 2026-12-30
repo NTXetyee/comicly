@@ -15,6 +15,7 @@ public enum SettingsTarget
     About,
     SourceLists,
     Backups,
+    DeviceSync,
     Advanced,
     /// <summary>Not built yet: opens the "Coming in M&lt;n&gt;" page.</summary>
     ComingSoon,
@@ -39,7 +40,7 @@ public static class SettingsCatalog
         ]),
         new("General",
         [
-            new("appearance", "Appearance", "Theme, true black, library grid", "", SettingsTarget.Appearance),
+            new("appearance", "Appearance", "Theme, accent color, library grid", "", SettingsTarget.Appearance),
             new("library", "Library", "Folders, badges, library refresh", "", SettingsTarget.Library),
             new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.Reader),
             new("upscaling", "Upscaling", "Where it runs, scale, cache", "", SettingsTarget.Upscaling),
@@ -49,6 +50,7 @@ public static class SettingsCatalog
         [
             new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.Tracking),
             new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.SourceLists),
+            new("devices", "Sync between devices", "Keep your library the same on all your devices", "\uE8EA", SettingsTarget.DeviceSync),
             new("backups", "Backups & import", "Back up your library, or bring it from another app", "\uE777", SettingsTarget.Backups),
         ]),
         new("Other",

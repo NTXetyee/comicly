@@ -95,7 +95,11 @@ public sealed partial class MainWindow : Window
         }
 
         CrashInfoBar.IsOpen = Services.CrashLog.LastRunCrashed && _shell.StartupError is null;
-        Closed += (_, _) => Services.CrashLog.EndSession();
+        Closed += (_, _) =>
+        {
+            Services.DeviceSync.Finish();
+            Services.CrashLog.EndSession();
+        };
         Services.SessionEnd.Watch(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
         Navigate("library");

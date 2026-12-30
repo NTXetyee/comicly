@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.28.0** (v2, sync between devices; `device_sync.rs`, migration 16). `set_device_sync(folder?, device_name)`, `device_sync_state()`, `sync_devices() ->
+  DeviceSyncResult` (blocks; call it after the start, some seconds after a change, when a `*.comiclysync` file in the folder changes, and when the app goes to
+  the background). Each device writes `Comicly Sync/<id>.comiclysync` and reads the others'.
 - **0.28.0** (v2, your own files; `own_files.rs`, `source/files.rs`). `add_files(paths, folder_ids) -> AddFilesResult` (files and folders; blocks),
   `own_files_source()` (the source id; it isn't among the installed sources), `own_page(url) -> bytes` for `comicly-file:` page and cover URLs. Pages of PDFs
   are `comicly-pdf:///<path>?page=n`: the platform draws them, and tells the core how many there are (`set_pdf_reader`, call it at start).

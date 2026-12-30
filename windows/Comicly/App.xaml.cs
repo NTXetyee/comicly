@@ -94,6 +94,7 @@ public partial class App : Application
             // Design 5.2: "Download upscaled" bakes in the core with this device's upscaler.
             BakeUpscaler.Register(Core);
             Services.AutomaticBackups.Start(Core);
+            Services.DeviceSync.Start(Core);
             // Design 3.1: pull on app open and when the window comes back (the core waits 5 minutes
             // between pulls); there is no background timer.
             // "Refresh when the app opens" adds the source check to that pull.

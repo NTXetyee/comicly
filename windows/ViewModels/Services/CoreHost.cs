@@ -90,6 +90,13 @@ public sealed class CoreHost : IDisposable
     /// <summary>Called once at start; the core calls it from its bake thread.</summary>
     public void SetPageUpscaler(PageUpscaler upscaler) => _core.SetPageUpscaler(upscaler);
 
+    // Sync between devices (v2, core 0.28.0).
+    public Task<DeviceSyncState> GetDeviceSyncAsync() => Run(() => _core.DeviceSyncState());
+
+    public Task SetDeviceSyncAsync(string? folder, string deviceName) => Run(() => { _core.SetDeviceSync(folder, deviceName); return true; });
+
+    public Task<DeviceSyncResult> SyncDevicesAsync() => Run(() => _core.SyncDevices());
+
     // Your own files (v2, core 0.28.0).
     public void SetPdfReader(PdfReader reader) => _core.SetPdfReader(reader);
 

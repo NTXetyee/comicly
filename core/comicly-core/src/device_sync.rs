@@ -716,7 +716,7 @@ impl Core {
         let mut result = DeviceSyncResult::default();
         if !Path::new(folder).is_dir() {
             return Err(problem(
-                "The sync folder isn't there. Is the drive or the cloud app running?",
+                "The sync folder isn't there. Check that its drive is connected or the cloud app is running",
             ));
         }
         let (me, name, joining, read_before, wrote) = {

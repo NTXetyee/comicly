@@ -19,4 +19,8 @@ What isn't covered here: take the simplest choice that is easy to undo and write
 - **Your own files:** files of one series become one title with a chapter each (from the name, or from ComicInfo.xml and the EPUB's own data). A moved file
   keeps its reading when it's added again. A title links to an entry that is already on the tracker's list, but none is added there because of a file's name.
   CBR (RAR) isn't read and says so. The title page has "Folder" where others have "Browser".
+- **Sync:** a round runs after the start, about 20 seconds after a change, when a file arrives in the folder, every ten minutes and when the window closes.
+  Whoever joins loses nothing: titles removed elsewhere earlier come back with that library, and folders of both sides are kept. Settings, upscaling
+  choices and own files aren't shared. A title removed on another device isn't deleted from the tracker by this one. Before a round that takes away ten
+  titles or more, a backup is written.
 - **Accent colors:** text and buttons get readable shades of whatever was picked; Lime looks exactly as before.
