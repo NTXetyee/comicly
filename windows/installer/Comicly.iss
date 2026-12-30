@@ -1,5 +1,6 @@
-; Comicly's setup program (Inno Setup 6). One page with "Install", no choices; Windows' "Installed apps" removes it.
+﻿; Comicly's setup program (Inno Setup 6). One page with "Install", no choices; Windows' "Installed apps" removes it.
 ;   iscc /DSource=<published folder> /DArch=x64 [/DVersion=1.2.0] [/O<folder>] Comicly.iss
+; It speaks Windows' language: Turkish, else English. Saved as UTF-8 with a BOM for the Turkish letters.
 ; What only Comicly knows (closing itself, notifications, the library) it does itself: Services/Uninstall.cs.
 #ifndef Source
   #error Source: the folder with the published Comicly.exe
@@ -54,6 +55,15 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputBaseFilename=Comicly-Setup-v{#Short}-{#Arch}
+; No question about the language: always the one Windows is in, also when an update comes after Windows changed its.
+ShowLanguageDialog=no
+LanguageDetectionMethod=uilanguage
+UsePreviousLanguage=no
+
+[Languages]
+; The first one is for every other language.
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Messages]
 ReadyLabel1=Comicly {#Short} is ready to install.
@@ -62,6 +72,43 @@ FinishedHeadingLabel=Comicly is installed
 FinishedLabel=You find it on your desktop and in the Start menu.
 FinishedLabelNoIcons=You find it on your desktop and in the Start menu.
 ClickFinish=
+tr.ReadyLabel1=Comicly {#Short} kurulmaya hazır.
+tr.ReadyLabel2b=Kur'a bas: Comicly, Program Files klasörüne kurulur ve masaüstüne bir kısayol gelir. Zaten bir kitaplığın varsa olduğu gibi kalır.
+tr.FinishedHeadingLabel=Comicly kuruldu
+tr.FinishedLabel=Masaüstünde ve Başlat menüsünde bulabilirsin.
+tr.FinishedLabelNoIcons=Masaüstünde ve Başlat menüsünde bulabilirsin.
+
+[CustomMessages]
+en.OpenComicly=Open Comicly
+tr.OpenComicly=Comicly'yi aç
+en.UpdateReady=Click Install to update Comicly. It closes if it is open, and your library stays as it is.
+tr.UpdateReady=Comicly'yi güncellemek için Kur'a bas. Açıksa kapanır, kitaplığın olduğu gibi kalır.
+en.UpdatedTitle=Comicly is up to date
+tr.UpdatedTitle=Comicly güncel
+en.UpdatedText=This is Comicly {#Short}.
+tr.UpdatedText=Bu, Comicly {#Short}.
+en.RemoveCaption=Uninstall Comicly
+tr.RemoveCaption=Comicly'yi kaldır
+en.RemoveTitle=Uninstall Comicly?
+tr.RemoveTitle=Comicly kaldırılsın mı?
+en.RemoveText=Your library stays on this PC for the next time, unless you tick the box. Backups in your Documents always stay.
+tr.RemoveText=Kutuyu işaretlemezsen kitaplığın bir dahaki sefer için bu bilgisayarda kalır. Belgeler'deki yedeklerin her zaman kalır.
+en.RemoveData=Also delete my library, tracker sign-ins and downloads
+tr.RemoveData=Kitaplığımı, takip oturumlarımı ve indirdiklerimi de sil
+en.NoUndo=This can't be undone.
+tr.NoUndo=Bu geri alınamaz.
+en.RemoveButton=Uninstall
+tr.RemoveButton=Kaldır
+en.CancelButton=Cancel
+tr.CancelButton=İptal
+en.Removed=Comicly is uninstalled.
+tr.Removed=Comicly kaldırıldı.
+en.DataLeft=Some of your data couldn't be deleted. Look in %1 and in your downloads folder.
+tr.DataLeft=Verilerinin bir kısmı silinemedi. %1 klasörüne ve indirme klasörüne bak.
+en.LibraryStays=Your library is still on this PC.
+tr.LibraryStays=Kitaplığın hâlâ bu bilgisayarda.
+en.BackupsStay=Your backups are still in Documents\Comicly\Backups.
+tr.BackupsStay=Yedeklerin hâlâ Belgeler\Comicly\Backups klasöründe.
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -72,7 +119,7 @@ Name: "{autoprograms}\Comicly"; Filename: "{app}\Comicly.exe"
 Name: "{autodesktop}\Comicly"; Filename: "{app}\Comicly.exe"; Check: IsNew
 
 [Run]
-Filename: "{app}\Comicly.exe"; Description: "Open Comicly"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Comicly.exe"; Description: "{cm:OpenComicly}"; Flags: postinstall nowait skipifsilent
 
 [Code]
 const
@@ -99,10 +146,10 @@ begin
   if not WasInstalled then
     Exit;
   if CurPageID = wpReady then
-    WizardForm.ReadyLabel.Caption := 'Click Install to update Comicly. It closes if it is open, and your library stays as it is.';
+    WizardForm.ReadyLabel.Caption := CustomMessage('UpdateReady');
   if CurPageID = wpFinished then begin
-    WizardForm.FinishedHeadingLabel.Caption := 'Comicly is up to date';
-    WizardForm.FinishedLabel.Caption := 'This is Comicly {#Short}.';
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UpdatedTitle');
+    WizardForm.FinishedLabel.Caption := CustomMessage('UpdatedText');
   end;
 end;
 
@@ -144,7 +191,7 @@ var
 begin
   Form := CreateCustomForm(ScaleX(440), ScaleY(190), False, True);
   try
-    Form.Caption := 'Uninstall Comicly';
+    Form.Caption := CustomMessage('RemoveCaption');
     Form.Position := poScreenCenter;
     Inner := Form.ClientWidth - ScaleX(40);
 
@@ -152,35 +199,35 @@ begin
     Title.Parent := Form;
     Title.SetBounds(ScaleX(20), ScaleY(18), Inner, ScaleY(24));
     Title.Font.Size := 12;
-    Title.Caption := 'Uninstall Comicly?';
+    Title.Caption := CustomMessage('RemoveTitle');
 
     Text := TNewStaticText.Create(Form);
     Text.Parent := Form;
     Text.AutoSize := False;
     Text.WordWrap := True;
     Text.SetBounds(ScaleX(20), ScaleY(50), Inner, ScaleY(34));
-    Text.Caption := 'Your library stays on this PC for the next time, unless you tick the box. Backups in your Documents always stay.';
+    Text.Caption := CustomMessage('RemoveText');
 
     Box := TNewCheckBox.Create(Form);
     Box.Parent := Form;
     Box.SetBounds(ScaleX(20), ScaleY(94), Inner, ScaleY(20));
-    Box.Caption := 'Also delete my library, tracker sign-ins and downloads';
+    Box.Caption := CustomMessage('RemoveData');
 
     Text := TNewStaticText.Create(Form);
     Text.Parent := Form;
     Text.SetBounds(ScaleX(38), ScaleY(115), Inner - ScaleX(18), ScaleY(18));
-    Text.Caption := 'This can''t be undone.';
+    Text.Caption := CustomMessage('NoUndo');
 
     Yes := TNewButton.Create(Form);
     Yes.Parent := Form;
     Yes.SetBounds(Form.ClientWidth - ScaleX(196), ScaleY(148), ScaleX(84), ScaleY(26));
-    Yes.Caption := 'Uninstall';
+    Yes.Caption := CustomMessage('RemoveButton');
     Yes.ModalResult := mrOk;
 
     No := TNewButton.Create(Form);
     No.Parent := Form;
     No.SetBounds(Form.ClientWidth - ScaleX(104), ScaleY(148), ScaleX(84), ScaleY(26));
-    No.Caption := 'Cancel';
+    No.Caption := CustomMessage('CancelButton');
     No.ModalResult := mrCancel;
     No.Cancel := True;
     No.Default := True;
@@ -217,13 +264,13 @@ procedure SayDone;
 var
   Text: String;
 begin
-  Text := 'Comicly is uninstalled.';
+  Text := CustomMessage('Removed');
   if DataLeft then
-    Text := Text + #13#10#13#10 + 'Some of your data couldn''t be deleted. Look in ' + ExpandConstant('{localappdata}') + '\Comicly and in your downloads folder.'
+    Text := Text + #13#10#13#10 + FmtMessage(CustomMessage('DataLeft'), [ExpandConstant('{localappdata}') + '\Comicly'])
   else if not DeleteData then
-    Text := Text + ' Your library is still on this PC.';
+    Text := Text + ' ' + CustomMessage('LibraryStays');
   if DeleteData and DirExists(ExpandConstant('{userdocs}\Comicly\Backups')) then
-    Text := Text + #13#10#13#10 + 'Your backups are still in Documents\Comicly\Backups.';
+    Text := Text + #13#10#13#10 + CustomMessage('BackupsStay');
   MsgBox(Text, mbInformation, MB_OK or MB_SETFOREGROUND);
 end;
 

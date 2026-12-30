@@ -37,7 +37,7 @@ What isn't covered here: take the simplest choice that is easy to undo and write
   apostrophe). The Turkish is one table, `windows/Strings/tr.json`; a missing text shows in English and fails `LanguageTests`. The choice is this PC's own
   (`windows-ui.json`) and applies on restart, with a button for it. "System" follows the language of Windows, not its region. Dates and numbers follow
   the picked language. The reader is "sen". Terms to look at first: title = seri, tracker = takip servisi, upscaling = üst ölçekleme, Browse = Keşfet.
-  Messages of the core are translated in the app (`"core"` in the table); what a source sends stays as it is. The setup program is still English.
+  Messages of the core are translated in the app (`"core"` in the table); what a source sends stays as it is. The setup program follows the language of Windows as well, without asking.
 - **Sync:** a round runs after the start, about 20 seconds after a change, when a file arrives in the folder, every ten minutes and when the window closes.
   Whoever joins loses nothing: titles removed elsewhere earlier come back with that library, and folders of both sides are kept. Settings, upscaling
   choices and own files aren't shared. A title removed on another device isn't deleted from the tracker by this one. Before a round that takes away ten

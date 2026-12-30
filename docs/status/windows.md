@@ -20,7 +20,7 @@ Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the 
 - **The language on every title.** **Checked:** library (covers and list), title page, updates, history, a source's page; English light and Turkish dark.
   Search results, downloads and change source: seen by the owner. **Not checked** (built only): link titles, the name on hover. Also fixed: the list view called own files "comicly.files".
 - **Updating a v1.2 library:** checked with the owner's own (core database 15 to 16): no title, folder or read chapter went missing.
-- **Turkish:** read in the app and approved by the owner (2026-12-30). The setup program is still in English.
+- **Turkish:** read in the app and approved by the owner (2026-12-30). The setup program and its uninstaller follow the language of Windows too: Turkish, else English.
 
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)
 `Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64 (built in CI, not released).
