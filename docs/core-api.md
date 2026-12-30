@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.29.0** (v2, MangaBaka as the preferred tracker). `preferred_tracker_choices()` has `MangaBaka` too: platforms that build the list from it only
+  need its texts, and a score out of 100. Its list comes in and changes go back like for the other four. Saving to MangaBaka sends only what
+  differs, so "considering" and a half chapter stay as they are there; a "busy" answer is waited out. No new calls.
 - **0.28.0** (v2, sync between devices; `device_sync.rs`, migration 16). `set_device_sync(folder?, device_name)`, `device_sync_state()`, `sync_devices() ->
   DeviceSyncResult` (blocks; call it after the start, some seconds after a change, when a `*.comiclysync` file in the folder changes, and when the app goes to
   the background). Each device writes `Comicly Sync/<id>.comiclysync` and reads the others'.
