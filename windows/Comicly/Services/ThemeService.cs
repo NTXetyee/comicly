@@ -117,23 +117,26 @@ public sealed class ThemeService(Window window, FrameworkElement root)
             Set("TextOnAccentFillColorSecondaryBrush", on, 0xB3);
             Set("ComiclyAccentTextBrush", text);
         }
-        // What WinUI's own controls make their shades of.
-        resources["SystemAccentColor"] = FromRgb(p.FillDark);
-        resources["SystemAccentColorLight1"] = Mix(p.FillDark, p.TextDark);
-        resources["SystemAccentColorLight2"] = FromRgb(p.TextDark);
-        resources["SystemAccentColorLight3"] = Mix(p.TextDark, 0xFFFFFF);
-        resources["SystemAccentColorDark1"] = Mix(p.FillLight, p.TextLight);
-        resources["SystemAccentColorDark2"] = FromRgb(p.TextLight);
-        resources["SystemAccentColorDark3"] = Mix(p.TextLight, 0);
+        // What WinUI's own controls take: Light2 is the accent button on dark, Dark1 the one on light. Lime has its own set.
+        uint[] shades = accent is null or Lime
+            ? [Lime, 0xB2D44A, 0xC9E86A, 0xD3EE8C, 0x7F9C22, 0x4E6B07, 0x3C5008]
+            : [p.FillDark, Mix(p.FillDark, p.TextDark), p.ButtonDark, p.TextDark, p.ButtonLight, p.TextLight, Mix(p.TextLight, 0)];
+        string[] names = ["", "Light1", "Light2", "Light3", "Dark1", "Dark2", "Dark3"];
+        foreach (var (name, rgb) in names.Zip(shades))
+        {
+            resources["SystemAccentColor" + name] = FromRgb(rgb);
+        }
     }
+
+    private const uint Lime = 0x9FC131;
 
     internal static Color FromRgb(uint rgb, byte alpha = 0xFF) => Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
     /// <summary>A quarter of the way from one to the other.</summary>
-    private static Color Mix(uint from, uint to)
+    private static uint Mix(uint from, uint to)
     {
-        uint Channel(int shift) => (3 * (from >> shift & 0xFF) + (to >> shift & 0xFF)) / 4;
-        return Color.FromArgb(0xFF, (byte)Channel(16), (byte)Channel(8), (byte)Channel(0));
+        uint Channel(int shift) => (3 * (from >> shift & 0xFF) + (to >> shift & 0xFF)) / 4 << shift;
+        return Channel(16) | Channel(8) | Channel(0);
     }
 
     private void ApplyCaptionButtons(bool dark)

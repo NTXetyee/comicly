@@ -22,6 +22,9 @@ pub struct AccentPalette {
     /// Links, selected tabs: accent-colored text on the page.
     pub text_dark: u32,
     pub text_light: u32,
+    /// For controls whose text is always black (dark theme) or white (light): Windows' accent buttons.
+    pub button_dark: u32,
+    pub button_light: u32,
 }
 
 /// The shades for `AppSettings.accent_color`; None is lime.
@@ -36,6 +39,8 @@ pub fn accent_palette(color: Option<u32>) -> AccentPalette {
             on_fill_light: 0x11170A,
             text_dark: 0xB4D454,
             text_light: 0x4C6700,
+            button_dark: 0xC9E86A,
+            button_light: 0x7F9C22,
         };
     }
     let fill_dark = readable(color, DARK, FILL, true);
@@ -47,6 +52,8 @@ pub fn accent_palette(color: Option<u32>) -> AccentPalette {
         on_fill_light: on(fill_light),
         text_dark: readable(color, DARK, TEXT, true),
         text_light: readable(color, LIGHT, TEXT, false),
+        button_dark: readable(fill_dark, 0, TEXT, true),
+        button_light: readable(fill_light, 0xFFFFFF, TEXT, false),
     }
 }
 
@@ -169,6 +176,9 @@ mod tests {
             assert!(contrast(p.on_fill_dark, p.fill_dark) >= TEXT, "{c:06X}");
             assert!(contrast(p.on_fill_light, p.fill_light) >= TEXT, "{c:06X}");
             assert!(contrast(p.fill_dark, DARK) >= FILL && contrast(p.fill_light, LIGHT) >= FILL);
+            assert!(
+                contrast(p.button_dark, 0) >= TEXT && contrast(p.button_light, 0xFFFFFF) >= TEXT
+            );
         }
     }
 
