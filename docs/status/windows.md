@@ -9,8 +9,8 @@ Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the 
 - **Checked:** each feature's main path, cancel, Esc and errors; sync between two running copies (joining, reading then closing at once, removing, the
   folder gone and back); every page in Turkish, dark; most pages in both languages, light and maximized.
 - **Fixed on the way:** in the strip modes, changing a reader setting or resizing left later pages black (`26321c2`; also in v1.2).
-- **Not checked:** sync through a real cloud folder or with two PCs; Turkish on the pages behind a tracker sign-in, in the import and
-  change-source panels and in notifications (texts are complete by test, not looked at); PDF in the strip modes; very large files; a screen reader.
+- **Not checked:** sync through a real cloud folder or with two PCs; Turkish on the pages behind a tracker sign-in and in
+  notifications (texts are complete by test, not looked at); PDF in the strip modes; very large files; a screen reader.
 - **Before a release:** the owner reads the Turkish (`windows/Strings/tr.json`).
 
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)
