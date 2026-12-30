@@ -1029,6 +1029,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
+        ScreenRate.Hold();
         var t = _glideClock.Elapsed.TotalSeconds;
         var (dx, dy, seconds) = GpuStrip.GlidePath(_glideSpeed.X, _glideSpeed.Y, t);
         var (x, y) = (_glideFrom.X + dx, _glideFrom.Y + dy);
@@ -1148,6 +1149,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnAutoScrollFrame(object? sender, object e)
     {
+        ScreenRate.Hold();
         var dt = Math.Min(_autoClock.Elapsed.TotalSeconds, 0.05);
         _autoClock.Restart();
         var viewer = ViewModel.IsPaged ? Paged : Strip;
@@ -1274,6 +1276,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             MoveStrip(_panOrigin.X - dx, _panOrigin.Y - dy);
             return;
         }
+        ScreenRate.Hold();
         _panAt = (Math.Clamp(_panOrigin.X - dx, 0, viewer.ScrollableWidth), Math.Clamp(_panOrigin.Y - dy, 0, viewer.ScrollableHeight));
         _zoom.Remove(viewer);
         viewer.ChangeView(_panAt.X, _panAt.Y, null, disableAnimation: true);

@@ -3,6 +3,7 @@
 
 use crate::decode::{self, Pixels};
 use crate::gpu::{Device, PageTexture, Painter, Refresh};
+use crate::pace::{Beat, Pace};
 use crate::view::{Placed, View};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{Receiver, Sender};
@@ -415,12 +416,17 @@ impl Trace {
     }
 }
 
+/// How long the high refresh rate is kept after a motion. Between two turns of the wheel it mustn't go down and up
+/// again: every change costs the screen a few refreshes.
+const HOLD_MS: u32 = 2000;
+
 fn render(shared: &Shared, mut painter: Painter) {
     let ready = unsafe {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
         painter.chain.GetFrameLatencyWaitableObject()
     };
     let mut clock = Clock::new();
+    let mut pace = Pace::new();
     let mut last: Option<Moved> = None;
     let mut trace = Trace::new();
     loop {
@@ -437,6 +443,12 @@ fn render(shared: &Shared, mut painter: Painter) {
             if let Some(t) = trace.as_mut() {
                 t.save();
             }
+            if let Some(p) = pace.as_mut().filter(|p| p.held()) {
+                if unsafe { WaitForSingleObject(shared.wake, HOLD_MS) } == WAIT_TIMEOUT {
+                    p.release();
+                }
+                continue;
+            }
             unsafe {
                 if WaitForSingleObject(shared.wake, REST_MS) == WAIT_TIMEOUT {
                     painter.trim();
@@ -445,16 +457,24 @@ fn render(shared: &Shared, mut painter: Painter) {
             }
             continue;
         }
-        unsafe { WaitForSingleObjectEx(ready, 1000, false) };
-        let screen = painter.next_refresh();
-        let frame = next_frame(&mut lock(&shared.state), &mut clock, &mut last, screen);
+        let moving = lock(&shared.state).view.moving();
+        // With a dynamic refresh rate, Windows' own clock for it; else this chain's record of the refreshes.
+        let dynamic = moving && pace.as_mut().is_some_and(|p| p.hold());
+        let (beat, screen) = match &pace {
+            Some(p) if dynamic => (Some(p.next()), None),
+            _ => {
+                unsafe { WaitForSingleObjectEx(ready, 1000, false) };
+                (None, painter.next_refresh())
+            }
+        };
+        let frame = next_frame(&mut lock(&shared.state), &mut clock, &mut last, screen, beat);
         if let Some(t) = trace.as_mut() {
             t.add(clock.now(), &lock(&shared.state).view);
         }
         let (width, height, scale) = frame.size;
         let pixels = |v: f64| (v * scale).round() as u32;
         let drawn = if frame.resized { painter.resize(pixels(width), pixels(height), scale) } else { Ok(()) }
-            .and_then(|_| painter.draw(frame.background, &frame.pages));
+            .and_then(|_| painter.draw(frame.background, &frame.pages, !dynamic));
         if drawn.is_err() {
             (shared.listener)(Event::Lost, 0, false, 0, 0);
             break;
@@ -480,12 +500,40 @@ struct Moved {
     seen: Option<Refresh>,
     /// The last frame handed over before the motion began. Until a newer one shows, Windows' record is from then.
     stood: Option<u32>,
+    beat: Option<Beat>,
 }
 
 /// Moves the strip on and says what to draw. The state is only locked for this, not while drawing.
-fn next_frame(state: &mut State, clock: &mut Clock, last: &mut Option<Moved>, screen: Option<Refresh>) -> Frame {
+fn next_frame(
+    state: &mut State,
+    clock: &mut Clock,
+    last: &mut Option<Moved>,
+    screen: Option<Refresh>,
+    beat: Option<Option<Beat>>,
+) -> Frame {
     let now = clock.now();
-    if state.view.moving() {
+    if let (true, Some(beat)) = (state.view.moving(), beat) {
+        // To where it is when the frame shows, so a change of rate doesn't change the speed.
+        let period = beat.map_or(clock.period, |b| b.period as f64 / clock.frequency);
+        let dt = match (last.as_ref(), beat) {
+            // While the rate goes up, Windows can name an old time for a frame: then this thread's own count.
+            (Some(Moved { beat: Some(a), at, .. }), Some(b))
+                if b.shows > a.shows && ((b.shows - a.shows) as f64 / clock.frequency - (now - at)).abs() < 0.03 =>
+            {
+                (b.shows - a.shows) as f64 / clock.frequency
+            }
+            (Some(before), _) => now - before.at,
+            (None, _) => period,
+        };
+        state.view.advance(dt.min(0.1));
+        if let Some(before) = last.as_ref() {
+            state.stats.frames += 1;
+            state.stats.worst_ms = state.stats.worst_ms.max(((now - before.at) * 1000.0) as f32);
+            state.stats.missed += ((dt / period).round() as u32).saturating_sub(1).min(1000);
+        }
+        state.stats.refresh_ms = (period * 1000.0) as f32;
+        *last = Some(Moved { at: now, refresh: None, seen: None, stood: None, beat });
+    } else if state.view.moving() {
         if last.is_none() {
             clock.measure();
         }
@@ -511,7 +559,7 @@ fn next_frame(state: &mut State, clock: &mut Clock, last: &mut Option<Moved>, sc
             };
         }
         state.stats.refresh_ms = (clock.period * 1000.0) as f32;
-        *last = Some(Moved { at: now, refresh, seen: screen, stood });
+        *last = Some(Moved { at: now, refresh, seen: screen, stood, beat: None });
     } else {
         *last = None;
     }
