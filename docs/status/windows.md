@@ -2,6 +2,17 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## v2, on `windows/v2`, not released (core 0.28.0, 2026-12-30)
+Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the app with made-up libraries (`C:\comicly-test`).
+- **Crop borders** (reader), **accent colors** (eight and an own one), **your own files** (CBZ, ZIP, picture EPUB, PDF), **sync between devices** through a
+  folder, **Turkish** (System, English, Türkçe).
+- **Checked:** each feature's main path, cancel, Esc and errors; sync between two running copies (joining, reading then closing at once, removing, the
+  folder gone and back); every page in Turkish, dark; most pages in both languages, light and maximized.
+- **Fixed on the way:** in the strip modes, changing a reader setting or resizing left later pages black (`26321c2`; also in v1.2).
+- **Not checked:** sync through a real cloud folder or with two PCs; Turkish on the pages behind a tracker sign-in, in the import and
+  change-source panels and in notifications (texts are complete by test, not looked at); PDF in the strip modes; very large files; a screen reader.
+- **Before a release:** the owner reads the Turkish (`windows/Strings/tr.json`).
+
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)
 `Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64 (built in CI, not released).
 Released as v1.2.

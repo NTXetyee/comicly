@@ -35,11 +35,11 @@ public sealed partial class AccentPicker : UserControl
             {
                 Style = (Style)Resources["SwatchStyle"],
                 Background = new SolidColorBrush(ThemeService.FromRgb(color ?? Lime)),
-                GroupName = L.T("Accent"),
+                GroupName = Own.GroupName,
                 Tag = color ?? Lime,
             };
             AutomationProperties.SetName(swatch, name);
-            AutomationProperties.SetAutomationId(swatch, "Accent_" + name);
+            AutomationProperties.SetAutomationId(swatch, $"Accent_{color ?? Lime:X6}");
             ToolTipService.SetToolTip(swatch, name);
             swatch.Checked += (_, _) =>
             {
@@ -69,10 +69,17 @@ public sealed partial class AccentPicker : UserControl
         var known = Row.Children.OfType<RadioButton>().FirstOrDefault(s => s.Tag is uint c && c == (Color ?? Lime));
         (known ?? Own).IsChecked = true;
         // Once there is an own color its swatch shows it; until then it looks like a place for one.
-        Own.Background = known is null ? new SolidColorBrush(ThemeService.FromRgb(Color ?? Lime)) : (Brush)Application.Current.Resources["ControlFillColorSecondaryBrush"];
-        OwnIcon.Foreground = known is null
-            ? new SolidColorBrush(ThemeService.FromRgb(ComiclyCoreMethods.AccentPalette(Color).OnFillDark))
-            : (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+        // The styles' colors follow the app's theme; a brush read from the resources here would be the one of Windows' theme.
+        if (known is null)
+        {
+            Own.Background = new SolidColorBrush(ThemeService.FromRgb(Color ?? Lime));
+            OwnIcon.Foreground = new SolidColorBrush(ThemeService.FromRgb(ComiclyCoreMethods.AccentPalette(Color).OnFillDark));
+        }
+        else
+        {
+            Own.ClearValue(BackgroundProperty);
+            OwnIcon.ClearValue(IconElement.ForegroundProperty);
+        }
         _showing = false;
     }
 
