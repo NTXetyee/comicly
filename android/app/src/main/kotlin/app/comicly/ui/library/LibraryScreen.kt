@@ -1,5 +1,16 @@
 package app.comicly.ui.library
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.TabIndicatorScope
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.lerp
+import kotlinx.coroutines.flow.drop
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -132,34 +143,18 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
     }
     BackHandler(enabled = state.selecting, onBack = vm::endSelection)
 
-    val emptyScroll = rememberScrollState()
-    val gridState = rememberLazyGridState()
-    val listState = rememberLazyListState()
-    OnTabReselected(Destination.Library) {
-        emptyScroll.animateScrollTo(0)
-        if (gridState.layoutInfo.totalItemsCount > 0) gridState.animateScrollToItem(0)
-        if (listState.layoutInfo.totalItemsCount > 0) listState.animateScrollToItem(0)
+    // One page per folder, side by side; the pager says which one is open.
+    val pager = rememberPagerState(state.selectedIndex) { state.folders.size }
+    val folders by rememberUpdatedState(state.folders)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.drop(1).collect { index -> folders.getOrNull(index)?.let { vm.selectFolder(it.id) } }
     }
-    // Another folder, sort or filter starts at the top; coming back from a title keeps the place.
-    val order = "${state.shownFolderId} ${state.options}"
-    var shownOrder by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(order, state.loading) {
-        if (state.loading) return@LaunchedEffect
-        if (shownOrder != null && shownOrder != order) {
-            gridState.scrollToItem(0)
-            listState.scrollToItem(0)
-        }
-        shownOrder = order
+    // The first load, or a folder that was hidden or deleted: to where the library is now.
+    LaunchedEffect(state.folders.map { it.id }) {
+        if (!pager.isScrollInProgress && pager.currentPage != state.selectedIndex) pager.scrollToPage(state.selectedIndex)
     }
-    // At the top, stay at the top: a title that moves to the front must be seen there.
-    remember(state.items) {
-        // In composition: the request must be in before the new list is measured.
-        Snapshot.withoutReadObservation {
-            if (gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0) gridState.requestScrollToItem(0)
-            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
-        }
-        state.items
-    }
+    val toTop = remember { HashMap<Any, suspend () -> Unit>() }
+    OnTabReselected(Destination.Library) { toTop[folderKey(state.selectedFolderId)]?.invoke() }
 
     val resume: (LibraryItem) -> Unit = { app.openReader(ReaderRequest(it.sourceId, it.key)) }
     val details: (LibraryItem) -> Unit = { navigator.openTitle(it.sourceId, it.key) }
@@ -231,7 +226,7 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                     )
                 }
                 // Owner decision #10 applies to iOS; Android keeps the folder row (tracker folders shown, #12).
-                FolderTabs(state, onSelect = vm::selectFolder)
+                FolderTabs(state, pager, onSelect = { index -> scope.launch { pager.animateScrollToPage(index) } })
             }
         },
         bottomBar = {
@@ -254,89 +249,80 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             val showResume = compact && state.showResume && !state.selecting
-            val bottom = if (showResume) 96.dp else 16.dp
-            when {
-                state.loading -> Unit
-                state.items.isEmpty() -> Column(
-                    Modifier.fillMaxSize().verticalScroll(emptyScroll),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    when {
-                        state.libraryEmpty -> EmptyState(
-                            icon = R.drawable.ic_collections_bookmark,
-                            title = stringResource(R.string.library_empty_title),
-                            text = stringResource(R.string.library_empty_text),
-                            primaryAction = stringResource(R.string.library_browse_sources) to onBrowse,
-                            secondaryAction = stringResource(R.string.library_connect_tracker) to { app.openSettings(SettingsPage.Tracking) },
-                            linkAction = stringResource(R.string.library_open_backup) to {
-                                BackupImport.of(core).pickWhenShown = true
-                                app.openSettings(SettingsPage.Backups)
-                            },
-                        )
-                        state.nothingMatches -> EmptyState(
-                            icon = R.drawable.ic_filter_list,
-                            title = stringResource(R.string.library_no_matches_title),
-                            text = stringResource(R.string.library_no_matches_text),
-                            primaryAction = stringResource(R.string.library_clear_filters) to vm::clearFilters,
-                        )
-                        else -> EmptyState(
-                            icon = R.drawable.ic_folder,
-                            title = stringResource(R.string.library_empty_folder_title),
-                            text = stringResource(R.string.library_empty_folder_text, state.selectedFolder.name.ifEmpty { stringResource(R.string.library_all) }),
-                        )
-                    }
-                }
-                listLayout -> LazyColumn(
-                    Modifier.fillMaxSize().testTag("library_list"),
-                    state = listState,
-                    contentPadding = PaddingValues(bottom = bottom),
-                ) {
-                    items(state.items, key = { it.titleId }, contentType = { "row" }) { item ->
-                        LibraryRow(
-                            item = item,
-                            // An id says nothing; the row says "Needs a source" instead.
-                            sourceName = state.sourceNames[item.sourceId],
-                            settings = settings,
-                            signedIn = state.signedIn,
-                            selecting = state.selecting,
-                            isSelected = item.titleId in state.selected,
-                            actions = itemActions,
-                            onClick = { open(item) },
-                            onSelect = { vm.toggle(item.titleId) },
-                        )
-                    }
-                }
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(
-                        if (compact) {
+            HorizontalPager(
+                state = pager,
+                // What is selected belongs to one folder.
+                userScrollEnabled = !state.selecting,
+                key = { index -> folderKey(state.folders.getOrNull(index)?.id) },
+                modifier = Modifier.fillMaxSize().testTag("library_pages"),
+            ) { index ->
+                val folder = state.folders.getOrNull(index)
+                val page = folder?.let { state.pages[it.id] }
+                if (folder != null && page != null && !state.loading) {
+                    FolderContent(
+                        page = page,
+                        listLayout = listLayout,
+                        columns = if (compact) {
                             (settings?.gridColumnsPortrait?.toInt() ?: 3).coerceIn(2, 5)
                         } else {
                             (settings?.gridColumnsLandscape?.toInt() ?: 5).coerceIn(2, 10)
                         },
-                    ),
-                    state = gridState,
-                    contentPadding = PaddingValues(
-                        start = if (compact) 12.dp else 24.dp,
-                        end = if (compact) 12.dp else 24.dp,
-                        top = 8.dp,
-                        bottom = bottom,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
-                    modifier = Modifier.fillMaxSize().testTag("library_grid"),
-                ) {
-                    items(state.items, key = { it.titleId }, contentType = { "cover" }) { item ->
-                        LibraryCover(
-                            item = item,
-                            settings = settings,
-                            signedIn = state.signedIn,
-                            selecting = state.selecting,
-                            isSelected = item.titleId in state.selected,
-                            actions = itemActions,
-                            onClick = { open(item) },
-                            onSelect = { vm.toggle(item.titleId) },
-                        )
-                    }
+                        compact = compact,
+                        bottom = if (compact && !state.selecting && page.hasResume && settings?.resumeButton == true) 96.dp else 16.dp,
+                        onToTop = { scroll -> if (scroll != null) toTop[folderKey(folder.id)] = scroll else toTop.remove(folderKey(folder.id)) },
+                        empty = {
+                            when {
+                                state.libraryEmpty -> EmptyState(
+                                    icon = R.drawable.ic_collections_bookmark,
+                                    title = stringResource(R.string.library_empty_title),
+                                    text = stringResource(R.string.library_empty_text),
+                                    primaryAction = stringResource(R.string.library_browse_sources) to onBrowse,
+                                    secondaryAction = stringResource(R.string.library_connect_tracker) to { app.openSettings(SettingsPage.Tracking) },
+                                    linkAction = stringResource(R.string.library_open_backup) to {
+                                        BackupImport.of(core).pickWhenShown = true
+                                        app.openSettings(SettingsPage.Backups)
+                                    },
+                                )
+                                page.nothingMatches -> EmptyState(
+                                    icon = R.drawable.ic_filter_list,
+                                    title = stringResource(R.string.library_no_matches_title),
+                                    text = stringResource(R.string.library_no_matches_text),
+                                    primaryAction = stringResource(R.string.library_clear_filters) to vm::clearFilters,
+                                )
+                                else -> EmptyState(
+                                    icon = R.drawable.ic_folder,
+                                    title = stringResource(R.string.library_empty_folder_title),
+                                    text = stringResource(R.string.library_empty_folder_text, folder.name.ifEmpty { stringResource(R.string.library_all) }),
+                                )
+                            }
+                        },
+                        row = { item ->
+                            LibraryRow(
+                                item = item,
+                                // An id says nothing; the row says "Needs a source" instead.
+                                sourceName = state.sourceNames[item.sourceId],
+                                settings = settings,
+                                signedIn = state.signedIn,
+                                selecting = state.selecting,
+                                isSelected = item.titleId in state.selected,
+                                actions = itemActions,
+                                onClick = { open(item) },
+                                onSelect = { vm.toggle(item.titleId) },
+                            )
+                        },
+                        cover = { item ->
+                            LibraryCover(
+                                item = item,
+                                settings = settings,
+                                signedIn = state.signedIn,
+                                selecting = state.selecting,
+                                isSelected = item.titleId in state.selected,
+                                actions = itemActions,
+                                onClick = { open(item) },
+                                onSelect = { vm.toggle(item.titleId) },
+                            )
+                        },
+                    )
                 }
             }
             val last = state.resume
@@ -378,6 +364,83 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
     }
 }
 
+/** A folder's page keeps its place under this, also when folders are added, moved or deleted. */
+private fun folderKey(id: Long?): Any = id ?: "all"
+
+/** One folder: its covers or rows, or why there are none. Each keeps its own place. */
+@Composable
+private fun FolderContent(
+    page: FolderPage,
+    listLayout: Boolean,
+    columns: Int,
+    compact: Boolean,
+    bottom: Dp,
+    /** Hands over how to scroll to the top; null when the page goes. */
+    onToTop: ((suspend () -> Unit)?) -> Unit,
+    empty: @Composable () -> Unit,
+    row: @Composable (LibraryItem) -> Unit,
+    cover: @Composable (LibraryItem) -> Unit,
+) {
+    val emptyScroll = rememberScrollState()
+    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
+    DisposableEffect(Unit) {
+        onToTop {
+            emptyScroll.animateScrollTo(0)
+            if (gridState.layoutInfo.totalItemsCount > 0) gridState.animateScrollToItem(0)
+            if (listState.layoutInfo.totalItemsCount > 0) listState.animateScrollToItem(0)
+        }
+        onDispose { onToTop(null) }
+    }
+    // Another sort or filter starts at the top; coming back from a title or another folder keeps the place.
+    val order = page.options.toString()
+    var shownOrder by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(order) {
+        if (shownOrder != null && shownOrder != order) {
+            gridState.scrollToItem(0)
+            listState.scrollToItem(0)
+        }
+        shownOrder = order
+    }
+    // At the top, stay at the top: a title that moves to the front must be seen there.
+    remember(page.items) {
+        // In composition: the request must be in before the new list is measured.
+        Snapshot.withoutReadObservation {
+            if (gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0) gridState.requestScrollToItem(0)
+            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+        }
+        page.items
+    }
+    when {
+        page.items.isEmpty() -> Column(
+            Modifier.fillMaxSize().verticalScroll(emptyScroll),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { empty() }
+        listLayout -> LazyColumn(
+            Modifier.fillMaxSize().testTag("library_list"),
+            state = listState,
+            contentPadding = PaddingValues(bottom = bottom),
+        ) {
+            items(page.items, key = { it.titleId }, contentType = { "row" }) { row(it) }
+        }
+        else -> LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            state = gridState,
+            contentPadding = PaddingValues(
+                start = if (compact) 12.dp else 24.dp,
+                end = if (compact) 12.dp else 24.dp,
+                top = 8.dp,
+                bottom = bottom,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
+            modifier = Modifier.fillMaxSize().testTag("library_grid"),
+        ) {
+            items(page.items, key = { it.titleId }, contentType = { "cover" }) { cover(it) }
+        }
+    }
+}
+
 @Composable
 private fun DisplayButton(filters: Int, onClick: () -> Unit) {
     val description = if (filters > 0) pluralStringResource(R.plurals.library_display_filtered, filters, filters) else stringResource(R.string.library_display)
@@ -414,22 +477,25 @@ private fun RemoveDialog(names: List<String>, onConfirm: () -> Unit, onDismiss: 
 }
 
 @Composable
-private fun FolderTabs(state: LibraryUiState, onSelect: (Long?) -> Unit) {
+private fun FolderTabs(state: LibraryUiState, pager: PagerState, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val accent = ComiclyTheme.colors.accentText
+    // The pager's, not the library's: it is ahead while a finger moves the page.
+    val current = pager.currentPage.coerceIn(state.folders.indices)
     PrimaryScrollableTabRow(
-        selectedTabIndex = state.selectedIndex,
+        selectedTabIndex = current,
+        indicator = { TabRowDefaults.PrimaryIndicator(Modifier.follow(this, pager).testTag("library_tab_line"), width = Dp.Unspecified, color = accent) },
         containerColor = colors.surface,
         contentColor = colors.onSurfaceVariant,
         edgePadding = 8.dp,
     ) {
         state.folders.forEachIndexed { index, folder ->
             val name = folder.name.ifEmpty { stringResource(R.string.library_all) }
-            val selected = index == state.selectedIndex
+            val selected = index == current
             val description = if (folder.count > 0) pluralStringResource(R.plurals.library_folder_titles, folder.count, name, folder.count) else name
             Tab(
                 selected = selected,
-                onClick = { onSelect(folder.id) },
+                onClick = { onSelect(index) },
                 selectedContentColor = accent,
                 unselectedContentColor = colors.onSurfaceVariant,
                 modifier = Modifier.semantics { contentDescription = description },
@@ -440,6 +506,26 @@ private fun FolderTabs(state: LibraryUiState, onSelect: (Long?) -> Unit) {
                     }
                 },
             )
+        }
+    }
+}
+
+/** The line under the tabs moves along with the page, from under one name to under the next. */
+private fun Modifier.follow(row: TabIndicatorScope, pager: PagerState): Modifier = with(row) {
+    tabIndicatorLayout { measurable, constraints, tabs ->
+        if (tabs.isEmpty()) return@tabIndicatorLayout layout(0, 0) {}
+        val at = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, tabs.lastIndex.toFloat())
+        val from = tabs[at.toInt()]
+        val to = tabs[minOf(at.toInt() + 1, tabs.lastIndex)]
+        val part = at - at.toInt()
+        val width = lerp(from.contentWidth, to.contentWidth, part).roundToPx()
+        val middle = lerp(from.left + from.width / 2, to.left + to.width / 2, part).roundToPx()
+        val line = measurable.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0))
+        // The row itself centres this layout in the selected tab; that part is taken off again.
+        val selected = tabs[pager.currentPage.coerceIn(tabs.indices)]
+        val centred = maxOf(0, (selected.width.roundToPx() - constraints.maxWidth) / 2)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            line.placeRelative(middle - width / 2 - centred, constraints.maxHeight - line.height)
         }
     }
 }
