@@ -3,6 +3,7 @@
     x:Class="Comicly.Controls.ChangeSourcePanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
     xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:vm="using:Comicly.ViewModels">
@@ -59,7 +60,14 @@
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock MaxWidth="360" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Detail}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind Key}" SourceId="{x:Bind SourceId}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Detail}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
                         </StackPanel>
                     </StackPanel>
                 </DataTemplate>

@@ -61,6 +61,7 @@ public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, strin
     public string Name => Entry.Name;
     public string? CoverUrl => Entry.CoverUrl;
     public string SourceId => Entry.SourceId;
+    public string Key => Entry.Key;
     public bool ShowUnread => Settings.BadgeUnread && Entry.UnreadCount > 0;
     public bool ShowDownloaded => Settings.BadgeDownloaded && Entry.DownloadedCount > 0;
     public string UnreadText => Entry.UnreadCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -77,7 +78,7 @@ public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, strin
     {
         get
         {
-            var parts = new List<string> { Name };
+            var parts = new List<string> { LanguageLabels.Spoken(Name, SourceId, Key) };
             if (ShowUnread)
             {
                 parts.Add(L.F($"{Entry.UnreadCount} unread"));
@@ -379,6 +380,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             {
                 // Names are cosmetic; fall back to ids.
             }
+            names[Comicly.Core.ComiclyCoreMethods.OwnFilesSource()] = L.T("Your files");
             _names = names;
             ApplyOptions();
             ErrorMessage = null;

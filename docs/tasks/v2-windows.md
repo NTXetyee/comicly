@@ -19,7 +19,11 @@ What isn't covered here: take the simplest choice that is easy to undo and write
 7. **Tracker sign-in in the reader's own browser** (owner, 2026-12-30), where they are signed in already and have their password manager. AniList,
    MyAnimeList and MangaBaka. Kitsu and MangaUpdates have no sign-in page for apps, so they keep Comicly's password dialog.
 
+8. **The language on every title** (owner, 2026-12-30): a small badge ("TR") on covers, and beside the second line in rows.
+
 ## Decided on the way
+- **Language:** a source's language, or for a source with several the one all chapters of the title are in, else "Multi". Regional kinds count as one
+  ("pt-BR" is PT). Own files show one only when they say it themselves. The full name shows on hover and is read by screen readers. No switch for it.
 - **Sign-in:** the page inside the app is gone; there is one way. Windows knows `comicly:` links only while a sign-in waits, for that copy of Comicly.
   The link goes to the waiting app through a pipe only this Windows user can open. Bot checks of sources stay inside the app: the pass has to end up there.
 - **MangaBaka:** only what differs is sent, so "considering" (Plan to Read here) and half chapters stay as they are there until the reader changes them.

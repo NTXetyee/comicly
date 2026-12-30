@@ -18,6 +18,8 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
     public partial DownloadItem Item { get; set; } = item;
 
     public long Id => Item.Id;
+    public string SourceId => Item.SourceId;
+    public string Key => Item.MangaKey;
 
     public string Heading => $"{Item.Title} · {new ChapterRow(Item.Chapter).Title}";
 
@@ -51,7 +53,7 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
     /// <summary>Waiting rows can be reordered; the one downloading and failed ones can't.</summary>
     public bool CanMove => Item.State is DownloadState.Queued or DownloadState.Paused or DownloadState.WaitingToUpscale;
 
-    public string AutomationName => $"{Heading}, {Detail}";
+    public string AutomationName => $"{LanguageLabels.Spoken(Heading, SourceId, Key)}, {Detail}";
 
     public void SetProgress(uint done, uint count) => Item = Item with { PagesDone = done, PageCount = count };
 }

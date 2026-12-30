@@ -94,7 +94,14 @@
                             Text="{x:Bind ViewModel.Title, Mode=OneWay}"
                             TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.Authors, Mode=OneWay}" TextWrapping="Wrap" />
-                        <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind ViewModel.Ref.Key}" SourceId="{x:Bind ViewModel.Ref.SourceId}" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
                         <TextBlock
                             AutomationProperties.AutomationId="TitleTrackerLine"
                             Style="{StaticResource CaptionTextBlockStyle}"

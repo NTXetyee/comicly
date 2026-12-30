@@ -164,7 +164,7 @@ public sealed record UpdateRow(ChapterUpdate Update)
 
     public bool CanDownload => !Downloaded && !Update.Chapter.Locked;
     public string DownloadLabel => L.F($"Download {Title} {ChapterText}");
-    public string AutomationName => $"{Title}, {ChapterText}{(Read ? ", " + L.T("read") : "")}{(Downloaded ? ", " + L.T("downloaded") : "")}";
+    public string AutomationName => $"{LanguageLabels.Spoken(Title, SourceId, Key)}, {ChapterText}{(Read ? ", " + L.T("read") : "")}{(Downloaded ? ", " + L.T("downloaded") : "")}";
 }
 
 public sealed class UpdateGroup(string header, IEnumerable<UpdateRow> rows) : ObservableCollection<UpdateRow>(rows)

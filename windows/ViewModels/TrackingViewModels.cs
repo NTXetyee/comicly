@@ -606,7 +606,7 @@ public sealed class LinkCandidate(MangaSummary m, string sourceName)
     public MangaSummary Manga { get; } = m;
     public string Title => Manga.Title;
     public string SourceName { get; } = sourceName;
-    public string AutomationName => $"{Manga.Title}, {SourceName}";
+    public string AutomationName => $"{LanguageLabels.Spoken(Title, Manga.SourceId, Manga.Key)}, {SourceName}";
 }
 
 /// <summary>

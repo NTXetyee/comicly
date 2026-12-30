@@ -149,6 +149,7 @@
                         Margin="0,0,0,12"
                         VerticalAlignment="Top"
                         CoverUrl="{x:Bind CoverUrl}"
+                        MangaKey="{x:Bind Key}"
                         SourceId="{x:Bind SourceId}"
                         Title="{x:Bind Title}" />
                 </DataTemplate>

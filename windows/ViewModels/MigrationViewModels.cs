@@ -13,6 +13,7 @@ public sealed class MigrationRow(MigrationCandidate candidate, string sourceName
     public string Title => Candidate.Title;
     public string? CoverUrl => Candidate.CoverUrl;
     public string SourceId => Candidate.SourceId;
+    public string Key => Candidate.Key;
     public string SourceName { get; } = sourceName;
     public bool IsConfident => Candidate.Score >= 0.9;
 
@@ -26,7 +27,7 @@ public sealed class MigrationRow(MigrationCandidate candidate, string sourceName
         }
     }
 
-    public string AutomationName => $"{Title}, {Detail}";
+    public string AutomationName => $"{LanguageLabels.Spoken(Title, SourceId, Key)}, {Detail}";
 }
 
 /// <summary>A source in the "move to" picker.</summary>

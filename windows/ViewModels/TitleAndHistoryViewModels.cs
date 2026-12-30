@@ -809,7 +809,7 @@ public sealed record HistoryRow(HistoryEntry Entry)
     }
 
     public string RemoveLabel => L.F($"Remove {Title} from history");
-    public string AutomationName => $"{Title}, {Subtitle}";
+    public string AutomationName => $"{LanguageLabels.Spoken(Title, SourceId, Key)}, {Subtitle}";
 }
 
 public sealed class HistoryGroup(string header, IEnumerable<HistoryRow> rows) : ObservableCollection<HistoryRow>(rows)

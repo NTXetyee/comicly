@@ -108,7 +108,14 @@
                             TitleHidden="True" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Opacity="{x:Bind RowOpacity}">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ChapterText}" TextTrimming="CharacterEllipsis" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind Key}" SourceId="{x:Bind SourceId}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ChapterText}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
                         </StackPanel>
                         <FontIcon
                             Grid.Column="2"

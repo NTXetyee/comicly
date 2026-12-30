@@ -103,10 +103,14 @@
                             </Grid.ContextFlyout>
                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind Heading, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock
-                                    Style="{StaticResource TertiaryCaptionTextStyle}"
-                                    Text="{x:Bind Detail, Mode=OneWay}"
-                                    TextTrimming="CharacterEllipsis" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind Key}" SourceId="{x:Bind SourceId}" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind Detail, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                </Grid>
                                 <ProgressBar
                                     Margin="0,6,0,0"
                                     IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}"

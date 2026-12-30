@@ -228,6 +228,7 @@
                         AutomationProperties.Name="{x:Bind AutomationName}"
                         CoverUrl="{x:Bind CoverUrl}"
                         Downloaded="{x:Bind DownloadedBadge}"
+                        MangaKey="{x:Bind Key}"
                         SourceId="{x:Bind SourceId}"
                         Title="{x:Bind Name}"
                         TitleHidden="{x:Bind TitleHidden}"
@@ -338,7 +339,14 @@
                             TitleHidden="True" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind SourceName}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind Key}" SourceId="{x:Bind SourceId}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind SourceName}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
                         </StackPanel>
                         <StackPanel
                             Grid.Column="2"

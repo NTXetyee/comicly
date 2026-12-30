@@ -9,6 +9,7 @@
     xmlns:core="using:Comicly.Core"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:Comicly.ViewModels"
+    xmlns:vms="using:Comicly.ViewModels.Services"
     AutomationProperties.AutomationId="SearchPage">
 
     <!-- S2 start / S1 results: the library, then every installed source (preferred first); rows fill in as sources answer. -->
@@ -90,12 +91,12 @@
                                         Padding="0"
                                         VerticalAlignment="Top"
                                         HorizontalContentAlignment="Stretch"
-                                        AutomationProperties.Name="{x:Bind Title}"
+                                        AutomationProperties.Name="{x:Bind vms:LanguageLabels.Spoken(Title, SourceId, Key)}"
                                         Background="Transparent"
                                         BorderThickness="0"
                                         Click="OnResultClick"
                                         Tag="{x:Bind}">
-                                        <controls:CoverCard CoverUrl="{x:Bind CoverUrl}" SourceId="{x:Bind SourceId}" Title="{x:Bind Title}" />
+                                        <controls:CoverCard CoverUrl="{x:Bind CoverUrl}" MangaKey="{x:Bind Key}" SourceId="{x:Bind SourceId}" Title="{x:Bind Title}" />
                                     </Button>
                                 </DataTemplate>
                             </ItemsRepeater>

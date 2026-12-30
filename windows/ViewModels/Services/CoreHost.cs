@@ -90,6 +90,9 @@ public sealed class CoreHost : IDisposable
     /// <summary>Called once at start; the core calls it from its bake thread.</summary>
     public void SetPageUpscaler(PageUpscaler upscaler) => _core.SetPageUpscaler(upscaler);
 
+    /// <summary>For the language on every title (v2, core 0.29.0); see <see cref="LanguageLabels"/>.</summary>
+    public Task<TitleLanguages> GetTitleLanguagesAsync() => Run(() => _core.TitleLanguages());
+
     // Sync between devices (v2, core 0.28.0).
     public Task<DeviceSyncState> GetDeviceSyncAsync() => Run(() => _core.DeviceSyncState());
 

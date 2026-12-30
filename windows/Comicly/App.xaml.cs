@@ -79,6 +79,7 @@ public partial class App : Application
             Refresher = new LibraryRefresher(Core, Sync) { NetworkAllowed = Services.MeteredNetwork.IsUnmetered };
             OnboardingStore = new CoreOnboardingStore(Core);
             Shell = new ShellViewModel(Core);
+            _ = ViewModels.Services.LanguageLabels.StartAsync(Core);
 
             MainWindow = new MainWindow(Shell);
             Notifier = new Services.DownloadNotifier(Core, page => MainWindow.DispatcherQueue.TryEnqueue(() =>
