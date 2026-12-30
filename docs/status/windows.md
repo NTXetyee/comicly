@@ -19,7 +19,7 @@ Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the 
   answer, "Open the page again", Cancel, nothing left in Windows. **Not checked:** AniList and MyAnimeList signed in for real this way; no default browser.
 - **The language on every title.** **Checked:** library (covers and list), title page, updates, history, a source's page; English light and Turkish dark.
   **Not checked** (built only): search results, downloads, change source, link titles, the name on hover. Also fixed: the list view called own files "comicly.files".
-- **Before a release:** the owner reads the Turkish (`windows/Strings/tr.json`).
+- **Turkish:** read in the app and approved by the owner (2026-12-30). The setup program is still in English.
 
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)
 `Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64 (built in CI, not released).

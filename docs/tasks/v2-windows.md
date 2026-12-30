@@ -11,7 +11,7 @@ What isn't covered here: take the simplest choice that is easy to undo and write
 4. **Sync between devices** through a folder the reader already syncs (OneDrive, Google Drive, Syncthing). New page Settings › Sync: pick a folder,
    done. Library, folders, sources, the page last read and removals; the newest change wins. Never sign-ins. A backup is made first. Tests only with
    made-up libraries.
-5. **Turkish.** "Language" in Settings › Appearance: System, English, Türkçe. The whole Windows app; the owner reads it over before a release.
+5. **Turkish.** "Language" in Settings › Appearance: System, English, Türkçe. The whole Windows app. Read and approved by the owner on 2026-12-30.
 
 6. **MangaBaka as the preferred tracker** (owner, 2026-12-30). One more choice next to AniList, MyAnimeList, Kitsu and MangaUpdates, in setup and in
    Settings › Tracking › Change. AniList stays the one picked at first.
