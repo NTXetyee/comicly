@@ -83,20 +83,14 @@ public sealed class DownloadNotifier
         {
             return;
         }
-        var what = count == 1 ? "1 chapter" : $"{count} chapters";
-        var of = titles.Count switch
-        {
-            0 => "",
-            1 => $" of {titles[0]}",
-            2 => $" of {titles[0]} and {titles[1]}",
-            _ => $" of {titles[0]} and {titles.Count - 1} more",
-        };
+        var what = count == 1 ? L.T("1 chapter") : L.F($"{count} chapters");
+        var whose = Comicly.ViewModels.LibraryRefresher.Whose(titles);
         try
         {
             AppNotificationManager.Default.Show(new AppNotificationBuilder()
                 .AddArgument("open", "downloads")
-                .AddText("Downloads finished")
-                .AddText($"{what}{of} ready to read offline.")
+                .AddText(L.T("Downloads finished"))
+                .AddText(whose.Length == 0 ? L.F($"{what} ready to read offline.") : L.F($"{what} of {whose} ready to read offline."))
                 .BuildNotification());
         }
         catch (Exception e)
@@ -116,7 +110,7 @@ public sealed class DownloadNotifier
         {
             AppNotificationManager.Default.Show(new AppNotificationBuilder()
                 .AddArgument("open", "updates")
-                .AddText("New chapters")
+                .AddText(L.T("New chapters"))
                 .AddText(Comicly.ViewModels.LibraryRefresher.NotificationText(r))
                 .BuildNotification());
         }

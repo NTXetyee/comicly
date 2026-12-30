@@ -19,7 +19,7 @@ public sealed partial class DeviceSyncPage : Page
 
     public DeviceSyncViewModel ViewModel { get; } = new(App.Core, Environment.MachineName);
 
-    public string[] Crumbs { get; } = ["Settings", "Sync between devices"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Sync between devices")];
 
     private Visibility NoOthers(bool has) => has ? Visibility.Collapsed : Visibility.Visible;
 

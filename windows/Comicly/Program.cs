@@ -49,6 +49,8 @@ public static class Program
         try
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
+            // Before XAML starts: Windows' own controls read their language then.
+            AppLanguage.Apply(App.Prefs.Language);
             Application.Start(_p =>
             {
                 try

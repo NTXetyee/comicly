@@ -74,7 +74,7 @@ public sealed partial class MainWindow : Window
             if (e.PropertyName == nameof(ShellViewModel.LastError) && _shell.LastError is { } error)
             {
                 CrashLog.Note("Shell: " + error);
-                StartupInfoBar.Title = "Something went wrong";
+                StartupInfoBar.Title = L.T("Something went wrong");
                 StartupInfoBar.Message = error;
                 StartupInfoBar.IsOpen = true;
             }
@@ -90,7 +90,7 @@ public sealed partial class MainWindow : Window
 
         if (_shell.StartupError is { } error)
         {
-            StartupInfoBar.Message = $"Comicly is running without saving changes this time. {error}";
+            StartupInfoBar.Message = L.F($"Comicly is running without saving changes this time. {error}");
             StartupInfoBar.IsOpen = true;
         }
 
@@ -122,7 +122,7 @@ public sealed partial class MainWindow : Window
             && e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
         {
             e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Link;
-            e.DragUIOverride.Caption = "Add to library";
+            e.DragUIOverride.Caption = L.T("Add to library");
         }
     }
 
@@ -145,9 +145,9 @@ public sealed partial class MainWindow : Window
         var on = _incognito?.Incognito ?? _shell.Settings.Incognito;
         IncognitoBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         IncognitoSwitch.IsOn = on;
-        var state = on ? "on" : "off";
-        AutomationProperties.SetName(IncognitoNavItem, $"Incognito mode, {state}");
-        ToolTipService.SetToolTip(IncognitoNavItem, on ? "Incognito mode: on. History and tracker sync are paused" : "Incognito mode: off");
+        var state = on ? L.T("on") : L.T("off");
+        AutomationProperties.SetName(IncognitoNavItem, L.F($"Incognito mode, {state}"));
+        ToolTipService.SetToolTip(IncognitoNavItem, on ? L.T("Incognito mode: on. History and tracker sync are paused") : L.T("Incognito mode: off"));
     }
 
     private async Task LoadIncognitoAsync()

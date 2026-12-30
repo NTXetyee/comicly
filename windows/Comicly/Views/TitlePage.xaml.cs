@@ -161,10 +161,10 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = count == 1 ? "Delete 1 downloaded chapter?" : $"Delete {count} downloaded chapters?",
-            Content = "They are removed from this PC. You can download them again.",
-            PrimaryButtonText = "Delete",
-            CloseButtonText = "Cancel",
+            Title = count == 1 ? L.T("Delete 1 downloaded chapter?") : L.F($"Delete {count} downloaded chapters?"),
+            Content = L.T("They are removed from this PC. You can download them again."),
+            PrimaryButtonText = L.T("Delete"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -204,8 +204,9 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         var expand = text.MaxLines != 0;
         text.MaxLines = expand ? 0 : collapsedLines;
         ((FontIcon)button.Content).Glyph = expand ? "\uE70E" : "\uE70D";
-        var what = ReferenceEquals(text, DescriptionText) ? "description" : "tags";
-        AutomationProperties.SetName(button, expand ? $"Show less of the {what}" : ReferenceEquals(text, DescriptionText) ? "Show full description" : "Show all tags");
+        AutomationProperties.SetName(button, ReferenceEquals(text, DescriptionText)
+            ? expand ? L.T("Show less of the description") : L.T("Show full description")
+            : expand ? L.T("Show less of the tags") : L.T("Show all tags"));
     }
 
     private void OnGoToBrowseClick(object sender, RoutedEventArgs e) => App.MainWindow.Navigate("browse");
@@ -232,7 +233,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
             await ViewModel.AddToLibraryAsync([folder]);
             return;
         }
-        if (await PickFoldersAsync("Add to library", "Add") is { } ids)
+        if (await PickFoldersAsync(L.T("Add to library"), L.T("Add")) is { } ids)
         {
             await ViewModel.AddToLibraryAsync(ids);
         }
@@ -240,7 +241,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
 
     private async void OnEditFoldersClick(object sender, RoutedEventArgs e)
     {
-        if (await PickFoldersAsync("Folders", "Save") is { } ids)
+        if (await PickFoldersAsync(L.T("Folders"), L.T("Save")) is { } ids)
         {
             await ViewModel.SetFoldersAsync(ids);
         }
@@ -265,12 +266,12 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Remove “{ViewModel.Title}” from your library?",
+            Title = L.F($"Remove “{ViewModel.Title}” from your library?"),
             Content = ViewModel.IsOwnFiles
-                ? "It leaves every folder and, once a tracker is connected, your tracker list too. Your files stay where they are."
-                : "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
+                ? L.T("It leaves every folder and, once a tracker is connected, your tracker list too. Your files stay where they are.")
+                : L.T("It leaves every folder and, once a tracker is connected, your tracker list too. History stays."),
+            PrimaryButtonText = L.T("Remove"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -287,7 +288,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         var panel = new StackPanel { Spacing = 2, MinWidth = 300 };
         panel.Children.Add(new TextBlock
         {
-            Text = "Choose one or more folders. A title can also be in no folder; it still shows under All.",
+            Text = L.T("Choose one or more folders. A title can also be in no folder; it still shows under All."),
             Style = (Style)Application.Current.Resources["SecondaryBodyTextStyle"],
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8),
@@ -312,9 +313,9 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
         var newRow = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 8, 0, 0) };
         newRow.ColumnDefinitions.Add(new ColumnDefinition());
         newRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var nameBox = new TextBox { PlaceholderText = "New folder name" };
-        AutomationProperties.SetName(nameBox, "New folder name");
-        var create = new Button { Content = "Create" };
+        var nameBox = new TextBox { PlaceholderText = L.T("New folder name") };
+        AutomationProperties.SetName(nameBox, L.T("New folder name"));
+        var create = new Button { Content = L.T("Create") };
         var createError = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Style = (Style)Application.Current.Resources["DangerBodyTextStyle"] };
         create.Click += async (_, _) =>
         {
@@ -342,7 +343,7 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
             Title = title,
             Content = new ScrollViewer { Content = panel, MaxHeight = 420 },
             PrimaryButtonText = action,
-            CloseButtonText = "Cancel",
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
@@ -458,8 +459,8 @@ public sealed partial class TitlePage : Page, INotifyPropertyChanged, IHandlesEs
             return;
         }
         // B1 (2026-12-17): short and on one line, so the four actions never squeeze it letter by letter.
-        SelectionCount.Text = $"{rows.Count} selected";
-        AutomationProperties.SetName(SelectionCount, rows.Count == 1 ? "1 chapter selected" : $"{rows.Count} chapters selected");
+        SelectionCount.Text = L.F($"{rows.Count} selected");
+        AutomationProperties.SetName(SelectionCount, rows.Count == 1 ? L.T("1 chapter selected") : L.F($"{rows.Count} chapters selected"));
         var actions = ChapterActions.For(rows, Upscaler.Available);
         SelDownload.Visibility = Show(actions.Download);
         SelDownloadUpscaled.Visibility = Show(actions.DownloadUpscaled);

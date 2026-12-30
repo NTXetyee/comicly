@@ -201,17 +201,17 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var ask = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Mark as completed?",
+            Title = L.T("Mark as completed?"),
             Content = new TextBlock
             {
                 Text = tracker is null
-                    ? $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read and move it to Completed?"
-                    : $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read, move it to Completed and update {tracker}?",
+                    ? L.F($"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read and move it to Completed?")
+                    : L.F($"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read, move it to Completed and update {tracker}?"),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = "Yes",
-            SecondaryButtonText = "Don't ask again",
-            CloseButtonText = "No",
+            PrimaryButtonText = L.T("Yes"),
+            SecondaryButtonText = L.T("Don't ask again"),
+            CloseButtonText = L.T("No"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = theme,
         };
@@ -225,10 +225,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 await new ContentDialog
                 {
                     XamlRoot = XamlRoot,
-                    Title = "Won't ask again",
+                    Title = L.T("Won't ask again"),
                     Content = new TextBlock
                     {
-                        Text = "You can turn this back on in Settings › Reader › Ask to mark as completed.",
+                        Text = L.T("You can turn this back on in Settings › Reader › Ask to mark as completed."),
                         TextWrapping = TextWrapping.Wrap,
                     },
                     CloseButtonText = "OK",
@@ -1543,10 +1543,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private static readonly (TitleReadingMode Mode, string Label, string Glyph)[] ModeTileSpecs =
     [
-        (TitleReadingMode.RightToLeft, "Right to left", "\uE736"),
-        (TitleReadingMode.LeftToRight, "Left to right", "\uE736"),
-        (TitleReadingMode.Vertical, "Vertical", "\uE8A9"),
-        (TitleReadingMode.Webtoon, "Long strip", "\uE7C3"),
+        (TitleReadingMode.RightToLeft, L.T("Right to left"), "\uE736"),
+        (TitleReadingMode.LeftToRight, L.T("Left to right"), "\uE736"),
+        (TitleReadingMode.Vertical, L.T("Vertical"), "\uE8A9"),
+        (TitleReadingMode.Webtoon, L.T("Long strip"), "\uE7C3"),
     ];
 
     private void BuildModeTiles()
@@ -1732,9 +1732,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         MiniUpscale.Visibility = show;
         var run = RunModel ?? ViewModel.UpscaleModelValue;
         var device = Upscaler.DeviceLabelFor(run);
-        UpscaleChipLabel.Text = baked > 0 ? $"Upscaled {baked}×" : stopped ? "Upscaling stopped" : $"{ViewModel.UpscaleScale}× · {device}";
+        UpscaleChipLabel.Text = baked > 0 ? L.F($"Upscaled {baked}×") : stopped ? L.T("Upscaling stopped") : $"{ViewModel.UpscaleScale}× · {device}";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpscaleChip,
-            baked > 0 ? $"Saved upscaled {baked}×" : stopped ? "Upscaling stopped" : $"Upscaling {ViewModel.UpscaleScale}× with {Upscaler.ModelName(run)} on the {device}");
+            baked > 0 ? L.F($"Saved upscaled {baked}×") : stopped ? L.T("Upscaling stopped") : L.F($"Upscaling {ViewModel.UpscaleScale}× with {Upscaler.ModelName(run)} on the {device}"));
         var available = Upscaler.Available;
         UpscaleSwitch.IsEnabled = available;
         ScaleBox.IsEnabled = available && ViewModel.UpscaleOn;
@@ -1743,7 +1743,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var slow = Upscaler.SlowWarningFor(run);
         UpscaleStatusText.Text = !available ? Upscaler.UnavailableReason
             : slow.Length > 0 ? slow
-            : $"{(ViewModel.UpscaleOn ? "Running" : "Runs")} on the {device} · {Upscaler.DeviceNameFor(run)}";
+            : ViewModel.UpscaleOn ? L.F($"Running on the {device} · {Upscaler.DeviceNameFor(run)}")
+            : L.F($"Runs on the {device} · {Upscaler.DeviceNameFor(run)}");
         ToolTipService.SetToolTip(UpscaleRow, available ? null : Upscaler.UnavailableReason);
         // A model this device can't run looks disabled and says why.
         foreach (var (item, model) in new[] { (ModelVideoItem, Comicly.Core.UpscaleModel.AnimeVideoV3), (ModelAnime4KItem, Comicly.Core.UpscaleModel.Anime4K) })
@@ -1822,7 +1823,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private async void OpenPane(bool chapters)
     {
-        PaneTitle.Text = chapters ? "Chapters" : "Reader settings";
+        PaneTitle.Text = chapters ? L.T("Chapters") : L.T("Reader settings");
         SettingsPane.Visibility = chapters ? Visibility.Collapsed : Visibility.Visible;
         ChapterPane.Visibility = chapters ? Visibility.Visible : Visibility.Collapsed;
         SidePane.Visibility = Visibility.Visible;
@@ -1879,13 +1880,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             return;
         }
         var menu = new MenuFlyout();
-        var save = new MenuFlyoutItem { Text = "Save image…", Icon = new FontIcon { Glyph = "" } };
+        var save = new MenuFlyoutItem { Text = L.T("Save image…"), Icon = new FontIcon { Glyph = "" } };
         save.Click += async (_, _) => await SavePageAsync(row);
-        var copy = new MenuFlyoutItem { Text = "Copy image", Icon = new FontIcon { Glyph = "" } };
+        var copy = new MenuFlyoutItem { Text = L.T("Copy image"), Icon = new FontIcon { Glyph = "" } };
         copy.Click += async (_, _) => await CopyPageAsync(row);
-        var reload = new MenuFlyoutItem { Text = "Reload page", Icon = new FontIcon { Glyph = "" } };
+        var reload = new MenuFlyoutItem { Text = L.T("Reload page"), Icon = new FontIcon { Glyph = "" } };
         reload.Click += (_, _) => ReloadPage(row, url);
-        var share = new MenuFlyoutItem { Text = "Share…", Icon = new FontIcon { Glyph = "\uE72D" } };
+        var share = new MenuFlyoutItem { Text = L.T("Share…"), Icon = new FontIcon { Glyph = "\uE72D" } };
         share.Click += async (_, _) => await SharePageAsync(row);
         menu.Items.Add(save);
         menu.Items.Add(share);
@@ -1893,14 +1894,14 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         menu.Items.Add(new MenuFlyoutSeparator());
         if (UpscaleActive)
         {
-            var compare = new MenuFlyoutItem { Text = "Compare with original", Icon = new FontIcon { Glyph = "\uE7B3" } };
+            var compare = new MenuFlyoutItem { Text = L.T("Compare with original"), Icon = new FontIcon { Glyph = "\uE7B3" } };
             compare.Click += async (_, _) => await OpenCompareAsync(row);
             menu.Items.Add(compare);
             // R7: this page with the other model, when that one can run here.
             var other = Upscaler.Other(ModelFor(row));
             if (Upscaler.IsAvailable(other))
             {
-                var again = new MenuFlyoutItem { Text = $"Upscale again with {Upscaler.ModelName(other)}", Icon = new FontIcon { Glyph = "\uE945" } };
+                var again = new MenuFlyoutItem { Text = L.F($"Upscale again with {Upscaler.ModelName(other)}"), Icon = new FontIcon { Glyph = "\uE945" } };
                 again.Click += (_, _) => UpscaleAgain(row, url, other);
                 menu.Items.Add(again);
             }
@@ -1972,7 +1973,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             SuggestedStartLocation = PickerLocationId.PicturesLibrary,
             SuggestedFileName = SafeFileName($"{ViewModel.Ref.MangaTitle} - {ViewModel.ChapterTitle} - {row.Index + 1:000}"),
         };
-        picker.FileTypeChoices.Add("Image", [extension]);
+        picker.FileTypeChoices.Add(L.T("Image"), [extension]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
         if (await picker.PickSaveFileAsync().OrExplainAsync() is { } file)
         {
@@ -1982,7 +1983,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
             {
-                await Pickers.ExplainAsync("The page wasn't saved", $"Windows couldn't write {file.Name} there: {e.Message}");
+                await Pickers.ExplainAsync(L.T("The page wasn't saved"), L.F($"Windows couldn't write {file.Name} there: {e.Message}"));
             }
         }
     }
@@ -2049,7 +2050,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var upscaled = await ImageLoader.DecodeFileAsync(path);
         CompareOriginal.Source = original;
         CompareUpscaled.Source = upscaled;
-        CompareLeftText.Text = $"Original · {original.PixelWidth} px";
+        CompareLeftText.Text = L.F($"Original · {original.PixelWidth} px");
         CompareRightText.Text = $"{Upscaler.ModelName(key.Model)} {ViewModel.UpscaleScale}× · {upscaled.PixelWidth} px";
         _compareSplit = 0.5;
         CompareView.Visibility = Visibility.Visible;

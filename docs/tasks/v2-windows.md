@@ -19,6 +19,11 @@ What isn't covered here: take the simplest choice that is easy to undo and write
 - **Your own files:** files of one series become one title with a chapter each (from the name, or from ComicInfo.xml and the EPUB's own data). A moved file
   keeps its reading when it's added again. A title links to an entry that is already on the tracker's list, but none is added there because of a file's name.
   CBR (RAR) isn't read and says so. The title page has "Folder" where others have "Browser".
+- **Turkish:** the English text stays in the code and is the key: `L.T("…")`, `L.F($"… {n} …")` in C#, `{l:T Text='…'}` in XAML (a backtick for an
+  apostrophe). The Turkish is one table, `windows/Strings/tr.json`; a missing text shows in English and fails `LanguageTests`. The choice is this PC's own
+  (`windows-ui.json`) and applies on restart, with a button for it. "System" follows the language of Windows, not its region. Dates and numbers follow
+  the picked language. The reader is "sen". Terms to look at first: title = seri, tracker = takip servisi, upscaling = üst ölçekleme, Browse = Keşfet.
+  Messages of the core are translated in the app (`"core"` in the table); what a source sends stays as it is. The setup program is still English.
 - **Sync:** a round runs after the start, about 20 seconds after a change, when a file arrives in the folder, every ten minutes and when the window closes.
   Whoever joins loses nothing: titles removed elsewhere earlier come back with that library, and folders of both sides are kept. Settings, upscaling
   choices and own files aren't shared. A title removed on another device isn't deleted from the tracker by this one. Before a round that takes away ten

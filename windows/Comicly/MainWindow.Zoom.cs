@@ -111,7 +111,7 @@ public sealed partial class MainWindow
         ZoomText.Text = text;
         ZoomFlyoutText.Text = text;
         ZoomButton.Visibility = _uiZoom != 1 && !InReader ? Visibility.Visible : Visibility.Collapsed;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ZoomButton, $"Zoom {text}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ZoomButton, L.F($"Zoom {text}"));
     }
 
     private void OnZoomInClick(object sender, RoutedEventArgs e) => Zoom(+1);

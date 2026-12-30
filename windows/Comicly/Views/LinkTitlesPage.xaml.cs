@@ -15,15 +15,15 @@ public sealed partial class LinkTitlesPage : Page
 
     public LinkTitlesViewModel ViewModel { get; } = new(App.Core);
 
-    public string[] Crumbs { get; } = ["Settings", "Tracking", "Link titles"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Tracking"), L.T("Link titles")];
 
     public TrackerSync Sync => App.Sync;
 
     public string UnlinkedHeader => ViewModel.UnlinkedCount switch
     {
-        0 => $"Every {App.Core.PreferredName} title has a source",
-        1 => "1 title to link",
-        var n => $"{n} titles to link",
+        0 => L.F($"Every {App.Core.PreferredName} title has a source"),
+        1 => L.T("1 title to link"),
+        var n => L.F($"{n} titles to link"),
     };
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -90,10 +90,10 @@ public sealed partial class LinkTitlesPage : Page
         {
             return;
         }
-        var query = new TextBox { Text = row.Title, PlaceholderText = "Search your sources" };
+        var query = new TextBox { Text = row.Title, PlaceholderText = L.T("Search your sources") };
         Services.DialogEscape.Attach(query);
-        AutomationProperties.SetName(query, "Search your sources");
-        var search = new Button { Content = "Search" };
+        AutomationProperties.SetName(query, L.T("Search your sources"));
+        var search = new Button { Content = L.T("Search") };
         var results = new ListView
         {
             ItemsSource = ViewModel.Candidates,
@@ -101,10 +101,10 @@ public sealed partial class LinkTitlesPage : Page
             Height = 320,
             ItemTemplate = (DataTemplate)Resources["CandidateTemplate"],
         };
-        AutomationProperties.SetName(results, "Matching titles");
+        AutomationProperties.SetName(results, L.T("Matching titles"));
         var empty = new TextBlock
         {
-            Text = "Searching…",
+            Text = L.T("Searching…"),
             Style = (Style)Application.Current.Resources["SecondaryBodyTextStyle"],
         };
         var top = new Grid { ColumnSpacing = 8 };
@@ -117,7 +117,7 @@ public sealed partial class LinkTitlesPage : Page
         var body = new StackPanel { Spacing = 10, Width = 480 };
         body.Children.Add(new TextBlock
         {
-            Text = $"Pick the title to read “{row.Title}” from. It's added to your library with your {App.Core.PreferredName} progress.",
+            Text = L.F($"Pick the title to read “{row.Title}” from. It's added to your library with your {App.Core.PreferredName} progress."),
             TextWrapping = TextWrapping.Wrap,
         });
         body.Children.Add(top);
@@ -127,10 +127,10 @@ public sealed partial class LinkTitlesPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Link to a source",
+            Title = L.T("Link to a source"),
             Content = body,
-            PrimaryButtonText = "Link",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = L.T("Link"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             RequestedTheme = ActualTheme,
@@ -139,11 +139,11 @@ public sealed partial class LinkTitlesPage : Page
 
         async Task RunSearch()
         {
-            empty.Text = "Searching…";
+            empty.Text = L.T("Searching…");
             empty.Visibility = Visibility.Visible;
             await ViewModel.SearchAsync(query.Text);
             empty.Text = ViewModel.Candidates.Count == 0
-                ? "Nothing found in your sources. Try another name, or install more sources."
+                ? L.T("Nothing found in your sources. Try another name, or install more sources.")
                 : "";
             empty.Visibility = ViewModel.Candidates.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }

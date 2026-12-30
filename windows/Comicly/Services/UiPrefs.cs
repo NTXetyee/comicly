@@ -24,6 +24,9 @@ public sealed class UiPrefs
     /// <summary>The graphics card that upscales, by its driver's name; null picks the fastest (Settings › Upscaling).</summary>
     public string? UpscaleGpu { get; set; }
 
+    /// <summary>"en" or "tr"; null follows Windows (Settings › Appearance). Applies on restart.</summary>
+    public string? Language { get; set; }
+
     /// <summary>UI zoom of the pages (1 = 100%), like a browser's; this device only.</summary>
     public double UiZoom { get; set; } = 1;
 

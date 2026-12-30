@@ -49,7 +49,7 @@ internal static class OwnFiles
         }
         catch (CoreFailure e)
         {
-            await Pickers.ExplainAsync("The files weren't added", e.Message);
+            await Pickers.ExplainAsync(L.T("The files weren't added"), e.Message);
             return;
         }
         finally
@@ -71,7 +71,7 @@ internal static class OwnFiles
         }
         else if (result.Added == 0 && result.Known == 0)
         {
-            await Pickers.ExplainAsync("Nothing to add", "There are no CBZ, ZIP, EPUB or PDF files in there.");
+            await Pickers.ExplainAsync(L.T("Nothing to add"), L.T("There are no CBZ, ZIP, EPUB or PDF files in there."));
         }
     }
 
@@ -86,16 +86,16 @@ internal static class OwnFiles
                 Children =
                 {
                     new TextBlock { Text = p.Name, TextWrapping = TextWrapping.Wrap },
-                    new TextBlock { Text = p.Reason, TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["SecondaryBodyTextStyle"] },
+                    new TextBlock { Text = L.Core(p.Reason), TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["SecondaryBodyTextStyle"] },
                 },
             });
         }
         if (result.Problems.Length > Most)
         {
-            list.Children.Add(new TextBlock { Text = $"And {result.Problems.Length - Most} more." });
+            list.Children.Add(new TextBlock { Text = L.F($"And {result.Problems.Length - Most} more.") });
         }
         var n = result.Problems.Length;
-        await Pickers.ExplainAsync(n == 1 ? "1 file wasn't added" : $"{n} files weren't added", new ScrollViewer { Content = list, MaxHeight = 360 });
+        await Pickers.ExplainAsync(n == 1 ? L.T("1 file wasn't added") : L.F($"{n} files weren't added"), new ScrollViewer { Content = list, MaxHeight = 360 });
     }
 
     private static void SetBusy(bool busy)
@@ -117,7 +117,7 @@ internal static class OwnFiles
         }
         else
         {
-            await Pickers.ExplainAsync("The file isn't there any more", $"{path}\n\nIf you moved it, add it again from its new place. Comicly remembers how far you were.");
+            await Pickers.ExplainAsync(L.T("The file isn't there any more"), L.F($"{path}\n\nIf you moved it, add it again from its new place. Comicly remembers how far you were."));
         }
     }
 }

@@ -206,16 +206,16 @@ public sealed partial class LibraryPage : Page
         {
             var tip = new TeachingTip
             {
-                Title = n == 0 ? "Nothing to download" : n == 1 ? "1 chapter added to Downloads" : $"{n} chapters added to Downloads",
+                Title = n == 0 ? L.T("Nothing to download") : n == 1 ? L.T("1 chapter added to Downloads") : L.F($"{n} chapters added to Downloads"),
                 Subtitle = n == 0
-                    ? upscaled ? $"Every unread chapter of {card.Name} is already upscaled or queued." : $"Every unread chapter of {card.Name} is already downloaded or queued."
+                    ? upscaled ? L.F($"Every unread chapter of {card.Name} is already upscaled or queued.") : L.F($"Every unread chapter of {card.Name} is already downloaded or queued.")
                     : card.Name,
                 IsLightDismissEnabled = true,
                 PreferredPlacement = TeachingTipPlacementMode.Bottom,
             };
             if (n > 0)
             {
-                tip.ActionButtonContent = "Show downloads";
+                tip.ActionButtonContent = L.T("Show downloads");
                 tip.ActionButtonClick += (t, _) => { t.IsOpen = false; App.MainWindow.Navigate("downloads", keepBack: true); };
             }
             tip.XamlRoot = XamlRoot;
@@ -323,8 +323,8 @@ public sealed partial class LibraryPage : Page
         var n = IsSelecting ? Shown.SelectedItems.Count : 0;
         var movable = IsSelecting ? Movable.Count : 0;
         MoveSelectedButton.IsEnabled = movable > 0;
-        MoveSelectedButton.Label = movable == 0 ? "Change source…" : movable == 1 ? "Change source of 1…" : $"Change source of {movable}…";
-        SelectButton.Label = IsSelecting ? (n == 0 ? "Done" : $"{n} selected") : "Select";
+        MoveSelectedButton.Label = movable == 0 ? L.T("Change source…") : movable == 1 ? L.T("Change source of 1…") : L.F($"Change source of {movable}…");
+        SelectButton.Label = IsSelecting ? (n == 0 ? L.T("Done") : L.F($"{n} selected")) : L.T("Select");
     }
 
     /// <summary>The selected titles that can have another source: not your own files.</summary>
@@ -365,12 +365,12 @@ public sealed partial class LibraryPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Remove “{card.Name}” from your library?",
+            Title = L.F($"Remove “{card.Name}” from your library?"),
             Content = card.SourceId == OwnFiles.SourceId
-                ? "It leaves every folder and, once a tracker is connected, your tracker list too. Your files stay where they are."
-                : "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
+                ? L.T("It leaves every folder and, once a tracker is connected, your tracker list too. Your files stay where they are.")
+                : L.T("It leaves every folder and, once a tracker is connected, your tracker list too. History stays."),
+            PrimaryButtonText = L.T("Remove"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };

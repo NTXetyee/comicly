@@ -32,6 +32,9 @@ public sealed class CoreFailure : Exception
 
     public CoreFailureKind Kind { get; }
 
+    /// <summary>The tracker's sign-in stopped working ("Sign in to AniList again").</summary>
+    public bool SignInAgain { get; init; }
+
     /// <summary>For <see cref="CoreFailureKind.ChallengeRequired"/>: the URL to open in the in-app browser.</summary>
     public string? Url { get; init; }
 }

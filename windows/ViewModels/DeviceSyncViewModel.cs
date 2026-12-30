@@ -16,7 +16,7 @@ public sealed record SyncedDeviceRow(string Name, string When)
 /// <summary>Settings › Sync between devices: the folder, this device's name, and how the last round went.</summary>
 public sealed partial class DeviceSyncViewModel(CoreHost core, string computerName) : CoreViewModel(core)
 {
-    public const string WhatText = "Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files.";
+    public static string WhatText => L.T("Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files.");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSync))]
@@ -88,18 +88,18 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
         DeviceName = s.DeviceName is { Length: > 0 } name ? name : computerName;
         IsSyncing = syncing;
         Problem = !IsOn ? null
-            : s.LastError is { } error ? $"{error}. Comicly tries again by itself."
-            : result is { Problems.Length: > 0 } ? string.Join("\n", result.Problems.Select(p => p + ".")) : null;
-        StatusText = syncing ? "Syncing…"
-            : s.LastAt is not { } at ? "Not synced yet"
-            : $"Last synced {When(at, now)}{(result is null ? "" : Brought(result))}";
+            : s.LastError is { } error ? L.F($"{L.Core(error)}. Comicly tries again by itself.")
+            : result is { Problems.Length: > 0 } ? string.Join("\n", result.Problems.Select(p => L.Core(p) + ".")) : null;
+        StatusText = syncing ? L.T("Syncing…")
+            : s.LastAt is not { } at ? L.T("Not synced yet")
+            : L.F($"Last synced {When(at, now)}{(result is null ? "" : Brought(result))}");
         Others.Clear();
         foreach (var d in s.Others)
         {
-            Others.Add(new SyncedDeviceRow(d.Name.Length > 0 ? d.Name : "Unnamed device", $"Last heard from {When(d.At, now)}"));
+            Others.Add(new SyncedDeviceRow(d.Name.Length > 0 ? d.Name : L.T("Unnamed device"), L.F($"Last heard from {When(d.At, now)}")));
         }
         HasOthers = Others.Count > 0;
-        OthersText = HasOthers ? "" : "No other device yet. Turn this on in Comicly there and pick the same folder.";
+        OthersText = HasOthers ? "" : L.T("No other device yet. Turn this on in Comicly there and pick the same folder.");
     }
 
     /// <summary>". 3 titles came in, 1 was removed": what the last round changed here.</summary>
@@ -108,19 +108,19 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
         var parts = new List<string>();
         if (r.TitlesAdded > 0)
         {
-            parts.Add($"{ImportViewModel.Count(r.TitlesAdded, "title")} came in");
+            parts.Add(L.F($"{ImportViewModel.Count(r.TitlesAdded, "title")} came in"));
         }
         if (r.TitlesRemoved > 0)
         {
-            parts.Add($"{ImportViewModel.Count(r.TitlesRemoved, "title")} removed");
+            parts.Add(L.F($"{ImportViewModel.Count(r.TitlesRemoved, "title")} removed"));
         }
         if (r.TitlesRead > 0)
         {
-            parts.Add($"reading updated in {ImportViewModel.Count(r.TitlesRead, "title")}");
+            parts.Add(L.F($"reading updated in {ImportViewModel.Count(r.TitlesRead, "title")}"));
         }
         if (r.SourcesAdded.Length > 0)
         {
-            parts.Add($"{ImportViewModel.Count((uint)r.SourcesAdded.Length, "source")} added");
+            parts.Add(L.F($"{ImportViewModel.Count((uint)r.SourcesAdded.Length, "source")} added"));
         }
         return parts.Count == 0 ? "" : $" · {string.Join(", ", parts)}";
     }
@@ -131,8 +131,8 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
         var time = t.ToString("t", CultureInfo.CurrentCulture);
         return (now.Date - t.Date).Days switch
         {
-            0 => $"today, {time}",
-            1 => $"yesterday, {time}",
+            0 => L.F($"today, {time}"),
+            1 => L.F($"yesterday, {time}"),
             _ => $"{t.ToString("D", CultureInfo.CurrentCulture)}, {time}",
         };
     }

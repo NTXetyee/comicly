@@ -3,6 +3,7 @@
     x:Class="Comicly.Controls.ChangeSourcePanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:vm="using:Comicly.ViewModels">
 
@@ -11,8 +12,8 @@
         <AutoSuggestBox
             x:Name="Query"
             AutomationProperties.AutomationId="ChangeSourceQuery"
-            AutomationProperties.Name="Search for another name"
-            PlaceholderText="Search for another name"
+            AutomationProperties.Name="{l:T Text='Search for another name'}"
+            PlaceholderText="{l:T Text='Search for another name'}"
             QueryIcon="Find"
             QuerySubmitted="OnQuerySubmitted" />
         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -29,7 +30,7 @@
         <ListView
             Height="300"
             AutomationProperties.AutomationId="ChangeSourceResults"
-            AutomationProperties.Name="Titles on your other sources"
+            AutomationProperties.Name="{l:T Text='Titles on your other sources'}"
             ItemsSource="{x:Bind ViewModel.Results}"
             SelectedItem="{x:Bind ViewModel.Selected, Mode=TwoWay}"
             SelectionMode="Single">
@@ -58,13 +59,13 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="When switching" />
-        <CheckBox Content="Keep read chapters (matched by chapter number)" IsChecked="{x:Bind ViewModel.KeepRead, Mode=TwoWay}" />
-        <CheckBox Content="Keep my folders" IsChecked="{x:Bind ViewModel.KeepFolders, Mode=TwoWay}" />
-        <CheckBox Content="Delete the old source's downloads" IsChecked="{x:Bind ViewModel.DeleteOldDownloads, Mode=TwoWay}" />
+        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{l:T Text='When switching'}" />
+        <CheckBox Content="{l:T Text='Keep read chapters (matched by chapter number)'}" IsChecked="{x:Bind ViewModel.KeepRead, Mode=TwoWay}" />
+        <CheckBox Content="{l:T Text='Keep my folders'}" IsChecked="{x:Bind ViewModel.KeepFolders, Mode=TwoWay}" />
+        <CheckBox Content="{l:T Text='Delete the old source`s downloads'}" IsChecked="{x:Bind ViewModel.DeleteOldDownloads, Mode=TwoWay}" />
         <TextBlock
             Style="{StaticResource SecondaryBodyTextStyle}"
-            Text="Tracking moves with the title. Nothing changes on your trackers."
+            Text="{l:T Text='Tracking moves with the title. Nothing changes on your trackers.'}"
             TextWrapping="Wrap" />
     </StackPanel>
 </UserControl>

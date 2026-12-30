@@ -2,7 +2,8 @@
 <UserControl
     x:Class="Comicly.Controls.AccentPicker"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services">
     <UserControl.Resources>
         <!-- A round swatch; its Background is the color it stands for. The ring is the text color, so it shows on every one. -->
         <Style x:Key="SwatchStyle" TargetType="RadioButton">
@@ -47,15 +48,15 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <StackPanel x:Name="Row" AutomationProperties.Name="Accent color" Orientation="Horizontal" Spacing="2">
+    <StackPanel x:Name="Row" AutomationProperties.Name="{l:T Text='Accent color'}" Orientation="Horizontal" Spacing="2">
         <RadioButton
             x:Name="Own"
             AutomationProperties.AutomationId="Accent_Own"
-            AutomationProperties.Name="Your own color"
+            AutomationProperties.Name="{l:T Text='Your own color'}"
             Click="OnOwnClick"
             GroupName="Accent"
             Style="{StaticResource SwatchStyle}"
-            ToolTipService.ToolTip="Your own color">
+            ToolTipService.ToolTip="{l:T Text='Your own color'}">
             <FontIcon x:Name="OwnIcon" FontSize="14" Glyph="&#xE70F;" />
             <FlyoutBase.AttachedFlyout>
                 <Flyout x:Name="OwnFlyout" Placement="BottomEdgeAlignedRight">

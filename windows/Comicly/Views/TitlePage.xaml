@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.TitlePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:controls="using:Comicly.Controls"
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="TitlePage">
@@ -66,12 +67,12 @@
                 <InfoBar
                     IsClosable="False"
                     IsOpen="{x:Bind ViewModel.FromAnotherApp, Mode=OneWay}"
-                    Message="This title came from another app and needs a source. Pick one with Change source; your reading moves with it."
+                    Message="{l:T Text='This title came from another app and needs a source. Pick one with Change source; your reading moves with it.'}"
                     Severity="Informational" />
                 <InfoBar
                     IsClosable="False"
                     IsOpen="{x:Bind ViewModel.ShowSavedNote, Mode=OneWay}"
-                    Message="Showing the chapters saved last time. Downloaded chapters read offline."
+                    Message="{l:T Text='Showing the chapters saved last time. Downloaded chapters read offline.'}"
                     Severity="Informational" />
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
@@ -119,21 +120,21 @@
                     <Button
                         x:Name="AddButton"
                         AutomationProperties.AutomationId="AddToLibrary"
-                        AutomationProperties.Name="Add to library"
+                        AutomationProperties.Name="{l:T Text='Add to library'}"
                         Click="OnAddClick"
                         Style="{StaticResource TitleTileStyle}"
-                        ToolTipService.ToolTip="Add to library"
+                        ToolTipService.ToolTip="{l:T Text='Add to library'}"
                         Visibility="{x:Bind NotInLibrary, Mode=OneWay}">
                         <StackPanel Spacing="4">
                             <FontIcon FontSize="18" Glyph="&#xE710;" />
-                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Add" />
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Add'}" />
                         </StackPanel>
                     </Button>
                     <Button
                         AutomationProperties.AutomationId="InLibrary"
-                        AutomationProperties.Name="In library, options"
+                        AutomationProperties.Name="{l:T Text='In library, options'}"
                         Style="{StaticResource TitleTileStyle}"
-                        ToolTipService.ToolTip="Folders, change source, remove"
+                        ToolTipService.ToolTip="{l:T Text='Folders, change source, remove'}"
                         Visibility="{x:Bind ViewModel.InLibrary, Mode=OneWay}">
                         <StackPanel Spacing="4">
                             <FontIcon FontSize="18" Glyph="&#xE8F1;" Style="{StaticResource AccentGlyphStyle}" />
@@ -145,17 +146,17 @@
                         </StackPanel>
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                <MenuFlyoutItem Click="OnEditFoldersClick" Text="Edit folders…">
+                                <MenuFlyoutItem Click="OnEditFoldersClick" Text="{l:T Text='Edit folders…'}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8B7;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem AutomationProperties.AutomationId="ChangeSource" Click="OnChangeSourceClick" Text="Change source…" Visibility="{x:Bind ViewModel.CanChangeSource, Mode=OneWay}">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="ChangeSource" Click="OnChangeSourceClick" Text="{l:T Text='Change source…'}" Visibility="{x:Bind ViewModel.CanChangeSource, Mode=OneWay}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8AB;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem Click="OnRemoveClick" Text="Remove from library">
+                                <MenuFlyoutItem Click="OnRemoveClick" Text="{l:T Text='Remove from library'}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE74D;" />
                                     </MenuFlyoutItem.Icon>
@@ -187,29 +188,29 @@
                     </Border>
                     <Button
                         Grid.Column="2"
-                        AutomationProperties.Name="Open in browser"
+                        AutomationProperties.Name="{l:T Text='Open in browser'}"
                         Click="OnOpenInBrowserClick"
                         IsEnabled="{x:Bind ViewModel.HasDetails, Mode=OneWay}"
                         Style="{StaticResource TitleTileStyle}"
-                        ToolTipService.ToolTip="Open in browser"
+                        ToolTipService.ToolTip="{l:T Text='Open in browser'}"
                         Visibility="{x:Bind ViewModel.HasWebPage, Mode=OneWay}">
                         <StackPanel Spacing="4">
                             <FontIcon FontSize="18" Glyph="&#xE774;" />
-                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Browser" />
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Browser'}" />
                         </StackPanel>
                     </Button>
                     <!-- Your own files have a folder where others have a web page. -->
                     <Button
                         Grid.Column="2"
                         AutomationProperties.AutomationId="ShowInFolder"
-                        AutomationProperties.Name="Show in folder"
+                        AutomationProperties.Name="{l:T Text='Show in folder'}"
                         Click="OnShowInFolderClick"
                         Style="{StaticResource TitleTileStyle}"
-                        ToolTipService.ToolTip="Show the files in File Explorer"
+                        ToolTipService.ToolTip="{l:T Text='Show the files in File Explorer'}"
                         Visibility="{x:Bind ViewModel.IsOwnFiles}">
                         <StackPanel Spacing="4">
                             <FontIcon FontSize="18" Glyph="&#xE838;" />
-                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Folder" />
+                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Folder'}" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -232,7 +233,7 @@
                     <Button
                         x:Name="DescriptionToggle"
                         Grid.Column="1"
-                        AutomationProperties.Name="Show full description"
+                        AutomationProperties.Name="{l:T Text='Show full description'}"
                         Click="OnExpandToggleClick"
                         Style="{StaticResource ExpandChevronButtonStyle}"
                         Tag="{x:Bind DescriptionText}"
@@ -257,7 +258,7 @@
                     <Button
                         x:Name="TagsToggle"
                         Grid.Column="1"
-                        AutomationProperties.Name="Show all tags"
+                        AutomationProperties.Name="{l:T Text='Show all tags'}"
                         Click="OnExpandToggleClick"
                         Style="{StaticResource ExpandChevronButtonStyle}"
                         Tag="{x:Bind TagsTextBlock}"
@@ -283,7 +284,7 @@
                 <!-- W5.4: at the end of a series, one click marks it all read, moves it to Completed
                      and sends that to the tracker. -->
                 <Button
-                    AutomationProperties.Name="Mark as completed"
+                    AutomationProperties.Name="{l:T Text='Mark as completed'}"
                     HorizontalAlignment="Stretch"
                     AutomationProperties.AutomationId="MarkCompleted"
                     Click="OnMarkCompletedClick"
@@ -292,7 +293,7 @@
                     Visibility="{x:Bind ViewModel.OffersMarkCompleted, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xE930;" />
-                        <TextBlock Text="Mark as completed" />
+                        <TextBlock Text="{l:T Text='Mark as completed'}" />
                     </StackPanel>
                 </Button>
                 <StackPanel
@@ -301,21 +302,21 @@
                     Visibility="{x:Bind ViewModel.ShowActions, Mode=OneWay}">
                     <!-- M10: move to the same series on another source (also in the library tile's menu). -->
                     <Button
-                        AutomationProperties.Name="Change source"
+                        AutomationProperties.Name="{l:T Text='Change source'}"
                         AutomationProperties.AutomationId="ChangeSourceButton"
                         Click="OnChangeSourceClick"
-                        ToolTipService.ToolTip="Read this title from another source. Read chapters, folders and tracking move with it."
+                        ToolTipService.ToolTip="{l:T Text='Read this title from another source. Read chapters, folders and tracking move with it.'}"
                         Visibility="{x:Bind ViewModel.CanChangeSource, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon FontSize="14" Glyph="&#xE8AB;" />
-                            <TextBlock Text="Change source" />
+                            <TextBlock Text="{l:T Text='Change source'}" />
                         </StackPanel>
                     </Button>
                     <Button
                         AutomationProperties.AutomationId="GoToBrowse"
                         Click="OnGoToBrowseClick"
-                        Content="Go to Browse"
-                        ToolTipService.ToolTip="Reinstall the source from Browse"
+                        Content="{l:T Text='Go to Browse'}"
+                        ToolTipService.ToolTip="{l:T Text='Reinstall the source from Browse'}"
                         Visibility="{x:Bind ViewModel.CanReinstall, Mode=OneWay}" />
                 </StackPanel>
             </StackPanel>
@@ -347,31 +348,31 @@
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="TitleDownload"
-                    AutomationProperties.Name="Download, options"
+                    AutomationProperties.Name="{l:T Text='Download, options'}"
                     Visibility="{x:Bind ViewModel.CanDownload, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xE896;" />
-                        <TextBlock Text="Download" />
+                        <TextBlock Text="{l:T Text='Download'}" />
                     </StackPanel>
                     <DropDownButton.Flyout>
                         <MenuFlyout Opening="OnDownloadMenuOpening" Placement="BottomEdgeAlignedRight">
                             <MenuFlyoutItem
                                 AutomationProperties.AutomationId="DownloadUnread"
                                 Click="OnDownloadUnreadClick"
-                                Text="Download unread chapters" />
-                            <MenuFlyoutItem Click="OnDownloadAllClick" Text="Download all chapters" />
+                                Text="{l:T Text='Download unread chapters'}" />
+                            <MenuFlyoutItem Click="OnDownloadAllClick" Text="{l:T Text='Download all chapters'}" />
                             <!-- M4: shown only when this device can upscale (design 5). -->
                             <MenuFlyoutItem
                                 x:Name="DownloadUnreadUpscaledItem"
                                 AutomationProperties.AutomationId="DownloadUnreadUpscaled"
                                 Click="OnDownloadUnreadUpscaledClick"
-                                Text="Download unread upscaled">
+                                Text="{l:T Text='Download unread upscaled'}">
                                 <MenuFlyoutItem.Icon>
                                     <FontIcon Glyph="&#xE945;" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                             <MenuFlyoutSeparator x:Name="DeleteAllDownloadsSeparator" />
-                            <MenuFlyoutItem x:Name="DeleteAllDownloadsItem" Click="OnDeleteAllDownloadsClick" Text="Delete downloaded chapters">
+                            <MenuFlyoutItem x:Name="DeleteAllDownloadsItem" Click="OnDeleteAllDownloadsClick" Text="{l:T Text='Delete downloaded chapters'}">
                                 <MenuFlyoutItem.Icon>
                                     <FontIcon Glyph="&#xE74D;" />
                                 </MenuFlyoutItem.Icon>
@@ -405,40 +406,40 @@
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
                         Spacing="4">
-                        <Button AutomationProperties.Name="Download" x:Name="SelDownload" AutomationProperties.AutomationId="SelectionDownload" Click="OnDownloadSelectedClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="{l:T Text='Download'}" x:Name="SelDownload" AutomationProperties.AutomationId="SelectionDownload" Click="OnDownloadSelectedClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE896;" />
-                                <TextBlock Text="Download" />
+                                <TextBlock Text="{l:T Text='Download'}" />
                             </StackPanel>
                         </Button>
-                        <Button AutomationProperties.Name="Download upscaled" x:Name="SelDownloadUpscaled" AutomationProperties.AutomationId="SelectionDownloadUpscaled" Click="OnDownloadUpscaledClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="{l:T Text='Download upscaled'}" x:Name="SelDownloadUpscaled" AutomationProperties.AutomationId="SelectionDownloadUpscaled" Click="OnDownloadUpscaledClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE945;" />
-                                <TextBlock Text="Download upscaled" />
+                                <TextBlock Text="{l:T Text='Download upscaled'}" />
                             </StackPanel>
                         </Button>
-                        <Button AutomationProperties.Name="Mark read" x:Name="SelMarkRead" AutomationProperties.AutomationId="SelectionMarkRead" Click="OnMarkReadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="{l:T Text='Mark read'}" x:Name="SelMarkRead" AutomationProperties.AutomationId="SelectionMarkRead" Click="OnMarkReadClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE73E;" />
-                                <TextBlock Text="Mark read" />
+                                <TextBlock Text="{l:T Text='Mark read'}" />
                             </StackPanel>
                         </Button>
-                        <Button AutomationProperties.Name="Mark unread" x:Name="SelMarkUnread" AutomationProperties.AutomationId="SelectionMarkUnread" Click="OnMarkUnreadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="{l:T Text='Mark unread'}" x:Name="SelMarkUnread" AutomationProperties.AutomationId="SelectionMarkUnread" Click="OnMarkUnreadClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE7A7;" />
-                                <TextBlock Text="Mark unread" />
+                                <TextBlock Text="{l:T Text='Mark unread'}" />
                             </StackPanel>
                         </Button>
-                        <Button AutomationProperties.Name="Export as CBZ" x:Name="SelExport" AutomationProperties.AutomationId="SelectionExport" Click="OnExportClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="{l:T Text='Export as CBZ'}" x:Name="SelExport" AutomationProperties.AutomationId="SelectionExport" Click="OnExportClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xEDE1;" />
-                                <TextBlock Text="Export as CBZ" />
+                                <TextBlock Text="{l:T Text='Export as CBZ'}" />
                             </StackPanel>
                         </Button>
-                        <Button AutomationProperties.Name="Delete download" x:Name="SelDeleteDownload" AutomationProperties.AutomationId="SelectionDeleteDownload" Click="OnDeleteChapterDownloadClick" Style="{StaticResource SubtleIconButtonStyle}">
+                        <Button AutomationProperties.Name="{l:T Text='Delete download'}" x:Name="SelDeleteDownload" AutomationProperties.AutomationId="SelectionDeleteDownload" Click="OnDeleteChapterDownloadClick" Style="{StaticResource SubtleIconButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon FontSize="14" Glyph="&#xE74D;" />
-                                <TextBlock Text="Delete download" />
+                                <TextBlock Text="{l:T Text='Delete download'}" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
@@ -450,7 +451,7 @@
                 Grid.Row="1"
                 Padding="20,0,36,36"
                 AutomationProperties.AutomationId="Chapters"
-                AutomationProperties.Name="Chapters"
+                AutomationProperties.Name="{l:T Text='Chapters'}"
                 ItemsSource="{x:Bind ViewModel.Chapters}"
                 KeyDown="OnChapterListKeyDown"
                 SelectionChanged="OnChapterSelectionChanged"
@@ -476,26 +477,26 @@
                         <!-- M2: right-click / Shift+F10 marks chapters read or unread. -->
                         <Grid.ContextFlyout>
                             <MenuFlyout Opening="OnChapterMenuOpening">
-                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkRead" Click="OnMarkReadClick" Tag="{x:Bind}" Text="Mark as read" />
-                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkUnread" Click="OnMarkUnreadClick" Tag="{x:Bind}" Text="Mark as unread" />
-                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkPrevious" Click="OnMarkPreviousReadClick" Tag="{x:Bind}" Text="Mark previous as read" />
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkRead" Click="OnMarkReadClick" Tag="{x:Bind}" Text="{l:T Text='Mark as read'}" />
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkUnread" Click="OnMarkUnreadClick" Tag="{x:Bind}" Text="{l:T Text='Mark as unread'}" />
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuMarkPrevious" Click="OnMarkPreviousReadClick" Tag="{x:Bind}" Text="{l:T Text='Mark previous as read'}" />
                                 <MenuFlyoutSeparator AutomationProperties.AutomationId="MenuSeparator" />
-                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownload" Click="OnDownloadChapterClick" Tag="{x:Bind}" Text="Download">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownload" Click="OnDownloadChapterClick" Tag="{x:Bind}" Text="{l:T Text='Download'}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE896;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUpscaled" Click="OnDownloadUpscaledClick" Tag="{x:Bind}" Text="Download upscaled">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDownloadUpscaled" Click="OnDownloadUpscaledClick" Tag="{x:Bind}" Text="{l:T Text='Download upscaled'}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE945;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDeleteDownload" Click="OnDeleteChapterDownloadClick" Tag="{x:Bind}" Text="Delete download">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuDeleteDownload" Click="OnDeleteChapterDownloadClick" Tag="{x:Bind}" Text="{l:T Text='Delete download'}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE74D;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuExport" Click="OnExportClick" Tag="{x:Bind}" Text="Export as CBZ…">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="MenuExport" Click="OnExportClick" Tag="{x:Bind}" Text="{l:T Text='Export as CBZ…'}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xEDE1;" />
                                     </MenuFlyoutItem.Icon>

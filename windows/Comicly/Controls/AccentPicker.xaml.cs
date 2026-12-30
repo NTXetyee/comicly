@@ -14,8 +14,8 @@ public sealed partial class AccentPicker : UserControl
     /// <summary>Null is lime, Comicly's own.</summary>
     private static readonly (uint? Color, string Name)[] Ready =
     [
-        (null, "Lime"), (0x22A699, "Teal"), (0x3E8EF7, "Blue"), (0x8B6CF0, "Violet"),
-        (0xE85D9E, "Pink"), (0xE5484D, "Red"), (0xF2803A, "Orange"), (0xE8B931, "Yellow"),
+        (null, L.T("Lime")), (0x22A699, L.T("Teal")), (0x3E8EF7, L.T("Blue")), (0x8B6CF0, L.T("Violet")),
+        (0xE85D9E, L.T("Pink")), (0xE5484D, L.T("Red")), (0xF2803A, L.T("Orange")), (0xE8B931, L.T("Yellow")),
     ];
 
     private const uint Lime = 0x9FC131;
@@ -35,7 +35,7 @@ public sealed partial class AccentPicker : UserControl
             {
                 Style = (Style)Resources["SwatchStyle"],
                 Background = new SolidColorBrush(ThemeService.FromRgb(color ?? Lime)),
-                GroupName = "Accent",
+                GroupName = L.T("Accent"),
                 Tag = color ?? Lime,
             };
             AutomationProperties.SetName(swatch, name);

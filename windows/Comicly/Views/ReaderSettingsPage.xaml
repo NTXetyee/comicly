@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.ReaderSettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="ReaderSettingsPage">
@@ -31,106 +32,106 @@
                         Margin="1,0,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="Defaults" />
+                        Text="{l:T Text='Defaults'}" />
                     <toolkit:SettingsCard
-                        Description="Auto reads manga right to left and manhwa, manhua and webtoons as a long strip. Each title can pick its own in the reader."
-                        Header="Reading mode">
+                        Description="{l:T Text='Auto reads manga right to left and manhwa, manhua and webtoons as a long strip. Each title can pick its own in the reader.'}"
+                        Header="{l:T Text='Reading mode'}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE736;" />
                         </toolkit:SettingsCard.HeaderIcon>
                         <ComboBox
                             MinWidth="200"
                             AutomationProperties.AutomationId="DefaultReadingMode"
-                            AutomationProperties.Name="Reading mode"
+                            AutomationProperties.Name="{l:T Text='Reading mode'}"
                             SelectedIndex="{x:Bind ViewModel.ModeIndex, Mode=TwoWay}">
-                            <x:String>Auto</x:String>
-                            <x:String>Right to left</x:String>
-                            <x:String>Left to right</x:String>
-                            <x:String>Vertical</x:String>
-                            <x:String>Long strip</x:String>
+                            <ComboBoxItem Content="{l:T Text='Auto'}" />
+                            <ComboBoxItem Content="{l:T Text='Right to left'}" />
+                            <ComboBoxItem Content="{l:T Text='Left to right'}" />
+                            <ComboBoxItem Content="{l:T Text='Vertical'}" />
+                            <ComboBoxItem Content="{l:T Text='Long strip'}" />
                         </ComboBox>
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="Page layout">
+                    <toolkit:SettingsCard Header="{l:T Text='Page layout'}">
                         <ComboBox
                             MinWidth="200"
-                            AutomationProperties.Name="Page layout"
+                            AutomationProperties.Name="{l:T Text='Page layout'}"
                             SelectedIndex="{x:Bind ViewModel.LayoutIndex, Mode=TwoWay}">
-                            <x:String>Auto (double on wide windows)</x:String>
-                            <x:String>Single</x:String>
-                            <x:String>Double</x:String>
+                            <ComboBoxItem Content="{l:T Text='Auto (double on wide windows)'}" />
+                            <ComboBoxItem Content="{l:T Text='Single'}" />
+                            <ComboBoxItem Content="{l:T Text='Double'}" />
                         </ComboBox>
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="Background">
+                    <toolkit:SettingsCard Header="{l:T Text='Background'}">
                         <ComboBox
                             MinWidth="200"
-                            AutomationProperties.Name="Background"
+                            AutomationProperties.Name="{l:T Text='Background'}"
                             SelectedIndex="{x:Bind ViewModel.BackgroundIndex, Mode=TwoWay}">
-                            <x:String>Black</x:String>
-                            <x:String>Gray</x:String>
-                            <x:String>White</x:String>
+                            <ComboBoxItem Content="{l:T Text='Black'}" />
+                            <ComboBoxItem Content="{l:T Text='Gray'}" />
+                            <ComboBoxItem Content="{l:T Text='White'}" />
                         </ComboBox>
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="Scaling">
+                    <toolkit:SettingsCard Header="{l:T Text='Scaling'}">
                         <ComboBox
                             MinWidth="200"
-                            AutomationProperties.Name="Scaling"
+                            AutomationProperties.Name="{l:T Text='Scaling'}"
                             SelectedIndex="{x:Bind ViewModel.ScalingIndex, Mode=TwoWay}">
-                            <x:String>Fit screen</x:String>
-                            <x:String>Fit width</x:String>
-                            <x:String>Fit height</x:String>
-                            <x:String>Original size</x:String>
+                            <ComboBoxItem Content="{l:T Text='Fit screen'}" />
+                            <ComboBoxItem Content="{l:T Text='Fit width'}" />
+                            <ComboBoxItem Content="{l:T Text='Fit height'}" />
+                            <ComboBoxItem Content="{l:T Text='Original size'}" />
                         </ComboBox>
                     </toolkit:SettingsCard>
 
-                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Controls" />
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{l:T Text='Controls'}" />
                     <toolkit:SettingsCard
-                        Description="Turn pages in the left to right and right to left modes. Halves: left and right half. Edges: the outer thirds; the middle shows the bars."
-                        Header="Click zones">
+                        Description="{l:T Text='Turn pages in the left to right and right to left modes. Halves: left and right half. Edges: the outer thirds; the middle shows the bars.'}"
+                        Header="{l:T Text='Click zones'}">
                         <ComboBox
                             MinWidth="200"
-                            AutomationProperties.Name="Click zones"
+                            AutomationProperties.Name="{l:T Text='Click zones'}"
                             SelectedIndex="{x:Bind ViewModel.ZonesIndex, Mode=TwoWay}">
-                            <x:String>Halves</x:String>
-                            <x:String>Edges</x:String>
-                            <x:String>Off</x:String>
+                            <ComboBoxItem Content="{l:T Text='Halves'}" />
+                            <ComboBoxItem Content="{l:T Text='Edges'}" />
+                            <ComboBoxItem Content="{l:T Text='Off'}" />
                         </ComboBox>
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="Swap click zones">
-                        <ToggleSwitch AutomationProperties.Name="Swap click zones" IsOn="{x:Bind ViewModel.InvertZones, Mode=TwoWay}" />
+                    <toolkit:SettingsCard Header="{l:T Text='Swap click zones'}">
+                        <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Swap click zones'}" IsOn="{x:Bind ViewModel.InvertZones, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Description="Move the mouse to the top or bottom to bring them back" Header="Hide bars while reading">
-                        <ToggleSwitch AutomationProperties.Name="Hide bars while reading" IsOn="{x:Bind ViewModel.HideBars, Mode=TwoWay}" />
+                    <toolkit:SettingsCard Description="{l:T Text='Move the mouse to the top or bottom to bring them back'}" Header="{l:T Text='Hide bars while reading'}">
+                        <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Hide bars while reading'}" IsOn="{x:Bind ViewModel.HideBars, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Description="When you leave the last page of a series' last chapter" Header="Ask to mark as completed">
-                        <ToggleSwitch AutomationProperties.Name="Ask to mark as completed" IsOn="{x:Bind ViewModel.AskMarkCompleted, Mode=TwoWay}" />
+                    <toolkit:SettingsCard Description="{l:T Text='When you leave the last page of a series` last chapter'}" Header="{l:T Text='Ask to mark as completed'}">
+                        <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Ask to mark as completed'}" IsOn="{x:Bind ViewModel.AskMarkCompleted, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
 
-                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Pages" />
-                    <toolkit:SettingsCard Description="Loaded ahead of the page you're on" Header="Pages to preload">
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{l:T Text='Pages'}" />
+                    <toolkit:SettingsCard Description="{l:T Text='Loaded ahead of the page you`re on'}" Header="{l:T Text='Pages to preload'}">
                         <NumberBox
                             MinWidth="120"
-                            AutomationProperties.Name="Pages to preload"
+                            AutomationProperties.Name="{l:T Text='Pages to preload'}"
                             Maximum="10"
                             Minimum="0"
                             SpinButtonPlacementMode="Inline"
                             Value="{x:Bind ViewModel.PreloadPages, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Description="Cuts empty white or black margins, so the page is larger. Not in the long strip." Header="Crop borders">
-                        <ToggleSwitch AutomationProperties.AutomationId="CropBorders" AutomationProperties.Name="Crop borders" IsOn="{x:Bind ViewModel.CropBorders, Mode=TwoWay}" />
+                    <toolkit:SettingsCard Description="{l:T Text='Cuts empty white or black margins, so the page is larger. Not in the long strip.'}" Header="{l:T Text='Crop borders'}">
+                        <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.AutomationId="CropBorders" AutomationProperties.Name="{l:T Text='Crop borders'}" IsOn="{x:Bind ViewModel.CropBorders, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="Gaps in long strip">
-                        <ToggleSwitch AutomationProperties.Name="Gaps in long strip" IsOn="{x:Bind ViewModel.StripGaps, Mode=TwoWay}" />
+                    <toolkit:SettingsCard Header="{l:T Text='Gaps in long strip'}">
+                        <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Gaps in long strip'}" IsOn="{x:Bind ViewModel.StripGaps, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
 
-                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Progress" />
-                    <toolkit:SettingsCard Description="While a chapter is open" Header="Keep screen on">
-                        <ToggleSwitch AutomationProperties.Name="Keep screen on" IsOn="{x:Bind ViewModel.KeepScreenOn, Mode=TwoWay}" />
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{l:T Text='Progress'}" />
+                    <toolkit:SettingsCard Description="{l:T Text='While a chapter is open'}" Header="{l:T Text='Keep screen on'}">
+                        <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Keep screen on'}" IsOn="{x:Bind ViewModel.KeepScreenOn, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
                     <TextBlock
                         Margin="1,8,0,0"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="A chapter counts as read when you reach its last page."
+                        Text="{l:T Text='A chapter counts as read when you reach its last page.'}"
                         TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>

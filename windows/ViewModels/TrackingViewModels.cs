@@ -9,7 +9,7 @@ namespace Comicly.ViewModels;
 /// <summary>A tracker that can be the preferred one, for the T13 picker.</summary>
 public sealed record PreferredChoice(Tracker Tracker, string Name, bool Connected, bool Current)
 {
-    public string State => Current ? "Preferred now" : Connected ? "Connected" : "Not connected · you'll sign in first";
+    public string State => Current ? L.T("Preferred now") : Connected ? L.T("Connected") : L.T("Not connected · you'll sign in first");
     public string AutomationName => $"{Name}, {State}";
     public override string ToString() => AutomationName;
 }
@@ -35,10 +35,10 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool IsConnected => Account is not null;
     public bool IsDisconnected => Account is null;
 
-    public string AccountText => Account is { } a ? $"Signed in as {a.Name} · syncs both ways" : "Not connected";
+    public string AccountText => Account is { } a ? L.F($"Signed in as {a.Name} · syncs both ways") : L.T("Not connected");
 
     public string ExpiryText => Account?.ExpiresAt is { } at
-        ? $"Sign-in valid until {DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime.ToString("d", CultureInfo.CurrentCulture)}"
+        ? L.F($"Sign-in valid until {DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime.ToString("d", CultureInfo.CurrentCulture)}")
         : "";
 
     /// <summary>"142 titles on your AniList" after a successful read, else empty.</summary>
@@ -54,9 +54,9 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
 
     /// <summary>The settings' explanation of the preferred tracker.</summary>
     public string PreferredInfo =>
-        $"Your {PreferredName} list comes in on every sync. Titles join your library once they're linked to a source (Link titles). "
-        + $"For linked titles, chapters you read, moves between tracker folders and removing them go back to {PreferredName}. "
-        + "Your list is saved to the backup folder before every sync. The other trackers are edited by hand on a title's tracking sheet.";
+        L.F($"Your {PreferredName} list comes in on every sync. Titles join your library once they're linked to a source (Link titles). ")
+        + L.F($"For linked titles, chapters you read, moves between tracker folders and removing them go back to {PreferredName}. ")
+        + L.T("Your list is saved to the backup folder before every sync. The other trackers are edited by hand on a title's tracking sheet.");
 
     public async Task LoadAsync()
     {
@@ -120,10 +120,10 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
 
     public Task<string> ExportAsync() => Core.TrackerExportAsync(Preferred);
 
-    public string BackUpText => $"Saves your whole {PreferredName} manga list as a file on this PC.";
+    public string BackUpText => L.F($"Saves your whole {PreferredName} manga list as a file on this PC.");
 
     public string SignInUnavailableText => SignInUnavailable && Preferred == AniList
-        ? "AniList sign-in isn't set up in this build yet (it needs Comicly's AniList client id)."
+        ? L.T("AniList sign-in isn't set up in this build yet (it needs Comicly's AniList client id).")
         : "";
 
     /// <summary>"12 AniList titles need a source" for the Link titles row.</summary>
@@ -144,21 +144,21 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
             var unlinked = titles.Count(t => t.TitleId is null && !t.Removed);
             var removed = titles.Count(t => t.Removed);
             var listed = titles.Length - removed;
-            ListText = listed == 1 ? $"1 title on your {name}" : $"{listed} titles on your {name}";
+            ListText = listed == 1 ? L.F($"1 title on your {name}") : L.F($"{listed} titles on your {name}");
             LinkText = (unlinked, removed) switch
             {
-                (0, 0) when titles.Length == 0 => $"Nothing on your {name} list yet",
-                (0, 0) => $"Every {name} title has a source",
-                (_, 0) => unlinked == 1 ? $"1 {name} title needs a source" : $"{unlinked} {name} titles need a source",
-                (0, _) => removed == 1 ? $"1 title was removed on {name}" : $"{removed} titles were removed on {name}",
-                _ => $"{unlinked} need a source · {removed} removed on {name}",
+                (0, 0) when titles.Length == 0 => L.F($"Nothing on your {name} list yet"),
+                (0, 0) => L.F($"Every {name} title has a source"),
+                (_, 0) => unlinked == 1 ? L.F($"1 {name} title needs a source") : L.F($"{unlinked} {name} titles need a source"),
+                (0, _) => removed == 1 ? L.F($"1 title was removed on {name}") : L.F($"{removed} titles were removed on {name}"),
+                _ => L.F($"{unlinked} need a source · {removed} removed on {name}"),
             };
             var queue = await Core.GetSyncQueueAsync(tracker);
             QueueText = queue.Length switch
             {
-                0 => "Nothing waiting",
-                var n => (n == 1 ? "1 change waiting" : $"{n} changes waiting")
-                    + (queue.FirstOrDefault(q => q.Error is not null)?.Error is { } why ? $": {why}" : ""),
+                0 => L.T("Nothing waiting"),
+                var n => (n == 1 ? L.T("1 change waiting") : L.F($"{n} changes waiting"))
+                    + (queue.FirstOrDefault(q => q.Error is not null)?.Error is { } why ? $": {L.Core(why)}" : ""),
             };
         }, busy: false);
     }
@@ -212,12 +212,12 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public static (string Title, string Text, string Button) SwitchText(Tracker from, Tracker to, bool fromConnected = true)
     {
         var (old, name) = (TrackerNames.Name(from), TrackerNames.Name(to));
-        return ($"Make {name} your preferred tracker?",
-            $"Comicly will pull your {name} lists into your library and send your reading there from now on. "
+        return (L.F($"Make {name} your preferred tracker?"),
+            L.F($"Comicly will pull your {name} lists into your library and send your reading there from now on. ")
             + (fromConnected
-                ? $"{old} stays connected, but only updates when you edit it by hand. Nothing is deleted on either tracker."
-                : "Nothing is deleted on either tracker."),
-            $"Switch to {name}");
+                ? L.F($"{old} stays connected, but only updates when you edit it by hand. Nothing is deleted on either tracker.")
+                : L.T("Nothing is deleted on either tracker.")),
+            L.F($"Switch to {name}"));
     }
 
     /// <summary>Switches; true when it did. Then the page runs the first sync with its progress.</summary>
@@ -247,8 +247,8 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool AniListDisconnected => AniListAccount is null;
 
     public string AniListText => AniListAccount is { } a
-        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
-        : "Not connected · track titles by hand from their tracking sheet";
+        ? L.F($"Signed in as {a.Name} · edit it on a title's tracking sheet")
+        : L.T("Not connected · track titles by hand from their tracking sheet");
 
     public async Task LoadAniListAsync()
     {
@@ -282,8 +282,8 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool MalDisconnected => MalAccount is null;
 
     public string MalText => MalAccount is { } a
-        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
-        : "Not connected · track titles by hand from their tracking sheet";
+        ? L.F($"Signed in as {a.Name} · edit it on a title's tracking sheet")
+        : L.T("Not connected · track titles by hand from their tracking sheet");
 
     public async Task LoadMalAsync()
     {
@@ -329,8 +329,8 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool KitsuDisconnected => KitsuAccount is null;
 
     public string KitsuText => KitsuAccount is { } a
-        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
-        : "Not connected · track titles by hand from their tracking sheet";
+        ? L.F($"Signed in as {a.Name} · edit it on a title's tracking sheet")
+        : L.T("Not connected · track titles by hand from their tracking sheet");
 
     public async Task LoadKitsuAsync()
     {
@@ -359,8 +359,8 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool MangaUpdatesDisconnected => MangaUpdatesAccount is null;
 
     public string MangaUpdatesText => MangaUpdatesAccount is { } a
-        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
-        : "Not connected · track titles by hand from their tracking sheet";
+        ? L.F($"Signed in as {a.Name} · edit it on a title's tracking sheet")
+        : L.T("Not connected · track titles by hand from their tracking sheet");
 
     public async Task LoadMangaUpdatesAsync()
     {
@@ -389,8 +389,8 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool MangaBakaDisconnected => MangaBakaAccount is null;
 
     public string MangaBakaText => MangaBakaAccount is { } a
-        ? $"Signed in as {a.Name} · edit it on a title's tracking sheet"
-        : "Not connected · track titles by hand from their tracking sheet";
+        ? L.F($"Signed in as {a.Name} · edit it on a title's tracking sheet")
+        : L.T("Not connected · track titles by hand from their tracking sheet");
 
     public async Task LoadMangaBakaAsync() =>
         await Attempt(async () => MangaBakaAccount = await Core.GetTrackerAccountAsync(MangaBaka), busy: false);
@@ -445,8 +445,8 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     /// <summary>The password dialog's wording for each tracker that signs in with one.</summary>
     public static (string Name, string UserHeader, string UserHint) PasswordSignIn(Tracker tracker) => tracker switch
     {
-        Tracker.MangaUpdates => ("MangaUpdates", "Username", "Your MangaUpdates username"),
-        _ => ("Kitsu", "Email", "The email on your Kitsu account"),
+        Tracker.MangaUpdates => ("MangaUpdates", L.T("Username"), L.T("Your MangaUpdates username")),
+        _ => ("Kitsu", L.T("Email"), L.T("The email on your Kitsu account")),
     };
 }
 
@@ -467,8 +467,8 @@ public sealed partial class TrackerSync : ObservableObject
             IsMatching = m.Done < m.Total;
             var name = core.PreferredName;
             MatchingText = IsMatching
-                ? $"Finding sources for your {name} titles: {m.Done} of {m.Total} checked, {m.Linked} linked"
-                : m.Linked == 1 ? $"Found a source for 1 {name} title" : $"Found sources for {m.Linked} {name} titles";
+                ? L.F($"Finding sources for your {name} titles: {m.Done} of {m.Total} checked, {m.Linked} linked")
+                : m.Linked == 1 ? L.F($"Found a source for 1 {name} title") : L.F($"Found sources for {m.Linked} {name} titles");
         };
         core.PreferredChanged += (_, _) =>
         {
@@ -498,8 +498,8 @@ public sealed partial class TrackerSync : ObservableObject
     public partial bool IsSyncing { get; private set; }
 
     /// <summary>The library's sync line (L8).</summary>
-    public string LineText => IsSyncing ? $"{core.PreferredName} · Syncing…"
-        : StatusText.Length > 0 ? $"{core.PreferredName} · {StatusText}" : $"{core.PreferredName} · Sync center";
+    public string LineText => IsSyncing ? L.F($"{core.PreferredName} · Syncing…")
+        : StatusText.Length > 0 ? $"{core.PreferredName} · {StatusText}" : L.F($"{core.PreferredName} · Sync center");
 
     /// <summary>When the last sync finished (the Sync center says how long ago).</summary>
     public DateTime? LastSync { get; private set; }
@@ -530,8 +530,8 @@ public sealed partial class TrackerSync : ObservableObject
         }
         catch (CoreFailure e)
         {
-            StatusText = $"Last sync didn't finish: {e.Message}";
-            SignInNeeded = e.Message.StartsWith("Sign in to", StringComparison.Ordinal) ? e.Message : null;
+            StatusText = L.F($"Last sync didn't finish: {e.Message}");
+            SignInNeeded = e.SignInAgain ? e.Message : null;
         }
         finally
         {
@@ -543,15 +543,15 @@ public sealed partial class TrackerSync : ObservableObject
     public static string Describe(TrackerSyncResult r, DateTime at, string tracker = "AniList")
     {
         var parts = new List<string>();
-        if (r.Added > 0) parts.Add($"{r.Added} new");
-        if (r.Updated > 0) parts.Add($"{r.Updated} updated");
-        if (r.Sent > 0) parts.Add($"{r.Sent} sent");
-        if (r.Flagged > 0) parts.Add($"{r.Flagged} removed on {tracker}");
-        var head = $"Synced at {at.ToString("t", CultureInfo.CurrentCulture)}";
-        var text = parts.Count > 0 ? $"{head}: {string.Join(", ", parts)}" : $"{head}. Everything matches.";
+        if (r.Added > 0) parts.Add(L.F($"{r.Added} new"));
+        if (r.Updated > 0) parts.Add(L.F($"{r.Updated} updated"));
+        if (r.Sent > 0) parts.Add(L.F($"{r.Sent} sent"));
+        if (r.Flagged > 0) parts.Add(L.F($"{r.Flagged} removed on {tracker}"));
+        var head = L.F($"Synced at {at.ToString("t", CultureInfo.CurrentCulture)}");
+        var text = parts.Count > 0 ? $"{head}: {string.Join(", ", parts)}" : L.F($"{head}. Everything matches.");
         if (r.Queued > 0)
         {
-            text += r.QueueError is { } why ? $" {r.Queued} waiting: {why}." : $" {r.Queued} waiting.";
+            text += r.QueueError is { } why ? L.F($" {r.Queued} waiting: {L.Core(why)}.") : L.F($" {r.Queued} waiting.");
         }
         return text;
     }
@@ -564,26 +564,26 @@ public sealed class TrackedRow(TrackedTitle t)
     public string Title => Item.Title;
     public string? CoverUrl => Item.CoverUrl;
     public bool IsLinked => Item.TitleId is not null;
-    public string LinkName => $"Link {Item.Title} to a source";
-    public string KeepName => $"Keep {Item.Title} and stop tracking it";
-    public string RemoveName => $"Remove {Item.Title} from the library";
-    public string ChangeName => $"Change the source of {Item.Title}";
-    public string UnlinkName => $"Unlink {Item.Title}";
-    public string RemovedText => $"No longer on your {TrackerNames.Name(Item.Tracker)}. Keep it here, or remove it from your library too.";
+    public string LinkName => L.F($"Link {Item.Title} to a source");
+    public string KeepName => L.F($"Keep {Item.Title} and stop tracking it");
+    public string RemoveName => L.F($"Remove {Item.Title} from the library");
+    public string ChangeName => L.F($"Change the source of {Item.Title}");
+    public string UnlinkName => L.F($"Unlink {Item.Title}");
+    public string RemovedText => L.F($"No longer on your {TrackerNames.Name(Item.Tracker)}. Keep it here, or remove it from your library too.");
     public string Detail
     {
         get
         {
             var status = Item.Status switch
             {
-                TrackerStatus.Reading => "Reading",
-                TrackerStatus.Planning => "Plan to Read",
-                TrackerStatus.Completed => "Completed",
-                TrackerStatus.OnHold => "On Hold",
-                TrackerStatus.Dropped => "Dropped",
-                _ => "Rereading",
+                TrackerStatus.Reading => L.T("Reading"),
+                TrackerStatus.Planning => L.T("Plan to Read"),
+                TrackerStatus.Completed => L.T("Completed"),
+                TrackerStatus.OnHold => L.T("On Hold"),
+                TrackerStatus.Dropped => L.T("Dropped"),
+                _ => L.T("Rereading"),
             };
-            return Item.Progress > 0 ? $"{status} · Ch. {Item.Progress}" : status;
+            return Item.Progress > 0 ? L.F($"{status} · Ch. {Item.Progress}") : status;
         }
     }
 }
@@ -605,11 +605,11 @@ public sealed class LinkCandidate(MangaSummary m, string sourceName)
 public sealed partial class LinkTitlesViewModel(CoreHost core) : CoreViewModel(core)
 {
     public string IntroText =>
-        $"After each sync Comicly searches your sources for your {Core.PreferredName} titles and links the clear matches by itself. "
-        + $"The ones left here had no clear match: link them yourself and they join your library in their tracker folder, with {Core.PreferredName}'s progress. "
-        + "Installing another source searches again.";
+        L.F($"After each sync Comicly searches your sources for your {Core.PreferredName} titles and links the clear matches by itself. ")
+        + L.F($"The ones left here had no clear match: link them yourself and they join your library in their tracker folder, with {Core.PreferredName}'s progress. ")
+        + L.T("Installing another source searches again.");
 
-    public string RemovedHeader => $"Removed on {Core.PreferredName}";
+    public string RemovedHeader => L.F($"Removed on {Core.PreferredName}");
 
     public System.Collections.ObjectModel.ObservableCollection<TrackedRow> Unlinked { get; } = [];
 

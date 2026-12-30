@@ -67,7 +67,7 @@ public sealed partial class CoverCard : UserControl
         var name = Title;
         if (!string.IsNullOrEmpty(Unread))
         {
-            name += $", {Unread} unread";
+            name += L.F($", {Unread} unread");
         }
         if (!string.IsNullOrEmpty(Subtitle))
         {

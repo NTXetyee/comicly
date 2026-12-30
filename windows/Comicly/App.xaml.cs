@@ -34,7 +34,7 @@ public partial class App : Application
     /// <summary>Library refresh (L10): tracker pull plus new chapters from sources.</summary>
     public static LibraryRefresher Refresher { get; private set; } = null!;
 
-    public static UiPrefs Prefs { get; private set; } = new();
+    public static UiPrefs Prefs { get; } = UiPrefs.Load();
 
     /// <summary>Demo list and source (Advanced › Developer, or COMICLY_DEMO_SOURCES=1 for UI tests).</summary>
     public static bool DemoSources => Prefs.DemoSources || Environment.GetEnvironmentVariable("COMICLY_DEMO_SOURCES") == "1";
@@ -57,7 +57,6 @@ public partial class App : Application
         try
         {
             var dispatcher = new DispatcherQueueUiDispatcher(DispatcherQueue.GetForCurrentThread());
-            Prefs = UiPrefs.Load();
             ViewModels.LibraryViewModel.Options = Prefs.LibraryView ?? new();
             Services.BrowserCheck.UseProfileFolder();
             Core = CoreHost.Open(DataDirectory, dispatcher, DemoSources);

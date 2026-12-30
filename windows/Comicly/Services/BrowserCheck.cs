@@ -96,8 +96,8 @@ public sealed class BrowserCheck : IBrowserCheck
             IsOpen = true,
             IsClosable = false,
             Severity = InfoBarSeverity.Informational,
-            Title = $"{host} asks for a quick browser check",
-            Message = "Complete it and Comicly continues by itself. The cookies are only used for this site.",
+            Title = L.F($"{host} asks for a quick browser check"),
+            Message = L.T("Complete it and Comicly continues by itself. The cookies are only used for this site."),
         };
         var address = new TextBlock
         {
@@ -112,7 +112,7 @@ public sealed class BrowserCheck : IBrowserCheck
         addressRow.Children.Add(address);
 
         var web = new WebView2();
-        AutomationProperties.SetName(web, $"Browser check for {host}");
+        AutomationProperties.SetName(web, L.F($"Browser check for {host}"));
         AutomationProperties.SetAutomationId(web, "BrowserCheckView");
 
         var body = new Grid
@@ -134,8 +134,8 @@ public sealed class BrowserCheck : IBrowserCheck
             Content = new FontIcon { Glyph = "", FontSize = 14 },
             Style = (Style)Application.Current.Resources["SubtleIconButtonStyle"],
         };
-        AutomationProperties.SetName(reload, "Reload");
-        ToolTipService.SetToolTip(reload, "Reload");
+        AutomationProperties.SetName(reload, L.T("Reload"));
+        ToolTipService.SetToolTip(reload, L.T("Reload"));
         addressRow.Children.Insert(0, reload);
 
         var dialog = new ContentDialog
@@ -143,8 +143,8 @@ public sealed class BrowserCheck : IBrowserCheck
             XamlRoot = root,
             Title = host,
             Content = body,
-            PrimaryButtonText = "Done",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = L.T("Done"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.None,
             RequestedTheme = ((FrameworkElement)App.MainWindow.Content).ActualTheme,
         };
@@ -277,10 +277,10 @@ public sealed class BrowserCheck : IBrowserCheck
         var panel = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         panel.Children.Add(new TextBlock
         {
-            Text = "The browser check needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC.",
+            Text = L.T("The browser check needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC."),
             TextWrapping = TextWrapping.Wrap,
         });
-        panel.Children.Add(new HyperlinkButton { Content = "Get the WebView2 Runtime", NavigateUri = new Uri(RuntimeUrl) });
+        panel.Children.Add(new HyperlinkButton { Content = L.T("Get the WebView2 Runtime"), NavigateUri = new Uri(RuntimeUrl) });
         Grid.SetRow(panel, 2);
         body.Children.Add(panel);
     }

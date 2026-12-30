@@ -16,14 +16,14 @@ public sealed class FolderRowViewModel(FolderInfo folder, bool canMoveUp, bool c
     public bool CanMoveUp { get; } = canMoveUp;
     public bool CanMoveDown { get; } = canMoveDown;
 
-    public string RenameLabel => $"Rename {Name}";
-    public string DeleteLabel => $"Delete {Name}";
-    public string MoveUpLabel => $"Move {Name} up";
-    public string MoveDownLabel => $"Move {Name} down";
+    public string RenameLabel => L.F($"Rename {Name}");
+    public string DeleteLabel => L.F($"Delete {Name}");
+    public string MoveUpLabel => L.F($"Move {Name} up");
+    public string MoveDownLabel => L.F($"Move {Name} down");
 
     public string Description => IsTracker
-        ? "Follows your preferred tracker"
-        : Folder.TitleCount == 1 ? "1 title" : $"{Folder.TitleCount} titles";
+        ? L.T("Follows your preferred tracker")
+        : Folder.TitleCount == 1 ? L.T("1 title") : L.F($"{Folder.TitleCount} titles");
 }
 
 /// <summary>An entry of "Default folder for new titles". Id null = ask every time.</summary>
@@ -35,7 +35,7 @@ public sealed record FolderOption(long? Id, string Name)
 /// <summary>Settings › Library (T3): custom folders plus the library options stored in the core.</summary>
 public sealed partial class LibrarySettingsViewModel : SettingsEditor
 {
-    public const string AskEveryTime = "Ask every time";
+    public static string AskEveryTime => L.T("Ask every time");
     private long? _defaultFolderId;
 
     public LibrarySettingsViewModel(CoreHost core)
@@ -109,7 +109,7 @@ public sealed partial class LibrarySettingsViewModel : SettingsEditor
                 var i = custom.IndexOf(f);
                 Folders.Add(new FolderRowViewModel(f, i > 0, i >= 0 && i < custom.Count - 1));
             }
-            Summary = $"{folders.Count - custom.Count} tracker folders · {custom.Count} custom";
+            Summary = L.F($"{folders.Count - custom.Count} tracker folders · {custom.Count} custom");
 
             DefaultFolderOptions.Clear();
             DefaultFolderOptions.Add(new FolderOption(null, AskEveryTime));

@@ -54,7 +54,7 @@ public sealed record ReaderPageRow(string SourceId, Page Page)
     public bool IsText => Page.Url is null;
     public bool ShowPlaceholder => !IsText;
     public int Index => (int)Page.Index;
-    public string AutomationName => $"Page {Page.Index + 1}";
+    public string AutomationName => L.F($"Page {Page.Index + 1}");
 }
 
 /// <summary>What the paged modes show at once: one page, or two side by side.</summary>
@@ -69,12 +69,12 @@ public sealed record ReadingModeOption(TitleReadingMode Mode, string Label)
 {
     public static IReadOnlyList<ReadingModeOption> All { get; } =
     [
-        new(TitleReadingMode.Default, "Default"),
-        new(TitleReadingMode.Automatic, "Automatic"),
-        new(TitleReadingMode.RightToLeft, "Right to left"),
-        new(TitleReadingMode.LeftToRight, "Left to right"),
-        new(TitleReadingMode.Vertical, "Vertical"),
-        new(TitleReadingMode.Webtoon, "Long strip"),
+        new(TitleReadingMode.Default, L.T("Default")),
+        new(TitleReadingMode.Automatic, L.T("Automatic")),
+        new(TitleReadingMode.RightToLeft, L.T("Right to left")),
+        new(TitleReadingMode.LeftToRight, L.T("Left to right")),
+        new(TitleReadingMode.Vertical, L.T("Vertical")),
+        new(TitleReadingMode.Webtoon, L.T("Long strip")),
     ];
 }
 
@@ -109,21 +109,21 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     public string ChapterTitle => new ChapterRow(Chapter).Title;
 
     public string PageCountText => IsLoading
-        ? "Loading…"
-        : Pages.Count == 0 ? "" : $"Page {CurrentPage + 1} of {Pages.Count}";
+        ? L.T("Loading…")
+        : Pages.Count == 0 ? "" : L.F($"Page {CurrentPage + 1} of {Pages.Count}");
 
     /// <summary>The small chip while the bars are hidden (R2): "Ch. 98 · 34 %".</summary>
     public string ChipText
     {
         get
         {
-            var chapter = Chapter.Number is { } n ? $"Ch. {n.ToString("0.##", CultureInfo.CurrentCulture)}" : ChapterTitle;
+            var chapter = Chapter.Number is { } n ? L.F($"Ch. {n.ToString("0.##", CultureInfo.CurrentCulture)}") : ChapterTitle;
             if (Pages.Count == 0)
             {
                 return chapter;
             }
             var percent = (int)Math.Round(100.0 * (CurrentPage + 1) / Pages.Count);
-            return $"{chapter} · {percent} %";
+            return L.F($"{chapter} · {percent} %");
         }
     }
 
@@ -223,15 +223,15 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         {
             var mode = Mode switch
             {
-                ReadingMode.LeftToRight => "Left to right",
-                ReadingMode.RightToLeft => "Right to left",
-                ReadingMode.Vertical => "Vertical",
-                _ => "Long strip",
+                ReadingMode.LeftToRight => L.T("Left to right"),
+                ReadingMode.RightToLeft => L.T("Right to left"),
+                ReadingMode.Vertical => L.T("Vertical"),
+                _ => L.T("Long strip"),
             };
             return TitleMode switch
             {
-                TitleReadingMode.Default => $"Default · {mode}",
-                TitleReadingMode.Automatic => $"Automatic · {mode}",
+                TitleReadingMode.Default => L.F($"Default · {mode}"),
+                TitleReadingMode.Automatic => L.F($"Automatic · {mode}"),
                 _ => mode,
             };
         }
@@ -615,7 +615,7 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         IsLoading = false;
         if (pages is { Length: 0 } && ErrorMessage is null)
         {
-            ErrorMessage = "This chapter has no pages.";
+            ErrorMessage = L.T("This chapter has no pages.");
         }
         Spreads = BuildSpreads(Pages.Count, DoublePage, AlonePages());
         OnPropertyChanged(nameof(Spreads));

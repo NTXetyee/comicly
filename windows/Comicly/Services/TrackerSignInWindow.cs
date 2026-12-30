@@ -19,7 +19,7 @@ internal static class TrackerSignInWindow
         string? result = null;
         var size = App.MainWindow.Bounds;
         var web = new WebView2();
-        AutomationProperties.SetName(web, $"Sign in to {trackerName}");
+        AutomationProperties.SetName(web, L.F($"Sign in to {trackerName}"));
         var body = new Grid
         {
             Width = Math.Clamp(size.Width - 160, 360, 720),
@@ -29,7 +29,7 @@ internal static class TrackerSignInWindow
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         body.Children.Add(new TextBlock
         {
-            Text = $"Sign in on {trackerName}'s own page and allow Comicly. Your password goes to {trackerName} only.",
+            Text = L.F($"Sign in on {trackerName}'s own page and allow Comicly. Your password goes to {trackerName} only."),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10),
             Style = (Style)Application.Current.Resources["BodyTextBlockStyle"],
@@ -40,9 +40,9 @@ internal static class TrackerSignInWindow
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = $"Connect {trackerName}",
+            Title = L.F($"Connect {trackerName}"),
             Content = body,
-            CloseButtonText = "Cancel",
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.None,
             RequestedTheme = ((FrameworkElement)App.MainWindow.Content).ActualTheme,
         };
@@ -57,7 +57,7 @@ internal static class TrackerSignInWindow
                 body.Children.Remove(web);
                 var missing = new TextBlock
                 {
-                    Text = "Signing in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC.",
+                    Text = L.T("Signing in needs the Microsoft Edge WebView2 Runtime, which isn't installed on this PC."),
                     TextWrapping = TextWrapping.Wrap,
                 };
                 Grid.SetRow(missing, 1);

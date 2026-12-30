@@ -22,13 +22,13 @@ public sealed partial class TrackingSettingsPage : Page
     /// <summary>The automatic source search while it runs, else what's left to link.</summary>
     public string LinkDescription => Sync.IsMatching ? Sync.MatchingText : ViewModel.LinkText;
 
-    public string[] Crumbs { get; } = ["Settings", "Tracking"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Tracking")];
 
     /// <summary>B26/B27: the sign-in stopped working (revoked or expired); the account and the queue stay.</summary>
     public bool SignInBroken => Sync.SignInNeeded is not null && ViewModel.IsConnected;
 
     public string AccountLine => SignInBroken && ViewModel.Account is { } a
-        ? $"{a.Name} · the sign-in stopped working"
+        ? L.F($"{a.Name} · the sign-in stopped working")
         : ViewModel.AccountText;
 
     // A dead sign-in has no "valid until"; "Waiting to send" right below says what's queued.
@@ -154,13 +154,13 @@ public sealed partial class TrackingSettingsPage : Page
             ItemsSource = choices,
             ItemTemplate = (DataTemplate)Resources["PreferredChoiceTemplate"],
         };
-        AutomationProperties.SetName(list, "Trackers");
+        AutomationProperties.SetName(list, L.T("Trackers"));
         AutomationProperties.SetAutomationId(list, "PreferredChoices");
         list.SelectedItem = choices.FirstOrDefault(c => c.Current);
         var picker = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Preferred tracker",
+            Title = L.T("Preferred tracker"),
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -169,15 +169,15 @@ public sealed partial class TrackingSettingsPage : Page
                 {
                     new TextBlock
                     {
-                        Text = "The preferred tracker syncs both ways. The others are edited by hand on a title's tracking sheet.",
+                        Text = L.T("The preferred tracker syncs both ways. The others are edited by hand on a title's tracking sheet."),
                         TextWrapping = TextWrapping.Wrap,
                         Style = (Style)Application.Current.Resources["SecondaryBodyTextStyle"],
                     },
                     list,
                 },
             },
-            PrimaryButtonText = "Next",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = L.T("Next"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             RequestedTheme = ActualTheme,
@@ -196,7 +196,7 @@ public sealed partial class TrackingSettingsPage : Page
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = button,
-            CloseButtonText = "Cancel",
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
@@ -213,8 +213,8 @@ public sealed partial class TrackingSettingsPage : Page
             await new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = $"Still on {ViewModel.PreferredName}",
-                Content = new TextBlock { Text = ViewModel.ErrorMessage ?? "The switch didn't finish. Try again.", TextWrapping = TextWrapping.Wrap },
+                Title = L.F($"Still on {ViewModel.PreferredName}"),
+                Content = new TextBlock { Text = ViewModel.ErrorMessage ?? L.T("The switch didn't finish. Try again."), TextWrapping = TextWrapping.Wrap },
                 CloseButtonText = "OK",
                 RequestedTheme = ActualTheme,
             }.ShowAsync();
@@ -268,10 +268,10 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Sign out of {name}?",
-            Content = $"Comicly forgets the sign-in on this PC. Your list on {name} stays as it is.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
+            Title = L.F($"Sign out of {name}?"),
+            Content = L.F($"Comicly forgets the sign-in on this PC. Your list on {name} stays as it is."),
+            PrimaryButtonText = L.T("Sign out"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -295,10 +295,10 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Sign out of AniList?",
-            Content = "Comicly forgets the sign-in on this PC. Your list on AniList stays as it is.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
+            Title = L.T("Sign out of AniList?"),
+            Content = L.T("Comicly forgets the sign-in on this PC. Your list on AniList stays as it is."),
+            PrimaryButtonText = L.T("Sign out"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -330,10 +330,10 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Sign out of MangaBaka?",
-            Content = "Comicly forgets the sign-in on this PC. Your list on MangaBaka stays as it is.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
+            Title = L.T("Sign out of MangaBaka?"),
+            Content = L.T("Comicly forgets the sign-in on this PC. Your list on MangaBaka stays as it is."),
+            PrimaryButtonText = L.T("Sign out"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -374,8 +374,8 @@ public sealed partial class TrackingSettingsPage : Page
         await new ContentDialog
         {
             XamlRoot = owner.XamlRoot,
-            Title = $"{name} sign-in didn't finish",
-            Content = vm.ErrorMessage ?? "Try again.",
+            Title = L.F($"{name} sign-in didn't finish"),
+            Content = vm.ErrorMessage ?? L.T("Try again."),
             CloseButtonText = "OK",
             RequestedTheme = owner.ActualTheme,
         }.ShowAsync();
@@ -387,10 +387,10 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Sign out of MyAnimeList?",
-            Content = "Comicly forgets the sign-in on this PC. Your list on MyAnimeList stays as it is.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
+            Title = L.T("Sign out of MyAnimeList?"),
+            Content = L.T("Comicly forgets the sign-in on this PC. Your list on MyAnimeList stays as it is."),
+            PrimaryButtonText = L.T("Sign out"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -431,7 +431,7 @@ public sealed partial class TrackingSettingsPage : Page
             email.InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } };
         }
         AutomationProperties.SetAutomationId(email, tracker == Tracker.Kitsu ? "KitsuEmail" : $"{name}User");
-        var password = new PasswordBox { Header = "Password" };
+        var password = new PasswordBox { Header = L.T("Password") };
         AutomationProperties.SetAutomationId(password, $"{name}Password");
         var error = new TextBlock
         {
@@ -442,7 +442,7 @@ public sealed partial class TrackingSettingsPage : Page
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
         var note = new TextBlock
         {
-            Text = $"Comicly sends these to {name} once to sign in. The password isn't kept.",
+            Text = L.F($"Comicly sends these to {name} once to sign in. The password isn't kept."),
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         };
@@ -450,10 +450,10 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = owner.XamlRoot,
-            Title = $"Connect {name}",
+            Title = L.F($"Connect {name}"),
             Content = new StackPanel { Spacing = 12, MinWidth = 320, Children = { email, password, note, error, progress } },
-            PrimaryButtonText = "Sign in",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = L.T("Sign in"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             RequestedTheme = owner.ActualTheme,
@@ -485,7 +485,7 @@ public sealed partial class TrackingSettingsPage : Page
                 dialog.Hide();
                 return;
             }
-            error.Text = vm.ErrorMessage ?? $"{name} sign-in didn't finish. Try again.";
+            error.Text = vm.ErrorMessage ?? L.F($"{name} sign-in didn't finish. Try again.");
             error.Visibility = Visibility.Visible;
             password.Password = "";
             password.Focus(FocusState.Programmatic);
@@ -502,10 +502,10 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Sign out of Kitsu?",
-            Content = "Comicly forgets the sign-in on this PC. Your list on Kitsu stays as it is.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
+            Title = L.T("Sign out of Kitsu?"),
+            Content = L.T("Comicly forgets the sign-in on this PC. Your list on Kitsu stays as it is."),
+            PrimaryButtonText = L.T("Sign out"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -521,10 +521,10 @@ public sealed partial class TrackingSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Sign out of MangaUpdates?",
-            Content = "Comicly forgets the sign-in on this PC. Your lists on MangaUpdates stay as they are.",
-            PrimaryButtonText = "Sign out",
-            CloseButtonText = "Cancel",
+            Title = L.T("Sign out of MangaUpdates?"),
+            Content = L.T("Comicly forgets the sign-in on this PC. Your lists on MangaUpdates stay as they are."),
+            PrimaryButtonText = L.T("Sign out"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -540,7 +540,7 @@ public sealed partial class TrackingSettingsPage : Page
     {
         var picker = new Windows.Storage.Pickers.FileSavePicker
         {
-            SuggestedFileName = $"{ViewModel.PreferredName} manga list {DateTime.Now:yyyy-MM-dd}",
+            SuggestedFileName = L.F($"{ViewModel.PreferredName} manga list {DateTime.Now:yyyy-MM-dd}"),
         };
         picker.FileTypeChoices.Add("JSON", [".json"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
@@ -555,8 +555,8 @@ public sealed partial class TrackingSettingsPage : Page
             await new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "List backed up",
-                Content = $"Saved to {file.Path}.",
+                Title = L.T("List backed up"),
+                Content = L.F($"Saved to {file.Path}."),
                 CloseButtonText = "OK",
                 RequestedTheme = ActualTheme,
             }.ShowAsync();
@@ -566,7 +566,7 @@ public sealed partial class TrackingSettingsPage : Page
             await new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "The backup wasn't saved",
+                Title = L.T("The backup wasn't saved"),
                 Content = ex.Message,
                 CloseButtonText = "OK",
                 RequestedTheme = ActualTheme,

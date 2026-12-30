@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.DeviceSyncPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:Comicly.ViewModels"
@@ -28,14 +29,16 @@
                         IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
                         Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                         Severity="Error" />
-                    <toolkit:SettingsCard Description="Through a folder that OneDrive, Google Drive or Syncthing keeps the same on them. No account with Comicly, no server." Header="Keep your devices in sync">
+                    <toolkit:SettingsCard Description="{l:T Text='Through a folder that OneDrive, Google Drive or Syncthing keeps the same on them. No account with Comicly, no server.'}" Header="{l:T Text='Keep your devices in sync'}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE895;" />
                         </toolkit:SettingsCard.HeaderIcon>
                         <ToggleSwitch
+                            OffContent="{l:T Text='Off'}"
+                            OnContent="{l:T Text='On'}"
                             x:Name="OnSwitch"
                             AutomationProperties.AutomationId="DeviceSyncOn"
-                            AutomationProperties.Name="Keep your devices in sync"
+                            AutomationProperties.Name="{l:T Text='Keep your devices in sync'}"
                             Toggled="OnToggled" />
                     </toolkit:SettingsCard>
                     <TextBlock
@@ -49,14 +52,14 @@
                         <toolkit:SettingsCard
                             AutomationProperties.AutomationId="DeviceSyncStatus"
                             Description="{x:Bind ViewModel.StatusText, Mode=OneWay}"
-                            Header="Status">
+                            Header="{l:T Text='Status'}">
                             <toolkit:SettingsCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE823;" />
                             </toolkit:SettingsCard.HeaderIcon>
                             <Button
                                 AutomationProperties.AutomationId="SyncDevicesNow"
                                 Click="OnSyncNowClick"
-                                Content="Sync now"
+                                Content="{l:T Text='Sync now'}"
                                 IsEnabled="{x:Bind ViewModel.CanSync, Mode=OneWay}" />
                         </toolkit:SettingsCard>
                         <InfoBar
@@ -65,17 +68,17 @@
                             IsOpen="{x:Bind ViewModel.HasProblem, Mode=OneWay}"
                             Message="{x:Bind ViewModel.Problem, Mode=OneWay}"
                             Severity="Warning" />
-                        <toolkit:SettingsCard Description="{x:Bind ViewModel.Folder, Mode=OneWay}" Header="Folder">
+                        <toolkit:SettingsCard Description="{x:Bind ViewModel.Folder, Mode=OneWay}" Header="{l:T Text='Folder'}">
                             <toolkit:SettingsCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE8B7;" />
                             </toolkit:SettingsCard.HeaderIcon>
                             <Button
                                 AutomationProperties.AutomationId="ChangeSyncFolder"
-                                AutomationProperties.Name="Change the sync folder"
+                                AutomationProperties.Name="{l:T Text='Change the sync folder'}"
                                 Click="OnChangeFolderClick"
-                                Content="Change…" />
+                                Content="{l:T Text='Change…'}" />
                         </toolkit:SettingsCard>
-                        <toolkit:SettingsCard Description="What your other devices call this one" Header="This device">
+                        <toolkit:SettingsCard Description="{l:T Text='What your other devices call this one'}" Header="{l:T Text='This device'}">
                             <toolkit:SettingsCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE7F8;" />
                             </toolkit:SettingsCard.HeaderIcon>
@@ -84,7 +87,7 @@
                                 MinWidth="200"
                                 MaxLength="40"
                                 AutomationProperties.AutomationId="DeviceSyncName"
-                                AutomationProperties.Name="Name of this device"
+                                AutomationProperties.Name="{l:T Text='Name of this device'}"
                                 KeyDown="OnNameKeyDown"
                                 LostFocus="OnNameLostFocus"
                                 Text="{x:Bind ViewModel.DeviceName, Mode=OneWay}" />
@@ -93,7 +96,7 @@
                         <TextBlock
                             AutomationProperties.HeadingLevel="Level2"
                             Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                            Text="Other devices" />
+                            Text="{l:T Text='Other devices'}" />
                         <TextBlock
                             Margin="1,0,0,0"
                             Style="{StaticResource SecondaryBodyTextStyle}"
