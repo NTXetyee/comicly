@@ -39,9 +39,10 @@
                                     <VisualState x:Name="Indeterminate" />
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Ellipse x:Name="Ring" Opacity="0" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="2" />
-                            <Ellipse x:Name="Chosen" Opacity="0" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="2" />
-                            <Ellipse Margin="5" Fill="{TemplateBinding Background}" />
+                            <!-- Not rounded to whole pixels: at 125% that put the color a pixel off the middle of its ring. -->
+                            <Ellipse x:Name="Ring" UseLayoutRounding="False" Opacity="0" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="2" />
+                            <Ellipse x:Name="Chosen" UseLayoutRounding="False" Opacity="0" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="2" />
+                            <Ellipse Margin="5" UseLayoutRounding="False" Fill="{TemplateBinding Background}" />
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
                         </Grid>
                     </ControlTemplate>
