@@ -240,13 +240,17 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     /// <summary>W17: the title's reading mode. Keeps the page on screen.</summary>
     public async Task SetTitleModeAsync(TitleReadingMode mode)
     {
+        var before = Mode;
         await Attempt(async () =>
         {
             await Core.SetTitleReadingModeAsync(Ref.SourceId, Ref.Key, mode);
             TitleMode = mode;
             Mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
         }, busy: false);
-        PlaceAt(CurrentPage);
+        if (IsPaged || Mode != before)
+        {
+            PlaceAt(CurrentPage);
+        }
     }
 
     /// <summary>R3: changes a reader setting (they apply to every title) and applies it here.</summary>
@@ -341,6 +345,7 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
     /// <summary>Settings changed elsewhere (Settings › Reader, the reader's pane).</summary>
     public async Task ReloadSettingsAsync()
     {
+        var (mode, page) = (Mode, IsPaged ? CurrentSpread?.First ?? CurrentPage : CurrentPage);
         try
         {
             Settings = await Core.GetSettingsAsync();
@@ -351,6 +356,10 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
             // Keep reading with what we have.
         }
         RebuildSpreads();
+        if (!IsPaged && Mode != mode)
+        {
+            PlaceAt(page);
+        }
     }
 
     // Spreads (paged modes) --------------------------------------------------------------------
@@ -434,7 +443,7 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
             SpreadIndex = Spreads.Count;
             OnPropertyChanged(nameof(CurrentSpread));
         }
-        else
+        else if (IsPaged) // The strip stays where it is; nothing would take it to a page.
         {
             // Anchor on the first page shown, so a pair that splits keeps that page on screen.
             PlaceAt(CurrentSpread?.First ?? CurrentPage);
