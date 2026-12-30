@@ -14,7 +14,7 @@ Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the 
 - **MangaBaka can be the preferred tracker.** Checked in the app with a made-up account: picking it in setup, Settings, the change dialog, the tracking
   sheet (score out of 100), "sign in again". Checked by test against a made-up MangaBaka: a list over several pages, busy, a broken answer, sending
   chapters, scores and status. The first sync with the owner's real account: every title with the status, chapters and score MangaBaka sent.
-  **Not checked:** sending a change to a real account as the preferred tracker.
+  Reading a chapter reaches the real account too (seen by the owner).
 - **Tracker sign-in in the browser** (AniList, MyAnimeList, MangaBaka). **Checked:** real sign-ins to MangaBaka, AniList and MyAnimeList by the owner; a refusal, another tracker's
   answer, "Open the page again", Cancel, nothing left in Windows. **Not checked:** a PC without a default browser.
 - **The language on every title.** **Checked:** library (covers and list), title page, updates, history, a source's page; English light and Turkish dark.
