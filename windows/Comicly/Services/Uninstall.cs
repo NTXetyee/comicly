@@ -38,7 +38,7 @@ internal static class Uninstall
         {
             return code;
         }
-        var clean = Try(RemoveNotifications) & Try(RemoveTempFiles);
+        var clean = Try(RemoveNotifications) & Try(() => SignInLink.Unregister()) & Try(RemoveTempFiles);
         if (args.Contains("--data"))
         {
             // Downloads first: the library knows where they are.

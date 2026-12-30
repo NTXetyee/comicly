@@ -16,7 +16,12 @@ What isn't covered here: take the simplest choice that is easy to undo and write
 6. **MangaBaka as the preferred tracker** (owner, 2026-12-30). One more choice next to AniList, MyAnimeList, Kitsu and MangaUpdates, in setup and in
    Settings › Tracking › Change. AniList stays the one picked at first.
 
+7. **Tracker sign-in in the reader's own browser** (owner, 2026-12-30), where they are signed in already and have their password manager. AniList,
+   MyAnimeList and MangaBaka. Kitsu and MangaUpdates have no sign-in page for apps, so they keep Comicly's password dialog.
+
 ## Decided on the way
+- **Sign-in:** the page inside the app is gone; there is one way. Windows knows `comicly:` links only while a sign-in waits, for that copy of Comicly.
+  The link goes to the waiting app through a pipe only this Windows user can open. Bot checks of sources stay inside the app: the pass has to end up there.
 - **MangaBaka:** only what differs is sent, so "considering" (Plan to Read here) and half chapters stay as they are there until the reader changes them.
   A list that ends early is an error, never "titles removed". When MangaBaka is busy, Comicly waits 10 seconds and tries again, twice.
 - **Crop borders** leaves the long strip alone: its pictures are one drawing cut into pages of one width, and cutting each by itself would make them jump

@@ -134,7 +134,7 @@ public sealed partial class TrackingSettingsPage : Page
     }
 
     /// <summary>
-    /// Signs in to any tracker in its own way: AniList, MyAnimeList and MangaBaka in the in-app web view, the
+    /// Signs in to any tracker in its own way: AniList, MyAnimeList and MangaBaka in the reader's browser, the
     /// others with a password. True when signed in.
     /// </summary>
     public static async Task<bool> ConnectAsync(FrameworkElement owner, Tracker tracker, TrackingViewModel? vm = null, bool sync = true) => tracker switch
@@ -228,7 +228,7 @@ public sealed partial class TrackingSettingsPage : Page
     }
 
     /// <summary>
-    /// AniList sign-in in the in-app web view, then (with <paramref name="sync"/>, while AniList is
+    /// AniList sign-in in the reader's browser, then (with <paramref name="sync"/>, while AniList is
     /// the preferred tracker) the first sync, which backs the list up before anything is sent.
     /// Returns the account name, or null. Also used by onboarding (O2).
     /// </summary>
@@ -243,7 +243,7 @@ public sealed partial class TrackingSettingsPage : Page
         {
             return null;
         }
-        var callback = await TrackerSignInWindow.ShowAsync(owner.XamlRoot, "AniList", url, u => App.Core.TrackerIsRedirect(TrackingViewModel.AniList, u));
+        var callback = await TrackerSignIn.ShowAsync(owner.XamlRoot, "AniList", url, u => App.Core.TrackerIsRedirect(TrackingViewModel.AniList, u));
         if (callback is null)
         {
             return null;
@@ -345,8 +345,8 @@ public sealed partial class TrackingSettingsPage : Page
     }
 
     /// <summary>
-    /// MyAnimeList or MangaBaka sign-in (PKCE in the in-app web view); also used by the tracking
-    /// sheet. Closing the window cancels it quietly.
+    /// MyAnimeList or MangaBaka sign-in (PKCE in the reader's browser); also used by the tracking
+    /// sheet. Cancel in the dialog ends it quietly.
     /// </summary>
     public static async Task<bool> SignInWebAsync(FrameworkElement owner, Tracker tracker)
     {
@@ -360,7 +360,7 @@ public sealed partial class TrackingSettingsPage : Page
         {
             return false;
         }
-        var callback = await TrackerSignInWindow.ShowAsync(owner.XamlRoot, name, url, u => App.Core.TrackerIsRedirect(tracker, u));
+        var callback = await TrackerSignIn.ShowAsync(owner.XamlRoot, name, url, u => App.Core.TrackerIsRedirect(tracker, u));
         if (callback is null)
         {
             return false;
