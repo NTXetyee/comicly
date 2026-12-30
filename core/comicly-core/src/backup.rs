@@ -174,7 +174,7 @@ fn prune(dir: &Path, prefix: &str, keep: usize) {
     }
 }
 
-fn set(db: &Db, key: &str, value: Option<&str>) -> Result<(), CoreError> {
+pub(crate) fn set(db: &Db, key: &str, value: Option<&str>) -> Result<(), CoreError> {
     match value {
         Some(v) => db.conn.execute(
             "INSERT INTO setting (key, value) VALUES (?1, ?2)
@@ -917,15 +917,7 @@ impl Core {
             found: 0,
         });
         let before = self.library_count()?;
-        if before > 0 {
-            let dir = self.data_dir.join("backups");
-            self.create_backup(
-                dir.join(file_name(BEFORE_IMPORT, true))
-                    .to_string_lossy()
-                    .into_owned(),
-            )?;
-            prune(&dir, BEFORE_IMPORT, KEEP_BEFORE_IMPORT);
-        }
+        self.backup_before(BEFORE_IMPORT)?;
         let mut problems = Vec::new();
         let (merged, lists) = {
             let mut db = self.db.lock().unwrap();
@@ -1116,6 +1108,17 @@ fn new_lists(db: &Db, a: &Archive) -> Result<Vec<String>, CoreError> {
 }
 
 impl Core {
+    /// A backup in the app's own data before something that changes a lot. Nothing for an empty library.
+    pub(crate) fn backup_before(&self, prefix: &str) -> Result<(), CoreError> {
+        if self.library_count()? > 0 {
+            let dir = self.data_dir.join("backups");
+            let path = dir.join(file_name(prefix, true));
+            self.create_backup(path.to_string_lossy().into_owned())?;
+            prune(&dir, prefix, KEEP_BEFORE_IMPORT);
+        }
+        Ok(())
+    }
+
     /// (the file, a hash of what's in it, there is nothing worth keeping)
     fn backup_bytes(&self) -> Result<(Vec<u8>, String, bool), CoreError> {
         use sha2::{Digest, Sha256};

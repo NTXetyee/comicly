@@ -323,7 +323,7 @@ fn elements(xml: &[u8]) -> Vec<Element> {
 }
 
 fn utf16(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> String {
-    char::decode_utf16(bytes.chunks_exact(2).map(|c| unit([c[0], c[1]])))
+    char::decode_utf16(bytes.as_chunks::<2>().0.iter().map(|c| unit(*c)))
         .map(|c| c.unwrap_or(' '))
         .collect()
 }
@@ -502,9 +502,9 @@ pub fn inspect(path: &Path, pdf: &SharedPdf) -> Result<Book, CoreError> {
         let named = std::mem::take(&mut book);
         book = Book {
             // The name of the file knows the number when the book doesn't say it.
-            series: if said.volume.is_none() && (named.number.is_some() || named.volume.is_some()) {
-                named.series
-            } else if said.series.is_empty() {
+            series: if said.series.is_empty()
+                || (said.volume.is_none() && (named.number.is_some() || named.volume.is_some()))
+            {
                 named.series
             } else {
                 said.series.clone()

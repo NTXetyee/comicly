@@ -323,6 +323,17 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         names TEXT NOT NULL
     );
     "#,
+    // 16: sync between devices (`device_sync.rs`): every shared item with its value (NULL = gone), when
+    // that was decided and by which device, and what this library had for it after the last round.
+    r#"
+    CREATE TABLE device_sync (
+        key TEXT PRIMARY KEY,
+        value TEXT,
+        at INTEGER NOT NULL,
+        by_ TEXT NOT NULL,
+        seen TEXT
+    ) WITHOUT ROWID;
+    "#,
 ];
 
 pub struct Db {

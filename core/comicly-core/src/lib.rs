@@ -16,6 +16,7 @@ mod borders;
 mod db;
 mod db_m1;
 mod db_m2;
+mod device_sync;
 mod downloads;
 mod error;
 mod export;
@@ -47,6 +48,7 @@ pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
 pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
 pub use borders::{page_crop, PageCrop};
+pub use device_sync::{DeviceSyncResult, DeviceSyncState, SyncedDevice};
 pub use downloads::{remove_all_downloads, DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use export::ExportProgress;
@@ -133,6 +135,8 @@ pub struct Core {
     page_upscaler: Mutex<Option<Arc<dyn bake::PageUpscaler>>>,
     /// The platform's way into PDFs (`set_pdf_reader`).
     pdf: files::SharedPdf,
+    /// One round of `sync_devices` at a time.
+    device_sync: device_sync::Busy,
     importing: backup::Importing,
 }
 
@@ -866,6 +870,7 @@ impl Core {
             sync_ctl: Arc::new(sync::Ctl::default()),
             page_upscaler: Mutex::new(None),
             pdf: files::SharedPdf::default(),
+            device_sync: device_sync::Busy::default(),
             importing: backup::Importing::default(),
         };
         if demo {

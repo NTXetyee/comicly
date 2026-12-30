@@ -169,7 +169,7 @@ mod tests {
     #[test]
     fn everything_is_readable_with_any_color() {
         for i in 0..4096u32 {
-            let c = ((i >> 8) * 17) << 16 | ((i >> 4 & 15) * 17) << 8 | (i & 15) * 17;
+            let c = ((i >> 8) * 17) << 16 | ((i >> 4 & 15) * 17) << 8 | ((i & 15) * 17);
             let p = accent_palette(Some(c));
             assert!(contrast(p.text_dark, DARK) >= TEXT, "{c:06X}");
             assert!(contrast(p.text_light, LIGHT) >= TEXT, "{c:06X}");
