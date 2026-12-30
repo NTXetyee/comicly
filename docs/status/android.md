@@ -49,6 +49,16 @@ reinstall; the preview left out titles on sources that the file doesn't list (co
 **Not checked:** a folder for automatic backups on a real phone; Send with a real account; real files from Aidoku or Paperback; matching against real sources; TalkBack; an import while the
 app is in the background for long (Android may end it; what was added by then stays).
 
+## Owner feedback on alpha v0.2: swiping between library folders (2026-12-30)
+Each folder is a page beside the next one: the page follows the finger, the tabs and the line under them move along, and each folder keeps its own place.
+Tapping a tab works as before. Swiping rests while titles are selected, since a selection belongs to one folder. All folders are loaded, the open one first.
+
+**Checked** on an emulator with the signed build 71, installed over alpha v0.2, and a library of 6,000 made-up titles: swiping both ways, stopping at the first folder, a tab
+tapped, the place kept (another folder, a title and back), a selection, pull to refresh, the back gesture from the screen's edge, covers and list, the turned screen; 5 % late frames.
+**By test and picture only:** the last folder, right-to-left languages, light theme.
+**Other screens looked at:** Browse, a source's listings, Search and the settings have filter chips, not tabs with pages, so nothing to swipe there.
+**Not checked:** on a real phone.
+
 ## Owner feedback on alpha v0.2: turning and scrolling lag while upscaling (2026-12-29)
 **Cause:** both models used the graphics chip in the same line as drawing, and a tile of animevideov3 takes 22 to 27 ms there, three refreshes at 120 Hz. Pages were
 also prepared on every core, as important as the screen's own threads.
