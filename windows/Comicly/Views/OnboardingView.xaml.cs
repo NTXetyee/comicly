@@ -80,7 +80,7 @@ public sealed partial class OnboardingView : UserControl
         var panel = new StackPanel { Spacing = 16 };
         foreach (var (glyph, title, text) in new[]
         {
-            ("", L.T("Your tracker is the hub"), L.T("Pick one tracker: AniList, MyAnimeList, Kitsu or MangaUpdates. Lists come in, progress goes out.")),
+            ("", L.T("Your tracker is the hub"), L.T("Pick one tracker: AniList, MyAnimeList, Kitsu, MangaUpdates or MangaBaka. Lists come in, progress goes out.")),
             ("", L.T("Bring your own sources"), L.T("Add any Aidoku-compatible source list or source file.")),
             ("", L.T("Sharper pages on device"), L.T("Optional AI upscaling on this PC.")),
         })

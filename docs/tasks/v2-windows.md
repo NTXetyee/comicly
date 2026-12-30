@@ -13,7 +13,12 @@ What isn't covered here: take the simplest choice that is easy to undo and write
    made-up libraries.
 5. **Turkish.** "Language" in Settings › Appearance: System, English, Türkçe. The whole Windows app; the owner reads it over before a release.
 
+6. **MangaBaka as the preferred tracker** (owner, 2026-12-30). One more choice next to AniList, MyAnimeList, Kitsu and MangaUpdates, in setup and in
+   Settings › Tracking › Change. AniList stays the one picked at first.
+
 ## Decided on the way
+- **MangaBaka:** only what differs is sent, so "considering" (Plan to Read here) and half chapters stay as they are there until the reader changes them.
+  A list that ends early is an error, never "titles removed". When MangaBaka is busy, Comicly waits 10 seconds and tries again, twice.
 - **Crop borders** leaves the long strip alone: its pictures are one drawing cut into pages of one width, and cutting each by itself would make them jump
   in size. The switch is hidden there. A side never loses more than a quarter; black only counts as a margin on both opposite sides.
 - **Your own files:** files of one series become one title with a chapter each (from the name, or from ComicInfo.xml and the EPUB's own data). A moved file

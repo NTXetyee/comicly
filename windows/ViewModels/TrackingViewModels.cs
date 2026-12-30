@@ -16,7 +16,7 @@ public sealed record PreferredChoice(Tracker Tracker, string Name, bool Connecte
 
 /// <summary>
 /// T7 Settings › Tracking: the preferred tracker (any of AniList, MyAnimeList, Kitsu,
-/// MangaUpdates; T13 switches it), its sync, list and backups, and the trackers edited by hand.
+/// MangaUpdates, MangaBaka; T13 switches it), its sync, list and backups, and the trackers edited by hand.
 /// </summary>
 public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(core)
 {
@@ -84,7 +84,7 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         foreach (var name in new[]
         {
             nameof(Preferred), nameof(PreferredName), nameof(PreferredInfo), nameof(ShowAniListCard), nameof(ShowMalCard),
-            nameof(ShowKitsuCard), nameof(ShowMangaUpdatesCard), nameof(BackUpText), nameof(SignInUnavailableText),
+            nameof(ShowKitsuCard), nameof(ShowMangaUpdatesCard), nameof(ShowMangaBakaCard), nameof(BackUpText), nameof(SignInUnavailableText),
         })
         {
             OnPropertyChanged(name);
@@ -233,6 +233,7 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
             await LoadMalAsync();
             await LoadKitsuAsync();
             await LoadMangaUpdatesAsync();
+            await LoadMangaBakaAsync();
         }
         return ok;
     }
@@ -269,6 +270,7 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
     public bool ShowMalCard => Preferred != Tracker.MyAnimeList;
     public bool ShowKitsuCard => Preferred != Tracker.Kitsu;
     public bool ShowMangaUpdatesCard => Preferred != Tracker.MangaUpdates;
+    public bool ShowMangaBakaCard => Preferred != Tracker.MangaBaka;
 
     // MyAnimeList (M3 slice 5): edited by hand on the title page, so only an account here. ------
 
@@ -377,7 +379,7 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         MangaUpdatesAccount = null;
     }
 
-    // MangaBaka (last M3 tracker): edited by hand; signs in on its own page like MyAnimeList. ---
+    // MangaBaka: edited by hand when it isn't the preferred one; signs in on its own page. --------
 
     public const Tracker MangaBaka = Tracker.MangaBaka;
 
@@ -392,8 +394,14 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         ? L.F($"Signed in as {a.Name} · edit it on a title's tracking sheet")
         : L.T("Not connected · track titles by hand from their tracking sheet");
 
-    public async Task LoadMangaBakaAsync() =>
+    public async Task LoadMangaBakaAsync()
+    {
         await Attempt(async () => MangaBakaAccount = await Core.GetTrackerAccountAsync(MangaBaka), busy: false);
+        if (Preferred == MangaBaka)
+        {
+            Account = MangaBakaAccount;
+        }
+    }
 
     /// <summary>Finishes a web sign-in (MyAnimeList, MangaBaka); returns the token to store.</summary>
     public async Task<string?> CompleteWebSignInAsync(Tracker tracker, string callbackUrl)
@@ -407,6 +415,10 @@ public sealed partial class TrackingViewModel(CoreHost core) : CoreViewModel(cor
         {
             var result = await Core.TrackerSignInAsync(tracker, callbackUrl);
             MangaBakaAccount = result.Account;
+            if (Preferred == tracker)
+            {
+                Account = result.Account;
+            }
             token = result.Token;
         });
         return token;

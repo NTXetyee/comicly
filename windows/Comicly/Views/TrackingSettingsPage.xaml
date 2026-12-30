@@ -244,7 +244,8 @@
                     <toolkit:SettingsCard
                         AutomationProperties.AutomationId="MangaBakaCard"
                         Description="{x:Bind ViewModel.MangaBakaText, Mode=OneWay}"
-                        Header="MangaBaka">
+                        Header="MangaBaka"
+                        Visibility="{x:Bind ViewModel.ShowMangaBakaCard, Mode=OneWay}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8D4;" />
                         </toolkit:SettingsCard.HeaderIcon>

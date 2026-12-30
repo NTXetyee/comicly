@@ -36,7 +36,7 @@ public static class SettingsCatalog
     [
         new(null,
         [
-            new("tracker", L.T("Preferred tracker"), L.T("AniList, MyAnimeList, Kitsu or MangaUpdates"), "", SettingsTarget.Tracking),
+            new("tracker", L.T("Preferred tracker"), L.T("AniList, MyAnimeList, Kitsu, MangaUpdates or MangaBaka"), "", SettingsTarget.Tracking),
         ]),
         new(L.T("General"),
         [

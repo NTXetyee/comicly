@@ -198,7 +198,7 @@ public sealed class CoreHost : IDisposable
 
     public Task<string> TrackerExportAsync(Tracker tracker) => Run(() => _core.TrackerExport(tracker));
 
-    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates. ----
+    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates, MangaBaka.
 
     /// <summary>The tracker that syncs both ways. A quick database read, safe on the UI thread.</summary>
     public Tracker Preferred => _core.PreferredTracker();

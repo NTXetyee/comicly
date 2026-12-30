@@ -49,7 +49,7 @@ public static class OnboardingTracker
     public static string PreferredText => L.T("Syncs both ways: your lists come in, chapters you read go out.");
 
     public static string OthersText =>
-        L.T("The trackers you don't pick, and MangaBaka, are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.");
+        L.T("The trackers you don't pick are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.");
 
     /// <summary>What each choice says under its name.</summary>
     public static string ChoiceText(Comicly.Core.Tracker t) => t switch
@@ -57,7 +57,8 @@ public static class OnboardingTracker
         Comicly.Core.Tracker.AniList => L.T("Signs in on AniList's page."),
         Comicly.Core.Tracker.MyAnimeList => L.T("Signs in on MyAnimeList's page."),
         Comicly.Core.Tracker.Kitsu => L.T("Signs in with your Kitsu email and password."),
-        _ => L.T("Signs in with your MangaUpdates username and password. Its lists have no covers."),
+        Comicly.Core.Tracker.MangaBaka => L.T("Signs in on MangaBaka's page."),
+        _ => L.T("Signs in with a password. Its lists have no covers."),
     };
 
     public static string Status(string? account) => account is null ? L.T("Not connected") : L.F($"Signed in as {account}");

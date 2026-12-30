@@ -155,8 +155,8 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
     public string ResultsName => L.F($"Results on {PreferredName}");
     public string StatusHeader => L.F($"Status on {PreferredName}");
 
-    /// <summary>AniList takes the score in the user's own format; the others out of 10.</summary>
-    public double ScoreMax => Core.Preferred == Tracker.AniList ? 100 : 10;
+    /// <summary>AniList takes the score in the user's own format, MangaBaka out of 100, the others out of 10.</summary>
+    public double ScoreMax => Core.Preferred is Tracker.AniList or Tracker.MangaBaka ? 100 : 10;
 
     [ObservableProperty]
     public partial string StateText { get; private set; } = "";

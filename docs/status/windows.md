@@ -2,7 +2,7 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
-## v2, on `windows/v2`, not released (core 0.28.0, 2026-12-30)
+## v2, on `windows/v2`, not released (core 0.29.0, 2026-12-30)
 Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the app with made-up libraries (`C:\comicly-test`).
 - **Crop borders** (reader), **accent colors** (eight and an own one), **your own files** (CBZ, ZIP, picture EPUB, PDF), **sync between devices** through a
   folder, **Turkish** (System, English, Türkçe).
@@ -11,6 +11,9 @@ Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the 
 - **Fixed on the way:** in the strip modes, changing a reader setting or resizing left later pages black (`26321c2`; also in v1.2).
 - **Not checked:** sync through a real cloud folder or with two PCs; Turkish on the pages behind a tracker sign-in and in
   notifications (texts are complete by test, not looked at); PDF in the strip modes; very large files; a screen reader.
+- **MangaBaka can be the preferred tracker.** Checked in the app with a made-up account: picking it in setup, Settings, the change dialog, the tracking
+  sheet (score out of 100), "sign in again". Checked by test against a made-up MangaBaka: a list over several pages, busy, a broken answer, sending
+  chapters, scores and status. **Not checked:** a sync with a real MangaBaka account.
 - **Before a release:** the owner reads the Turkish (`windows/Strings/tr.json`).
 
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)
