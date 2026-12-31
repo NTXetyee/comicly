@@ -87,7 +87,10 @@ private class Schedule(private val app: Application, private val core: CoreGatew
         }
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
-                if (visible++ == 0) soon(3.seconds)
+                if (visible++ > 0) return
+                // Back from the folder picker or another app: a round just now would find nothing and hide what the last one brought.
+                val ago = System.currentTimeMillis() / 1000 - (sync.state.value.lastAt ?: 0)
+                if (changed || ago > JUST_NOW.inWholeSeconds) soon(3.seconds) else soon(OFTEN)
             }
 
             override fun onActivityStopped(activity: Activity) {
@@ -131,6 +134,7 @@ private class Schedule(private val app: Application, private val core: CoreGatew
         /** Each time the whole file goes to the cloud app: less often than on a PC. */
         val AFTER_CHANGE = 1.minutes
         val OFTEN = 10.minutes
+        val JUST_NOW = 1.minutes
     }
 }
 

@@ -26,8 +26,13 @@ reader; removing a file's title.
 **Not checked:** a real MangaBaka account; real comics; large files; Share from a real app; anything on a real phone; TalkBack.
 **Checked** with the signed build 74 on the emulator: updating from build 71 keeps a library of 6,003 titles. It is on the owner's phone since 2026-12-31. There is no way
 back from it to an older build without losing the library's data, so v1.0 has to come from this branch if they keep it.
-**Sync between devices is not built.** The core wants a folder by path, Android gives folders only through its picker. On the owner's phone (read from the providers'
-flags, not tried): Google Drive's app lets another app pick a folder and make files in it, OneDrive's doesn't.
+**Sync between devices** (`devicesync/`, Settings › Sync between devices; the owner said to build it): the core syncs a folder by path, so it gets a private copy of the picked
+one; a round fetches the others' files, lets the core work, and hands over this device's file. Rounds run when the app opens, a minute after a change (Windows: 20 s; each
+time the whole file is uploaded), every ten minutes, and as a WorkManager job when the app is left. On the owner's phone Google Drive's app says other apps may pick its folders,
+OneDrive's says no.
+**Checked** on the emulator with two copies of the app and a folder on the device: titles, a page read (leaving one copy, opening the other: page 6), a removal, renaming, turning off, a deleted
+folder. **By test:** half a file, no connection, joining again.
+**Not checked:** Google Drive itself (delays, no connection, its own copies of a file), sync between a phone and Windows, any of this on a real phone.
 
 ## Catching up with Windows v1.0, round 1 (2026-12-29)
 `windows/m3` is merged in (core 0.26.0). Nothing new to see in the app; these are fixes:

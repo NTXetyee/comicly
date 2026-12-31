@@ -42,6 +42,7 @@ import app.comicly.ui.common.PageScaffold
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
+import app.comicly.ui.common.UiText
 import app.comicly.ui.common.text
 import app.comicly.ui.settings.NameDialog
 import java.util.Date
@@ -151,7 +152,11 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (!state.syncing) {
-            state.error?.let { Problem(stringResource(R.string.devsync_again, it.text().trimEnd('.'))) }
+            state.error?.let {
+                val text = it.text().trimEnd('.')
+                // A folder that is gone needs the user; everything else passes.
+                Problem(if (it == UiText.res(R.string.devsync_folder_gone)) "$text." else stringResource(R.string.devsync_again, text))
+            }
             state.result?.problems?.takeIf { it.isNotEmpty() }?.let { all -> Problem(all.joinToString("\n") { CoreMessages.translate(resources, it) + "." }) }
         }
         SettingsRow(title = stringResource(R.string.devsync_folder), subtitle = state.folder, onClick = actions.folder, modifier = Modifier.testTag("devsync_folder"))

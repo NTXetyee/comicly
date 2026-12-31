@@ -1,9 +1,10 @@
 # Comicly handoff
 
-## Update 2026-12-31 (evening): Android has what Windows v2.0 has, except sync
+## Update 2026-12-31 (evening): Android has what Windows v2.0 has
 - **Branch `android/v2`** (core 0.29.1 = 0.29.0 plus the import preview fix): `docs/status/android.md`. Not merged, not released.
 - **Android v1.0:** the owner's phone has build 74 of `android/v2` now, and an older build can't open its library, so v1.0 comes from `android/v2`, with their OK.
-- **Next:** the owner reads the Turkish and tries the build; then sync (see the status).
+- **Next:** the owner reads the Turkish and tries the build; test on their phone (they asked for it, when the phone is free): with a test copy beside their app
+  (`-Pcomicly.suffix=.v2`), and sync through Google Drive with the PC.
 
 ## Update 2026-12-31: Windows v2.0 released
 **Read this section first**; the sections below it are still right except where this one differs.
