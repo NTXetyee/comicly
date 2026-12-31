@@ -50,5 +50,11 @@ Released for Windows as v2.0 on 2026-12-31: 2 to 5 and 7, and MangaBaka as the p
 
 Results per source stay out of this repo (private lab repo).
 
+## v2.x: found in v2.0
+1. **"Mark as completed" on an ongoing series** (owner, 2026-12-31, "not a bug but not practical"). A series the source calls Ongoing, with every
+   chapter so far read, shows the button, as big and bright as Continue. Being up to date isn't being finished: don't offer it while the series is
+   ongoing (`TitleViewModel.Offers`: the rule "everything is read" doesn't look at the status). Completed stays reachable through the folders and the
+   tracking sheet. Where the button does belong, it should stand back behind Continue.
+
 ## Later
 Reading stats, macOS, Linux, web, light novels, dictionary and text recognition.
