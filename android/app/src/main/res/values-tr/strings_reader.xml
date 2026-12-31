@@ -66,7 +66,7 @@
     <string name="reader_crop_sub">Boş beyaz ya da siyah kenarları keser, sayfa büyür. Uzun şeritte çalışmaz.</string>
     <string name="reader_gaps">Uzun şerit sayfaları arasında boşluk</string>
     <string name="reader_tap_edges">Sayfa çevirmek için kenarlara dokun</string>
-    <string name="reader_tap_swap">Kenarları değiştir</string>
+    <string name="reader_tap_swap">Kenarların yerini değiştir</string>
     <string name="reader_volume_keys">Ses tuşları sayfa çevirsin</string>
     <string name="reader_hide_bars">Okurken çubukları gizle</string>
     <string name="reader_keep_on">Ekranı açık tut</string>

@@ -22,6 +22,8 @@ import app.comicly.core.CoreException
 import app.comicly.core.Page
 import app.comicly.core.Theme
 import app.comicly.core.Tracker
+import androidx.activity.ComponentActivity
+import app.comicly.data.AppLanguage
 import app.comicly.data.CoreGateway
 import app.comicly.data.PageFetcher
 import app.comicly.ui.common.CoreMessages
@@ -45,6 +47,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -143,6 +146,30 @@ class TurkishTest : CoreTest() {
         table.keys().forEach { english ->
             val message = english.replace(Regex("\\{\\d\\}"), "C:\\\\x \\$1")
             assertFalse(english, CoreMessages.translate(turkish, message) == message)
+        }
+    }
+}
+
+/** Before Android 13 Comicly keeps the language itself. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [30], application = Application::class)
+class OldAndroidLanguageTest {
+    @Test
+    fun `a picked language counts for screens and notifications, and System goes back to the phone's`() {
+        val before = Locale.getDefault()
+        try {
+            val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+            assertEquals(null, AppLanguage.picked(activity))
+            AppLanguage.pick(activity, "tr")
+            assertEquals("tr", AppLanguage.picked(activity))
+            assertEquals("Kitaplık", activity.applicationContext.getString(R.string.nav_library))
+            // What the activity is given when it is made anew.
+            assertEquals("Kitaplık", AppLanguage.wrap(activity.applicationContext).getString(R.string.nav_library))
+            AppLanguage.pick(activity, null)
+            assertEquals(null, AppLanguage.picked(activity))
+            assertEquals("Library", activity.applicationContext.getString(R.string.nav_library))
+        } finally {
+            Locale.setDefault(before)
         }
     }
 }
