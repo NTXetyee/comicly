@@ -73,6 +73,18 @@ Results per source stay out of this repo (private lab repo).
    - The setup needs a silent update that reopens Comicly. Drafts and Android or iOS releases in the same repo must never count as a Windows version.
    - v2.0 can't do this yet, so the version that brings it is installed by hand once.
    - Android: the same check, then Android's own install question. Planned in its own session.
+4. **Sync through Google Drive without its app** (owner, 2026-12-31: "we need another way" than installing Google Drive for desktop). Proposed, waiting
+   for the owner's OK:
+   - Settings > Sync: "Sign in with Google", in the reader's own browser like the trackers. Signed in is all it takes; the same on the phone.
+   - Comicly may see only its own files there (scope `drive.file` or `drive.appdata`), never the rest of the Drive. The sign-in stays in Credential
+     Manager / Keystore, never in backups or the sync files.
+   - What is shared, and "the newest change wins", stay as they are. Each device already writes only its own file, so the core uploads that one and
+     downloads the others'. "Pick a folder" stays for OneDrive and Syncthing.
+   - Google's rules (read 2026-12-31): both scopes are non-sensitive, so no verification is required; without brand verification the consent page
+     doesn't show Comicly's name and logo. In "Testing" sign-ins end after 7 days, so the project has to be "In production". Desktop apps use a
+     127.0.0.1 address with PKCE, not `comicly:` links. A sign-in unused for six months ends: ask again, lose nothing.
+   - To find out first: whether the Windows and Android clients of one Google project see the same files (Google's pages don't say).
+   - The owner creates the Google Cloud project and its client IDs. Its contact address is visible to users: better not a private one.
 
 ## Later
 Reading stats, macOS, Linux, web, light novels, dictionary and text recognition.
