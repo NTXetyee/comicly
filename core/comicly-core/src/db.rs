@@ -599,6 +599,7 @@ impl Db {
             accent_color: self
                 .get("accent_color")?
                 .and_then(|v| u32::from_str_radix(&v, 16).ok()),
+            check_for_updates: self.get_bool("check_for_updates", d.check_for_updates)?,
         })
     }
 
@@ -728,6 +729,7 @@ impl Db {
                     .map(|c| format!("{:06X}", c & 0xFF_FFFF))
                     .unwrap_or_default(),
             ),
+            ("check_for_updates", b(s.check_for_updates)),
         ];
         for (k, v) in pairs {
             self.conn.execute(

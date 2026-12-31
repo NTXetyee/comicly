@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.30.0** (Comicly updates itself; `app_update.rs`). `check_app_update(platform, running, file_name, now) -> AppUpdate?` 🌐 looks at this repo's published releases
+  (`android-v…`, `windows-v…`; drafts and pre-releases don't count). `now = false` for the check by itself: at most once a day, None while
+  `AppSettings.check_for_updates` (new, on; not in backups) is off. `file_name` may hold `{version}`: `Comicly-Setup-v{version}-x64.exe`.
+  `download_app_update(update, folder) -> path` 🌐 keeps the file only if size and SHA-256 are the ones GitHub gives. Installing is each platform's own part.
 - **0.29.1** (no API change; 0.26.1 on the Android branch). `read_backup` also counts titles on a source that the file doesn't list (it was uninstalled before the backup, or
   Aidoku gave no name for it): `titles_to_match` and `sources_missing` left them out, so the preview promised less than the import then said.
 - **0.29.0** (v2, also). Opening a library that a newer Comicly made fails with `CoreError.Database` ("it was made by a newer version…") instead of
