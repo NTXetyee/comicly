@@ -263,7 +263,7 @@ if ($update) {
   Check "from $old to 99.0.0" ((Get-ItemProperty $key).DisplayVersion -eq '99.0.0')
   $p = Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle | Select-Object -First 1
   Check 'Comicly is open again' ([bool]$p)
-  if ($p) { Check 'on the page it was on' ([bool](By-Id 'HistoryPage' 10)); [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000) }
+  if ($p) { Check 'on the page it was on' ([bool](By-Id 'ClearHistory' 10)); [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000) }
 }
 Remove-Item Env:COMICLY_UPDATE_FEED; Stop-Job $server; Remove-Job $server -Force
 [void](Remove-Comicly @())
