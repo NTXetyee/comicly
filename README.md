@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0"><b>Download for Windows</b></a>
+  · <a href="https://ntxetyee.github.io/comicly/">Website</a>
   · <a href="#iphone-ipad-and-android">iPhone, iPad and Android (early test versions)</a>
   · <a href="https://github.com/NTXetyee/comicly/issues">Report a problem</a>
 </p>
