@@ -2,7 +2,7 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
-## v2, on `windows/v2`, not released (core 0.29.0, 2026-12-30)
+## v2.0 (core 0.29.0, 2026-12-31)
 Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the app with made-up libraries (`C:\comicly-test`).
 - **Crop borders** (reader), **accent colors** (eight and an own one), **your own files** (CBZ, ZIP, picture EPUB, PDF), **sync between devices** through a
   folder, **Turkish** (System, English, Türkçe).
@@ -24,6 +24,8 @@ Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the 
   `Services/ScreenRate.cs`). In the reader with the real wheel, 60 Hz at rest: before 60 frames a second and hitches of 33 to 42 ms, now 120 and 9 to 16 ms.
   Measured with `StripRenderer/examples/refresh.rs`. A fixed rate takes the same path as in v1.2. The owner scrolled with it and calls it smooth.
 - **Updating a v1.2 library:** checked with the owner's own (core database 15 to 16): no title, folder or read chapter went missing.
+- **A library from a newer version stays closed**, with a message. The owner opened v1.2 on a v2 library: it didn't know MangaBaka as the preferred tracker,
+  fell back to AniList and added 58 titles again. v1.2 can't be changed; the v2 setup replaces it. No automatic backup is written when the library didn't open.
 - **Turkish:** read in the app and approved by the owner (2026-12-30). The setup program and its uninstaller follow the language of Windows too: Turkish, else English.
 
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)

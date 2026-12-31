@@ -8,7 +8,7 @@ SwiftUI, Jetpack Compose and WinUI 3.
 
 | Platform | Version | Needs |
 |---|---|---|
-| **Windows** | [v1.2](https://github.com/NTXetyee/comicly/releases/tag/windows-v1.2) | Windows 10 (1809) or 11, x64 |
+| **Windows** | [v2.0](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0) | Windows 10 (1809) or 11, x64 |
 | **iPhone and iPad** | [Alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) | iOS or iPadOS 17, [AltStore](https://altstore.io) |
 | **Android** | [Alpha v0.2](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.2) | Android 8 or newer |
 

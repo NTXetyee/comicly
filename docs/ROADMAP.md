@@ -37,6 +37,7 @@ nothing behind.
 Bugs found in v1.0; real Aidoku and Paperback backups; a note when a new version is out (needs the owner's OK on the flow).
 
 ## v2: one library on all your devices
+Released for Windows as v2.0 on 2026-12-31: 2 to 5 and 7, and MangaBaka as the preferred tracker. Still open: 1 and 6.
 1. **The phone and tablet apps at Windows level** (core 0.26 or newer, backups and import, JavaScript sources), tested on real devices.
 2. **Sync between devices** through a folder the user already syncs; no account, no server. Library, folders, sources, the page last read, and removals.
 3. **Your own files:** CBZ, PDF, EPUB.
