@@ -34,6 +34,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.comicly.R
+import app.comicly.appupdate.UpdateLine
 import app.comicly.devicesync.DeviceSyncPage
 import app.comicly.ui.Destination
 import app.comicly.ui.LocalAppearance
@@ -241,6 +242,7 @@ fun SettingsRootList(query: String, selected: SettingsPage?, onOpen: (SettingsPa
         return
     }
 
+    UpdateLine()
     TrackerSettingsCard(selected = selected == SettingsPage.Tracking, onClick = { onOpen(SettingsPage.Tracking) })
     SettingsGroup {
         SwitchRow(

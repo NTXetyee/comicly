@@ -2,4 +2,6 @@
 <!-- Copies of pages that the user shares or copies. Nothing else is readable by other apps. -->
 <paths>
     <cache-path name="shared" path="shared/" />
+    <!-- A new version of Comicly, for Android's installer. -->
+    <files-path name="update" path="update/" />
 </paths>

@@ -159,8 +159,6 @@
     <string name="about_license">Free and open source · GPL-3.0</string>
     <string name="about_logo_cd">Comicly app icon</string>
     <string name="about_source">Source code on GitHub</string>
-    <string name="about_updates">Check for updates</string>
-    <string name="about_updates_sub">From GitHub Releases</string>
     <string name="about_built_on">Built on</string>
     <string name="about_aidoku_sub">Source format and layout inspiration</string>
     <string name="about_esrgan_sub">BSD-3-Clause</string>

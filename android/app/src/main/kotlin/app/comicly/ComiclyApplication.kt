@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import app.comicly.appupdate.installAppUpdates
 import app.comicly.backup.installAutomaticBackups
 import app.comicly.core.Core
 import app.comicly.core.CoreConfig
@@ -51,6 +52,7 @@ class ComiclyApplication : Application(), SingletonImageLoader.Factory {
             installAutomaticBackups(this, core!!)
             installOwnFiles(this, core!!)
             installDeviceSync(this, core!!)
+            installAppUpdates(this, core!!)
             DownloadsRuntime.start(this, core!!)
             tracking = Tracking(this, core!!).also {
                 it.restoreTokens()

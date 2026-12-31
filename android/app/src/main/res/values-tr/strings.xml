@@ -138,8 +138,6 @@
     <string name="about_license">Özgür ve açık kaynak · GPL-3.0</string>
     <string name="about_logo_cd">Comicly uygulama simgesi</string>
     <string name="about_source">GitHub’daki kaynak kodu</string>
-    <string name="about_updates">Güncellemelere bak</string>
-    <string name="about_updates_sub">GitHub Releases üzerinden</string>
     <string name="about_built_on">Şunlarla yapıldı</string>
     <string name="about_aidoku_sub">Kaynak biçimi ve düzen için ilham</string>
     <string name="about_esrgan_sub">BSD-3-Clause</string>

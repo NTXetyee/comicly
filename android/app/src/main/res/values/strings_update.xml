@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Comicly updates itself: the line in Settings, and About. -->
+<resources>
+    <string name="update_to">Update to v%1$s</string>
+    <string name="update_ready">Ready to install. Your library stays.</string>
+    <string name="update_size">Downloads %1$d MB first</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_no_download">The download didn’t work. Tap to try again.</string>
+    <string name="update_wont_fit">This version can’t be installed over yours</string>
+    <string name="update_no_installer">Android can’t open its installer</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_where">On GitHub</string>
+    <string name="update_looking">Looking…</string>
+    <string name="update_none">You have the newest version</string>
+    <string name="update_no_answer">GitHub didn’t answer. Check your connection.</string>
+    <string name="update_auto">Check automatically</string>
+    <string name="update_auto_sub">Once a day. Nothing about you is sent.</string>
+    <string name="update_news">What’s new</string>
+    <string name="update_news_sub">All versions on GitHub</string>
+    <string name="update_badge_cd">Update available</string>
+</resources>

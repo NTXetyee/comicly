@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -43,6 +44,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.comicly.R
+import app.comicly.appupdate.rememberAppUpdates
 import app.comicly.data.CoreGateway
 import app.comicly.downloads.DownloadsLink
 import app.comicly.files.OWN_FILES
@@ -247,6 +251,7 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
     val showResume = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value?.resumeButton ?: true
     val nothingToResume = stringResource(R.string.nothing_to_resume)
     val core = LocalCoreGateway.current
+    val newVersion = rememberAppUpdates().state.collectAsStateWithLifecycle().value.update != null
     // Replay 1, so a tab that isn't composed yet gets its request once it is.
     val openInLibrary = remember { MutableSharedFlow<Pair<String, String>>(replay = 1) }
     val openInSettings = remember { MutableSharedFlow<SettingsPage>(replay = 1) }
@@ -296,6 +301,7 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
         }
     }
 
+    val updateLabel = stringResource(R.string.update_badge_cd)
     NavigationSuiteScaffold(
         navigationSuiteType = suiteType,
         navigationItems = {
@@ -313,6 +319,11 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
                         )
                     },
                     label = { TabLabel(stringResource(destination.label), roomy = railExpanded) },
+                    badge = if (newVersion && destination == Destination.Settings) {
+                        { Badge(Modifier.semantics { contentDescription = updateLabel }) }
+                    } else {
+                        null
+                    },
                     navigationSuiteType = suiteType,
                     modifier = Modifier.testTag("nav_${destination.name}"),
                 )
