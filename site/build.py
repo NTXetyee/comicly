@@ -72,7 +72,7 @@ const v=document.getElementById('strip');if(matchMedia('(prefers-reduced-motion:
 <title>{e(p['title'], False)}</title><meta name="description" content="{e(p['description'])}">
 <link rel="canonical" href="{URL}{p['path']}">{langs}<link rel="alternate" type="text/markdown" href="{URL}{p['path']}index.md">
 <meta property="og:title" content="{e(p['title'])}"><meta property="og:description" content="{e(p['description'])}"><meta property="og:type" content="website"><meta property="og:url" content="{URL}{p['path']}"><meta property="og:image" content="{URL}social.png"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0c0e09"><link rel="icon" href="{up}logo.png"><link rel="stylesheet" href="{up}style.css">
+<meta name="google-site-verification" content="ukqKgg6Bk9lo8NBbkC2a1TCOBwcgrL0W1IcKflQaxno"><meta name="theme-color" content="#0c0e09"><link rel="icon" href="{up}logo.png"><link rel="stylesheet" href="{up}style.css">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script></head>
 <body class="{'home' if home else 'page'}"><header><div class="wrap"><a class="brand" href="{up if p['lang'] == 'en' else ''}./"><img src="{up}logo.png" width="30" height="30" alt="">Comicly</a>{nav}<a href="{REPO}">GitHub</a></div></header>
 <main>{hero}<article class="text wrap">{body}</article></main>
