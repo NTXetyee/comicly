@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish. Same words as windows/Strings/tr.json. -->
+<resources>
+    <string name="migration_reading_from">Okunduğu kaynak</string>
+    <string name="migration_current">Şimdiki</string>
+    <plurals name="migration_chapters">
+        <item quantity="one">%d bölüm</item>
+        <item quantity="other">%d bölüm</item>
+    </plurals>
+    <string name="migration_counting">Bölümler sayılıyor…</string>
+    <string name="migration_count_failed">Bölümler yüklenemedi</string>
+    <string name="migration_search_hint">Başka bir adla ara</string>
+    <string name="migration_searching">Diğer kaynaklarında aranıyor…</string>
+    <string name="migration_best_first">Önce en iyi eşleşmeler.</string>
+    <string name="migration_no_clear_match">Açık bir eşleşme yok: değiştirmeden önce adı kontrol et.</string>
+    <string name="migration_none_found">Diğer kaynaklarının hiçbiri bulamadı. Başka bir ad dene.</string>
+    <string name="migration_search_failed">Şurada aranamadı: %s.</string>
+    <string name="migration_need_source">Önce başka bir kaynak kur: bu seri yalnızca sahip olduğun bir kaynağa taşınabilir.</string>
+    <string name="migration_match">%%%d eşleşme</string>
+    <string name="migration_in_library">kitaplıkta</string>
+    <string name="migration_when_switching">Değiştirirken</string>
+    <string name="migration_keep_read">Okunan bölümleri koru</string>
+    <string name="migration_keep_read_hint">Bölüm numarasına göre eşleşir</string>
+    <string name="migration_keep_folders">Klasörlerimi koru</string>
+    <string name="migration_delete_downloads">Eski kaynaktan indirilenleri sil</string>
+    <string name="migration_tracking_note">Takip, seriyle birlikte taşınır. Takip servislerinde hiçbir şey değişmez.</string>
+    <string name="migration_tracking_note_many">Takip, her seriyle birlikte taşınır. Takip servislerinde hiçbir şey değişmez.</string>
+    <string name="migration_switch">Değiştir</string>
+    <string name="migration_switching">Değiştiriliyor…</string>
+    <string name="migration_pick_first">Geçilecek bir seri seç.</string>
+    <plurals name="migration_heading">
+        <item quantity="one">%d seriyi taşı</item>
+        <item quantity="other">%d seriyi taşı</item>
+    </plurals>
+    <string name="migration_intro">Nerede aranacağını seç. Bir şey taşınmadan önce her seri için ne bulunduğunu görürsün.</string>
+    <string name="migration_move_to">Taşınacak kaynak</string>
+    <string name="migration_no_sources_title">Kurulu kaynak yok</string>
+    <string name="migration_no_sources_text">Önce Keşfet’ten bir kaynak kur.</string>
+    <string name="migration_search">Ara</string>
+    <string name="migration_pick_source">En az bir kaynak seç.</string>
+    <string name="migration_searching_count">Aranıyor: %1$d / %2$d…</string>
+    <string name="migration_row_searching">Aranıyor…</string>
+    <string name="migration_row_waiting">Bekliyor</string>
+    <string name="migration_row_already">Zaten %s kaynağında: kalıyor</string>
+    <string name="migration_row_skipped">Olduğu yerde kalıyor</string>
+    <string name="migration_row_unclear">Açık bir eşleşme yok: sen seçmezsen kalır</string>
+    <string name="migration_row_not_found">Bulunamadı: kalıyor</string>
+    <string name="migration_row_now">Şu an: %s</string>
+    <string name="migration_change_choice">Başka bir eşleşme seç</string>
+    <string name="migration_dont_move">Taşıma</string>
+    <plurals name="migration_move">
+        <item quantity="one">%d seriyi taşı</item>
+        <item quantity="other">%d seriyi taşı</item>
+    </plurals>
+    <string name="migration_move_none">Serileri taşı</string>
+    <string name="migration_nothing_to_move">Taşınacak bir şey seçilmedi. Eşleşme seçmek için bir seriye dokun.</string>
+    <string name="migration_moving">Taşınıyor: %1$d / %2$d…</string>
+    <string name="migration_stop">Durdur</string>
+    <string name="migration_stopping">Durduruluyor…</string>
+    <plurals name="migration_moved">
+        <item quantity="one">%d seri taşındı.</item>
+        <item quantity="other">%d seri taşındı.</item>
+    </plurals>
+    <plurals name="migration_moved_to">
+        <item quantity="one">%1$d seri taşındı: %2$s.</item>
+        <item quantity="other">%1$d seri taşındı: %2$s.</item>
+    </plurals>
+    <string name="migration_not_moved">Taşınmadı</string>
+    <string name="migration_moved_header">Taşındı</string>
+    <string name="migration_outcome_no_match">Açık bir eşleşme yok. Seride Kaynağı değiştir’i kullan.</string>
+    <string name="migration_outcome_not_found">Bulunamadı</string>
+    <string name="migration_outcome_skipped">Olduğu yerde bıraktın</string>
+    <string name="migration_outcome_already">Zaten %s kaynağında</string>
+    <string name="migration_outcome_stopped">Sırası gelmeden durduruldu</string>
+    <string name="migration_outcome_moved">Yeni kaynağı: %s</string>
+    <string name="migration_new_folder_name">Yeni klasörün adı</string>
+</resources>

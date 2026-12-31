@@ -6,8 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,8 +53,10 @@ import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.OnTabReselected
 import app.comicly.ui.ReaderRequest
 import app.comicly.ui.common.AccentTextButton
+import app.comicly.ui.common.CoreMessages
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.common.LanguageLine
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.TopLevelScaffold
 import app.comicly.ui.nav.TabNavigator
@@ -194,11 +197,13 @@ private fun HistoryRow(
         CoverImage(entry.sourceId, entry.coverUrl, Modifier.width(46.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)))
         Column(Modifier.weight(1f)) {
             Text(entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${entry.chapterLabel ?: stringResource(R.string.history_opened)} · $time",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-            )
+            LanguageLine(entry.sourceId, entry.key) {
+                Text(
+                    "${entry.chapterLabel?.let { CoreMessages.chapter(LocalResources.current, it) } ?: stringResource(R.string.history_opened)} · $time",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            }
         }
         var menu by remember { mutableStateOf(false) }
         Box {

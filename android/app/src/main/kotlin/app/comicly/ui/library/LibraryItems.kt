@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,9 @@ import app.comicly.core.AppSettings
 import app.comicly.core.CoverTitle
 import app.comicly.core.LibraryItem
 import app.comicly.ui.common.CoverImage
+import app.comicly.ui.common.LanguageBadge
+import app.comicly.ui.common.LanguageLine
+import app.comicly.ui.common.spokenLanguage
 import app.comicly.ui.theme.ComiclyTheme
 
 /**
@@ -78,6 +82,7 @@ private fun look(item: LibraryItem, settings: AppSettings?, signedIn: Boolean): 
     }
     val spoken = listOfNotNull(
         item.name,
+        spokenLanguage(item.sourceId, item.key),
         if (unread > 0) pluralStringResource(R.plurals.badge_unread, unread, unread) else null,
         if (downloaded > 0) pluralStringResource(R.plurals.badge_downloaded_count, downloaded, downloaded) else null,
         flagText,
@@ -145,10 +150,17 @@ fun LibraryCover(
                     Text(item.name, style = MaterialTheme.typography.labelLarge, color = extra.onCover, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Narrow covers put what doesn't fit on a second line.
+            FlowRow(
+                Modifier.padding(6.dp).padding(end = if (selecting) 28.dp else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (look.unread > 0) Badge(look.unread.toString(), extra.unread, extra.onUnread)
                 if (look.downloaded > 0) Badge("↓${look.downloaded}", colors.secondaryContainer, colors.onSecondaryContainer)
                 look.flag?.let { FlagBadge(it) }
+                LanguageBadge(item.sourceId, item.key)
             }
             if (selecting) SelectionMark(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
@@ -194,7 +206,9 @@ fun LibraryRow(
         CoverImage(item.sourceId, item.coverUrl, Modifier.width(46.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)))
         Column(Modifier.weight(1f)) {
             Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (sourceName != null) Text(sourceName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            LanguageLine(item.sourceId, item.key) {
+                if (sourceName != null) Text(sourceName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             look.flagText?.let {
                 Text(
                     it,

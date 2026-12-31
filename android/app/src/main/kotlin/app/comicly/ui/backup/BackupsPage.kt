@@ -57,6 +57,7 @@ import app.comicly.ui.LocalAppNavigator
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.LocalShowMessage
 import app.comicly.ui.browse.groupShape
+import app.comicly.ui.common.CoreMessages
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
@@ -194,7 +195,7 @@ private fun BackUp(state: BackupsUiState, actions: BackupsActions) {
             onCheckedChange = actions.automatic,
             modifier = Modifier.testTag("backup_automatic"),
         )
-        if (settings.automatic) settings.lastError?.let { Problem(it) }
+        if (settings.automatic) settings.lastError?.let { Problem(CoreMessages.translate(LocalResources.current, it)) }
         SettingsRow(
             title = stringResource(R.string.backup_folder),
             subtitle = state.folder ?: stringResource(R.string.backup_folder_none),

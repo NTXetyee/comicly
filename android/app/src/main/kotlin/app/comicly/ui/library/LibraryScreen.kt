@@ -1,16 +1,5 @@
 package app.comicly.ui.library
 
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.TabIndicatorScope
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.lerp
-import kotlinx.coroutines.flow.drop
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -28,6 +17,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,18 +33,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabIndicatorScope
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,13 +64,17 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
 import app.comicly.backup.BackupImport
 import app.comicly.core.CoverTapAction
 import app.comicly.core.LibraryItem
+import app.comicly.files.AddFilesButton
+import app.comicly.files.OWN_FILES
 import app.comicly.library.LibraryRefresher
 import app.comicly.library.text
 import app.comicly.ui.Destination
@@ -86,11 +87,13 @@ import app.comicly.ui.ReaderRequest
 import app.comicly.ui.WidthClass
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.common.folderName
 import app.comicly.ui.migration.ChangeSourceSheet
 import app.comicly.ui.nav.TabNavigator
 import app.comicly.ui.settings.SettingsPage
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.upscale.rememberUpscaleOffer
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** What a bulk action says afterwards: failures never hide what worked. */
@@ -187,11 +190,13 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                             val label = stringResource(R.string.upscale_download_unread, upscale.scale)
                             add(BarAction(R.drawable.ic_wand_stars, label, note = upscale.warning, onClick = vm::downloadUnreadUpscaled))
                         }
-                        if (!state.working) {
+                        // The reader's own files have no other source.
+                        val movable = state.items.filter { it.titleId in state.selected && it.sourceId != OWN_FILES }.map { it.titleId }
+                        if (!state.working && movable.isNotEmpty()) {
                             add(
                                 // One title gets the sheet; several their own page, and what stays is still selected on return.
                                 BarAction(R.drawable.ic_swap_horiz, stringResource(R.string.action_change_source)) {
-                                    if (one != null) changingSource = one.titleId else navigator.openMoveTitles(state.selected.toList())
+                                    if (movable.size == 1) changingSource = movable.single() else navigator.openMoveTitles(movable)
                                 },
                             )
                         }
@@ -220,6 +225,8 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                                     Icon(painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.nav_downloads))
                                 }
                             }
+                            // Added while one of the user's own folders is open, they go in there.
+                            AddFilesButton(listOfNotNull(state.selectedFolder.id.takeIf { state.selectedFolder.custom }))
                             DisplayButton(state.options.filterCount) { displaySheet = true }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface, scrolledContainerColor = colors.surface),
@@ -292,7 +299,7 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                                 else -> EmptyState(
                                     icon = R.drawable.ic_folder,
                                     title = stringResource(R.string.library_empty_folder_title),
-                                    text = stringResource(R.string.library_empty_folder_text, folder.name.ifEmpty { stringResource(R.string.library_all) }),
+                                    text = stringResource(R.string.library_empty_folder_text, folderName(folder.name, folder.statusKey).ifEmpty { stringResource(R.string.library_all) }),
                                 )
                             }
                         },
@@ -300,7 +307,7 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
                             LibraryRow(
                                 item = item,
                                 // An id says nothing; the row says "Needs a source" instead.
-                                sourceName = state.sourceNames[item.sourceId],
+                                sourceName = if (item.sourceId == OWN_FILES) stringResource(R.string.own_files) else state.sourceNames[item.sourceId],
                                 settings = settings,
                                 signedIn = state.signedIn,
                                 selecting = state.selecting,
@@ -355,6 +362,7 @@ fun LibraryScreen(navigator: TabNavigator, onBrowse: () -> Unit) {
     if (confirmRemove && state.selecting) {
         RemoveDialog(
             names = state.items.filter { it.titleId in state.selected }.map { it.name },
+            ownFiles = state.items.any { it.titleId in state.selected && it.sourceId == OWN_FILES },
             onConfirm = {
                 confirmRemove = false
                 vm.remove()
@@ -456,7 +464,7 @@ private fun DisplayButton(filters: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RemoveDialog(names: List<String>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun RemoveDialog(names: List<String>, ownFiles: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val one = names.size == 1
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -466,7 +474,10 @@ private fun RemoveDialog(names: List<String>, onConfirm: () -> Unit, onDismiss: 
                 else pluralStringResource(R.plurals.remove_many_title, names.size, names.size),
             )
         },
-        text = { Text(stringResource(if (one) R.string.remove_one_text else R.string.remove_many_text)) },
+        text = {
+            val text = stringResource(if (one) R.string.remove_one_text else R.string.remove_many_text)
+            Text(if (!ownFiles) text else if (one) stringResource(R.string.own_files_remove_text) else text + " " + stringResource(R.string.own_files_remove_copies))
+        },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("remove_confirm")) {
                 Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error)
@@ -490,7 +501,7 @@ private fun FolderTabs(state: LibraryUiState, pager: PagerState, onSelect: (Int)
         edgePadding = 8.dp,
     ) {
         state.folders.forEachIndexed { index, folder ->
-            val name = folder.name.ifEmpty { stringResource(R.string.library_all) }
+            val name = folderName(folder.name, folder.statusKey).ifEmpty { stringResource(R.string.library_all) }
             val selected = index == current
             val description = if (folder.count > 0) pluralStringResource(R.plurals.library_folder_titles, folder.count, name, folder.count) else name
             Tab(

@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.IntSize
 import app.comicly.core.Page
 import app.comicly.core.PageLayout
 import app.comicly.core.PageScaling
+import app.comicly.ui.reader.Band
 import app.comicly.ui.reader.ReaderState
 import app.comicly.ui.reader.Spread
 import app.comicly.ui.reader.StripItem
@@ -16,6 +17,7 @@ import app.comicly.ui.reader.isDouble
 import app.comicly.ui.reader.keepBelow
 import app.comicly.ui.reader.rowEdges
 import app.comicly.ui.reader.sampleFor
+import app.comicly.ui.reader.spreadBands
 import app.comicly.ui.reader.spreadHeight
 import app.comicly.ui.reader.spreadRects
 import app.comicly.ui.reader.stripItems
@@ -56,6 +58,24 @@ class ReaderLayoutTest {
         assertEquals(1200f, spreadHeight(page, screen, PageScaling.ORIGINAL), 0.5f)
         // In landscape the height is what limits it.
         assertEquals(1080f, spreadHeight(page, Size(2400f, 1080f), PageScaling.FIT_SCREEN), 0.5f)
+    }
+
+    private val IntSize.whole get() = IntRect(0, 0, width, height)
+
+    @Test
+    fun `two pages without their margins keep one scale and stand level`() {
+        val paper = IntSize(800, 1200)
+        val parts = listOf(IntRect(100, 100, 700, 1100), IntRect(50, 200, 750, 1000))
+        val bands = spreadBands(listOf(paper, paper), parts)
+        assertEquals(0f, bands[0].top, 0.001f)
+        assertEquals(0.1f, bands[1].top, 0.001f)
+        assertEquals(0.8f, bands[1].height, 0.001f)
+        val rects = spreadRects(parts.map { it.size }, 1000f, rightToLeft = false, bands)
+        // One pixel of paper is as large on both.
+        assertEquals(rects[0].width / parts[0].width, rects[1].width / parts[1].width, 0.001f)
+        assertEquals(100f, rects[1].top, 0.5f)
+        assertEquals(1000f, spreadHeight(parts.map { it.size }, Size(5000f, 1000f), PageScaling.FIT_SCREEN, bands), 0.5f)
+        assertEquals(listOf(Band.Full), spreadBands(listOf(paper), parts.take(1)))
     }
 
     @Test
@@ -133,7 +153,7 @@ class ReaderLayoutTest {
     fun `the strip holds a place for pages that aren't loaded and cuts tall ones`() {
         val state = ReaderState(pages = listOf(page(0), page(1), page(2, "The end")))
         val tall = IntSize(500, 5000)
-        val items = stripItems(state, { if (it == 1) tall else null }, listOf(tall), width = 1000, gap = 10)
+        val items = stripItems(state, { if (it == 1) tall.whole else null }, listOf(tall), width = 1000, gap = 10)
         assertEquals(listOf("0-0", "1-0", "1-1", "1-2", "2-0", "end"), items.map { it.key })
         // The estimate follows the pages known so far.
         assertEquals(10_000, items[0].height)
@@ -147,9 +167,9 @@ class ReaderLayoutTest {
     fun `scrolling back into a page that turns out taller doesn't move what is below it`() {
         val state = ReaderState(pages = listOf(page(0), page(1)))
         val known = IntSize(1000, 1500)
-        val before = stripItems(state, { if (it == 1) known else null }, listOf(known), 1000, 0)
+        val before = stripItems(state, { if (it == 1) known.whole else null }, listOf(known), 1000, 0)
         val tall = IntSize(1000, 5000)
-        val after = stripItems(state, { if (it == 1) known else tall }, listOf(known, tall), 1000, 0)
+        val after = stripItems(state, { if (it == 1) known.whole else tall.whole }, listOf(known, tall), 1000, 0)
         // 300 px of page 0 are visible at the top; they stay 300 once it is 5000 px tall.
         val (index, offset) = keepBelow(before, after, first = 0, offset = 1200, viewport = 2000)!!
         val shown = after.take(3).sumOf { it.height!! } - (after.take(index).sumOf { it.height!! } + offset)

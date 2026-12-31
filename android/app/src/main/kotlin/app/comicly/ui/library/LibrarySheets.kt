@@ -39,6 +39,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import app.comicly.R
 import app.comicly.core.Folder
+import app.comicly.ui.common.shownName
 import app.comicly.ui.migration.NewFolderField
 import app.comicly.ui.theme.ComiclyTheme
 
@@ -174,7 +175,7 @@ fun SelectionFolderSheet(
                             colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary, checkmarkColor = MaterialTheme.colorScheme.onPrimary),
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(choice.folder.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(choice.folder.shownName(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }

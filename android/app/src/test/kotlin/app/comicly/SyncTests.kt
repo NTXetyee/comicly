@@ -251,7 +251,7 @@ class SyncTests {
         val vm = TrackingSheetViewModel(rig.tracking, id)
         vm.edit(vm.state.value.form.copy(status = TrackerStatus.DROPPED))
         vm.confirm()
-        assertEquals(UiText.Plain("AniList said no."), vm.state.value.error)
+        assertEquals(UiText.Core("AniList said no."), vm.state.value.error)
         assertFalse(vm.state.value.closed)
         assertFalse(vm.state.value.busy)
     }
@@ -457,7 +457,7 @@ class SyncTests {
 
         calls.undoFails = CoreException.Tracker("it's on your AniList list again already")
         vm.undo(1)
-        assertEquals(UiText.Plain("It’s on your AniList list again already."), vm.state.value.message)
+        assertEquals(UiText.Core("it's on your AniList list again already"), vm.state.value.message)
     }
 
     @Test

@@ -111,7 +111,7 @@ class BackupImportTest : CoreTest() {
         val importer = BackupImport(testCore(main.dispatcher), main.dispatcher)
         importer.open { "not a backup".byteInputStream() }.join()
         assertEquals(ImportStage.NONE, importer.state.value.stage)
-        assertTrue(importer.state.value.error is UiText.Plain)
+        assertTrue(importer.state.value.error is UiText.Core)
         importer.open { throw IOException() }.join()
         assertEquals(UiText.res(R.string.backup_cant_open), importer.state.value.error)
         importer.open { null }.join()

@@ -120,6 +120,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
     if (confirmRemove) {
         RemoveDialog(
             title = state.title,
+            ownFiles = state.ownFiles,
             onRemove = {
                 confirmRemove = false
                 vm.removeFromLibrary()

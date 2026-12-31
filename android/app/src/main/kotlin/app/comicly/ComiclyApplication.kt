@@ -2,16 +2,19 @@ package app.comicly
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.util.Log
 import app.comicly.backup.installAutomaticBackups
 import app.comicly.core.Core
 import app.comicly.core.CoreConfig
+import app.comicly.data.AppLanguage
 import app.comicly.data.CoreGateway
 import app.comicly.data.DevSettings
 import app.comicly.data.SourceImages
 import app.comicly.downloads.DownloadsRuntime
+import app.comicly.files.installOwnFiles
 import app.comicly.library.LibraryRefresher
 import app.comicly.library.installLibraryRefresh
 import app.comicly.tracking.Tracking
@@ -30,6 +33,8 @@ class ComiclyApplication : Application(), SingletonImageLoader.Factory {
     var tracking: Tracking? = null
         private set
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
+
     override fun onCreate() {
         super.onCreate()
         // The upscaling test has a process of its own; only the app's may open the library.
@@ -43,6 +48,7 @@ class ComiclyApplication : Application(), SingletonImageLoader.Factory {
             installLibraryRefresh(this, core!!)
             installUpscaling(this, core!!)
             installAutomaticBackups(this, core!!)
+            installOwnFiles(this, core!!)
             DownloadsRuntime.start(this, core!!)
             tracking = Tracking(this, core!!).also {
                 it.restoreTokens()

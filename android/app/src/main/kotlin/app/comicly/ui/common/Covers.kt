@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +76,8 @@ fun CoverCard(
     modifier: Modifier = Modifier,
     coverTitle: CoverTitle = CoverTitle.BELOW,
     badges: List<CoverBadge> = emptyList(),
+    /** The title's key: with it, the cover shows its language. */
+    mangaKey: String? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     val extra = ComiclyTheme.colors
@@ -94,8 +97,8 @@ fun CoverCard(
                 .clip(shape),
         ) {
             CoverImage(sourceId, coverUrl, Modifier.fillMaxSize())
-            if (badges.isNotEmpty()) {
-                Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (badges.isNotEmpty() || mangaKey != null) {
+                FlowRow(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     badges.forEach { badge ->
                         Text(
                             badge.text,
@@ -108,6 +111,7 @@ fun CoverCard(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
+                    if (mangaKey != null) LanguageBadge(sourceId, mangaKey)
                 }
             }
             if (coverTitle == CoverTitle.ON_COVER) {

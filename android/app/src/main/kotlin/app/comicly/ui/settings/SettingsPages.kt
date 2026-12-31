@@ -1,22 +1,14 @@
 package app.comicly.ui.settings
 
-import app.comicly.library.notificationsAllowed
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.rememberLauncherForActivityResult
-import android.os.Build
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.os.Build
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,16 +47,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
@@ -71,6 +71,8 @@ import app.comicly.core.CoverTapAction
 import app.comicly.core.CoverTitle
 import app.comicly.core.Folder
 import app.comicly.core.Theme
+import app.comicly.data.AppLanguage
+import app.comicly.library.notificationsAllowed
 import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.LocalShowMessage
@@ -80,6 +82,7 @@ import app.comicly.ui.common.RowIcon
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
+import app.comicly.ui.common.shownName
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.theme.isDark
 
@@ -140,6 +143,19 @@ fun AppearancePage(onBack: (() -> Unit)?) {
                     onCheckedChange = vm::setTrueBlack,
                 )
             }
+            AccentPicker(s.accentColor, vm::setAccent)
+        }
+
+        SettingsGroup {
+            val activity = LocalActivity.current
+            val system = stringResource(R.string.language_system)
+            val picked = activity?.let(AppLanguage::picked)
+            MenuRow(
+                title = stringResource(R.string.appearance_language),
+                value = AppLanguage.choices.firstOrNull { it.first == picked }?.second ?: system,
+                options = listOf(system) + AppLanguage.choices.map { it.second },
+                onSelect = { name -> activity?.let { AppLanguage.pick(it, AppLanguage.choices.firstOrNull { c -> c.second == name }?.first) } },
+            )
         }
 
         SettingsGroup(header = stringResource(R.string.appearance_grid)) {
@@ -237,12 +253,12 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
                 onClick = onEditFolders,
             )
             val ask = stringResource(R.string.libset_default_folder_value)
-            val folders = state.trackerFolders + state.customFolders
+            val folders = (state.trackerFolders + state.customFolders).map { it.id to it.shownName() }
             MenuRow(
                 title = stringResource(R.string.libset_default_folder),
-                value = folders.firstOrNull { it.id == s.defaultFolderId }?.name ?: ask,
-                options = listOf(ask) + folders.map { it.name },
-                onSelect = { name -> set { it.copy(defaultFolderId = folders.firstOrNull { f -> f.name == name }?.id) } },
+                value = folders.firstOrNull { it.first == s.defaultFolderId }?.second ?: ask,
+                options = listOf(ask) + folders.map { it.second },
+                onSelect = { name -> set { it.copy(defaultFolderId = folders.firstOrNull { f -> f.second == name }?.first) } },
             )
             SwitchRow(stringResource(R.string.libset_show_all), checked = s.showAllFolder, onCheckedChange = { on -> set { it.copy(showAllFolder = on) } })
         }
@@ -340,7 +356,7 @@ fun EditFoldersPage(onBack: () -> Unit) {
             val locked = stringResource(R.string.folders_locked_cd)
             state.trackerFolders.forEach { folder ->
                 SettingsRow(
-                    title = folder.name,
+                    title = folder.shownName(),
                     value = folder.titleCount.toString(),
                     icon = R.drawable.ic_folder,
                     trailing = {

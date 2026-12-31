@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish. Same words as windows/Strings/tr.json. -->
+<resources>
+    <string name="chapter_volume">Cilt %1$s</string>
+    <string name="chapter_head_titled">%1$s · %2$s</string>
+    <string name="chapter_untitled">Adsız bölüm</string>
+    <string name="chapter_page">Sayfa %1$d</string>
+    <string name="chapter_page_of">Sayfa %1$d / %2$d</string>
+    <string name="chapter_upscaled">%1$d× üst ölçekli</string>
+    <string name="chapter_read">Okundu</string>
+    <string name="chapter_resume_here">Buradan devam et</string>
+    <string name="chapter_locked_why">Bu bölüm kaynağın sitesinde kilitli, bu yüzden burada açılamaz.</string>
+    <string name="chapter_source_missing_why">Bu bölümü okumak için kaynağı yeniden kur. İndirilen bölümler yine açılır.</string>
+    <plurals name="title_chapter_count">
+        <item quantity="one">%1$d bölüm</item>
+        <item quantity="other">%1$d bölüm</item>
+    </plurals>
+    <string name="title_no_chapters">Bu kaynakta bölüm yok</string>
+    <string name="title_unknown_author">Yazarı bilinmiyor</string>
+    <string name="title_start_reading">Okumaya başla</string>
+    <string name="title_continue">Devam · %1$s</string>
+    <string name="title_mark_completed">Tamamlandı olarak işaretle</string>
+    <string name="title_browser">Tarayıcı</string>
+    <string name="title_in_library_cd">Kitaplıkta, klasörleri düzenle</string>
+    <string name="title_more_tags">+%1$d tane daha</string>
+    <string name="title_source_missing">Kaynak kurulu değil</string>
+    <string name="title_go_to_browse">Keşfet’e git</string>
+    <string name="title_offline">Son kaydedilen bölümler gösteriliyor. İndirilen bölümler internetsiz okunur.</string>
+    <string name="title_download_unread">Okunmamışları indir (%1$d)</string>
+    <string name="title_download_all">Tümünü indir</string>
+    <string name="title_export_all">Tümünü CBZ olarak dışa aktar</string>
+    <string name="title_change_source">Kaynağı değiştir</string>
+    <string name="title_remove_heading">“%1$s” kitaplığından kaldırılsın mı?</string>
+    <string name="title_remove_text">Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkar. Geçmiş kalır.</string>
+    <string name="title_remove_confirm">Kaldır</string>
+    <plurals name="title_selected">
+        <item quantity="one">%1$d seçili</item>
+        <item quantity="other">%1$d seçili</item>
+    </plurals>
+    <string name="title_select">Seç</string>
+    <string name="title_select_all">Tümünü seç</string>
+    <string name="title_end_selection">Seçimi bitir</string>
+    <string name="title_download">İndir</string>
+    <string name="title_download_upscaled">%1$d× üst ölçekli indir</string>
+    <string name="title_delete_download">İndirileni sil</string>
+    <string name="title_mark_read">Okundu yap</string>
+    <string name="title_mark_unread">Okunmadı yap</string>
+    <string name="title_more_actions">Diğer</string>
+    <string name="title_mark_previous">Öncekileri okundu yap</string>
+    <string name="title_export">CBZ olarak dışa aktar</string>
+    <string name="download_done">İndirildi</string>
+    <string name="download_upscaling">İndirildi, üst ölçekleniyor</string>
+    <string name="download_waiting_upscale">İndirildi, üst ölçeklenmeyi bekliyor</string>
+    <string name="download_upscale_paused">İndirildi, üst ölçekleme duraklatıldı</string>
+    <string name="download_upscale_failed">İndirildi, üst ölçekleme başarısız</string>
+    <string name="download_running">İndiriliyor</string>
+    <string name="download_paused">İndirme duraklatıldı</string>
+    <string name="download_failed">İndirme başarısız</string>
+    <string name="download_queued">İndirilmeyi bekliyor</string>
+    <plurals name="export_running">
+        <item quantity="one">%1$d bölüm dışa aktarılıyor</item>
+        <item quantity="other">%1$d bölüm dışa aktarılıyor</item>
+    </plurals>
+    <string name="export_cancelling">İptal ediliyor</string>
+    <string name="export_done">Dışa aktarıldı</string>
+    <string name="export_failed">Dışa aktarılamadı</string>
+    <string name="export_write_failed">Dosya yazılamadı.</string>
+    <string name="export_no_picker">Bu cihazda dosya kaydedebilen bir uygulama yok.</string>
+    <string name="export_close">Kapat</string>
+    <string name="history_opened">Açıldı</string>
+    <string name="history_more_cd">%1$s için seçenekler</string>
+    <string name="history_go_to_title">Seriye git</string>
+    <string name="history_remove">Geçmişten kaldır</string>
+</resources>

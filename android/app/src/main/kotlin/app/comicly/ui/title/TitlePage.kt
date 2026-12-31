@@ -87,6 +87,7 @@ import app.comicly.ui.LocalShowMessage
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.common.LanguageLine
 import app.comicly.ui.common.displayName
 import app.comicly.ui.common.text
 import app.comicly.ui.theme.ComiclyTheme
@@ -262,15 +263,19 @@ private fun Header(state: TitleUiState, actions: TitleActions, wide: Boolean) {
             val secondary = MaterialTheme.typography.bodyMedium
             if (details != null) {
                 val people = (details.authors + details.artists).distinct()
-                Text(
+                if (people.isNotEmpty() || !state.ownFiles) Text(
                     if (people.isEmpty()) stringResource(R.string.title_unknown_author) else people.joinToString(", "),
                     style = secondary,
                     color = colors.onSurfaceVariant,
                 )
-                Text(statusLabel(details), style = secondary, color = colors.onSurfaceVariant)
+                if (!state.ownFiles) Text(statusLabel(details), style = secondary, color = colors.onSurfaceVariant)
             }
             // Without the source only its internal id is left, which says nothing.
-            if (state.sourceName.isNotEmpty() && !state.sourceMissing) Text(state.sourceName, style = secondary, color = colors.onSurfaceVariant)
+            LanguageLine(state.sourceId, state.key) {
+                if (state.ownFiles) {
+                    Text(stringResource(R.string.own_files), style = secondary, color = colors.onSurfaceVariant)
+                } else if (state.sourceName.isNotEmpty() && !state.sourceMissing) Text(state.sourceName, style = secondary, color = colors.onSurfaceVariant)
+            }
             trackerLine(state.tracking)?.takeIf { state.inLibrary }?.let {
                 Text(it, style = secondary, color = ComiclyTheme.colors.accentText, modifier = Modifier.testTag("tracker_line"))
             }
@@ -546,7 +551,7 @@ private fun TitleMenu(state: TitleUiState, actions: TitleActions, upscale: Upsca
                 Item(stringResource(R.string.title_export_all), R.drawable.ic_save_alt) { actions.export(exportable.map { it.key }) }
             }
             // Without a source of its own the page itself has the button.
-            if (state.inLibrary && !state.fromAnotherApp) Item(stringResource(R.string.title_change_source), R.drawable.ic_swap_horiz, actions.changeSource)
+            if (state.inLibrary && !state.fromAnotherApp && !state.ownFiles) Item(stringResource(R.string.title_change_source), R.drawable.ic_swap_horiz, actions.changeSource)
             if (state.inLibrary) Item(stringResource(R.string.title_remove), R.drawable.ic_delete, actions.remove)
         }
     }
@@ -600,7 +605,7 @@ private fun SelectionBar(state: TitleUiState, actions: TitleActions, upscale: Up
                     .testTag("selection_bar"),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                if (can.download && !state.sourceMissing) BarButton(R.drawable.ic_download, R.string.title_download, actions.download)
+                if (can.download && !state.sourceMissing && !state.ownFiles) BarButton(R.drawable.ic_download, R.string.title_download, actions.download)
                 if (upscale != null && upscalable) {
                     BarContent(R.drawable.ic_wand_stars, stringResource(R.string.title_download_upscaled, upscale.scale), actions.downloadUpscaled)
                 }

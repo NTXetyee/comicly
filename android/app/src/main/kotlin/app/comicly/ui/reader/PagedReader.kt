@@ -213,7 +213,7 @@ private fun SpreadView(spread: Spread, state: ReaderState, store: PageStore, zoo
     when {
         failed.isNotEmpty() -> PageFailed(surround, onRetry = { failed.forEach(store::reload) }, Modifier.fillMaxSize())
         loads.any { it !is PageLoad.Ready } -> PageWaiting(spread.first, surround, Modifier.fillMaxSize())
-        else -> LoadedSpread(pages, loads.map { (it as PageLoad.Ready).size }, state, store, zoom, surround)
+        else -> LoadedSpread(pages, loads.map { it as PageLoad.Ready }, state, store, zoom, surround)
     }
 }
 
@@ -221,11 +221,13 @@ private fun SpreadView(spread: Spread, state: ReaderState, store: PageStore, zoo
 private const val SHARP_ZOOM = 1.4f
 
 @Composable
-private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderState, store: PageStore, zoom: ZoomState, surround: Surround) {
+private fun LoadedSpread(pages: List<Int>, loads: List<PageLoad.Ready>, state: ReaderState, store: PageStore, zoom: ZoomState, surround: Surround) {
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val height = spreadHeight(sizes, viewport, state.settings?.readerScaling ?: PageScaling.FIT_SCREEN)
-        val rects = remember(sizes, height, state.mode) { spreadRects(sizes, height, state.mode == ReadingMode.RIGHT_TO_LEFT) }
+        val sizes = loads.map { it.part.size }
+        val bands = spreadBands(loads.map { it.size }, loads.map { it.part })
+        val height = spreadHeight(sizes, viewport, state.settings?.readerScaling ?: PageScaling.FIT_SCREEN, bands)
+        val rects = remember(sizes, bands, height, state.mode) { spreadRects(sizes, height, state.mode == ReadingMode.RIGHT_TO_LEFT, bands) }
         val content = Size(rects.maxOf { it.right }, height)
         SideEffect { zoom.layout(content, viewport) }
         val sharp by remember(zoom) { derivedStateOf { zoom.scale > SHARP_ZOOM } }
@@ -237,8 +239,7 @@ private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderSt
 
         val pieces = pages.mapIndexed { i, page ->
             key(page) {
-                val whole = IntRect(0, 0, sizes[i].width, sizes[i].height)
-                rememberPieces(store, page, whole, rects[i].width * if (sharp) ZoomState.MAX_ZOOM else 1f) { broken = true }
+                rememberPieces(store, page, loads[i].part, rects[i].width * if (sharp) ZoomState.MAX_ZOOM else 1f) { broken = true }
             }
         }
         val scope = rememberCoroutineScope()
@@ -263,7 +264,7 @@ private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderSt
                                     drawImage(
                                         bitmap,
                                         srcSize = IntSize(bitmap.width, bitmap.height),
-                                        dstOffset = IntOffset(rect.left.roundToInt(), edges[r]),
+                                        dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt() + edges[r]),
                                         dstSize = IntSize(rect.width.roundToInt(), edges[r + 1] - edges[r]),
                                         filterQuality = FilterQuality.High,
                                     )

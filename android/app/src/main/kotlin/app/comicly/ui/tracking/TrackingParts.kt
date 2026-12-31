@@ -31,11 +31,12 @@ import app.comicly.core.TrackerAccount
 import app.comicly.tracking.SyncState
 import app.comicly.tracking.Tracking
 import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.common.CoreMessages
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.displayName
-import kotlinx.coroutines.flow.filter
 import java.util.Date
+import kotlinx.coroutines.flow.filter
 
 /** Set by tests; the app's own services are found without it. */
 val LocalTracking = staticCompositionLocalOf<Tracking?> { null }
@@ -104,7 +105,7 @@ fun describeSync(res: Resources, r: app.comicly.core.TrackerSyncResult, time: St
     }
     val queued = r.queued.toInt()
     if (queued > 0) {
-        val why = r.queueError
+        val why = r.queueError?.let { CoreMessages.translate(res, it) }
         text += " " + if (why != null) {
             res.getString(R.string.tracking_synced_waiting_why, queued, why.trimEnd('.'))
         } else {

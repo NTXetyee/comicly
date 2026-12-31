@@ -75,26 +75,28 @@ abstract class ScreenshotBase {
         theme: Theme = Theme.DARK,
         trueBlack: Boolean = false,
         setup: suspend (CoreGateway) -> Unit = {},
-    ): CoreGateway = show(theme, trueBlack, setup) { ComiclyApp() }
+        accent: UInt? = null,
+    ): CoreGateway = show(theme, trueBlack, setup, accent) { ComiclyApp() }
 
     /** One screen or sheet with everything it may read from the app around it. */
     protected fun show(
         theme: Theme = Theme.DARK,
         trueBlack: Boolean = false,
         setup: suspend (CoreGateway) -> Unit = {},
+        accent: UInt? = null,
         content: @Composable (CoreGateway) -> Unit,
     ): CoreGateway {
         val core = testCore()
         runBlocking {
             core.createFolder("Weekend")
-            core.setSettings(core.settings().copy(theme = theme, trueBlack = trueBlack))
+            core.setSettings(core.settings().copy(theme = theme, trueBlack = trueBlack, accentColor = accent))
             setup(core)
         }
         val appearance = AppearanceViewModel(core)
         // Never the real upscaler: its probe service would outlive the test.
         val upscaler = fakeUpscaler(probe = fastDevice)
         compose.setContent {
-            ComiclyTheme(theme = theme, trueBlack = trueBlack) {
+            ComiclyTheme(theme = theme, trueBlack = trueBlack, accent = accent) {
                 CompositionLocalProvider(LocalCoreGateway provides core, LocalAppearance provides appearance, LocalUpscaler provides upscaler) { content(core) }
             }
         }

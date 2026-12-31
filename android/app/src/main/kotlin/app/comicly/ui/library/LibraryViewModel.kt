@@ -13,6 +13,7 @@ import app.comicly.core.FolderKind
 import app.comicly.core.HistoryEntry
 import app.comicly.core.LibraryItem
 import app.comicly.data.CoreGateway
+import app.comicly.files.OWN_FILES
 import app.comicly.ui.common.UiText
 import app.comicly.ui.common.uiText
 import kotlinx.coroutines.CancellationException
@@ -24,7 +25,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** One entry of the folder tab row. `id == null` is "All". */
-data class FolderTab(val id: Long?, val name: String, val count: Int)
+data class FolderTab(
+    val id: Long?,
+    val name: String,
+    val count: Int,
+    /** One of the user's own, not the tracker's. */
+    val custom: Boolean = false,
+    /** Which of the tracker's folders it is. */
+    val statusKey: String? = null,
+)
 
 /** Which selection actions have something to do (never a button that does nothing). */
 data class SelectionActions(
@@ -177,7 +186,7 @@ class LibraryViewModel(
                     val read = chapterProgress(item.sourceId, item.key).filter { it.read }.mapTo(HashSet()) { it.chapterKey }
                     markUnread = markUnread || read.isNotEmpty()
                     // Without a source there is nothing to download from.
-                    if ((!download || !upscale) && item.unreadCount > 0u && !item.needsSource) {
+                    if ((!download || !upscale) && item.unreadCount > 0u && !item.needsSource && item.sourceId != OWN_FILES) {
                         val chapters = storedChapters(item.sourceId, item.key)
                         val have = downloadedChapters(item.sourceId, item.key).toHashSet()
                         have += queued[item.sourceId to item.key].orEmpty()
@@ -228,7 +237,7 @@ class LibraryViewModel(
         val refused = HashMap<String, CoreException>()
         val none = if (upscaled) R.string.upscale_nothing_to_download else R.string.result_nothing_to_download
         bulk(titles = null, chapters = R.plurals.result_queued, none = none) { item ->
-            if (item.needsSource) return@bulk 0
+            if (item.needsSource || item.sourceId == OWN_FILES) return@bulk 0
             refused[item.sourceId]?.let { throw it }
             val result = try {
                 core.mangaWithChapters(item.sourceId, item.key)
@@ -380,7 +389,7 @@ class LibraryViewModel(
                 val total = libraryCount().toInt()
                 val tabs = buildList {
                     if (settings.showAllFolder || folders.isEmpty()) add(FolderTab(null, "", total))
-                    folders.forEach { add(FolderTab(it.id, it.name, it.titleCount.toInt())) }
+                    folders.forEach { add(FolderTab(it.id, it.name, it.titleCount.toInt(), it.kind == FolderKind.CUSTOM, it.statusKey)) }
                 }
                 val history = runCatching { history(1000u, 0u) }.getOrDefault(emptyList())
                 val rank = HashMap<Long, Int>()

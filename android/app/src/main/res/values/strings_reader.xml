@@ -65,6 +65,8 @@
     <string name="reader_background_black">Black</string>
     <string name="reader_background_gray">Gray</string>
     <string name="reader_background_white">White</string>
+    <string name="reader_crop">Crop borders</string>
+    <string name="reader_crop_sub">Cuts empty white or black margins, so the page is larger. Not in long strip.</string>
     <string name="reader_gaps">Gaps between long strip pages</string>
     <string name="reader_tap_edges">Tap the sides to turn pages</string>
     <string name="reader_tap_swap">Swap the sides</string>

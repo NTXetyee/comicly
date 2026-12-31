@@ -1,12 +1,8 @@
 package app.comicly.ui.browse
 
-import app.comicly.ui.common.text
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.testTag
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -30,8 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -51,19 +46,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -79,6 +78,8 @@ import app.comicly.ui.common.CoverBadge
 import app.comicly.ui.common.CoverCard
 import app.comicly.ui.common.EmptyState
 import app.comicly.ui.common.PillSearchField
+import app.comicly.ui.common.spokenLanguage
+import app.comicly.ui.common.text
 import app.comicly.ui.nav.TabNavigator
 import app.comicly.ui.theme.ComiclyTheme
 
@@ -237,7 +238,8 @@ fun MangaCard(manga: MangaSummary, modifier: Modifier = Modifier, onClick: () ->
         sourceId = manga.sourceId,
         title = manga.title,
         coverUrl = manga.coverUrl,
-        description = if (manga.inLibrary != null) "${manga.title}, $inLibrary" else manga.title,
+        description = listOfNotNull(manga.title, spokenLanguage(manga.sourceId, manga.key), inLibrary.takeIf { manga.inLibrary != null }).joinToString(", "),
+        mangaKey = manga.key,
         onClick = onClick,
         coverTitle = CoverTitle.BELOW,
         badges = if (manga.inLibrary != null) listOf(CoverBadge(inLibrary, accent = true)) else emptyList(),

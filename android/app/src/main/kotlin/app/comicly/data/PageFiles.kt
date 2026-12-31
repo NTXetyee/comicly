@@ -3,6 +3,7 @@ package app.comicly.data
 import android.content.Context
 import app.comicly.BuildConfig
 import app.comicly.core.Page
+import app.comicly.files.OwnPages
 import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
@@ -110,7 +111,7 @@ class PageFiles(
             dir.mkdirs()
             val part = File(dir, target.name + ".part")
             try {
-                fetcher.fetch(url, load.page.headers, part)
+                if (OwnPages.has(url)) part.outputStream().use { OwnPages.write(url, it) } else fetcher.fetch(url, load.page.headers, part)
                 if (!looksLikeImage(part)) throw PageException("Not an image")
                 if (!part.renameTo(target) && !target.exists()) throw PageException("Could not keep the page")
             } finally {

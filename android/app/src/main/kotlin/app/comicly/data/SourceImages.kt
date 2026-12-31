@@ -2,13 +2,24 @@ package app.comicly.data
 
 import android.content.Context
 import app.comicly.BuildConfig
+import app.comicly.files.OwnPages
 import coil3.ImageLoader
+import coil3.Uri
+import coil3.decode.DataSource
+import coil3.decode.ImageSource
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.SourceFetchResult
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.Options
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okio.Buffer
 
 /**
  * Gives a cover's request the address and headers its source wants. Here, on the image loader's network
@@ -44,8 +55,19 @@ class SourceImages(private val sign: (sourceId: String, url: String) -> app.comi
         fun loader(context: Context, core: CoreGateway?): ImageLoader {
             val client = lazy { OkHttpClient.Builder().apply { core?.let { addInterceptor(SourceImages(it::imageRequest)) } }.build() }
             return ImageLoader.Builder(context)
-                .components { add(OkHttpNetworkFetcherFactory(callFactory = { client.value })) }
+                .components {
+                    add(Fetcher.Factory<Uri> { uri, options, _ -> OwnCover(uri.toString(), options).takeIf { OwnPages.has(uri.toString()) } })
+                    add(OkHttpNetworkFetcherFactory(callFactory = { client.value }))
+                }
                 .build()
         }
+    }
+}
+
+/** The cover of one of the reader's own files: its first page. */
+private class OwnCover(private val url: String, private val options: Options) : Fetcher {
+    override suspend fun fetch(): FetchResult = withContext(Dispatchers.IO) {
+        val picture = Buffer().also { OwnPages.write(url, it.outputStream(), pdfWidth = 600f) }
+        SourceFetchResult(ImageSource(picture, options.fileSystem), null, DataSource.DISK)
     }
 }

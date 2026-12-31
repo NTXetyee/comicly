@@ -292,6 +292,8 @@ class ReaderViewModel(
             val settings = core.settings()
             val titleMode = core.call { titleReadingMode(request.sourceId, request.mangaKey) }
             val mode = core.call { effectiveReadingMode(request.sourceId, request.mangaKey) }
+            // The long strip stays whole: its pages are one drawing cut into pieces of one width.
+            store.crop = settings.readerCropBorders && mode != ReadingMode.WEBTOON
             _state.update { it.copy(settings = settings, titleMode = titleMode, mode = mode) }
             val upscaleSettings = core.call { upscaleSettings() }
             val choice = core.call { titleUpscale(request.sourceId, request.mangaKey) }

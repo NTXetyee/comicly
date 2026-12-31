@@ -17,10 +17,12 @@ import app.comicly.core.Listing
 import app.comicly.core.MangaPage
 import app.comicly.core.MangaWithChapters
 import app.comicly.core.OnboardingStep
+import app.comicly.core.PdfReader
 import app.comicly.core.SearchListener
 import app.comicly.core.SourceInfo
 import app.comicly.core.SourceList
 import app.comicly.core.SourceResults
+import app.comicly.files.OWN_FILES
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -161,6 +163,9 @@ class CoreGateway(
      */
     fun imageRequest(sourceId: String, url: String): ImageRequest = core.imageRequest(sourceId, url)
 
+    /** Tells the core how to look into PDFs. */
+    fun setPdfReader(reader: PdfReader) = core.setPdfReader(reader)
+
     /** "Comicly backup 2026-12-29.comicly". Only looks at the clock. */
     fun backupFileName(): String = core.backupFileName()
 
@@ -168,7 +173,7 @@ class CoreGateway(
      * Whether Resume can open the title: its source is here, or the chapter it goes on with is downloaded.
      * Imported titles without a source have nothing to load.
      */
-    suspend fun canResume(sourceId: String, key: String): Boolean = call {
+    suspend fun canResume(sourceId: String, key: String): Boolean = sourceId == OWN_FILES || call {
         installedSources().any { it.id == sourceId } ||
             resumePoint(sourceId, key)?.chapter?.key?.let { it in downloadedChapters(sourceId, key) } == true
     }
@@ -197,6 +202,7 @@ fun CoreException.messageRes(): Int = when (this) {
     is CoreException.Tracker -> R.string.error_tracker
     is CoreException.TrackerSignedOut -> R.string.error_tracker_signed_out
     is CoreException.Backup -> R.string.error_backup
+    is CoreException.File -> R.string.error_file
 }
 
 /** Message for any failure in a core call (core errors, or anything unexpected). */

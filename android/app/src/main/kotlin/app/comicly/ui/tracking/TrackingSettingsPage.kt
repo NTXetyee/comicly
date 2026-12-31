@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +52,7 @@ import app.comicly.R
 import app.comicly.core.Tracker
 import app.comicly.tracking.SyncState
 import app.comicly.ui.common.AccentTextButton
+import app.comicly.ui.common.CoreMessages
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.PageScaffold
 import app.comicly.ui.common.SettingsGroup
@@ -59,11 +61,11 @@ import app.comicly.ui.common.displayName
 import app.comicly.ui.common.exportDestination
 import app.comicly.ui.common.text
 import app.comicly.ui.theme.ComiclyTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.time.LocalDate
 import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** T7 Settings › Tracking. */
 @Composable
@@ -404,7 +406,7 @@ private fun linkText(state: TrackingUiState, sync: SyncState): String {
 private fun queueText(state: TrackingUiState): String {
     if (state.queued == 0) return stringResource(R.string.tracking_queue_empty)
     val waiting = pluralStringResource(R.plurals.tracking_queue, state.queued, state.queued)
-    return state.queueError?.let { stringResource(R.string.tracking_queue_why, waiting, it) } ?: waiting
+    return state.queueError?.let { stringResource(R.string.tracking_queue_why, waiting, CoreMessages.translate(LocalResources.current, it)) } ?: waiting
 }
 
 /** T13's list. A tap chooses; the current one just closes it. */

@@ -27,11 +27,11 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -56,13 +56,16 @@ import androidx.navigation.navArgument
 import app.comicly.R
 import app.comicly.data.CoreGateway
 import app.comicly.downloads.DownloadsLink
+import app.comicly.files.OWN_FILES
+import app.comicly.files.OwnFilesResult
 import app.comicly.library.UpdatesRequest
-import app.comicly.ui.downloads.DownloadsScreen
-import app.comicly.ui.library.LibraryScreen
-import app.comicly.ui.reader.ReaderScreen
 import app.comicly.ui.browse.BrowseScreen
+import app.comicly.ui.common.LanguageLabels
+import app.comicly.ui.downloads.DownloadsScreen
 import app.comicly.ui.history.HistoryScreen
+import app.comicly.ui.library.LibraryScreen
 import app.comicly.ui.nav.TabNavHost
+import app.comicly.ui.reader.ReaderScreen
 import app.comicly.ui.search.SearchScreen
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.settings.SettingsPage
@@ -136,6 +139,8 @@ private const val ROUTE_READER = "reader/{sourceId}/{mangaKey}?chapter={chapter}
 /** The tabs, and the reader over them (the only page that hides the navigation bar and rail). */
 @Composable
 fun ComiclyApp(modifier: Modifier = Modifier) {
+    val core = LocalCoreGateway.current
+    LaunchedEffect(core) { LanguageLabels.of(core).keepFresh() }
     val nav = rememberNavController()
     // A tapped notification closes the reader; MainTabs picks the tab, TabNavHost the page.
     val openUpdates = UpdatesRequest.pending.collectAsStateWithLifecycle().value
@@ -273,6 +278,16 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
             }
         }
     }
+    OwnFilesResult(
+        onTitle = { key ->
+            appNav.popBackStack(ROUTE_MAIN, inclusive = false)
+            navigator.openTitle(OWN_FILES, key)
+        },
+        onLibrary = {
+            appNav.popBackStack(ROUTE_MAIN, inclusive = false)
+            selected = Destination.Library
+        },
+    )
     // Rail Resume: straight into the reader where the last read title was left.
     val resume: () -> Unit = {
         scope.launch {

@@ -73,8 +73,10 @@ import app.comicly.ui.OnTabReselected
 import app.comicly.ui.ReaderRequest
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.common.LanguageLine
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.chapterName
+import app.comicly.ui.common.spokenLanguage
 import app.comicly.ui.library.BarAction
 import app.comicly.ui.library.PullRefresh
 import app.comicly.ui.library.SelectionBottomBar
@@ -288,6 +290,7 @@ private fun UpdateRow(
     val canDownload = state.canDownload(item)
     val spoken = listOfNotNull(
         item.title,
+        spokenLanguage(item.sourceId, item.mangaKey),
         chapter,
         if (item.read) stringResource(R.string.updates_read) else null,
         if (item.downloaded) stringResource(R.string.updates_downloaded) else null,
@@ -324,7 +327,9 @@ private fun UpdateRow(
             CoverImage(item.sourceId, item.coverUrl, Modifier.width(42.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)))
             Column(Modifier.weight(1f)) {
                 Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(chapter, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                LanguageLine(item.sourceId, item.mangaKey) {
+                    Text(chapter, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
         Box(Modifier.padding(end = 4.dp).heightIn(min = 48.dp).size(48.dp), contentAlignment = Alignment.Center) {
