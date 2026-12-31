@@ -158,7 +158,7 @@ class AppUpdateScreenshots : ScreenshotBase() {
                 AppUpdateState(error = UiText.res(R.string.update_no_answer)),
                 AppUpdateState(update = two, file = file),
                 AppUpdateState(update = two),
-            ).forEach { UpdateSettings(it, automatic = true, onLook = {}, onInstall = {}, onAutomatic = {}) }
+            ).forEach { UpdateSettings(it, automatic = true, onLook = {}, onInstall = {}, onAutomatic = {}, allowed = true) }
         }
     }
 
@@ -183,6 +183,12 @@ class AppUpdateScreenshots : ScreenshotBase() {
         show { UpdateSettings(AppUpdateState(update = two, file = file), true, {}, { taps++ }, {}) }
         compose.onNodeWithText("Update to v2.0").performClick()
         assertEquals(1, taps)
+    }
+
+    @Test
+    fun `without Android's permission the row says what comes first`() {
+        show { UpdateSettings(AppUpdateState(update = two, file = file), true, {}, {}, {}, allowed = false) }
+        compose.onNodeWithText("First allow Comicly to install apps, then come back").assertExists()
     }
 
     @Test

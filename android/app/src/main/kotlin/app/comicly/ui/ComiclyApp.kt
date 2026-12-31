@@ -19,6 +19,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -320,7 +321,7 @@ private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair
                     },
                     label = { TabLabel(stringResource(destination.label), roomy = railExpanded) },
                     badge = if (newVersion && destination == Destination.Settings) {
-                        { Badge(Modifier.semantics { contentDescription = updateLabel }) }
+                        { Badge(containerColor = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { contentDescription = updateLabel }) }
                     } else {
                         null
                     },

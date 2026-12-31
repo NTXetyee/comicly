@@ -2,6 +2,7 @@
 <resources>
     <string name="update_to">v%1$s sürümüne güncelle</string>
     <string name="update_ready">Kuruluma hazır. Kitaplığın olduğu gibi kalır.</string>
+    <string name="update_allow">Önce Comicly’nin uygulama yüklemesine izin ver, sonra geri dön</string>
     <string name="update_size">Önce %1$d MB indirilir</string>
     <string name="update_downloading">İndiriliyor…</string>
     <string name="update_no_download">İndirilemedi. Tekrar denemek için dokun.</string>

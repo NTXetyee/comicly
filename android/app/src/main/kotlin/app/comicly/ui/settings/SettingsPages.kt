@@ -686,9 +686,9 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
 
 /** About's part for new versions: the update when there is one, otherwise the way to look for it. */
 @Composable
-fun UpdateSettings(state: AppUpdateState, automatic: Boolean, onLook: () -> Unit, onInstall: () -> Unit, onAutomatic: (Boolean) -> Unit) = SettingsGroup {
+fun UpdateSettings(state: AppUpdateState, automatic: Boolean, onLook: () -> Unit, onInstall: () -> Unit, onAutomatic: (Boolean) -> Unit, allowed: Boolean? = null) = SettingsGroup {
     if (state.update != null) {
-        UpdateRow(state, onInstall)
+        if (allowed == null) UpdateRow(state, onInstall) else UpdateRow(state, onInstall, allowed = allowed)
     } else {
         SettingsRow(
             title = stringResource(R.string.update_check),

@@ -3,6 +3,7 @@
 <resources>
     <string name="update_to">Update to v%1$s</string>
     <string name="update_ready">Ready to install. Your library stays.</string>
+    <string name="update_allow">First allow Comicly to install apps, then come back</string>
     <string name="update_size">Downloads %1$d MB first</string>
     <string name="update_downloading">Downloading…</string>
     <string name="update_no_download">The download didn’t work. Tap to try again.</string>
