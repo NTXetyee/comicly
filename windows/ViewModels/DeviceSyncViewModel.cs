@@ -7,23 +7,44 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Comicly.ViewModels;
 
-/// <summary>Another device that syncs through the same folder.</summary>
+/// <summary>Another device that syncs through the same folder or Google account.</summary>
 public sealed record SyncedDeviceRow(string Name, string When)
 {
     public string AutomationName => $"{Name}, {When}";
 }
 
-/// <summary>Settings › Sync between devices: the folder, this device's name, and how the last round went.</summary>
+/// <summary>Settings › Sync between devices: the folder or Google account, this device's name, and how the last round went.</summary>
 public sealed partial class DeviceSyncViewModel(CoreHost core, string computerName) : CoreViewModel(core)
 {
     public static string WhatText => L.T("Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files.");
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSync))]
+    [NotifyPropertyChangedFor(nameof(CanSync), nameof(IsOff), nameof(OffersGoogle), nameof(ThroughGoogle), nameof(ThroughFolder), nameof(PlaceTitle), nameof(PlaceText))]
     public partial bool IsOn { get; private set; }
 
     [ObservableProperty]
     public partial string Folder { get; private set; } = "";
+
+    /// <summary>The Google account whose Drive carries it; null with a folder.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThroughGoogle), nameof(ThroughFolder), nameof(PlaceTitle), nameof(PlaceText))]
+    public partial string? Google { get; private set; }
+
+    /// <summary>Google ended the sign-in.</summary>
+    [ObservableProperty]
+    public partial bool NeedsSignIn { get; private set; }
+
+    public bool IsOff => !IsOn;
+
+    public bool OffersGoogle => IsOff && CoreHost.HasGoogleDrive;
+
+    public bool ThroughGoogle => IsOn && Google is not null;
+
+    public bool ThroughFolder => IsOn && Google is null;
+
+    public string PlaceTitle => ThroughGoogle ? "Google Drive" : L.T("Folder");
+
+    public string PlaceText => Google is { } account ? L.F($"Signed in as {account}") : Folder;
 
     [ObservableProperty]
     public partial string DeviceName { get; private set; } = computerName;
@@ -61,6 +82,14 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
     public async Task<bool> TurnOnAsync(string folder) =>
         await Attempt(() => Core.SetDeviceSyncAsync(folder, DeviceName), busy: false) is null;
 
+    /// <summary>Takes what the browser came back with. Returns what to keep safe, or null (<see cref="CoreViewModel.ErrorMessage"/> says why).</summary>
+    public async Task<string?> FinishGoogleAsync(string answer)
+    {
+        string? token = null;
+        await Attempt(async () => token = await Core.FinishGoogleSignInAsync(answer, DeviceName), busy: false);
+        return token;
+    }
+
     public async Task TurnOffAsync()
     {
         await Attempt(() => Core.SetDeviceSyncAsync(null, DeviceName), busy: false);
@@ -75,7 +104,7 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
             OnPropertyChanged(nameof(DeviceName)); // The box goes back to the name in use.
             return;
         }
-        if (await Attempt(() => Core.SetDeviceSyncAsync(Folder, name), busy: false) is null)
+        if (await Attempt(() => Core.RenameSyncDeviceAsync(name), busy: false) is null)
         {
             DeviceName = name;
         }
@@ -83,11 +112,15 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
 
     internal void Show(DeviceSyncState s, DeviceSyncResult? result, bool syncing, DateTime now)
     {
-        IsOn = s.Folder is not null;
+        Google = s.GoogleAccount;
         Folder = s.Folder ?? "";
+        IsOn = (s.Folder ?? s.GoogleAccount) is not null;
+        NeedsSignIn = s.NeedsSignIn;
+        OnPropertyChanged(nameof(PlaceText));
         DeviceName = s.DeviceName is { Length: > 0 } name ? name : computerName;
         IsSyncing = syncing;
         Problem = !IsOn ? null
+            : NeedsSignIn ? L.T("Google needs you to sign in again. Nothing is lost: syncing goes on where it stopped.")
             : s.LastError is { } error ? L.F($"{L.Core(error)}. Comicly tries again by itself.")
             : result is { Problems.Length: > 0 } ? string.Join("\n", result.Problems.Select(p => L.Core(p) + ".")) : null;
         StatusText = syncing ? L.T("Syncing…")
@@ -99,7 +132,8 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
             Others.Add(new SyncedDeviceRow(d.Name.Length > 0 ? d.Name : L.T("Unnamed device"), L.F($"Last heard from {When(d.At, now)}")));
         }
         HasOthers = Others.Count > 0;
-        OthersText = HasOthers ? "" : L.T("No other device yet. Turn this on in Comicly there and pick the same folder.");
+        OthersText = HasOthers ? "" : ThroughGoogle ? L.T("No other device yet. Sign in to the same Google account in Comicly there.")
+            : L.T("No other device yet. Turn this on in Comicly there and pick the same folder.");
     }
 
     /// <summary>". 3 titles came in, 1 was removed": what the last round changed here.</summary>

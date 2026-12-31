@@ -20,6 +20,7 @@ mod device_sync;
 mod downloads;
 mod error;
 mod export;
+mod google_drive;
 mod http;
 mod kitsu;
 mod languages;
@@ -53,6 +54,7 @@ pub use device_sync::{DeviceSyncResult, DeviceSyncState, SyncedDevice};
 pub use downloads::{remove_all_downloads, DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use export::ExportProgress;
+pub use google_drive::google_drive_available;
 pub use languages::{TitleLanguage, TitleLanguages};
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
 pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
@@ -139,6 +141,7 @@ pub struct Core {
     pdf: files::SharedPdf,
     /// One round of `sync_devices` at a time.
     device_sync: device_sync::Busy,
+    drive: google_drive::Session,
     importing: backup::Importing,
 }
 
@@ -873,6 +876,7 @@ impl Core {
             page_upscaler: Mutex::new(None),
             pdf: files::SharedPdf::default(),
             device_sync: device_sync::Busy::default(),
+            drive: google_drive::Session::default(),
             importing: backup::Importing::default(),
         };
         if demo {

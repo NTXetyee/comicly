@@ -153,7 +153,7 @@ fn pending() -> &'static Mutex<Option<(String, String)>> {
     P.get_or_init(|| Mutex::new(None))
 }
 
-fn random_code(len: usize) -> Result<String, CoreError> {
+pub(crate) fn random_code(len: usize) -> Result<String, CoreError> {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
     let mut bytes = vec![0u8; len];
     getrandom::getrandom(&mut bytes)

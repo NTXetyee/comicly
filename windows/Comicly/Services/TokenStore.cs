@@ -14,6 +14,9 @@ internal static class TokenStore
     // MyAnimeList token pair is longer: long tokens go in parts ("myanimelist", "myanimelist#1"…).
     private const int PartLength = 1000;
 
+    /// <summary>Not a tracker: sync between devices through Google Drive.</summary>
+    public const string GoogleDrive = "googledrive";
+
     public static string KeyFor(Comicly.Core.Tracker tracker) => tracker switch
     {
         Comicly.Core.Tracker.AniList => "anilist",

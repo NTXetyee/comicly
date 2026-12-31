@@ -1,5 +1,6 @@
 //! Sync between a reader's own devices through a folder something else keeps in step (OneDrive,
-//! Google Drive, Syncthing). No server, no account.
+//! Google Drive, Syncthing), or through Google Drive itself (`google_drive.rs`). No server of our own, no
+//! account with Comicly.
 //!
 //! Everything shared is a list of items: a key, its value or "gone", when that was decided and by which
 //! device. Each device writes one file of its own with all items it knows, and reads the others'; for
@@ -24,8 +25,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const VERSION: u32 = 1;
-const DIR: &str = "Comicly Sync";
-const EXTENSION: &str = "comiclysync";
+pub(crate) const DIR: &str = "Comicly Sync";
+pub(crate) const EXTENSION: &str = "comiclysync";
 /// Between the parts of a key.
 const SEP: char = '\u{1f}';
 /// A round that takes this many titles away writes a backup first.
@@ -35,8 +36,14 @@ const MAX_UNPACKED: u64 = 1 << 29;
 /// Settings › Sync.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct DeviceSyncState {
-    /// The folder the reader picked; None = off.
+    /// The folder the reader picked. Off when this and `google_account` are None.
     pub folder: Option<String>,
+    /// Through Google Drive without a folder: the account that is signed in.
+    #[uniffi(default = None)]
+    pub google_account: Option<String>,
+    /// Google doesn't take the sign-in any more: ask for it again (`google_drive_sign_in_url`).
+    #[uniffi(default = false)]
+    pub needs_sign_in: bool,
     /// What the others call this device.
     pub device_name: String,
     /// The last round that worked, seconds since 1970.
@@ -99,6 +106,10 @@ pub(crate) struct Busy(Mutex<()>);
 
 fn problem(e: impl std::fmt::Display) -> CoreError {
     CoreError::Backup(e.to_string())
+}
+
+pub(crate) fn signed_out() -> CoreError {
+    CoreError::TrackerSignedOut("Google Drive".into())
 }
 
 fn key(parts: &[&str]) -> String {
@@ -628,11 +639,16 @@ impl Core {
             .map(|(name, at)| SyncedDevice { name, at })
             .collect();
         others.sort_by_key(|d| std::cmp::Reverse(d.at));
+        let google_account = db.get("device_sync_google")?.filter(|f| !f.is_empty());
+        let last_error = db.get("device_sync_error")?;
         Ok(DeviceSyncState {
+            needs_sign_in: google_account.is_some()
+                && last_error.as_deref() == Some(&signed_out().to_string()),
+            google_account,
             folder: db.get("device_sync_folder")?.filter(|f| !f.is_empty()),
             device_name: db.get("device_sync_name")?.unwrap_or_default(),
             last_at: db.get("device_sync_at")?.and_then(|v| v.parse().ok()),
-            last_error: db.get("device_sync_error")?,
+            last_error,
             others,
         })
     }
@@ -640,48 +656,21 @@ impl Core {
     /// Turns syncing on with a folder (and a name the other devices show for this one), or off with
     /// None. Turning it on writes a backup into the app's data first. Call `sync_devices` next.
     /// Turning it off takes this device's file away; the library stays as it is.
+    ///
+    /// Through Google Drive, `google_drive_finish_sign_in` turns it on; `folder` None turns it off too, and the
+    /// platform forgets the stored sign-in.
     pub fn set_device_sync(
         &self,
         folder: Option<String>,
         device_name: String,
     ) -> Result<(), CoreError> {
-        let _one = self.device_sync.0.lock().unwrap();
-        let folder = folder.filter(|f| !f.trim().is_empty());
-        let old = self.device_sync_state()?;
-        if folder.is_some() && folder == old.folder {
-            let db = self.db.lock().unwrap();
-            return backup::set(&db, "device_sync_name", Some(device_name.trim()));
-        }
-        if let Some(to) = &folder {
-            if !Path::new(to).is_dir() {
-                return Err(problem("This folder isn't there any more. Pick another"));
-            }
-            // Can it be written to? Better to know now.
-            let test = Path::new(to).join(".comicly-test");
-            std::fs::write(&test, b"x")
-                .and_then(|_| std::fs::remove_file(&test))
-                .map_err(|e| problem(format!("Comicly can't write to this folder: {e}")))?;
-            self.backup_before("Before sync ")?;
-        }
-        if let (Some(from), Some(id)) =
-            (&old.folder, self.db.lock().unwrap().get("device_sync_id")?)
-        {
-            let _ = std::fs::remove_file(own_file(from, &id));
-        }
+        self.sync_through(folder, None, &device_name)
+    }
+
+    /// Changes what the other devices call this one.
+    pub fn rename_sync_device(&self, device_name: String) -> Result<(), CoreError> {
         let db = self.db.lock().unwrap();
-        // A new start: the folder and this library meet as if for the first time.
-        db.conn.execute("DELETE FROM device_sync", [])?;
-        for k in ["at", "error", "others", "read", "wrote"] {
-            backup::set(&db, &format!("device_sync_{k}"), None)?;
-        }
-        if db.get("device_sync_id")?.is_none() {
-            let mut id = [0u8; 8];
-            getrandom::getrandom(&mut id).map_err(problem)?;
-            let id: String = id.iter().map(|b| format!("{b:02x}")).collect();
-            backup::set(&db, "device_sync_id", Some(&id))?;
-        }
-        backup::set(&db, "device_sync_name", Some(device_name.trim()))?;
-        backup::set(&db, "device_sync_folder", folder.as_deref())
+        backup::set(&db, "device_sync_name", Some(device_name.trim()))
     }
 
     /// One round: reads the other devices' files, takes over what's newer, writes our own. Call it after
@@ -689,10 +678,12 @@ impl Core {
     /// when syncing is off. Blocks, on the network too when sources come in. 🌐
     pub fn sync_devices(&self) -> Result<DeviceSyncResult, CoreError> {
         let _one = self.device_sync.0.lock().unwrap();
-        let Some(folder) = self.device_sync_state()?.folder else {
-            return Ok(DeviceSyncResult::default());
+        let state = self.device_sync_state()?;
+        let done = match (state.folder, state.google_account) {
+            (Some(folder), _) => self.sync_round(&folder),
+            (None, Some(_)) => self.drive_round(),
+            (None, None) => return Ok(DeviceSyncResult::default()),
         };
-        let done = self.sync_round(&folder);
         let db = self.db.lock().unwrap();
         match &done {
             Ok(_) => {
@@ -712,6 +703,71 @@ fn own_file(folder: &str, id: &str) -> PathBuf {
 }
 
 impl Core {
+    /// Through a folder, through a Google account, or (both None) not at all.
+    pub(crate) fn sync_through(
+        &self,
+        folder: Option<String>,
+        google: Option<String>,
+        device_name: &str,
+    ) -> Result<(), CoreError> {
+        let _one = self.device_sync.0.lock().unwrap();
+        let folder = folder.filter(|f| !f.trim().is_empty());
+        let old = self.device_sync_state()?;
+        if (folder.is_some() || google.is_some())
+            && folder == old.folder
+            && google == old.google_account
+        {
+            let db = self.db.lock().unwrap();
+            backup::set(&db, "device_sync_error", None)?;
+            return backup::set(&db, "device_sync_name", Some(device_name.trim()));
+        }
+        if let Some(to) = &folder {
+            if !Path::new(to).is_dir() {
+                return Err(problem("This folder isn't there any more. Pick another"));
+            }
+            // Can it be written to? Better to know now.
+            let test = Path::new(to).join(".comicly-test");
+            std::fs::write(&test, b"x")
+                .and_then(|_| std::fs::remove_file(&test))
+                .map_err(|e| problem(format!("Comicly can't write to this folder: {e}")))?;
+            self.backup_before("Before sync ")?;
+        }
+        if google.is_some() {
+            self.backup_before("Before sync ")?;
+        }
+        let id = self.db.lock().unwrap().get("device_sync_id")?;
+        if let (Some(from), Some(id)) = (&old.folder, &id) {
+            let _ = std::fs::remove_file(own_file(from, id));
+        }
+        if let (Some(_), Some(id)) = (&old.google_account, &id) {
+            self.drive_leave(&format!("{id}.{EXTENSION}"));
+        }
+        let db = self.db.lock().unwrap();
+        // A new start: the folder and this library meet as if for the first time.
+        db.conn.execute("DELETE FROM device_sync", [])?;
+        for k in ["at", "error", "others", "devices", "read", "wrote", "drive"] {
+            backup::set(&db, &format!("device_sync_{k}"), None)?;
+        }
+        if db.get("device_sync_id")?.is_none() {
+            let mut id = [0u8; 8];
+            getrandom::getrandom(&mut id).map_err(problem)?;
+            let id: String = id.iter().map(|b| format!("{b:02x}")).collect();
+            backup::set(&db, "device_sync_id", Some(&id))?;
+        }
+        backup::set(&db, "device_sync_name", Some(device_name.trim()))?;
+        backup::set(&db, "device_sync_google", google.as_deref())?;
+        backup::set(&db, "device_sync_folder", folder.as_deref())
+    }
+
+    fn drive_round(&self) -> Result<DeviceSyncResult, CoreError> {
+        let id = self.db.lock().unwrap().get("device_sync_id")?;
+        let own = format!("{}.{EXTENSION}", id.unwrap_or_default());
+        self.drive_fetch(&own)?;
+        let result = self.sync_round(&self.drive_folder().to_string_lossy())?;
+        self.drive_send(&own)?;
+        Ok(result)
+    }
+
     fn sync_round(&self, folder: &str) -> Result<DeviceSyncResult, CoreError> {
         let mut result = DeviceSyncResult::default();
         if !Path::new(folder).is_dir() {
@@ -851,7 +907,7 @@ impl Core {
         if leaving >= MANY {
             self.backup_before("Before sync ")?;
         }
-        self.take_sources(&coming, &mut result);
+        self.take_sources(&coming, folder, &mut result);
         let mut applied;
         {
             let mut db = self.db.lock().unwrap();
@@ -949,6 +1005,7 @@ impl Core {
     fn take_sources(
         &self,
         coming: &BTreeMap<String, (Option<Value>, i64)>,
+        folder: &str,
         result: &mut DeviceSyncResult,
     ) {
         for (k, (v, _)) in coming.iter().filter(|(k, _)| k.starts_with("list")) {
@@ -978,8 +1035,7 @@ impl Core {
                     let name = text(v, "name").unwrap_or_else(|| id.clone());
                     let done = self.install_source(id.clone()).or_else(|e| {
                         // Installed from a file over there: that comes along in the folder.
-                        let state = self.device_sync_state()?;
-                        let path = Path::new(&state.folder.unwrap_or_default())
+                        let path = Path::new(folder)
                             .join(DIR)
                             .join("sources")
                             .join(package_name(&id));

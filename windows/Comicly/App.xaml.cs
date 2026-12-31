@@ -75,6 +75,7 @@ public partial class App : Application
             // MyAnimeList, Kitsu and MangaBaka tokens are refreshed by the core; keep the new
             // one (MangaBaka's old refresh token stops working the moment it is used).
             Core.TrackerTokenChanged += (_, e) => Services.TokenStore.Save(Services.TokenStore.KeyFor(e.Tracker), e.Token);
+            Core.UseGoogleToken(Services.TokenStore.Load(Services.TokenStore.GoogleDrive));
             Sync = new TrackerSync(Core);
             Refresher = new LibraryRefresher(Core, Sync) { NetworkAllowed = Services.MeteredNetwork.IsUnmetered };
             OnboardingStore = new CoreOnboardingStore(Core);

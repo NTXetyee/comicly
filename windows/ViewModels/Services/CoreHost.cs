@@ -98,6 +98,18 @@ public sealed class CoreHost : IDisposable
 
     public Task SetDeviceSyncAsync(string? folder, string deviceName) => Run(() => { _core.SetDeviceSync(folder, deviceName); return true; });
 
+    public Task RenameSyncDeviceAsync(string name) => Run(() => { _core.RenameSyncDevice(name); return true; });
+
+    /// <summary>Sync through Google Drive without its app. False: this build has no Google client, so nothing about it shows.</summary>
+    public static bool HasGoogleDrive => ComiclyCoreMethods.GoogleDriveAvailable();
+
+    public Task<string> GoogleSignInUrlAsync(string redirect) => Run(() => _core.GoogleDriveSignInUrl(redirect));
+
+    /// <summary>Signs in and turns syncing on; returns what Credential Manager keeps.</summary>
+    public Task<string> FinishGoogleSignInAsync(string answer, string deviceName) => Run(() => _core.GoogleDriveFinishSignIn(answer, deviceName));
+
+    public void UseGoogleToken(string? token) => _core.GoogleDriveUseToken(token);
+
     public Task<DeviceSyncResult> SyncDevicesAsync() => Run(() => _core.SyncDevices());
 
     // Your own files (v2, core 0.28.0).
