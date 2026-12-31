@@ -1,0 +1,56 @@
+:root{color-scheme:dark;--bg:#0c0e09;--panel:#14170f;--line:#272c1e;--ink:#f1f3ea;--soft:#a9af9c;--lime:#9fc131;--on:#11170a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--lime);text-underline-offset:4px;text-decoration-thickness:2px}
+a:hover{color:var(--lime)}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px;border-radius:4px}
+img,video{display:block;max-width:100%;height:auto}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+header{position:sticky;top:0;z-index:5;background:#0c0e09e8;backdrop-filter:blur(14px)}
+header .wrap{display:flex;align-items:center;gap:26px;min-height:64px}
+header a{text-decoration:none;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;margin-right:auto}
+.brand img{width:30px}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(40px,7vw,80px);font-weight:650;letter-spacing:-.035em;line-height:1.02;margin:0}
+.hero{text-align:center;padding:clamp(56px,9vw,112px) 0 clamp(44px,6vw,72px)}
+.hero h1{max-width:19ch;margin-inline:auto}
+.hero p{color:var(--soft);font-size:clamp(18px,2vw,21px);max-width:54ch;margin:26px auto 34px;text-wrap:pretty}
+.go{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line)}
+.btn.main{background:var(--lime);color:var(--on);border-color:var(--lime)}
+.btn.main:hover{background:#b2d53c;color:var(--on)}
+.hero small{display:block;color:var(--soft);font-size:14px;margin-top:18px}
+.shot{border-radius:12px;border:1px solid var(--line);width:100%}
+.show{padding-top:clamp(88px,12vw,168px)}
+.show h2{font-size:clamp(32px,4.6vw,54px);font-weight:650;margin:0 0 14px;max-width:18ch}
+.show>p{color:var(--soft);font-size:19px;max-width:56ch;margin:0 0 36px}
+.cmp{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);--x:50%;aspect-ratio:1120/640}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cmp img+img{clip-path:inset(0 0 0 var(--x))}
+.cmp i{position:absolute;inset:0 auto 0 var(--x);width:3px;margin-left:-1.5px;background:var(--lime);pointer-events:none}
+.cmp i::after{content:"‹ ›";position:absolute;top:50%;left:50%;translate:-50% -50%;width:52px;height:52px;border-radius:50%;background:var(--lime);color:var(--on);display:grid;place-items:center;font:700 20px/1 "Segoe UI",sans-serif}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.cmp:has(:focus-visible){outline:3px solid var(--lime);outline-offset:3px}
+.cmp b{position:absolute;bottom:16px;left:16px;background:#0c0e09d9;padding:5px 12px;border-radius:7px;font-size:15px;font-weight:600;pointer-events:none}
+.cmp b+b{left:auto;right:16px;color:var(--lime)}
+.text{max-width:760px;margin-inline:auto;padding-top:clamp(88px,12vw,150px)}
+.page .text{padding-top:clamp(48px,7vw,88px)}
+.page h1{font-size:clamp(36px,5.4vw,58px);margin-bottom:24px}
+.text h2{font-size:clamp(28px,3.4vw,38px);font-weight:650;margin:72px 0 18px}
+.text h2:first-child{margin-top:0}
+.text h3{font-size:20px;font-weight:650;letter-spacing:-.01em;margin:32px 0 6px}
+.text p,.text li{color:#cfd4c3}.text strong{color:var(--ink);font-weight:650}
+.text li{margin-block:9px;padding-left:4px}.text li::marker{color:var(--lime);font-weight:650}
+.text ul,.text ol{padding-left:22px}
+.tab{overflow-x:auto;margin-block:22px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+td,th{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-bottom:1px solid var(--line)}
+td:first-child{color:var(--soft)}thead:has(th:empty:last-child){display:none}
+.tab.wide table{min-width:760px}
+footer{margin-top:clamp(88px,12vw,150px);border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+footer .wrap{padding-block:34px 48px;display:flex;flex-wrap:wrap;gap:10px 26px}
+footer p{flex-basis:100%;margin:8px 0 0}
+@media(max-width:620px){header .wrap{gap:18px}header .opt{display:none}.cmp{aspect-ratio:4/5}td:first-child{width:38%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
