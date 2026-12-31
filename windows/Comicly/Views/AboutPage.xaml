@@ -85,6 +85,9 @@
                         Content="{l:T Text='What`s new'}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard Description="{l:T Text='Asks GitHub once a day. Nothing about you is sent.'}" Header="{l:T Text='Check for updates'}">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE895;" />
+                    </toolkit:SettingsCard.HeaderIcon>
                     <ToggleSwitch
                         x:Name="UpdatesSwitch"
                         AutomationProperties.AutomationId="CheckForUpdates"

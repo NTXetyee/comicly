@@ -51,6 +51,7 @@ Released for Windows as v2.0 on 2026-12-31: 2 to 5 and 7, and MangaBaka as the p
 Results per source stay out of this repo (private lab repo).
 
 ## v2.x: found in v2.0
+Built on branch `windows/v2.1` from 2026-12-31 (core 0.30.0); what was tried and what wasn't is in `docs/status/windows.md`. Android still has to follow.
 1. **"Mark as completed" on an ongoing series** (owner, 2026-12-31, "not a bug but not practical"). A series the source calls Ongoing, with every
    chapter so far read, shows the button, as big and bright as Continue. Being up to date isn't being finished: don't offer it while the series is
    ongoing (`TitleViewModel.Offers`: the rule "everything is read" doesn't look at the status). Completed stays reachable through the folders and the
@@ -73,8 +74,8 @@ Results per source stay out of this repo (private lab repo).
    - The setup needs a silent update that reopens Comicly. Drafts and Android or iOS releases in the same repo must never count as a Windows version.
    - v2.0 can't do this yet, so the version that brings it is installed by hand once.
    - Android: the same check, then Android's own install question. Planned in its own session.
-4. **Sync through Google Drive without its app** (owner, 2026-12-31: "we need another way" than installing Google Drive for desktop). Proposed, waiting
-   for the owner's OK:
+4. **Sync through Google Drive without its app** (owner, 2026-12-31: "we need another way" than installing Google Drive for desktop). The owner
+   agreed on 2026-12-31 ("people sign in with drive and the app handles the rest without extra install"):
    - Settings > Sync: "Sign in with Google", in the reader's own browser like the trackers. Signed in is all it takes; the same on the phone.
    - Comicly may see only its own files there (scope `drive.file` or `drive.appdata`), never the rest of the Drive. The sign-in stays in Credential
      Manager / Keystore, never in backups or the sync files.

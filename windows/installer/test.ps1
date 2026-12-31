@@ -62,6 +62,9 @@ public static class Msg {
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, UIntPtr e);
   [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 }
@@ -241,7 +244,12 @@ function By-Id([string]$Id, [int]$Seconds) {
   $c = New-Object Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $Id)
   for ($i = 0; $i -lt $Seconds * 4; $i++) { $p.Refresh(); $e = $AE::FromHandle($p.MainWindowHandle).FindFirst('Descendants', $c); if ($e) { return $e }; Start-Sleep -Milliseconds 250 }
 }
-function Invoke-It($e) { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700 }
+# With the mouse, as the reader does it.
+function Invoke-It($e) {
+  [void][Msg]::SetForegroundWindow($p.MainWindowHandle); Start-Sleep -Milliseconds 300
+  $r = $e.Current.BoundingRectangle; [void][Msg]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 100
+  [Msg]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Msg]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 700
+}
 # A first start asks how to set up; not today.
 foreach ($i in 1..6) { if ($e = By-Id 'OnboardingSkip' 1) { Invoke-It $e } elseif ($e = By-Id 'OnboardingPrimary' 1) { Invoke-It $e } else { break } }
 Invoke-It (By-Id 'Nav_history' 10)

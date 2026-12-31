@@ -76,6 +76,14 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.30.0** (v2.1, sync through Google Drive without its app; `google_drive.rs`). `google_drive_available()` (false in a build without
+  `COMICLY_GOOGLE_CLIENT_ID`: show nothing about it), `google_drive_sign_in_url(redirect_uri)`, `google_drive_finish_sign_in(callback_url, device_name)
+  -> token` (turns syncing on; keep the token in Keychain / Keystore / Credential Manager), `google_drive_use_token(token?)` at every start. Then
+  `sync_devices()` as before, but nothing tells when another device wrote: ask every few minutes and when the app comes back. `DeviceSyncState` has
+  `google_account` (syncing is on when this or `folder` is set) and `needs_sign_in`. `set_device_sync(None, …)` signs out; delete the stored token then.
+  `rename_sync_device(name)` renames without a folder. Scope `drive.appdata`: a hidden folder of our own, nothing else in the Drive.
+- **0.30.0** (v2.1, also). `reader_crop_borders` is **on** by default, also for libraries from 0.28 and 0.29, whose stored "off" is ignored.
+  `backup_before_update()`: call it before the app installs a new version of itself.
 - **0.29.0** (v2, also). Opening a library that a newer Comicly made fails with `CoreError.Database` ("it was made by a newer version…") instead of
   working on it. Show the message; don't write an automatic backup then.
 - **0.29.0** (v2, the language on every title; `languages.rs`). `title_languages() -> TitleLanguages`: a language code ("tr") or "multi" by source id, and
