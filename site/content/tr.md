@@ -11,7 +11,7 @@ Comicly, Windows 10 ve 11 için ücretsiz ve açık kaynaklı bir çizgi roman o
 |---|---|
 | Fiyat | Ücretsiz. Reklam yok, ücretli sürüm yok |
 | Çalıştığı sistem | Windows 10 (1809) ve 11, x64. Windows 10'da henüz denenmedi |
-| Diğer cihazlar | iPhone, iPad ve Android için erken test sürümleri |
+| Diğer cihazlar | Android; iPhone ve iPad için erken test sürümü |
 | Son sürüm | Windows için 2.0, 31 Aralık 2026 |
 | Açtığı dosyalar | CBZ, ZIP, PDF, resimli EPUB |
 | Okuma modları | Sağdan sola, soldan sağa, dikey, uzun şerit |
