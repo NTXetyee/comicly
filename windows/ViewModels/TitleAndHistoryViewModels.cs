@@ -560,11 +560,11 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     /// <summary>
     /// The Mark as completed button shows on a library title when everything is read but it isn't in
     /// Completed yet, or when the source calls the series completed and Continue is at its last
-    /// chapter. An ongoing series' newest chapter isn't its end, so it doesn't count.
+    /// chapter. An ongoing or paused series' newest chapter isn't its end: being up to date isn't being finished.
     /// </summary>
     public static bool Offers(bool inLibrary, IReadOnlyList<ChapterRow> chapters, string? resumeKey, MangaStatus? status, bool inCompletedFolder)
     {
-        if (!inLibrary || chapters.Count == 0)
+        if (!inLibrary || chapters.Count == 0 || status is MangaStatus.Ongoing or MangaStatus.Hiatus)
         {
             return false;
         }

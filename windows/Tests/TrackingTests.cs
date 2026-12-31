@@ -112,9 +112,13 @@ public sealed class TrackingTests
         // Continue elsewhere, or not in the library: no.
         Assert.False(TitleViewModel.Offers(true, chapters, "c2", MangaStatus.Completed, false));
         Assert.False(TitleViewModel.Offers(false, chapters, "c3", MangaStatus.Completed, false));
-        // All read: offered until it's in Completed, whatever the source says.
+        // All read: offered until it's in Completed, unless more chapters are to come.
         List<ChapterRow> done = [Row(3, read: true), Row(2, read: true)];
-        Assert.True(TitleViewModel.Offers(true, done, "c3", MangaStatus.Ongoing, false));
+        Assert.True(TitleViewModel.Offers(true, done, "c3", MangaStatus.Completed, false));
+        Assert.True(TitleViewModel.Offers(true, done, "c3", MangaStatus.Unknown, false));
+        Assert.True(TitleViewModel.Offers(true, done, "c3", null, false));
+        Assert.False(TitleViewModel.Offers(true, done, "c3", MangaStatus.Ongoing, false));
+        Assert.False(TitleViewModel.Offers(true, done, "c3", MangaStatus.Hiatus, false));
         Assert.False(TitleViewModel.Offers(true, done, "c3", MangaStatus.Completed, true));
     }
 
