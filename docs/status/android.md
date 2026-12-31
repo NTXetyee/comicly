@@ -23,7 +23,7 @@ The owner approved the plan: 2 to 7 of the list as they were approved for Window
 adb); crop on and off behind the open sheet, turned, and with animevideov3 at 2×, Compare included; violet; Turkish picked in Settings, after a restart, in Settings, library, title and
 reader; removing a file's title.
 **By test or picture only:** language badges, one's own color, light theme, two pages side by side when cropped, deleting the copies, the language before Android 13.
-**Not checked:** a real MangaBaka account; real comics; large files; Share from a real app; anything on a real phone; TalkBack.
+**Not checked:** a real MangaBaka account; real comics; large files; Share from a real app; TalkBack.
 **Checked** with the signed build 74 on the emulator: updating from build 71 keeps a library of 6,003 titles. It is on the owner's phone since 2026-12-31. There is no way
 back from it to an older build without losing the library's data, so v1.0 has to come from this branch if they keep it.
 **Sync between devices** (`devicesync/`, Settings › Sync between devices; the owner said to build it): the core syncs a folder by path, so it gets a private copy of the picked
@@ -32,7 +32,13 @@ time the whole file is uploaded), every ten minutes, and as a WorkManager job wh
 OneDrive's says no.
 **Checked** on the emulator with two copies of the app and a folder on the device: titles, a page read (leaving one copy, opening the other: page 6), a removal, renaming, turning off, a deleted
 folder. **By test:** half a file, no connection, joining again.
-**Not checked:** Google Drive itself (delays, no connection, its own copies of a file), sync between a phone and Windows, any of this on a real phone.
+**Not checked:** Google Drive itself (delays, no connection, its own copies of a file), sync between a phone and Windows.
+
+**On the owner's phone (Galaxy S24 Ultra, 2026-12-31):** the signed build 76 (with sync) went over build 74, starts and keeps its 154 titles.
+**Checked** there in a separate copy with small made-up comics: Open with for CBZ, PDF, EPUB and a broken file; two chapters in one title; crop; upscaling
+while turning pages (2 of 205 frames late); making a folder; swiping between folders (5 of 303 late); violet; Turkish in settings; sync with a folder on the phone, and joining it again as a
+new device (the folder came back). Found and fixed after that: the Scale button looked enabled while upscaling was off (`MenuRow`; built and unit-tested, not seen in the app yet).
+**Not checked** there: Google Drive, phone and Windows together, real chapters, MangaBaka with an account, Share, TalkBack.
 
 ## Catching up with Windows v1.0, round 1 (2026-12-29)
 `windows/m3` is merged in (core 0.26.0). Nothing new to see in the app; these are fixes:

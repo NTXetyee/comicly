@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -202,7 +203,8 @@ fun MenuRow(title: String, value: String, options: List<String>, onSelect: (Stri
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp))
-                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+                        .alpha(if (enabled) 1f else 0.45f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(value, style = MaterialTheme.typography.bodyMedium)
