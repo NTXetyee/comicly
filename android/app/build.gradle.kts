@@ -28,7 +28,7 @@ android {
         targetSdk = 37
         // CI builds count up so a newer artifact installs over an older one.
         versionCode = ciRunNumber ?: 1
-        versionName = "0.2.0"
+        versionName = "1.9.0"
         testInstrumentationRunner = "app.comicly.ComiclyTestRunner"
     }
 
