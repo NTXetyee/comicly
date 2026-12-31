@@ -13,6 +13,7 @@ import app.comicly.data.AppLanguage
 import app.comicly.data.CoreGateway
 import app.comicly.data.DevSettings
 import app.comicly.data.SourceImages
+import app.comicly.devicesync.installDeviceSync
 import app.comicly.downloads.DownloadsRuntime
 import app.comicly.files.installOwnFiles
 import app.comicly.library.LibraryRefresher
@@ -49,6 +50,7 @@ class ComiclyApplication : Application(), SingletonImageLoader.Factory {
             installUpscaling(this, core!!)
             installAutomaticBackups(this, core!!)
             installOwnFiles(this, core!!)
+            installDeviceSync(this, core!!)
             DownloadsRuntime.start(this, core!!)
             tracking = Tracking(this, core!!).also {
                 it.restoreTokens()

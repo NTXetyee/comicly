@@ -28,25 +28,26 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.comicly.R
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.comicly.ui.LocalAppearance
+import app.comicly.devicesync.DeviceSyncPage
 import app.comicly.ui.Destination
+import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalWidthClass
 import app.comicly.ui.OnTabReselected
 import app.comicly.ui.WidthClass
+import app.comicly.ui.backup.BackupsPage
+import app.comicly.ui.browse.SourceListsPage
 import app.comicly.ui.common.EmptyState
 import app.comicly.ui.common.PillSearchField
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
 import app.comicly.ui.common.TopLevelScaffold
-import app.comicly.ui.backup.BackupsPage
-import app.comicly.ui.browse.SourceListsPage
 import app.comicly.ui.downloads.DownloadSettingsPage
 import app.comicly.ui.reader.ReaderSettingsPage
 import app.comicly.ui.tracking.LinkTitlesScreen
@@ -69,6 +70,7 @@ enum class SettingsPage(
     Downloads("downloads", R.string.settings_downloads, R.drawable.ic_download),
     Tracking("tracking", R.string.settings_tracking, R.drawable.ic_sync),
     SourceLists("source_lists", R.string.settings_source_lists, R.drawable.ic_list_alt),
+    DeviceSync("device_sync", R.string.settings_device_sync, R.drawable.ic_devices),
     Backups("backups", R.string.settings_backups, R.drawable.ic_archive),
     Advanced("advanced", R.string.settings_advanced, R.drawable.ic_build),
     About("about", R.string.settings_about, R.drawable.ic_info),
@@ -81,7 +83,7 @@ private const val ROUTE_SYNC_CENTER = "sync_center"
 private const val ROUTE_LINK_TITLES = "link_titles"
 
 private val GeneralPages = listOf(SettingsPage.Appearance, SettingsPage.Library, SettingsPage.Reader, SettingsPage.Upscaling, SettingsPage.Downloads)
-private val SyncPages = listOf(SettingsPage.Tracking, SettingsPage.SourceLists, SettingsPage.Backups)
+private val SyncPages = listOf(SettingsPage.Tracking, SettingsPage.SourceLists, SettingsPage.DeviceSync, SettingsPage.Backups)
 private val OtherPages = listOf(SettingsPage.Advanced, SettingsPage.About)
 
 /** T1. Phones: one pane with a back stack. Tablets (expanded width): list–detail. */
@@ -197,6 +199,7 @@ private fun androidx.navigation.NavGraphBuilder.settingsPages(nav: NavHostContro
                     onLinkTitles = { nav.navigate(ROUTE_LINK_TITLES) },
                 )
                 SettingsPage.SourceLists -> SourceListsPage(onBack)
+                SettingsPage.DeviceSync -> DeviceSyncPage(onBack)
                 SettingsPage.Backups -> BackupsPage(onBack)
                 SettingsPage.Advanced -> AdvancedPage(onBack)
                 SettingsPage.Licenses -> LicensesPage(back)

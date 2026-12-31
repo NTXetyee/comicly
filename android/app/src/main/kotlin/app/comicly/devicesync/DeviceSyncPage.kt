@@ -1,0 +1,216 @@
+package app.comicly.devicesync
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.res.Resources
+import android.text.format.DateFormat
+import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.comicly.R
+import app.comicly.backup.backupFolderName
+import app.comicly.backup.keepBackupFolder
+import app.comicly.core.DeviceSyncResult
+import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.LocalShowMessage
+import app.comicly.ui.backup.ErrorLine
+import app.comicly.ui.backup.longDate
+import app.comicly.ui.common.AccentTextButton
+import app.comicly.ui.common.CoreMessages
+import app.comicly.ui.common.PageScaffold
+import app.comicly.ui.common.SettingsGroup
+import app.comicly.ui.common.SettingsRow
+import app.comicly.ui.common.SwitchRow
+import app.comicly.ui.common.text
+import app.comicly.ui.settings.NameDialog
+import java.util.Date
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class DeviceSyncViewModel(private val sync: DeviceSync) : ViewModel() {
+    val state = sync.state
+
+    // Goes on when the page is left.
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    init {
+        viewModelScope.launch { sync.load() }
+    }
+
+    fun pick(uri: String, name: String) {
+        work.launch { if (sync.turnOn(uri, name)) sync.sync() }
+    }
+
+    fun turnOff() {
+        work.launch { sync.turnOff() }
+    }
+
+    fun syncNow() {
+        work.launch { sync.sync() }
+    }
+
+    fun rename(name: String) {
+        work.launch {
+            sync.rename(name)
+            sync.sync()
+        }
+    }
+}
+
+class DeviceSyncActions(
+    val switch: (Boolean) -> Unit = {},
+    val folder: () -> Unit = {},
+    val syncNow: () -> Unit = {},
+    val rename: (String) -> Unit = {},
+)
+
+/** Settings › Sync between devices: pick a folder, done. */
+@Composable
+fun DeviceSyncPage(onBack: (() -> Unit)?) {
+    val core = LocalCoreGateway.current
+    val context = LocalContext.current.applicationContext
+    val vm: DeviceSyncViewModel = viewModel { DeviceSyncViewModel(DeviceSyncs.of(context, core)) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val show = LocalShowMessage.current
+    val none = stringResource(R.string.backup_no_picker)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            context.keepBackupFolder(uri, null)
+            vm.pick(uri.toString(), context.sharedFolderName(uri, context.backupFolderName(uri)))
+        }
+    }
+    val pick = {
+        try {
+            picker.launch(null)
+        } catch (_: ActivityNotFoundException) {
+            show(none)
+        }
+    }
+    DeviceSyncContent(
+        state,
+        onBack,
+        DeviceSyncActions(
+            // On asks for the folder; without one the switch stays off.
+            switch = { on -> if (on) pick() else vm.turnOff() },
+            folder = pick,
+            syncNow = vm::syncNow,
+            rename = vm::rename,
+        ),
+    )
+}
+
+@Composable
+fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: DeviceSyncActions) = PageScaffold(title = stringResource(R.string.settings_device_sync), onBack = onBack) {
+    if (!state.loaded) return@PageScaffold
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    var naming by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup(footer = stringResource(R.string.devsync_what)) {
+        SwitchRow(
+            title = stringResource(R.string.devsync_switch),
+            subtitle = stringResource(R.string.devsync_switch_sub),
+            checked = state.on,
+            onCheckedChange = actions.switch,
+            modifier = Modifier.testTag("devsync_switch"),
+        )
+        if (!state.on) state.error?.let { Problem(it.text()) }
+    }
+    if (!state.on) return@PageScaffold
+    SettingsGroup {
+        SettingsRow(
+            title = stringResource(R.string.devsync_status),
+            subtitle = when {
+                state.syncing -> stringResource(R.string.tracking_syncing)
+                state.lastAt == null -> stringResource(R.string.devsync_never)
+                else -> stringResource(R.string.devsync_last, whenText(context, state.lastAt), state.result?.let { brought(resources, it) }.orEmpty())
+            },
+            trailing = { AccentTextButton(stringResource(R.string.tracking_sync_now), actions.syncNow, Modifier.testTag("devsync_now"), enabled = !state.syncing) },
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (!state.syncing) {
+            state.error?.let { Problem(stringResource(R.string.devsync_again, it.text().trimEnd('.'))) }
+            state.result?.problems?.takeIf { it.isNotEmpty() }?.let { all -> Problem(all.joinToString("\n") { CoreMessages.translate(resources, it) + "." }) }
+        }
+        SettingsRow(title = stringResource(R.string.devsync_folder), subtitle = state.folder, onClick = actions.folder, modifier = Modifier.testTag("devsync_folder"))
+        SettingsRow(title = stringResource(R.string.devsync_name), subtitle = state.deviceName, onClick = { naming = true }, modifier = Modifier.testTag("devsync_name"))
+    }
+    SettingsGroup(
+        header = stringResource(R.string.devsync_others),
+        footer = if (state.others.isEmpty()) stringResource(R.string.devsync_no_others) else null,
+    ) {
+        state.others.forEach {
+            SettingsRow(
+                title = it.name.ifBlank { stringResource(R.string.devsync_unnamed) },
+                subtitle = stringResource(R.string.devsync_heard, whenText(context, it.at)),
+            )
+        }
+    }
+    if (naming) {
+        NameDialog(
+            title = stringResource(R.string.devsync_name),
+            label = stringResource(R.string.devsync_name_label),
+            initial = state.deviceName,
+            confirmLabel = stringResource(R.string.save),
+            error = null,
+            onNameChange = {},
+            onConfirm = {
+                naming = false
+                actions.rename(it)
+            },
+            onDismiss = { naming = false },
+        )
+    }
+}
+
+@Composable
+private fun Problem(text: String) =
+    ErrorLine(text, Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 12.dp))
+
+/** "today, 21:41" */
+private fun whenText(context: Context, at: Long): String {
+    val millis = at * 1000
+    val time = DateFormat.getTimeFormat(context).format(Date(millis))
+    return when {
+        DateUtils.isToday(millis) -> context.getString(R.string.devsync_today, time)
+        DateUtils.isToday(millis + DateUtils.DAY_IN_MILLIS) -> context.getString(R.string.devsync_yesterday, time)
+        else -> "${longDate(at)}, $time"
+    }
+}
+
+/** " · 3 titles came in, 1 title removed": what the last round changed here. */
+internal fun brought(resources: Resources, r: DeviceSyncResult): String {
+    fun count(n: UInt) = resources.getQuantityString(R.plurals.titles_count, n.toInt(), n.toInt())
+    val parts = buildList {
+        if (r.titlesAdded > 0u) add(resources.getString(R.string.devsync_came, count(r.titlesAdded)))
+        if (r.titlesRemoved > 0u) add(resources.getString(R.string.devsync_removed, count(r.titlesRemoved)))
+        if (r.titlesRead > 0u) add(resources.getString(R.string.devsync_read, count(r.titlesRead)))
+        if (r.sourcesAdded.isNotEmpty()) {
+            val n = r.sourcesAdded.size
+            add(resources.getString(R.string.devsync_added, resources.getQuantityString(R.plurals.sources_count, n, n)))
+        }
+    }
+    return if (parts.isEmpty()) "" else parts.joinToString(", ", prefix = " · ")
+}

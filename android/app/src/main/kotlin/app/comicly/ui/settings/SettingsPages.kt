@@ -536,7 +536,7 @@ private fun CustomFolderRow(
 }
 
 @Composable
-private fun NameDialog(
+internal fun NameDialog(
     title: String,
     initial: String,
     confirmLabel: String,
@@ -544,6 +544,7 @@ private fun NameDialog(
     onNameChange: () -> Unit,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    label: String = stringResource(R.string.folders_name),
 ) {
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
     val accent = ComiclyTheme.colors.accentText
@@ -557,7 +558,7 @@ private fun NameDialog(
                     name = it
                     onNameChange()
                 },
-                label = { Text(stringResource(R.string.folders_name)) },
+                label = { Text(label) },
                 singleLine = true,
                 isError = error != null,
                 supportingText = error?.let { { Text(it) } },
