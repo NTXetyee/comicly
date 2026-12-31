@@ -2,7 +2,7 @@
 
 ## Update 2026-12-31 (evening): Android has what Windows v2.0 has, except sync
 - **Branch `android/v2`** (core 0.29.1 = 0.29.0 plus the import preview fix): `docs/status/android.md`. Not merged, not released.
-- **Android v1.0** is still planned from `claude/android-catch-up-0fab41` (version code 71), once the owner's tests pass and with their OK.
+- **Android v1.0:** the owner's phone has build 74 of `android/v2` now, and an older build can't open its library, so v1.0 comes from `android/v2`, with their OK.
 - **Next:** the owner reads the Turkish and tries the build; then sync (see the status).
 
 ## Update 2026-12-31: Windows v2.0 released

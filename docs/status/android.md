@@ -24,8 +24,10 @@ adb); crop on and off behind the open sheet, turned, and with animevideov3 at 2Ã
 reader; removing a file's title.
 **By test or picture only:** language badges, one's own color, light theme, two pages side by side when cropped, deleting the copies, the language before Android 13.
 **Not checked:** a real MangaBaka account; real comics; large files; Share from a real app; anything on a real phone; TalkBack.
-**Sync between devices is not built.** The core wants a folder by path, Android gives folders only through its picker, and cloud apps may not offer theirs. First to
-find out on the owner's phone: which of their cloud apps let another app pick a folder.
+**Checked** with the signed build 74 on the emulator: updating from build 71 keeps a library of 6,003 titles. It is on the owner's phone since 2026-12-31. There is no way
+back from it to an older build without losing the library's data, so v1.0 has to come from this branch if they keep it.
+**Sync between devices is not built.** The core wants a folder by path, Android gives folders only through its picker. On the owner's phone (read from the providers'
+flags, not tried): Google Drive's app lets another app pick a folder and make files in it, OneDrive's doesn't.
 
 ## Catching up with Windows v1.0, round 1 (2026-12-29)
 `windows/m3` is merged in (core 0.26.0). Nothing new to see in the app; these are fixes:
