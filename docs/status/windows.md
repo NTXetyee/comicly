@@ -22,7 +22,7 @@ Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the 
 - **Dynamic refresh rate** (Windows' setting; the owner saw stutters of 0.3 to 0.5 s). Comicly never asked for the high rate, so the strip got every second
   refresh and Windows changed the rate in the middle of a scroll. Now it asks while something scrolls and 2 s after (`StripRenderer/src/pace.rs`,
   `Services/ScreenRate.cs`). In the reader with the real wheel, 60 Hz at rest: before 60 frames a second and hitches of 33 to 42 ms, now 120 and 9 to 16 ms.
-  Measured with `StripRenderer/examples/refresh.rs`. A fixed rate takes the same path as in v1.2. **Not checked:** the 0.3 to 0.5 s ones by the owner's eye.
+  Measured with `StripRenderer/examples/refresh.rs`. A fixed rate takes the same path as in v1.2. The owner scrolled with it and calls it smooth.
 - **Updating a v1.2 library:** checked with the owner's own (core database 15 to 16): no title, folder or read chapter went missing.
 - **Turkish:** read in the app and approved by the owner (2026-12-30). The setup program and its uninstaller follow the language of Windows too: Turkish, else English.
 
