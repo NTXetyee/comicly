@@ -20,6 +20,11 @@ public static class AutomaticBackups
 
     public static void Start(CoreHost core)
     {
+        // Without the library there is nothing to save, and an empty backup would take the place of today's.
+        if (core.OpenError is not null)
+        {
+            return;
+        }
         // Out of the way of the start: covers, sync and the library refresh go first.
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _timer.Tick += async (t, _) =>

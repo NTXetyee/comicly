@@ -1076,6 +1076,7 @@
     "{0} · {1} %": "{0} · %{1}"
   },
   "core": {
+    "it was made by a newer version of Comicly; update Comicly to open it": "Comicly'nin daha yeni bir sürümüyle oluşturulmuş; açmak için Comicly'yi güncelle",
     "The backup couldn't be saved: {0}": "Yedek kaydedilemedi: {0}",
     "Another import is still running.": "Başka bir içe aktarma sürüyor.",
     "An import is still running.": "Bir içe aktarma sürüyor.",

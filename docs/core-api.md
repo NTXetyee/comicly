@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.29.0** (v2, also). Opening a library that a newer Comicly made fails with `CoreError.Database` ("it was made by a newer version…") instead of
+  working on it. Show the message; don't write an automatic backup then.
 - **0.29.0** (v2, the language on every title; `languages.rs`). `title_languages() -> TitleLanguages`: a language code ("tr") or "multi" by source id, and
   the titles of multi-language sources whose chapters are all in one language. Ask again after `SourcesChanged` and `LibraryChanged`, and keep it
   in memory: covers look it up while scrolling. Additive.

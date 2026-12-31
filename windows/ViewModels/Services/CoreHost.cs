@@ -564,7 +564,7 @@ public sealed class CoreHost : IDisposable
         CoreException.DuplicateName => new(CoreFailureKind.DuplicateName, L.T("A folder with this name already exists."), e),
         CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, L.T("Tracker folders follow your preferred tracker, so they can't be renamed or deleted."), e),
         CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, L.T("This folder doesn't exist any more."), e),
-        CoreException.Database => new(CoreFailureKind.Database, L.F($"Comicly couldn't read or write its database ({e.Message})."), e),
+        CoreException.Database => new(CoreFailureKind.Database, L.F($"Comicly couldn't read or write its database ({Detail(e)})."), e),
         CoreException.Network when HttpStatus(e) is >= 400 and < 500 and var status =>
             new(CoreFailureKind.Network, L.F($"The server answered, but there's nothing Comicly can use at this address (HTTP {status}). Check the address."), e),
         CoreException.Network => new(CoreFailureKind.Network, L.F($"Couldn't reach the server. Check your connection and try again. ({Detail(e)})"), e),

@@ -354,6 +354,13 @@ impl Db {
     fn init(mut conn: Connection) -> Result<Self, CoreError> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         let version: usize = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        // An older Comicly doesn't know what a newer one keeps here. v1.2 took a v2 library's preferred tracker for
+        // AniList and added everything on that list once more.
+        if version > MIGRATIONS.len() {
+            return Err(CoreError::Database(
+                "it was made by a newer version of Comicly; update Comicly to open it".into(),
+            ));
+        }
         let tx = conn.transaction()?;
         for (i, m) in MIGRATIONS.iter().enumerate().skip(version) {
             tx.execute_batch(m)?;
@@ -777,5 +784,24 @@ impl Db {
         }
         tx.commit()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_library_from_a_newer_version_stays_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("comicly.db");
+        drop(Db::open(&path).unwrap());
+        assert!(Db::open(&path).is_ok());
+        Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", MIGRATIONS.len() + 1)
+            .unwrap();
+        let e = Db::open(&path).err().unwrap().to_string();
+        assert!(e.contains("newer version of Comicly"), "{e}");
     }
 }
