@@ -6,6 +6,27 @@ Branch: `claude/android-catch-up-0fab41` · Workflow: `.github/workflows/android
 Android has what Windows beta v0.5.1 has (M1–M4), plus the round below. Alpha v0.1 was built in a cloud session
 without a phone; since 2026-12-29 the work runs on a PC with an emulator and a real phone.
 
+## Catching up with Windows v2.0 (2026-12-31, branch `android/v2`, core 0.29.1)
+The owner approved the plan: 2 to 7 of the list as they were approved for Windows (`docs/tasks/v2-windows.md`), in Android's style. The build that may become v1.0 stays on
+`claude/android-catch-up-0fab41`.
+- **MangaBaka** as the preferred tracker, scores out of 100.
+- **The language on every title:** a badge on covers, before the second line in rows. The rows of Change source already name the language.
+- **Crop borders** (off at first, not in the long strip). Unlike Windows, no copy is cut: the file stays whole and the reader shows a part (`PageLoad.Ready.part`), the
+  upscaled page the same part. Switching is instant and nothing is upscaled twice; the margins are upscaled too, though.
+- **Accent colors:** eight ready ones and one's own (`ui/theme/Accent.kt`, shades from the core).
+- **Turkish:** `res/values-tr`, taken from `windows/Strings/tr.json` where the English is the same (616 texts), the rest (about 390) written in the same voice. **The owner hasn't
+  read the new ones yet.** Messages of the core: `res/raw-tr/core_messages.json`. The language is Android's own per-app setting from 13 on.
+- **Your own files:** "+" in the library, or "Open with" / Share from another app. The core reads by path and Android only lends a file, so Comicly keeps a copy in
+  `files/own-files`; it goes when the title leaves the library, and the dialog says so. PDFs are drawn by Android's `PdfRenderer`.
+
+**Checked** on an emulator (Android 17), used by tapping: five trackers in setup; CBZ, PDF, picture EPUB and a broken file from the phone's own picker; reading them; Open with (sent by
+adb); crop on and off behind the open sheet, turned, and with animevideov3 at 2×, Compare included; violet; Turkish picked in Settings, after a restart, in Settings, library, title and
+reader; removing a file's title.
+**By test or picture only:** language badges, one's own color, light theme, two pages side by side when cropped, deleting the copies, the language before Android 13.
+**Not checked:** a real MangaBaka account; real comics; large files; Share from a real app; anything on a real phone; TalkBack.
+**Sync between devices is not built.** The core wants a folder by path, Android gives folders only through its picker, and cloud apps may not offer theirs. First to
+find out on the owner's phone: which of their cloud apps let another app pick a folder.
+
 ## Catching up with Windows v1.0, round 1 (2026-12-29)
 `windows/m3` is merged in (core 0.26.0). Nothing new to see in the app; these are fixes:
 - **Anime4K looked like no upscaling** (Windows' W16, the same cause): only its Upscale shader was shipped. Now mode A, Restore then Upscale.
