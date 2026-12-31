@@ -23,7 +23,7 @@ public sealed partial class AboutPage : Page
 
     public AboutViewModel ViewModel { get; } = new(typeof(App).Assembly);
 
-    public string[] Crumbs { get; } = ["Settings", "About"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("About")];
 
     private int _versionTaps;
 

@@ -106,18 +106,22 @@ pub struct UpscaleKey {
     pub page: u32,
     pub model: UpscaleModel,
     pub scale: u32,
+    /// The page was cut by `page_crop` before it was upscaled.
+    #[uniffi(default = false)]
+    pub cropped: bool,
 }
 
 impl UpscaleKey {
     fn text(&self) -> String {
         format!(
-            "{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}",
+            "{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}{}",
             self.source_id,
             self.manga_key,
             self.chapter_key,
             self.page,
             self.model.cache_key(),
-            self.scale
+            self.scale,
+            if self.cropped { "\u{1f}cropped" } else { "" }
         )
     }
 

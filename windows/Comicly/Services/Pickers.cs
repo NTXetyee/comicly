@@ -28,11 +28,11 @@ public static class Pickers
         {
             CrashLog.Note($"File dialog: {e.GetType().Name} 0x{e.HResult:X8}");
         }
-        await ExplainAsync("Comicly can't use that place", "Windows didn't hand it over. Pick a normal folder on a drive, for example in Documents.");
+        await ExplainAsync(L.T("Comicly can't use that place"), L.T("Windows didn't hand it over. Pick a normal folder on a drive, for example in Documents."));
         return null;
     }
 
-    public static async Task ExplainAsync(string title, string text)
+    public static async Task ExplainAsync(string title, object text)
     {
         if (App.MainWindow.Content is not FrameworkElement { XamlRoot: { } root } content)
         {

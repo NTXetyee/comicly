@@ -3,6 +3,8 @@
     x:Class="Comicly.Views.AppearancePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
+    xmlns:controls="using:Comicly.Controls"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AppearancePage">
@@ -34,46 +36,86 @@
                     Margin="1,0,0,6"
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
-                    Text="Theme" />
+                    Text="{l:T Text='Theme'}" />
                 <toolkit:SettingsCard ContentAlignment="Left">
                     <toolkit:Segmented
                         HorizontalAlignment="Stretch"
                         AutomationProperties.AutomationId="ThemeSelector"
-                        AutomationProperties.Name="Theme"
+                        AutomationProperties.Name="{l:T Text='Theme'}"
                         SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}">
-                        <toolkit:SegmentedItem AutomationProperties.AutomationId="Theme_System" Content="System" />
-                        <toolkit:SegmentedItem AutomationProperties.AutomationId="Theme_Light" Content="Light" />
-                        <toolkit:SegmentedItem AutomationProperties.AutomationId="Theme_Dark" Content="Dark" />
+                        <toolkit:SegmentedItem AutomationProperties.AutomationId="Theme_System" Content="{l:T Text='System'}" />
+                        <toolkit:SegmentedItem AutomationProperties.AutomationId="Theme_Light" Content="{l:T Text='Light'}" />
+                        <toolkit:SegmentedItem AutomationProperties.AutomationId="Theme_Dark" Content="{l:T Text='Dark'}" />
                     </toolkit:Segmented>
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Description="Pure black backgrounds for OLED screens. Turns off Mica."
-                    Header="True black"
+                    Description="{l:T Text='Pure black backgrounds for OLED screens, without the tint from your wallpaper.'}"
+                    Header="{l:T Text='True black'}"
                     Visibility="{x:Bind ViewModel.ShowTrueBlack, Mode=OneWay}">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE708;" />
                     </toolkit:SettingsCard.HeaderIcon>
                     <ToggleSwitch
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
                         AutomationProperties.AutomationId="TrueBlackToggle"
-                        AutomationProperties.Name="True black"
+                        AutomationProperties.Name="{l:T Text='True black'}"
                         IsOn="{x:Bind ViewModel.TrueBlack, Mode=TwoWay}" />
+                </toolkit:SettingsCard>
+
+                <toolkit:SettingsCard Header="{l:T Text='Accent color'}">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <controls:AccentPicker Color="{x:Bind ViewModel.AccentColor, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
 
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                    Text="Library grid" />
-                <toolkit:SettingsCard Header="Title">
+                    Text="{l:T Text='Language'}" />
+                <toolkit:SettingsCard x:Name="LanguageCard" Header="{l:T Text='Language'}">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xF2B7;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <!-- Only while another language than the one on screen is picked. -->
+                        <Button
+                            x:Name="RestartButton"
+                            AutomationProperties.AutomationId="RestartForLanguage"
+                            Click="OnRestartClick"
+                            Content="{l:T Text='Restart now'}"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Visibility="Collapsed" />
+                        <!-- Each language in its own words, so a reader who picked the wrong one finds the way back. -->
+                        <ComboBox
+                            x:Name="LanguageBox"
+                            MinWidth="140"
+                            AutomationProperties.AutomationId="LanguageBox"
+                            AutomationProperties.Name="{l:T Text='Language'}"
+                            SelectionChanged="OnLanguagePicked">
+                            <ComboBoxItem Content="{l:T Text='System'}" />
+                            <ComboBoxItem Content="English" />
+                            <ComboBoxItem Content="Türkçe" />
+                        </ComboBox>
+                    </StackPanel>
+                </toolkit:SettingsCard>
+
+                <TextBlock
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource SettingsSectionHeaderTextStyle}"
+                    Text="{l:T Text='Library grid'}" />
+                <toolkit:SettingsCard Header="{l:T Text='Title'}">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE8D2;" />
                     </toolkit:SettingsCard.HeaderIcon>
                     <ComboBox
                         MinWidth="150"
-                        AutomationProperties.Name="Cover title"
+                        AutomationProperties.Name="{l:T Text='Cover title'}"
                         SelectedIndex="{x:Bind ViewModel.CoverTitleIndex, Mode=TwoWay}">
-                        <x:String>On cover</x:String>
-                        <x:String>Below cover</x:String>
-                        <x:String>Hidden</x:String>
+                        <ComboBoxItem Content="{l:T Text='On cover'}" />
+                        <ComboBoxItem Content="{l:T Text='Below cover'}" />
+                        <ComboBoxItem Content="{l:T Text='Hidden'}" />
                     </ComboBox>
                 </toolkit:SettingsCard>
             </StackPanel>

@@ -46,6 +46,7 @@
                         <FontIcon x:Name="RemovedGlyph" FontSize="12" Foreground="{ThemeResource ComiclyDangerBrush}" Glyph="&#xE7C1;" />
                     </Grid>
                 </Border>
+                <controls:LanguageLabel x:Name="Language" Visibility="Collapsed" />
             </StackPanel>
             <Border
                 x:Name="OnCoverTitle"

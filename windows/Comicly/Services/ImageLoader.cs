@@ -252,6 +252,7 @@ public static class ImageLoader
 
     public static void EvictPage(string url)
     {
+        CroppedPages.Evict(url);
         if (Decoded.Remove(url))
         {
             DecodedOrder.Remove(url);
@@ -274,6 +275,7 @@ public static class ImageLoader
             // Downloaded chapters (M2): pages() gives file:// URLs with no headers.
             bytes = Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile
                 ? await File.ReadAllBytesAsync(uri.LocalPath)
+                : uri is not null && OwnPageAsync(uri, cover: false) is { } own ? await own
                 : await FetchWithHeadersAsync(url, headers);
         }
         catch (Exception ex)
@@ -340,10 +342,16 @@ public static class ImageLoader
             {
                 return cached;
             }
+            byte[]? bytes = null;
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && OwnPageAsync(uri, cover: true) is { } own)
+            {
+                bytes = await own;
+                return Keep(cacheKey, bytes);
+            }
             var request = sourceId is null || App.Core is null
                 ? new Comicly.Core.ImageRequest(url, [])
                 : await Task.Run(() => App.Core.GetImageRequest(sourceId, url));
-            var (bytes, _) = await SendAsync(request, replaceUserAgent: false);
+            (bytes, _) = await SendAsync(request, replaceUserAgent: false);
             // Covers never open the browser check (it would pop up while scrolling a grid); once a page
             // check passed, image_request carries the session and they load.
             // Some image hosts turn away browser User-Agents that a source sets (redirect to an HTML
@@ -352,23 +360,32 @@ public static class ImageLoader
             {
                 (bytes, _) = await SendAsync(request, replaceUserAgent: true);
             }
-            if (bytes is null)
-            {
-                return null;
-            }
-            Cache[cacheKey] = bytes;
-            CacheOrder.Enqueue(cacheKey);
-            while (CacheOrder.Count > MaxCached && CacheOrder.TryDequeue(out var old))
-            {
-                Cache.TryRemove(old, out _);
-            }
-            return bytes;
+            return bytes is null ? null : Keep(cacheKey, bytes);
         }
         finally
         {
             Gate.Release();
         }
     }
+
+    private static byte[] Keep(string cacheKey, byte[] cover)
+    {
+        Cache[cacheKey] = cover;
+        CacheOrder.Enqueue(cacheKey);
+        while (CacheOrder.Count > MaxCached && CacheOrder.TryDequeue(out var old))
+        {
+            Cache.TryRemove(old, out _);
+        }
+        return cover;
+    }
+
+    /// <summary>A page of one of the reader's own files (the core's comicly-file: and comicly-pdf: addresses), or null for any other.</summary>
+    private static Task<byte[]>? OwnPageAsync(Uri url, bool cover) => url.Scheme switch
+    {
+        "comicly-file" => Task.Run(() => Comicly.Core.ComiclyCoreMethods.OwnPage(url.OriginalString)),
+        "comicly-pdf" => Task.Run(() => cover ? PdfPages.RenderAsync(url, 700) : PdfPages.RenderAsync(url)),
+        _ => null,
+    };
 
     // B6 for image hosts: a host whose check the user closed isn't asked again for a while.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> DeclinedHosts = new();

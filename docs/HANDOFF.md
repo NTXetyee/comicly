@@ -1,5 +1,13 @@
 # Comicly handoff
 
+## Update 2026-12-31: Windows v2.0 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v2.0 (app 2.0.0, core 0.29.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0>, tag `windows-v2.0`,
+  built on branch `windows/v2`. What's in it and what isn't checked: `docs/status/windows.md`; the choices made: `docs/tasks/v2-windows.md`.
+- **Never open an older Comicly on a v2 library** (v1.2 doubles titles when MangaBaka is the preferred tracker). Test with `COMICLY_DATA_DIR`.
+- **Next:** what the owner finds in v2.0; sync with a real cloud folder and two PCs; Marvel and DC sources (the owner passes the bot checks); Android.
+
 ## Update 2026-12-29 (night): Windows v1.2 released, with a setup program
 **Read this section first**; the sections below it are still right except where this one differs.
 
@@ -7,6 +15,8 @@
   `windows-v1.2` on `b5fe924`. New: `Comicly-Setup-v1.2-x64.exe` (`windows/installer/`, `docs/status/windows.md`).
 - **A release has two files now:** the setup from the CI artifact `comicly-windows-setup`, unchanged, and the zip, packed as before. CI installs and
   uninstalls that very setup file, so release only from a green run.
+- **The README on `main` and the release change at the same moment** (owner: never let them differ). Upload the files to a draft release, prepare the
+  merge for `main`, then push `main` and publish the draft in one command, and compare the live page.
 - **Never change the `AppId`** in `Comicly.iss`: updates find the installed Comicly by it.
 
 ## Update 2026-12-29 (evening): Windows v1.1 released

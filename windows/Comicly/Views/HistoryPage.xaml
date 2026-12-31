@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.HistoryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:controls="using:Comicly.Controls"
     xmlns:vm="using:Comicly.ViewModels"
@@ -24,9 +25,9 @@
                 VerticalAlignment="Center"
                 AutomationProperties.HeadingLevel="Level1"
                 Style="{StaticResource PageTitleTextStyle}"
-                Text="History" />
+                Text="{l:T Text='History'}" />
             <CommandBar HorizontalAlignment="Right" Background="Transparent" DefaultLabelPosition="Right">
-                <AppBarButton AutomationProperties.AutomationId="ClearHistory" Click="OnClearClick" Label="Clear history">
+                <AppBarButton AutomationProperties.AutomationId="ClearHistory" Click="OnClearClick" Label="{l:T Text='Clear history'}">
                     <AppBarButton.Icon>
                         <FontIcon Glyph="&#xE74D;" />
                     </AppBarButton.Icon>
@@ -37,7 +38,7 @@
             <InfoBar
                 IsClosable="False"
                 IsOpen="{x:Bind ViewModel.Incognito, Mode=OneWay}"
-                Message="Incognito mode is on, so nothing new is recorded."
+                Message="{l:T Text='Incognito mode is on, so nothing new is recorded.'}"
                 Severity="Informational" />
             <InfoBar
                 IsClosable="False"
@@ -49,14 +50,14 @@
             Grid.Row="2"
             AutomationProperties.AutomationId="HistoryEmptyState"
             Glyph="&#xE81C;"
-            Text="Titles you open show up here by day. Chapters and pages join them with the reader."
-            Title="No reading history"
+            Text="{l:T Text='Titles you open show up here by day. Chapters and pages join them with the reader.'}"
+            Title="{l:T Text='No reading history'}"
             Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
         <ListView
             Grid.Row="2"
             Padding="36,0,36,36"
             AutomationProperties.AutomationId="HistoryList"
-            AutomationProperties.Name="History"
+            AutomationProperties.Name="{l:T Text='History'}"
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
             ItemsSource="{x:Bind Grouped.View}"
@@ -81,7 +82,14 @@
                         <controls:CoverCard CoverUrl="{x:Bind CoverUrl}" SourceId="{x:Bind SourceId}" Title="{x:Bind Title}" TitleHidden="True" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind Subtitle}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind Key}" SourceId="{x:Bind SourceId}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind Subtitle}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
                         </StackPanel>
                         <Button
                             Grid.Column="2"
@@ -91,7 +99,7 @@
                             BorderThickness="0"
                             Click="OnRemoveClick"
                             Tag="{x:Bind}"
-                            ToolTipService.ToolTip="Remove from history">
+                            ToolTipService.ToolTip="{l:T Text='Remove from history'}">
                             <FontIcon FontSize="14" Glyph="&#xE711;" />
                         </Button>
                     </Grid>

@@ -59,7 +59,7 @@ public sealed class TrackingTests
             SettingsCatalog.TrackerCard(account, "Synced at 13:45. Everything matches."));
         Assert.Equal("Preferred tracker · Signed in as NTXetyee", SettingsCatalog.TrackerCard(account, "").Description);
         Assert.Equal("Preferred tracker · NTXetyee · the sign-in stopped working: sign in again",
-            SettingsCatalog.TrackerCard(account, "Last sync didn't finish: Sign in to AniList again").Description);
+            SettingsCatalog.TrackerCard(account, "Last sync didn't finish: Sign in to AniList again", signInAgain: true).Description);
         Assert.Equal(("Preferred tracker", "AniList · not connected", (string?)"Connect"), SettingsCatalog.TrackerCard(null, ""));
     }
 
@@ -180,7 +180,7 @@ public sealed class TrackingTests
     {
         // MangaBaka: a web sign-in like MyAnimeList, edited by hand.
         Assert.Equal("MangaBaka", TrackerNames.Name(Tracker.MangaBaka));
-        Assert.Contains("MangaBaka", OnboardingTracker.OthersText);
+        Assert.DoesNotContain("MangaBaka", OnboardingTracker.OthersText);
         var found = new ManualSearchResult(Tracker.MangaBaka, "94500", "Ashen Crown", [], null, "MANHWA", 0, 2020, "", TrackerStatus.Reading, 7, 85);
         Assert.Equal("Manhwa · 2020 · on your list: Reading, Ch. 7", new ManualResultRow(found).Detail);
     }
@@ -224,7 +224,7 @@ public sealed class TrackingTests
     public void The_preferred_tracker_starts_as_AniList_and_needs_a_sign_in_to_change() => UiThread.Run(async core =>
     {
         Assert.Equal(Tracker.AniList, core.Preferred);
-        Assert.Equal(new[] { Tracker.AniList, Tracker.MyAnimeList, Tracker.Kitsu, Tracker.MangaUpdates }, core.PreferredChoices);
+        Assert.Equal(new[] { Tracker.AniList, Tracker.MyAnimeList, Tracker.Kitsu, Tracker.MangaUpdates, Tracker.MangaBaka }, core.PreferredChoices);
         await Assert.ThrowsAsync<CoreFailure>(() => core.SetPreferredTrackerAsync(Tracker.MyAnimeList));
         await Assert.ThrowsAsync<CoreFailure>(() => core.SetPreferredTrackerAsync(Tracker.MangaDex));
         Assert.Equal(Tracker.AniList, core.Preferred);
@@ -234,6 +234,7 @@ public sealed class TrackingTests
         Assert.Equal("AniList", vm.PreferredName);
         Assert.False(vm.ShowAniListCard);
         Assert.True(vm.ShowMalCard);
+        Assert.True(vm.ShowMangaBakaCard);
         Assert.Contains("Your AniList list comes in on every sync", vm.PreferredInfo);
         // MangaDex isn't offered (core 0.22.0): not on a title's tracking sheet.
         Assert.DoesNotContain(await core.GetManualTrackersAsync(1), t => t.Tracker == Tracker.MangaDex);

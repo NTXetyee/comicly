@@ -28,14 +28,14 @@ public sealed partial class SyncProgressViewModel : CoreViewModel, IDisposable
 
     public string TrackerName { get; }
 
-    public string Title => $"Bringing in your {TrackerName}";
+    public string Title => L.F($"Bringing in your {TrackerName}");
 
-    public string Intro => "Your lists become library folders. Each title is matched to your preferred source first, then your other sources.";
+    public string Intro => L.T("Your lists become library folders. Each title is matched to your preferred source first, then your other sources.");
 
     /// <summary>"Continue in the background" while work is left, "Done" when it's all finished.</summary>
-    public string CloseText => IsFinished ? "Done" : "Continue in the background";
+    public string CloseText => IsFinished ? L.T("Done") : L.T("Continue in the background");
 
-    public string Note => "Titles without a sure match wait in Library › Sync › Link titles.";
+    public string Note => L.T("Titles without a sure match wait in Library › Sync › Link titles.");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PullText), nameof(PullDone), nameof(PullAutomationName), nameof(FoldersDone),
@@ -60,8 +60,8 @@ public sealed partial class SyncProgressViewModel : CoreViewModel, IDisposable
 
     public bool PullDone => !IsPulling && Overview is { Pulled: true };
 
-    public string PullText => IsPulling ? "Pulling…"
-        : Overview is { } o ? (o.Total == 1 ? "1 title" : $"{o.Total.ToString(CultureInfo.CurrentCulture)} titles") : "";
+    public string PullText => IsPulling ? L.T("Pulling…")
+        : Overview is { } o ? (o.Total == 1 ? L.T("1 title") : L.F($"{o.Total.ToString(CultureInfo.CurrentCulture)} titles")) : "";
 
     public bool FoldersDone => PullDone;
 
@@ -86,22 +86,22 @@ public sealed partial class SyncProgressViewModel : CoreViewModel, IDisposable
 
     /// <summary>One line under the counts: an error, the matching state, or what's left.</summary>
     public string StatusText => PullError is { } e ? e
-        : IsPulling ? $"Reading your {TrackerName} list and saving a backup first…"
-        : IsMatching ? "Searching your sources…"
+        : IsPulling ? L.F($"Reading your {TrackerName} list and saving a backup first…")
+        : IsMatching ? L.T("Searching your sources…")
         : Overview is { Waiting: > 0 } o ? (o.Waiting == 1
-            ? "1 title waits to be matched. It's matched once you add a source that has it, or from Link titles."
-            : $"{o.Waiting} titles wait to be matched. They're matched once you add sources that have them, or from Link titles.")
-        : IsFinished ? "All done. Your library follows your list from now on." : "";
+            ? L.T("1 title waits to be matched. It's matched once you add a source that has it, or from Link titles.")
+            : L.F($"{o.Waiting} titles wait to be matched. They're matched once you add sources that have them, or from Link titles."))
+        : IsFinished ? L.T("All done. Your library follows your list from now on.") : "";
 
     public bool HasStatus => StatusText.Length > 0;
 
-    public string PullAutomationName => $"Lists pulled, {(PullDone ? PullText + ", done" : PullText)}";
+    public string PullAutomationName => L.F($"Lists pulled, {(PullDone ? PullText + ", " + L.T("done") : PullText)}");
 
-    public string FoldersAutomationName => $"Folders created, {FoldersText}{(FoldersDone ? ", done" : "")}";
+    public string FoldersAutomationName => L.F($"Folders created, {FoldersText}{(FoldersDone ? ", " + L.T("done") : "")}");
 
     public string MatchAutomationName => Overview is { } o
-        ? $"Matching to sources, {MatchText}. {o.Linked} linked, {o.NeedALook} need a look, {o.Waiting} waiting."
-        : "Matching to sources";
+        ? L.F($"Matching to sources, {MatchText}. {o.Linked} linked, {o.NeedALook} need a look, {o.Waiting} waiting.")
+        : L.T("Matching to sources");
 
     /// <summary>Pulls the list (when <paramref name="pull"/>), then follows the matching.</summary>
     public async Task StartAsync(bool pull)
@@ -116,7 +116,7 @@ public sealed partial class SyncProgressViewModel : CoreViewModel, IDisposable
         await RefreshAsync();
         if (pull && Overview is not { Pulled: true })
         {
-            PullError = _sync.StatusText.Length > 0 ? _sync.StatusText : $"Comicly couldn't read your {TrackerName} list. Try again from Settings › Tracking.";
+            PullError = _sync.StatusText.Length > 0 ? _sync.StatusText : L.F($"Comicly couldn't read your {TrackerName} list. Try again from Settings › Tracking.");
         }
         IsMatching = _sync.IsMatching;
     }

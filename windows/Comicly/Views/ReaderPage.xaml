@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.ReaderPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:vm="using:Comicly.ViewModels"
     AutomationProperties.AutomationId="ReaderPage"
@@ -65,11 +66,11 @@
                                     <TextBlock
                                         HorizontalAlignment="Center"
                                         Style="{StaticResource BodyTextBlockStyle}"
-                                        Text="This page couldn't be loaded." />
+                                        Text="{l:T Text='This page couldn`t be loaded.'}" />
                                     <Button
                                         HorizontalAlignment="Center"
                                         Click="OnRetryStripPageClick"
-                                        Content="Try again" />
+                                        Content="{l:T Text='Try again'}" />
                                 </StackPanel>
                                 <TextBlock
                                     Margin="24"
@@ -91,7 +92,7 @@
                     <TextBlock
                         HorizontalAlignment="Center"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Next" />
+                        Text="{l:T Text='Next'}" />
                     <TextBlock
                         HorizontalAlignment="Center"
                         Style="{StaticResource SubtitleTextBlockStyle}"
@@ -100,7 +101,7 @@
                         HorizontalAlignment="Center"
                         AutomationProperties.AutomationId="StripNextChapter"
                         Click="OnNextChapterClick"
-                        Content="Continue"
+                        Content="{l:T Text='Continue'}"
                         Style="{StaticResource AccentButtonStyle}" />
                 </StackPanel>
                 <StackPanel
@@ -111,12 +112,12 @@
                     <TextBlock
                         HorizontalAlignment="Center"
                         Style="{StaticResource BodyTextBlockStyle}"
-                        Text="That's the latest chapter." />
+                        Text="{l:T Text='That`s the latest chapter.'}" />
                     <Button
                         HorizontalAlignment="Center"
                         AutomationProperties.AutomationId="StripReturnToTitle"
                         Click="OnReturnToTitleClick"
-                        Content="Return to title"
+                        Content="{l:T Text='Return to title'}"
                         Style="{StaticResource AccentButtonStyle}" />
                 </StackPanel>
             </StackPanel>
@@ -163,11 +164,11 @@
                     VerticalAlignment="Center"
                     Spacing="8"
                     Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="This page couldn't be loaded." />
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{l:T Text='This page couldn`t be loaded.'}" />
                     <Button
                         HorizontalAlignment="Center"
                         Click="OnRetrySpreadClick"
-                        Content="Try again" />
+                        Content="{l:T Text='Try again'}" />
                 </StackPanel>
             </Grid>
         </ScrollViewer>
@@ -181,7 +182,7 @@
             AutomationProperties.AutomationId="ReaderEndPage"
             Spacing="6"
             Visibility="{x:Bind ViewModel.IsAtEnd, Mode=OneWay}">
-            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Finished" />
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Finished'}" />
             <TextBlock
                 Style="{StaticResource SubtitleTextBlockStyle}"
                 Text="{x:Bind ViewModel.ChapterTitle, Mode=OneWay}"
@@ -191,7 +192,7 @@
                 Margin="0,18"
                 Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
             <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.HasNext, Mode=OneWay}">
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Next" />
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Next'}" />
                 <TextBlock
                     Style="{StaticResource SubtitleTextBlockStyle}"
                     Text="{x:Bind ViewModel.NextChapterTitle, Mode=OneWay}"
@@ -200,15 +201,15 @@
                     Margin="0,16,0,0"
                     AutomationProperties.AutomationId="EndNextChapter"
                     Click="OnNextChapterClick"
-                    Content="Continue"
+                    Content="{l:T Text='Continue'}"
                     Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
             <StackPanel Spacing="16" Visibility="{x:Bind NoNext(ViewModel.HasNext), Mode=OneWay}">
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="That's the latest chapter." />
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{l:T Text='That`s the latest chapter.'}" />
                 <Button
                     AutomationProperties.AutomationId="EndReturnToTitle"
                     Click="OnReturnToTitleClick"
-                    Content="Return to title"
+                    Content="{l:T Text='Return to title'}"
                     Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
         </StackPanel>
@@ -236,10 +237,10 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button
-                AutomationProperties.Name="Back"
+                AutomationProperties.Name="{l:T Text='Back'}"
                 Click="OnBackClick"
                 Style="{StaticResource SubtleIconButtonStyle}"
-                ToolTipService.ToolTip="Back (Esc)">
+                ToolTipService.ToolTip="{l:T Text='Back (Esc)'}">
                 <FontIcon FontSize="16" Glyph="&#xE72B;" />
             </Button>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -261,7 +262,7 @@
                     x:Name="UpscaleChip"
                     Padding="10,4"
                     VerticalAlignment="Center"
-                    AutomationProperties.Name="Upscaling on"
+                    AutomationProperties.Name="{l:T Text='Upscaling on'}"
                     Background="{ThemeResource ComiclyAccentFillBrush}"
                     CornerRadius="12"
                     Visibility="Collapsed">
@@ -279,10 +280,10 @@
                 <Button
                     x:Name="ModeButton"
                     AutomationProperties.AutomationId="ReadingMode"
-                    AutomationProperties.Name="Reading mode for this title"
+                    AutomationProperties.Name="{l:T Text='Reading mode for this title'}"
                     Click="OnModeChipClick"
                     CornerRadius="12"
-                    ToolTipService.ToolTip="Reading mode for this title">
+                    ToolTipService.ToolTip="{l:T Text='Reading mode for this title'}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="14" Glyph="&#xE736;" />
                         <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ModeLabel, Mode=OneWay}" />
@@ -290,34 +291,34 @@
                 </Button>
                 <Button
                     AutomationProperties.AutomationId="ReaderExport"
-                    AutomationProperties.Name="Export chapter as CBZ"
+                    AutomationProperties.Name="{l:T Text='Export chapter as CBZ'}"
                     Click="OnExportClick"
                     Style="{StaticResource SubtleIconButtonStyle}"
-                    ToolTipService.ToolTip="Export chapter as CBZ">
+                    ToolTipService.ToolTip="{l:T Text='Export chapter as CBZ'}">
                     <FontIcon FontSize="16" Glyph="&#xEDE1;" />
                 </Button>
                 <Button
                     AutomationProperties.AutomationId="ReaderChapters"
-                    AutomationProperties.Name="Chapters"
+                    AutomationProperties.Name="{l:T Text='Chapters'}"
                     Click="OnChaptersClick"
                     Style="{StaticResource SubtleIconButtonStyle}"
-                    ToolTipService.ToolTip="Chapters">
+                    ToolTipService.ToolTip="{l:T Text='Chapters'}">
                     <FontIcon FontSize="16" Glyph="&#xE8FD;" />
                 </Button>
                 <Button
                     AutomationProperties.AutomationId="ReaderSettings"
-                    AutomationProperties.Name="Reader settings"
+                    AutomationProperties.Name="{l:T Text='Reader settings'}"
                     Click="OnSettingsClick"
                     Style="{StaticResource SubtleIconButtonStyle}"
-                    ToolTipService.ToolTip="Reader settings">
+                    ToolTipService.ToolTip="{l:T Text='Reader settings'}">
                     <FontIcon FontSize="16" Glyph="&#xE9E9;" />
                 </Button>
                 <Button
                     AutomationProperties.AutomationId="ReaderFullScreen"
-                    AutomationProperties.Name="Full screen"
+                    AutomationProperties.Name="{l:T Text='Full screen'}"
                     Click="OnFullScreenClick"
                     Style="{StaticResource SubtleIconButtonStyle}"
-                    ToolTipService.ToolTip="Full screen (F11)">
+                    ToolTipService.ToolTip="{l:T Text='Full screen (F11)'}">
                     <FontIcon x:Name="FullScreenIcon" FontSize="16" Glyph="&#xE740;" />
                 </Button>
             </StackPanel>
@@ -337,11 +338,11 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button
-                AutomationProperties.Name="Previous chapter"
+                AutomationProperties.Name="{l:T Text='Previous chapter'}"
                 Click="OnPreviousChapterClick"
                 IsEnabled="{x:Bind ViewModel.HasPrevious, Mode=OneWay}"
                 Style="{StaticResource SubtleIconButtonStyle}"
-                ToolTipService.ToolTip="Previous chapter ([)">
+                ToolTipService.ToolTip="{l:T Text='Previous chapter ([)'}">
                 <FontIcon FontSize="16" Glyph="&#xE892;" />
             </Button>
             <Slider
@@ -349,7 +350,7 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 AutomationProperties.AutomationId="ReaderPageSlider"
-                AutomationProperties.Name="Page"
+                AutomationProperties.Name="{l:T Text='Page'}"
                 IsThumbToolTipEnabled="False"
                 Minimum="0"
                 StepFrequency="1"
@@ -363,11 +364,11 @@
                 TextAlignment="Center" />
             <Button
                 Grid.Column="3"
-                AutomationProperties.Name="Next chapter"
+                AutomationProperties.Name="{l:T Text='Next chapter'}"
                 Click="OnNextChapterClick"
                 IsEnabled="{x:Bind ViewModel.HasNext, Mode=OneWay}"
                 Style="{StaticResource SubtleIconButtonStyle}"
-                ToolTipService.ToolTip="Next chapter (])">
+                ToolTipService.ToolTip="{l:T Text='Next chapter (])'}">
                 <FontIcon FontSize="16" Glyph="&#xE893;" />
             </Button>
         </Grid>
@@ -391,13 +392,13 @@
                     VerticalAlignment="Center"
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SubtitleTextBlockStyle}"
-                    Text="Reader settings" />
+                    Text="{l:T Text='Reader settings'}" />
                 <Button
                     HorizontalAlignment="Right"
-                    AutomationProperties.Name="Close"
+                    AutomationProperties.Name="{l:T Text='Close'}"
                     Click="OnClosePaneClick"
                     Style="{StaticResource SubtleIconButtonStyle}"
-                    ToolTipService.ToolTip="Close (Esc)">
+                    ToolTipService.ToolTip="{l:T Text='Close (Esc)'}">
                     <FontIcon FontSize="14" Glyph="&#xE711;" />
                 </Button>
             </Grid>
@@ -409,7 +410,7 @@
                 AutomationProperties.AutomationId="ReaderSettingsPane"
                 Padding="20,0,20,20">
                 <StackPanel Spacing="4">
-                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Margin="1,4,0,6" Text="Reading mode · this title" />
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Margin="1,4,0,6" Text="{l:T Text='Reading mode · this title'}" />
                     <Grid x:Name="ModeTiles" ColumnSpacing="6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition />
@@ -424,16 +425,16 @@
                         Spacing="6">
                         <ToggleButton
                             x:Name="DefaultModeButton"
-                            AutomationProperties.Name="Use the default mode"
+                            AutomationProperties.Name="{l:T Text='Use the default mode'}"
                             Click="OnModeTileClick"
-                            Content="Default"
-                            ToolTipService.ToolTip="Settings › Reader › Default reading mode" />
+                            Content="{l:T Text='Default'}"
+                            ToolTipService.ToolTip="{l:T Text='Settings › Reader › Default reading mode'}" />
                         <ToggleButton
                             x:Name="AutomaticModeButton"
-                            AutomationProperties.Name="Automatic mode"
+                            AutomationProperties.Name="{l:T Text='Automatic mode'}"
                             Click="OnModeTileClick"
-                            Content="Automatic"
-                            ToolTipService.ToolTip="Webtoons as a long strip, others as the source reads" />
+                            Content="{l:T Text='Automatic'}"
+                            ToolTipService.ToolTip="{l:T Text='Webtoons as a long strip, others as the source reads'}" />
                     </StackPanel>
                     <TextBlock
                         Margin="0,4,0,0"
@@ -443,7 +444,7 @@
 
                     <StackPanel Margin="1,28,0,6" Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="14" Glyph="&#xE945;" />
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Upscaling" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{l:T Text='Upscaling'}" />
                     </StackPanel>
                     <!-- Transparent background: the row shows why the switch is off limits on hover. -->
                     <Grid
@@ -451,7 +452,7 @@
                         Background="Transparent"
                         Style="{StaticResource ReaderSettingRowStyle}">
                         <StackPanel Margin="0,0,64,0" VerticalAlignment="Center">
-                            <TextBlock Text="Upscale this title" />
+                            <TextBlock Text="{l:T Text='Upscale this title'}" />
                             <TextBlock
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 Style="{StaticResource CaptionTextBlockStyle}"
@@ -462,28 +463,28 @@
                             x:Name="UpscaleSwitch"
                             HorizontalAlignment="Right"
                             AutomationProperties.AutomationId="UpscaleTitle"
-                            AutomationProperties.Name="Upscale this title"
+                            AutomationProperties.Name="{l:T Text='Upscale this title'}"
                             Toggled="OnUpscaleToggled"
                             Style="{StaticResource ReaderSwitchStyle}" />
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Model" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Model'}" />
                         <ComboBox
                             x:Name="ModelBox"
                             HorizontalAlignment="Right"
                             AutomationProperties.AutomationId="UpscaleModel"
-                            AutomationProperties.Name="Upscale model"
+                            AutomationProperties.Name="{l:T Text='Upscale model'}"
                             SelectionChanged="OnModelChanged">
                             <ComboBoxItem x:Name="ModelVideoItem" Content="animevideov3" />
                             <ComboBoxItem x:Name="ModelAnime4KItem" Content="Anime4K" />
                         </ComboBox>
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Scale" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Scale'}" />
                         <ComboBox
                             x:Name="ScaleBox"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Upscale factor"
+                            AutomationProperties.Name="{l:T Text='Upscale factor'}"
                             SelectionChanged="OnScaleChanged">
                             <x:String>2×</x:String>
                             <x:String>3×</x:String>
@@ -491,100 +492,110 @@
                         </ComboBox>
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Show original while held" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Show original while held'}" />
                         <ToggleSwitch
                             x:Name="HoldSwitch"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Show original while held"
+                            AutomationProperties.Name="{l:T Text='Show original while held'}"
                             Toggled="OnHoldToggled"
                             Style="{StaticResource ReaderSwitchStyle}" />
                     </Grid>
 
-                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Display" />
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{l:T Text='Display'}" />
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Page layout" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Page layout'}" />
                         <ComboBox
                             x:Name="LayoutBox"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Page layout"
+                            AutomationProperties.Name="{l:T Text='Page layout'}"
                             SelectionChanged="OnLayoutChanged">
-                            <x:String>Automatic</x:String>
-                            <x:String>Single</x:String>
-                            <x:String>Double</x:String>
+                            <ComboBoxItem Content="{l:T Text='Automatic'}" />
+                            <ComboBoxItem Content="{l:T Text='Single'}" />
+                            <ComboBoxItem Content="{l:T Text='Double'}" />
                         </ComboBox>
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Scaling" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Scaling'}" />
                         <ComboBox
                             x:Name="ScalingBox"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Scaling"
+                            AutomationProperties.Name="{l:T Text='Scaling'}"
                             SelectionChanged="OnScalingChanged">
-                            <x:String>Fit screen</x:String>
-                            <x:String>Fit width</x:String>
-                            <x:String>Fit height</x:String>
-                            <x:String>Original size</x:String>
+                            <ComboBoxItem Content="{l:T Text='Fit screen'}" />
+                            <ComboBoxItem Content="{l:T Text='Fit width'}" />
+                            <ComboBoxItem Content="{l:T Text='Fit height'}" />
+                            <ComboBoxItem Content="{l:T Text='Original size'}" />
                         </ComboBox>
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Background" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Background'}" />
                         <ComboBox
                             x:Name="BackgroundBox"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Background"
+                            AutomationProperties.Name="{l:T Text='Background'}"
                             SelectionChanged="OnBackgroundChanged">
-                            <x:String>Black</x:String>
-                            <x:String>Gray</x:String>
-                            <x:String>White</x:String>
+                            <ComboBoxItem Content="{l:T Text='Black'}" />
+                            <ComboBoxItem Content="{l:T Text='Gray'}" />
+                            <ComboBoxItem Content="{l:T Text='White'}" />
                         </ComboBox>
                     </Grid>
+                    <Grid x:Name="CropRow" Style="{StaticResource ReaderSettingRowStyle}">
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Crop borders'}" />
+                        <ToggleSwitch
+                            x:Name="CropSwitch"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="CropBorders"
+                            AutomationProperties.Name="{l:T Text='Crop borders'}"
+                            Toggled="OnCropToggled"
+                            Style="{StaticResource ReaderSwitchStyle}" />
+                    </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Gaps between strip pages" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Gaps between strip pages'}" />
                         <ToggleSwitch
                             x:Name="GapsSwitch"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Gaps between strip pages"
+                            AutomationProperties.Name="{l:T Text='Gaps between strip pages'}"
                             Toggled="OnGapsToggled"
                             Style="{StaticResource ReaderSwitchStyle}" />
                     </Grid>
 
-                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="Controls" />
+                    <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{l:T Text='Controls'}" />
                     <Grid Style="{StaticResource ReaderSettingRowStyle}" Visibility="{x:Bind ViewModel.IsPaged, Mode=OneWay}">
-                        <TextBlock VerticalAlignment="Center" Text="Click zones" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Click zones'}" />
                         <ComboBox
                             x:Name="ZonesBox"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Click zones"
+                            AutomationProperties.Name="{l:T Text='Click zones'}"
                             SelectionChanged="OnZonesChanged">
-                            <x:String>Halves</x:String>
-                            <x:String>Edges</x:String>
-                            <x:String>Off</x:String>
+                            <ComboBoxItem Content="{l:T Text='Halves'}" />
+                            <ComboBoxItem Content="{l:T Text='Edges'}" />
+                            <ComboBoxItem Content="{l:T Text='Off'}" />
                         </ComboBox>
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}" Visibility="{x:Bind ViewModel.IsPaged, Mode=OneWay}">
-                        <TextBlock VerticalAlignment="Center" Text="Swap click zones" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Swap click zones'}" />
                         <ToggleSwitch
                             x:Name="InvertSwitch"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Swap click zones"
+                            AutomationProperties.Name="{l:T Text='Swap click zones'}"
                             Toggled="OnInvertToggled"
                             Style="{StaticResource ReaderSwitchStyle}" />
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Hide bars while reading" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Hide bars while reading'}" />
                         <ToggleSwitch
                             x:Name="HideBarsSwitch"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Hide bars while reading"
+                            AutomationProperties.Name="{l:T Text='Hide bars while reading'}"
                             Toggled="OnHideBarsToggled"
                             Style="{StaticResource ReaderSwitchStyle}" />
                     </Grid>
                     <Grid Style="{StaticResource ReaderSettingRowStyle}">
-                        <TextBlock VerticalAlignment="Center" Text="Keep screen on" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Keep screen on'}" />
                         <ToggleSwitch
                             x:Name="ScreenOnSwitch"
                             HorizontalAlignment="Right"
-                            AutomationProperties.Name="Keep screen on"
+                            AutomationProperties.Name="{l:T Text='Keep screen on'}"
                             Toggled="OnScreenOnToggled"
                             Style="{StaticResource ReaderSwitchStyle}" />
                     </Grid>
@@ -592,7 +603,7 @@
                         Margin="0,12,0,0"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Display and controls apply to every title."
+                        Text="{l:T Text='Display and controls apply to every title.'}"
                         TextWrapping="Wrap" />
                 </StackPanel>
             </ScrollViewer>
@@ -602,7 +613,7 @@
                 x:Name="ChapterPane"
                 Grid.Row="1"
                 AutomationProperties.AutomationId="ReaderChapterPane"
-                AutomationProperties.Name="Chapters"
+                AutomationProperties.Name="{l:T Text='Chapters'}"
                 IsItemClickEnabled="True"
                 ItemClick="OnChapterPaneClick"
                 SelectionMode="Single"
@@ -710,7 +721,7 @@
                 Margin="0,0,0,24"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
-                AutomationProperties.Name="Divider position"
+                AutomationProperties.Name="{l:T Text='Divider position'}"
                 Maximum="100"
                 Minimum="0"
                 Opacity="0.01"
@@ -724,14 +735,14 @@
                 Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
                 CornerRadius="14"
                 IsHitTestVisible="False">
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="Comparing · drag to compare · Esc to close" />
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Comparing · drag to compare · Esc to close'}" />
             </Border>
             <Button
                 Margin="12"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 AutomationProperties.AutomationId="CloseCompare"
-                AutomationProperties.Name="Close comparison"
+                AutomationProperties.Name="{l:T Text='Close comparison'}"
                 Click="OnCloseCompareClick"
                 Style="{StaticResource SubtleIconButtonStyle}">
                 <FontIcon FontSize="16" Glyph="&#xE711;" />

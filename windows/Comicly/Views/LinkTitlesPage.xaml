@@ -3,6 +3,8 @@
     x:Class="Comicly.Views.LinkTitlesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Comicly.Controls"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:Comicly.ViewModels"
@@ -12,7 +14,14 @@
         <DataTemplate x:Key="CandidateTemplate" x:DataType="vm:LinkCandidate">
             <StackPanel Padding="0,6" AutomationProperties.Name="{x:Bind AutomationName}">
                 <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
-                <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind SourceName}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind Manga.Key}" SourceId="{x:Bind Manga.SourceId}" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource TertiaryCaptionTextStyle}" Text="{x:Bind SourceName}" TextTrimming="CharacterEllipsis" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
     </Page.Resources>
@@ -56,9 +65,9 @@
                             HorizontalAlignment="Right"
                             AutomationProperties.AutomationId="SearchAgain"
                             Click="OnSearchAgainClick"
-                            Content="Search again"
+                            Content="{l:T Text='Search again'}"
                             IsEnabled="{x:Bind Sync.CanSearch, Mode=OneWay}"
-                            ToolTipService.ToolTip="Search your sources again for the titles below" />
+                            ToolTipService.ToolTip="{l:T Text='Search your sources again for the titles below'}" />
                     </Grid>
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Unlinked}">
                         <ItemsRepeater.Layout>
@@ -82,7 +91,7 @@
                                     <Button
                                         AutomationProperties.Name="{x:Bind LinkName}"
                                         Click="OnLinkClick"
-                                        Content="Link…"
+                                        Content="{l:T Text='Link…'}"
                                         Tag="{x:Bind}" />
                                 </toolkit:SettingsCard>
                             </DataTemplate>
@@ -93,7 +102,7 @@
                         Margin="1,16,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="Linked"
+                        Text="{l:T Text='Linked'}"
                         Visibility="{x:Bind ViewModel.HasLinked, Mode=OneWay}" />
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Linked}">
                         <ItemsRepeater.Layout>
@@ -103,8 +112,8 @@
                             <DataTemplate x:DataType="vm:TrackedRow">
                                 <toolkit:SettingsCard Description="{x:Bind Detail}" Header="{x:Bind Title}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button AutomationProperties.Name="{x:Bind ChangeName}" Click="OnLinkClick" Content="Change source…" Tag="{x:Bind}" />
-                                        <Button AutomationProperties.Name="{x:Bind UnlinkName}" Click="OnUnlinkClick" Content="Unlink" Tag="{x:Bind}" />
+                                        <Button AutomationProperties.Name="{x:Bind ChangeName}" Click="OnLinkClick" Content="{l:T Text='Change source…'}" Tag="{x:Bind}" />
+                                        <Button AutomationProperties.Name="{x:Bind UnlinkName}" Click="OnUnlinkClick" Content="{l:T Text='Unlink'}" Tag="{x:Bind}" />
                                     </StackPanel>
                                 </toolkit:SettingsCard>
                             </DataTemplate>
@@ -128,8 +137,8 @@
                                         <FontIcon Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE7BA;" />
                                     </toolkit:SettingsCard.HeaderIcon>
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button AutomationProperties.Name="{x:Bind KeepName}" Click="OnKeepClick" Content="Keep" Tag="{x:Bind}" />
-                                        <Button AutomationProperties.Name="{x:Bind RemoveName}" Click="OnRemoveClick" Content="Remove" Tag="{x:Bind}" />
+                                        <Button AutomationProperties.Name="{x:Bind KeepName}" Click="OnKeepClick" Content="{l:T Text='Keep'}" Tag="{x:Bind}" />
+                                        <Button AutomationProperties.Name="{x:Bind RemoveName}" Click="OnRemoveClick" Content="{l:T Text='Remove'}" Tag="{x:Bind}" />
                                     </StackPanel>
                                 </toolkit:SettingsCard>
                             </DataTemplate>

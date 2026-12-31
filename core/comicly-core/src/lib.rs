@@ -8,17 +8,21 @@
 //! All calls are synchronous. Calls that touch a source may block on the network: call them off
 //! the UI thread.
 
+mod accent;
 mod backup;
 mod backup_formats;
 mod bake;
+mod borders;
 mod db;
 mod db_m1;
 mod db_m2;
+mod device_sync;
 mod downloads;
 mod error;
 mod export;
 mod http;
 mod kitsu;
+mod languages;
 mod mangabaka;
 mod mangadex;
 mod mangaupdates;
@@ -26,6 +30,7 @@ mod manual;
 mod matching;
 mod migration;
 mod model;
+mod own_files;
 mod preferred;
 mod reader;
 mod runtime;
@@ -39,17 +44,23 @@ mod upscale;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+pub use accent::{accent_palette, AccentPalette};
 pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
 pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};
+pub use borders::{page_crop, PageCrop};
+pub use device_sync::{DeviceSyncResult, DeviceSyncState, SyncedDevice};
 pub use downloads::{remove_all_downloads, DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use export::ExportProgress;
+pub use languages::{TitleLanguage, TitleLanguages};
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
 pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
 pub use model::*;
+pub use own_files::{own_files_source, own_page, AddFilesResult, FileProblem};
 pub use preferred::TrackerOverview;
-use source::{demo, package, DynSource};
+pub use source::files::PdfReader;
+use source::{demo, files, package, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
@@ -124,6 +135,10 @@ pub struct Core {
     sync_ctl: Arc<sync::Ctl>,
     /// The platform's upscaler for "Download upscaled" (`set_page_upscaler`).
     page_upscaler: Mutex<Option<Arc<dyn bake::PageUpscaler>>>,
+    /// The platform's way into PDFs (`set_pdf_reader`).
+    pdf: files::SharedPdf,
+    /// One round of `sync_devices` at a time.
+    device_sync: device_sync::Busy,
     importing: backup::Importing,
 }
 
@@ -856,6 +871,8 @@ impl Core {
             downloads_ctl: Arc::new(downloads::Ctl::default()),
             sync_ctl: Arc::new(sync::Ctl::default()),
             page_upscaler: Mutex::new(None),
+            pdf: files::SharedPdf::default(),
+            device_sync: device_sync::Busy::default(),
             importing: backup::Importing::default(),
         };
         if demo {
@@ -924,6 +941,12 @@ impl Core {
     fn source(&self, id: &str) -> Result<DynSource, CoreError> {
         if let Some(s) = self.loaded.lock().unwrap().get(id) {
             return Ok(s.clone());
+        }
+        if id == files::ID {
+            return Ok(Arc::new(files::FilesSource::new(
+                self.db.clone(),
+                self.pdf.clone(),
+            )));
         }
         let (row, pkg) = {
             let db = self.db.lock().unwrap();
@@ -2008,6 +2031,7 @@ mod tests {
             page,
             model: UpscaleModel::AnimeVideoV3,
             scale: 2,
+            cropped: false,
         };
         let p0 = core.upscale_store(k(0), vec![1; 30 << 20]).unwrap();
         assert_eq!(
@@ -2886,6 +2910,8 @@ mod tests {
             reader_invert_tap_zones: true,
             reader_preload_pages: 40,
             reader_strip_gaps: true,
+            reader_crop_borders: true,
+            accent_color: Some(0x3E8EF7),
             reader_keep_screen_on: false,
             reader_hide_bars: false,
             reader_ask_mark_completed: false,

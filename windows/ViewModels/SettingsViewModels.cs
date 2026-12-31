@@ -15,6 +15,7 @@ public enum SettingsTarget
     About,
     SourceLists,
     Backups,
+    DeviceSync,
     Advanced,
     /// <summary>Not built yet: opens the "Coming in M&lt;n&gt;" page.</summary>
     ComingSoon,
@@ -35,26 +36,27 @@ public static class SettingsCatalog
     [
         new(null,
         [
-            new("tracker", "Preferred tracker", "AniList, MyAnimeList, Kitsu or MangaUpdates", "", SettingsTarget.Tracking),
+            new("tracker", L.T("Preferred tracker"), L.T("AniList, MyAnimeList, Kitsu, MangaUpdates or MangaBaka"), "", SettingsTarget.Tracking),
         ]),
-        new("General",
+        new(L.T("General"),
         [
-            new("appearance", "Appearance", "Theme, true black, library grid", "", SettingsTarget.Appearance),
-            new("library", "Library", "Folders, badges, library refresh", "", SettingsTarget.Library),
-            new("reader", "Reader", "Reading mode, layout, controls", "", SettingsTarget.Reader),
-            new("upscaling", "Upscaling", "Where it runs, scale, cache", "", SettingsTarget.Upscaling),
-            new("downloads", "Downloads", "Storage location and space used", "", SettingsTarget.Downloads),
+            new("appearance", L.T("Appearance"), L.T("Theme, language, accent color, library grid"), "", SettingsTarget.Appearance),
+            new("library", L.T("Library"), L.T("Folders, badges, library refresh"), "", SettingsTarget.Library),
+            new("reader", L.T("Reader"), L.T("Reading mode, layout, controls"), "", SettingsTarget.Reader),
+            new("upscaling", L.T("Upscaling"), L.T("Where it runs, scale, cache"), "", SettingsTarget.Upscaling),
+            new("downloads", L.T("Downloads"), L.T("Storage location and space used"), "", SettingsTarget.Downloads),
         ]),
-        new("Sync & data",
+        new(L.T("Sync & data"),
         [
-            new("tracking", "Tracking", "Preferred tracker and manual trackers", "", SettingsTarget.Tracking),
-            new("lists", "Source Lists", "Add Aidoku-compatible source lists", "", SettingsTarget.SourceLists),
-            new("backups", "Backups & import", "Back up your library, or bring it from another app", "\uE777", SettingsTarget.Backups),
+            new("tracking", L.T("Tracking"), L.T("Preferred tracker and manual trackers"), "", SettingsTarget.Tracking),
+            new("lists", L.T("Source Lists"), L.T("Add Aidoku-compatible source lists"), "", SettingsTarget.SourceLists),
+            new("devices", L.T("Sync between devices"), L.T("Keep your library the same on all your devices"), "\uE8EA", SettingsTarget.DeviceSync),
+            new("backups", L.T("Backups & import"), L.T("Back up your library, or bring it from another app"), "\uE777", SettingsTarget.Backups),
         ]),
-        new("Other",
+        new(L.T("Other"),
         [
-            new("advanced", "Advanced", "Browser checks, developer options", "", SettingsTarget.Advanced),
-            new("about", "About", "Version, licenses, credits", "", SettingsTarget.About),
+            new("advanced", L.T("Advanced"), L.T("Browser checks, developer options"), "", SettingsTarget.Advanced),
+            new("about", L.T("About"), L.T("Version, licenses, credits"), "", SettingsTarget.About),
         ]),
     ];
 
@@ -66,15 +68,15 @@ public static class SettingsCatalog
     /// The preferred tracker card (T1): while signed in, the tracker's name and the account with the
     /// last sync, and no Connect. Otherwise it invites connecting.
     /// </summary>
-    public static (string Title, string Description, string? Action) TrackerCard(Comicly.Core.TrackerAccount? account, string syncStatus, string preferred = "AniList") =>
+    public static (string Title, string Description, string? Action) TrackerCard(Comicly.Core.TrackerAccount? account, string syncStatus, string preferred = "AniList", bool signInAgain = false) =>
         account is { } a
             ? (Models.TrackerNames.Name(a.Tracker), string.IsNullOrEmpty(syncStatus)
-                ? $"Preferred tracker · Signed in as {a.Name}"
+                ? L.F($"Preferred tracker · Signed in as {a.Name}")
                 // B26: a sign-in that stopped working doesn't say "Signed in".
-                : syncStatus.Contains("Sign in to", StringComparison.Ordinal)
-                ? $"Preferred tracker · {a.Name} · the sign-in stopped working: sign in again"
-                : $"Preferred tracker · Signed in as {a.Name} · {syncStatus}", null)
-            : ("Preferred tracker", $"{preferred} · not connected", "Connect");
+                : signInAgain
+                ? L.F($"Preferred tracker · {a.Name} · the sign-in stopped working: sign in again")
+                : L.F($"Preferred tracker · Signed in as {a.Name} · {syncStatus}"), null)
+            : (L.T("Preferred tracker"), L.F($"{preferred} · not connected"), L.T("Connect"));
 }
 
 /// <summary>The Incognito switch (W29: in the navigation pane), stored in the core; history and sync honour it.</summary>
@@ -126,7 +128,7 @@ public sealed class AboutViewModel
     public string AppVersion { get; }
     public string Build { get; }
     public string CoreVersion { get; }
-    public string VersionLine => $"Version {AppVersion} ({Build})";
-    public string CoreLine => $"Core {CoreVersion}";
-    public string License => "Free and open source · GPL-3.0";
+    public string VersionLine => L.F($"Version {AppVersion} ({Build})");
+    public string CoreLine => L.F($"Core {CoreVersion}");
+    public string License => L.T("Free and open source · GPL-3.0");
 }

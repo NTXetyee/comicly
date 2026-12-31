@@ -90,6 +90,21 @@ public sealed class CoreHost : IDisposable
     /// <summary>Called once at start; the core calls it from its bake thread.</summary>
     public void SetPageUpscaler(PageUpscaler upscaler) => _core.SetPageUpscaler(upscaler);
 
+    /// <summary>For the language on every title (v2, core 0.29.0); see <see cref="LanguageLabels"/>.</summary>
+    public Task<TitleLanguages> GetTitleLanguagesAsync() => Run(() => _core.TitleLanguages());
+
+    // Sync between devices (v2, core 0.28.0).
+    public Task<DeviceSyncState> GetDeviceSyncAsync() => Run(() => _core.DeviceSyncState());
+
+    public Task SetDeviceSyncAsync(string? folder, string deviceName) => Run(() => { _core.SetDeviceSync(folder, deviceName); return true; });
+
+    public Task<DeviceSyncResult> SyncDevicesAsync() => Run(() => _core.SyncDevices());
+
+    // Your own files (v2, core 0.28.0).
+    public void SetPdfReader(PdfReader reader) => _core.SetPdfReader(reader);
+
+    public Task<AddFilesResult> AddFilesAsync(string[] paths, long[] folderIds) => Run(() => _core.AddFiles(paths, folderIds));
+
     public void SetPowerState(bool onBattery, bool batterySaver) => _core.SetPowerState(onBattery, batterySaver);
 
     public Task PauseDownloadsAsync() => Run(() => { _core.PauseDownloads(); return true; });
@@ -186,7 +201,7 @@ public sealed class CoreHost : IDisposable
 
     public Task<string> TrackerExportAsync(Tracker tracker) => Run(() => _core.TrackerExport(tracker));
 
-    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates. ----
+    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates, MangaBaka.
 
     /// <summary>The tracker that syncs both ways. A quick database read, safe on the UI thread.</summary>
     public Tracker Preferred => _core.PreferredTracker();
@@ -468,7 +483,7 @@ public sealed class CoreHost : IDisposable
     public void Dispose() => _core.Dispose();
 
     private static FolderInfo ToFolder(Folder f) =>
-        new(f.Id, f.Name, f.Kind == FolderKind.TrackerStatus, f.StatusKey, f.TitleCount);
+        new(f.Id, f.Kind == FolderKind.TrackerStatus ? L.T(f.Name) : f.Name, f.Kind == FolderKind.TrackerStatus, f.StatusKey, f.TitleCount);
 
     // B6 browser check ---------------------------------------------------------------------
 
@@ -523,7 +538,7 @@ public sealed class CoreHost : IDisposable
         catch (CoreException.Challenge c)
         {
             throw new CoreFailure(CoreFailureKind.ChallengeRequired,
-                $"{ChallengeGate.HostOf(c.Message)} still turns Comicly away after the browser check, so this source can't load right now.", c) { Url = c.Message };
+                L.F($"{ChallengeGate.HostOf(c.Message)} still turns Comicly away after the browser check, so this source can't load right now."), c) { Url = c.Message };
         }
         catch (CoreException e)
         {
@@ -545,29 +560,29 @@ public sealed class CoreHost : IDisposable
 
     internal static CoreFailure Translate(CoreException e) => e switch
     {
-        CoreException.InvalidName => new(CoreFailureKind.InvalidName, "Folder names can't be empty.", e),
-        CoreException.DuplicateName => new(CoreFailureKind.DuplicateName, "A folder with this name already exists.", e),
-        CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, "Tracker folders follow your preferred tracker, so they can't be renamed or deleted.", e),
-        CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, "This folder doesn't exist any more.", e),
-        CoreException.Database => new(CoreFailureKind.Database, $"Comicly couldn't read or write its database ({e.Message}).", e),
+        CoreException.InvalidName => new(CoreFailureKind.InvalidName, L.T("Folder names can't be empty."), e),
+        CoreException.DuplicateName => new(CoreFailureKind.DuplicateName, L.T("A folder with this name already exists."), e),
+        CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, L.T("Tracker folders follow your preferred tracker, so they can't be renamed or deleted."), e),
+        CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, L.T("This folder doesn't exist any more."), e),
+        CoreException.Database => new(CoreFailureKind.Database, L.F($"Comicly couldn't read or write its database ({Detail(e)})."), e),
         CoreException.Network when HttpStatus(e) is >= 400 and < 500 and var status =>
-            new(CoreFailureKind.Network, $"The server answered, but there's nothing Comicly can use at this address (HTTP {status}). Check the address.", e),
-        CoreException.Network => new(CoreFailureKind.Network, $"Couldn't reach the server. Check your connection and try again. ({Detail(e)})", e),
+            new(CoreFailureKind.Network, L.F($"The server answered, but there's nothing Comicly can use at this address (HTTP {status}). Check the address."), e),
+        CoreException.Network => new(CoreFailureKind.Network, L.F($"Couldn't reach the server. Check your connection and try again. ({Detail(e)})"), e),
         CoreException.Source when e.Message.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase) =>
-            new(CoreFailureKind.SourceRuntimeMissing, "This source needs the source runtime, which arrives in a later update. The demo source works already.", e),
-        CoreException.Source => new(CoreFailureKind.Source, $"The source reported a problem: {Detail(e)}", e),
-        CoreException.SourceNotFound => new(CoreFailureKind.Source, "This source isn't in any of your source lists.", e),
-        CoreException.SourceNotInstalled => new(CoreFailureKind.Source, "This source isn't installed any more.", e),
+            new(CoreFailureKind.SourceRuntimeMissing, L.T("This source needs the source runtime, which arrives in a later update. The demo source works already."), e),
+        CoreException.Source => new(CoreFailureKind.Source, L.F($"The source reported a problem: {Detail(e)}"), e),
+        CoreException.SourceNotFound => new(CoreFailureKind.Source, L.T("This source isn't in any of your source lists."), e),
+        CoreException.SourceNotInstalled => new(CoreFailureKind.Source, L.T("This source isn't installed any more."), e),
         // B21: parser details ("expected value at line 1 column 1") mean nothing to people.
         CoreException.InvalidSourceList when Detail(e).Contains("line ", StringComparison.Ordinal) =>
-            new(CoreFailureKind.InvalidSourceList, "That address isn't a source list Comicly can read. Use the link to the list's index file (it usually ends in .json).", e),
-        CoreException.InvalidSourceList => new(CoreFailureKind.InvalidSourceList, $"That address isn't a source list Comicly can read. ({Detail(e)})", e),
-        CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, "This source list is already added.", e),
-        CoreException.InvalidPackage => new(CoreFailureKind.Source, $"This source package can't be installed. ({Detail(e)})", e),
-        CoreException.TitleNotFound => new(CoreFailureKind.Unknown, "This title isn't available any more.", e),
+            new(CoreFailureKind.InvalidSourceList, L.T("That address isn't a source list Comicly can read. Use the link to the list's index file (it usually ends in .json)."), e),
+        CoreException.InvalidSourceList => new(CoreFailureKind.InvalidSourceList, L.F($"That address isn't a source list Comicly can read. ({Detail(e)})"), e),
+        CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, L.T("This source list is already added."), e),
+        CoreException.InvalidPackage => new(CoreFailureKind.Source, L.F($"This source package can't be installed. ({Detail(e)})"), e),
+        CoreException.TitleNotFound => new(CoreFailureKind.Unknown, L.T("This title isn't available any more."), e),
         CoreException.Challenge => new(CoreFailureKind.ChallengeRequired,
-            $"{ChallengeGate.HostOf(e.Message)} asks for a quick browser check. Try again to open it.", e) { Url = e.Message },
-        _ => new(CoreFailureKind.Unknown, e.Message, e),
+            L.F($"{ChallengeGate.HostOf(e.Message)} asks for a quick browser check. Try again to open it."), e) { Url = e.Message },
+        _ => new(CoreFailureKind.Unknown, L.Core(e.Message), e) { SignInAgain = e.Message.Contains("Sign in to ", StringComparison.Ordinal) },
     };
 
     // The core reports non-2xx answers as "network error: HTTP 404 for <url>".
@@ -581,7 +596,7 @@ public sealed class CoreHost : IDisposable
     private static string Detail(CoreException e)
     {
         var i = e.Message.IndexOf(": ", StringComparison.Ordinal);
-        return i >= 0 ? e.Message[(i + 2)..] : e.Message;
+        return L.Core(i >= 0 ? e.Message[(i + 2)..] : e.Message);
     }
 
     private void Raise(CoreEvent e)

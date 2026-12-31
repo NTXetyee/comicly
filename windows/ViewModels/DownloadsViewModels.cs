@@ -18,21 +18,23 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
     public partial DownloadItem Item { get; set; } = item;
 
     public long Id => Item.Id;
+    public string SourceId => Item.SourceId;
+    public string Key => Item.MangaKey;
 
     public string Heading => $"{Item.Title} · {new ChapterRow(Item.Chapter).Title}";
 
     public string Detail => Item.State switch
     {
-        DownloadState.Upscaling when Item.PageCount is { } n => $"Upscaling {Item.PagesDone} of {n} pages · {Item.Upscale}×",
-        DownloadState.Upscaling => $"Upscaling · {Item.Upscale}×",
-        DownloadState.WaitingToUpscale => "Downloaded · waiting to upscale",
-        DownloadState.Downloading when Item.PageCount is { } n => $"{Item.PagesDone} of {n} pages",
-        DownloadState.Downloading => "Starting",
-        DownloadState.Paused => "Paused",
-        DownloadState.Failed when IsChallenge => "The site asks for a quick browser check",
-        DownloadState.Failed => Item.Error is { Length: > 0 } e ? $"Failed: {e}" : "Failed",
-        _ when Item.Upscale > 0 => $"Waiting · then upscaled {Item.Upscale}×",
-        _ => "Waiting",
+        DownloadState.Upscaling when Item.PageCount is { } n => L.F($"Upscaling {Item.PagesDone} of {n} pages · {Item.Upscale}×"),
+        DownloadState.Upscaling => L.F($"Upscaling · {Item.Upscale}×"),
+        DownloadState.WaitingToUpscale => L.T("Downloaded · waiting to upscale"),
+        DownloadState.Downloading when Item.PageCount is { } n => L.F($"{Item.PagesDone} of {n} pages"),
+        DownloadState.Downloading => L.T("Starting"),
+        DownloadState.Paused => L.T("Paused"),
+        DownloadState.Failed when IsChallenge => L.T("The site asks for a quick browser check"),
+        DownloadState.Failed => Item.Error is { Length: > 0 } e ? L.F($"Failed: {L.Core(e)}") : L.T("Failed"),
+        _ when Item.Upscale > 0 => L.F($"Waiting · then upscaled {Item.Upscale}×"),
+        _ => L.T("Waiting"),
     };
 
     public bool ShowProgress => Item.State is DownloadState.Downloading or DownloadState.Upscaling;
@@ -51,7 +53,7 @@ public sealed partial class DownloadRowViewModel(DownloadItem item) : Observable
     /// <summary>Waiting rows can be reordered; the one downloading and failed ones can't.</summary>
     public bool CanMove => Item.State is DownloadState.Queued or DownloadState.Paused or DownloadState.WaitingToUpscale;
 
-    public string AutomationName => $"{Heading}, {Detail}";
+    public string AutomationName => $"{LanguageLabels.Spoken(Heading, SourceId, Key)}, {Detail}";
 
     public void SetProgress(uint done, uint count) => Item = Item with { PagesDone = done, PageCount = count };
 }
@@ -90,7 +92,7 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
     [NotifyPropertyChangedFor(nameof(PauseButtonText), nameof(PauseGlyph))]
     public partial bool IsPaused { get; private set; }
 
-    public string PauseButtonText => IsPaused ? "Resume all" : "Pause all";
+    public string PauseButtonText => IsPaused ? L.T("Resume all") : L.T("Pause all");
     public string PauseGlyph => IsPaused ? "" : "";
 
     [ObservableProperty]
@@ -128,10 +130,10 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
 
     private static string SectionOf(DownloadState state) => state switch
     {
-        DownloadState.Downloading => "Downloading",
-        DownloadState.Upscaling => "Upscaling",
-        DownloadState.Failed => "Failed",
-        _ => "Waiting",
+        DownloadState.Downloading => L.T("Downloading"),
+        DownloadState.Upscaling => L.T("Upscaling"),
+        DownloadState.Failed => L.T("Failed"),
+        _ => L.T("Waiting"),
     };
 
     public async Task RefreshStorageAsync()
@@ -139,7 +141,7 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
         try
         {
             var bytes = await Core.GetDownloadSizeAsync();
-            StorageText = bytes == 0 ? "" : $"Downloads use {FormatBytes(bytes)}";
+            StorageText = bytes == 0 ? "" : L.F($"Downloads use {FormatBytes(bytes)}");
         }
         catch (CoreFailure)
         {
@@ -228,7 +230,7 @@ public sealed partial class DownloadsViewModel : CoreViewModel, IDisposable
             unit++;
         }
         return unit == 0
-            ? $"{bytes} bytes"
+            ? L.F($"{bytes} bytes")
             : value.ToString(value < 10 ? "0.##" : value < 100 ? "0.#" : "0", CultureInfo.CurrentCulture) + " " + units[unit];
     }
 }
@@ -248,7 +250,7 @@ public sealed partial class DownloadSettingsViewModel(CoreHost core) : CoreViewM
         {
             Location = await Core.GetDownloadDirAsync();
             var bytes = await Core.GetDownloadSizeAsync();
-            UsedText = bytes == 0 ? "Nothing downloaded" : DownloadsViewModel.FormatBytes(bytes);
+            UsedText = bytes == 0 ? L.T("Nothing downloaded") : DownloadsViewModel.FormatBytes(bytes);
         }, busy: false);
     }
 

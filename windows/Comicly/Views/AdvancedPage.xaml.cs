@@ -12,7 +12,7 @@ public sealed partial class AdvancedPage : Page
         InitializeComponent();
     }
 
-    public string[] Crumbs { get; } = ["Settings", "Advanced"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Advanced")];
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -29,7 +29,7 @@ public sealed partial class AdvancedPage : Page
         {
             var sessions = await App.Core.GetWebSessionsAsync();
             SessionsCard.Description = sessions.Length == 0
-                ? "No site has asked for a browser check yet."
+                ? L.T("No site has asked for a browser check yet.")
                 : string.Join(", ", sessions.Select(s => s.Host).Order(StringComparer.OrdinalIgnoreCase));
             ClearSessionsButton.IsEnabled = sessions.Length > 0;
         }

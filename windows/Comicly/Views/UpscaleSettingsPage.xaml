@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.UpscaleSettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="UpscaleSettingsPage">
@@ -31,7 +32,7 @@
                         Margin="1,0,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="This device" />
+                        Text="{l:T Text='This device'}" />
                     <toolkit:SettingsCard
                         x:Name="DeviceCard"
                         AutomationProperties.AutomationId="UpscaleDevice">
@@ -43,7 +44,7 @@
                     <!-- Only on PCs with more than one graphics card. -->
                     <toolkit:SettingsCard
                         x:Name="GpuPickCard"
-                        Header="Graphics card"
+                        Header="{l:T Text='Graphics card'}"
                         Visibility="Collapsed">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8AB;" />
@@ -51,7 +52,7 @@
                         <ComboBox
                             x:Name="GpuBox"
                             AutomationProperties.AutomationId="UpscaleGpuPick"
-                            AutomationProperties.Name="Graphics card"
+                            AutomationProperties.Name="{l:T Text='Graphics card'}"
                             SelectionChanged="OnGpuPicked" />
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard x:Name="GpuCard" AutomationProperties.AutomationId="UpscaleGpu" Header="GPU · animevideov3">
@@ -88,14 +89,14 @@
                     <TextBlock
                         Margin="1,4,0,0"
                         Style="{StaticResource TertiaryCaptionTextStyle}"
-                        Text="animevideov3 (Real-ESRGAN AnimeVideo v3) runs on the GPU first, then the NPU. When neither is fast enough, it runs on the fastest one here, which may be the much slower CPU. Anime4K runs on the GPU only: faster, with lighter cleanup."
+                        Text="{l:T Text='animevideov3 (Real-ESRGAN AnimeVideo v3) runs on the GPU first, then the NPU. When neither is fast enough, it runs on the fastest one here, which may be the much slower CPU. Anime4K runs on the GPU only: faster, with lighter cleanup.'}"
                         TextWrapping="Wrap" />
 
                     <TextBlock
                         Margin="1,24,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="While reading" />
+                        Text="{l:T Text='While reading'}" />
                     <!-- Transparent background: hovering the disabled rows says why. -->
                     <StackPanel
                         x:Name="ReadingGroup"
@@ -103,38 +104,40 @@
                         Spacing="{StaticResource SettingsCardSpacing}">
                         <toolkit:SettingsCard
                             x:Name="WhileReadingCard"
-                            Description="Titles you set in the reader keep their own choice."
-                            Header="Upscale while reading">
+                            Description="{l:T Text='Titles you set in the reader keep their own choice.'}"
+                            Header="{l:T Text='Upscale while reading'}">
                             <ToggleSwitch
+                                OffContent="{l:T Text='Off'}"
+                                OnContent="{l:T Text='On'}"
                                 x:Name="WhileReadingSwitch"
                                 AutomationProperties.AutomationId="UpscaleWhileReading"
-                                AutomationProperties.Name="Upscale while reading"
+                                AutomationProperties.Name="{l:T Text='Upscale while reading'}"
                                 Toggled="OnWhileReadingToggled" />
                         </toolkit:SettingsCard>
-                        <toolkit:SettingsCard x:Name="ModelCard" Header="Model">
+                        <toolkit:SettingsCard x:Name="ModelCard" Header="{l:T Text='Model'}">
                             <ComboBox
                                 x:Name="ModelBox"
                                 AutomationProperties.AutomationId="UpscaleModelSetting"
-                                AutomationProperties.Name="Model"
+                                AutomationProperties.Name="{l:T Text='Model'}"
                                 SelectionChanged="OnModelChanged">
                                 <ComboBoxItem x:Name="ModelVideoItem" Content="animevideov3" />
                                 <ComboBoxItem x:Name="ModelAnime4KItem" Content="Anime4K" />
                             </ComboBox>
                         </toolkit:SettingsCard>
-                        <toolkit:SettingsCard x:Name="ScaleCard" Header="Scale">
+                        <toolkit:SettingsCard x:Name="ScaleCard" Header="{l:T Text='Scale'}">
                             <ComboBox
                                 x:Name="ScaleBox"
-                                AutomationProperties.Name="Scale"
+                                AutomationProperties.Name="{l:T Text='Scale'}"
                                 SelectionChanged="OnScaleChanged">
                                 <x:String>2×</x:String>
                                 <x:String>3×</x:String>
                                 <x:String>4×</x:String>
                             </ComboBox>
                         </toolkit:SettingsCard>
-                        <toolkit:SettingsCard x:Name="AheadCard" Header="Pages to upscale ahead">
+                        <toolkit:SettingsCard x:Name="AheadCard" Header="{l:T Text='Pages to upscale ahead'}">
                             <NumberBox
                                 x:Name="AheadBox"
-                                AutomationProperties.Name="Pages to upscale ahead"
+                                AutomationProperties.Name="{l:T Text='Pages to upscale ahead'}"
                                 LargeChange="2"
                                 Maximum="10"
                                 Minimum="0"
@@ -144,16 +147,16 @@
                         </toolkit:SettingsCard>
                         <toolkit:SettingsCard
                             x:Name="SkipCard"
-                            Description="Long webtoon strips are shown as they are."
-                            Header="Skip images taller than">
+                            Description="{l:T Text='Long webtoon strips are shown as they are.'}"
+                            Header="{l:T Text='Skip images taller than'}">
                             <ComboBox
                                 x:Name="SkipBox"
-                                AutomationProperties.Name="Skip images taller than"
+                                AutomationProperties.Name="{l:T Text='Skip images taller than'}"
                                 SelectionChanged="OnSkipChanged">
-                                <x:String>2,000 px</x:String>
-                                <x:String>4,000 px</x:String>
-                                <x:String>8,000 px</x:String>
-                                <x:String>No limit</x:String>
+                                <ComboBoxItem Content="{l:T Text='2,000 px'}" />
+                                <ComboBoxItem Content="{l:T Text='4,000 px'}" />
+                                <ComboBoxItem Content="{l:T Text='8,000 px'}" />
+                                <ComboBoxItem Content="{l:T Text='No limit'}" />
                             </ComboBox>
                         </toolkit:SettingsCard>
                     </StackPanel>
@@ -162,33 +165,37 @@
                         Margin="1,24,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="Download upscaled" />
+                        Text="{l:T Text='Download upscaled'}" />
                     <StackPanel
                         x:Name="BakeGroup"
                         Background="Transparent"
                         Spacing="{StaticResource SettingsCardSpacing}">
                         <toolkit:SettingsCard
                             x:Name="FormatCard"
-                            Description="Chapters are upscaled at the scale above after they download. WebP keeps every pixel in about a third less space than PNG."
-                            Header="Saved format">
+                            Description="{l:T Text='Chapters are upscaled at the scale above after they download. WebP keeps every pixel in about a third less space than PNG.'}"
+                            Header="{l:T Text='Saved format'}">
                             <ComboBox
                                 x:Name="FormatBox"
-                                AutomationProperties.Name="Saved format"
+                                AutomationProperties.Name="{l:T Text='Saved format'}"
                                 SelectionChanged="OnFormatChanged">
-                                <x:String>WebP (lossless)</x:String>
+                                <ComboBoxItem Content="{l:T Text='WebP (lossless)'}" />
                                 <x:String>PNG</x:String>
                             </ComboBox>
                         </toolkit:SettingsCard>
-                        <toolkit:SettingsCard x:Name="ChargingCard" Header="Only while charging">
+                        <toolkit:SettingsCard x:Name="ChargingCard" Header="{l:T Text='Only while charging'}">
                             <ToggleSwitch
+                                OffContent="{l:T Text='Off'}"
+                                OnContent="{l:T Text='On'}"
                                 x:Name="ChargingSwitch"
-                                AutomationProperties.Name="Only while charging"
+                                AutomationProperties.Name="{l:T Text='Only while charging'}"
                                 Toggled="OnChargingToggled" />
                         </toolkit:SettingsCard>
-                        <toolkit:SettingsCard x:Name="SaverCard" Header="Pause in energy saver">
+                        <toolkit:SettingsCard x:Name="SaverCard" Header="{l:T Text='Pause in energy saver'}">
                             <ToggleSwitch
+                                OffContent="{l:T Text='Off'}"
+                                OnContent="{l:T Text='On'}"
                                 x:Name="SaverSwitch"
-                                AutomationProperties.Name="Pause in energy saver"
+                                AutomationProperties.Name="{l:T Text='Pause in energy saver'}"
                                 Toggled="OnSaverToggled" />
                         </toolkit:SettingsCard>
                     </StackPanel>
@@ -197,13 +204,13 @@
                         Margin="1,24,0,6"
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Text="Storage" />
+                        Text="{l:T Text='Storage'}" />
                     <toolkit:SettingsCard
-                        Description="Upscaled pages are kept so they show at once next time. The oldest go first."
-                        Header="Upscale cache limit">
+                        Description="{l:T Text='Upscaled pages are kept so they show at once next time. The oldest go first.'}"
+                        Header="{l:T Text='Upscale cache limit'}">
                         <ComboBox
                             x:Name="CacheBox"
-                            AutomationProperties.Name="Upscale cache limit"
+                            AutomationProperties.Name="{l:T Text='Upscale cache limit'}"
                             SelectionChanged="OnCacheChanged">
                             <x:String>250 MB</x:String>
                             <x:String>500 MB</x:String>
@@ -211,12 +218,12 @@
                             <x:String>2 GB</x:String>
                         </ComboBox>
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Description="{x:Bind ViewModel.CacheUsedText, Mode=OneWay}" Header="Upscale cache">
+                    <toolkit:SettingsCard Description="{x:Bind ViewModel.CacheUsedText, Mode=OneWay}" Header="{l:T Text='Upscale cache'}">
                         <Button
                             x:Name="ClearButton"
                             AutomationProperties.AutomationId="ClearUpscaleCache"
                             Click="OnClearClick"
-                            Content="Clear" />
+                            Content="{l:T Text='Clear'}" />
                     </toolkit:SettingsCard>
                 </StackPanel>
             </Grid>

@@ -46,21 +46,22 @@ public static class OnboardingTracker
 {
     public const string Preferred = "AniList";
 
-    public const string PreferredText = "Syncs both ways: your lists come in, chapters you read go out.";
+    public static string PreferredText => L.T("Syncs both ways: your lists come in, chapters you read go out.");
 
-    public const string OthersText =
-        "The trackers you don't pick, and MangaBaka, are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.";
+    public static string OthersText =>
+        L.T("The trackers you don't pick are edited by hand from a title's tracking sheet. Connect them in Settings › Tracking.");
 
     /// <summary>What each choice says under its name.</summary>
     public static string ChoiceText(Comicly.Core.Tracker t) => t switch
     {
-        Comicly.Core.Tracker.AniList => "Signs in on AniList's page.",
-        Comicly.Core.Tracker.MyAnimeList => "Signs in on MyAnimeList's page.",
-        Comicly.Core.Tracker.Kitsu => "Signs in with your Kitsu email and password.",
-        _ => "Signs in with your MangaUpdates username and password. Its lists have no covers.",
+        Comicly.Core.Tracker.AniList => L.T("Signs in on AniList's page."),
+        Comicly.Core.Tracker.MyAnimeList => L.T("Signs in on MyAnimeList's page."),
+        Comicly.Core.Tracker.Kitsu => L.T("Signs in with your Kitsu email and password."),
+        Comicly.Core.Tracker.MangaBaka => L.T("Signs in on MangaBaka's page."),
+        _ => L.T("Signs in with a password. Its lists have no covers."),
     };
 
-    public static string Status(string? account) => account is null ? "Not connected" : $"Signed in as {account}";
+    public static string Status(string? account) => account is null ? L.T("Not connected") : L.F($"Signed in as {account}");
 }
 
 /// <summary>Texts and actions of one onboarding step (O1–O6).</summary>
@@ -76,21 +77,21 @@ public sealed record OnboardingStepInfo(
 {
     public static OnboardingStepInfo For(OnboardingStepKind kind) => kind switch
     {
-        OnboardingStepKind.Welcome => new(kind, "O1", "Welcome to Comicly",
-            "A fast reader for manga, manhwa, manhua and webtoons that keeps your tracker up to date — and doesn’t mind you using other apps too.",
-            "Get started", null, "Skip setup", null),
-        OnboardingStepKind.Sources => new(kind, "O4", "Add where to read from",
-            "Comicly doesn’t include any sources. Add a source list, then install the sources you want.",
-            "Continue", null, "Later", "You can add sources any time in Browse or Settings › Source Lists"),
-        OnboardingStepKind.Tracker => new(kind, "O2", "Pick your preferred tracker",
-            "Changes you make there show up here. Chapters you read and titles you add go there. Other trackers can still be edited by hand.",
-            "Continue", null, "Skip", "You can connect or change this later in Settings › Tracking"),
-        OnboardingStepKind.FirstSync => new(kind, "O5", "Bringing in your lists",
-            "Your lists become library folders. Each title is matched to your preferred source first.",
-            "Continue in the background", null, "Later", null),
-        _ => new(kind, "O6", "Sharper pages, if you want them",
-            "Comicly can upscale pages on this device. It runs on the GPU first, then the NPU. When neither is fast enough, it runs on the fastest one here, which may be the much slower CPU.",
-            "Finish", null, "Later", null),
+        OnboardingStepKind.Welcome => new(kind, "O1", L.T("Welcome to Comicly"),
+            L.T("A fast reader for manga, manhwa, manhua and webtoons that keeps your tracker up to date — and doesn’t mind you using other apps too."),
+            L.T("Get started"), null, L.T("Skip setup"), null),
+        OnboardingStepKind.Sources => new(kind, "O4", L.T("Add where to read from"),
+            L.T("Comicly doesn’t include any sources. Add a source list, then install the sources you want."),
+            L.T("Continue"), null, L.T("Later"), L.T("You can add sources any time in Browse or Settings › Source Lists")),
+        OnboardingStepKind.Tracker => new(kind, "O2", L.T("Pick your preferred tracker"),
+            L.T("Changes you make there show up here. Chapters you read and titles you add go there. Other trackers can still be edited by hand."),
+            L.T("Continue"), null, L.T("Skip"), L.T("You can connect or change this later in Settings › Tracking")),
+        OnboardingStepKind.FirstSync => new(kind, "O5", L.T("Bringing in your lists"),
+            L.T("Your lists become library folders. Each title is matched to your preferred source first."),
+            L.T("Continue in the background"), null, L.T("Later"), null),
+        _ => new(kind, "O6", L.T("Sharper pages, if you want them"),
+            L.T("Comicly can upscale pages on this device. It runs on the GPU first, then the NPU. When neither is fast enough, it runs on the fastest one here, which may be the much slower CPU."),
+            L.T("Finish"), null, L.T("Later"), null),
     };
 }
 
@@ -112,7 +113,7 @@ public sealed partial class OnboardingViewModel(IOnboardingStore store) : Observ
 
     public bool CanGoBack => Index > 0;
 
-    public string ProgressText => _steps.Count > 0 ? $"Step {Index + 1} of {_steps.Count}" : "";
+    public string ProgressText => _steps.Count > 0 ? L.F($"Step {Index + 1} of {_steps.Count}") : "";
 
     /// <summary>Raised when the last step is done or skipped.</summary>
     public event EventHandler? Finished;

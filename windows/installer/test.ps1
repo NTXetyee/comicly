@@ -203,6 +203,21 @@ Check 'the backup stays' (Test-Path "$docs\Comicly\Backups\test.comicly")
 $left = @(Traces | Where-Object { $before -notcontains $_ }); $left
 Check 'nothing else is left' ($left.Count -eq 0)
 
+Step 'In Turkish: install by window, and the question of the uninstaller'
+$remove = "Kald$([char]0x131)r"; $cancel = "$([char]0x130)ptal" # This file has no BOM, so the letters are spelled out.
+$s = Start-Process $Setup '/LANG=tr' -PassThru
+$install = Find-In $AE::RootElement 'Kur'; Start-Sleep 1; Shot '8-setup-tr'; Press $install
+$finish = Find-In $AE::RootElement 'Bitti' 240; Start-Sleep 1; Shot '8-installed-tr'; Press $finish
+Check 'setup ran' ($s.WaitForExit(30000))
+for ($i = 0; $i -lt 60 -and -not (Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle); $i++) { Start-Sleep -Milliseconds 500 }
+Start-Process cmd "/c `"$command`"" -WindowStyle Hidden
+$no = Find-In $AE::RootElement $cancel; Start-Sleep 1; Shot '8-uninstall-tr'
+Check 'the uninstaller asks in Turkish too' ([bool](Find-In $AE::RootElement $remove 5))
+Press $no; Start-Sleep 3
+Check 'Cancel changes nothing' (Test-Path $exe)
+[void](Remove-Comicly @())
+Check 'the program folder is gone' (-not (Test-Path $app))
+
 foreach ($round in 1..3) {
   Step "Once more through Windows' own way, keeping the library ($round)"
   Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)

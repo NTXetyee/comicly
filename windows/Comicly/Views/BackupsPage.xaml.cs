@@ -25,7 +25,7 @@ public sealed partial class BackupsPage : Page
 
     private Controls.ImportPanel Panel { get; }
 
-    public string[] Crumbs { get; } = ["Settings", "Backups & import"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Backups & import")];
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -52,7 +52,7 @@ public sealed partial class BackupsPage : Page
             SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary,
             SuggestedFileName = Path.GetFileNameWithoutExtension(ViewModel.SuggestedName),
         };
-        picker.FileTypeChoices.Add("Comicly backup", [".comicly"]);
+        picker.FileTypeChoices.Add(L.T("Comicly backup"), [".comicly"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
         if (await picker.PickSaveFileAsync().OrExplainAsync() is { } file)
         {
@@ -69,7 +69,7 @@ public sealed partial class BackupsPage : Page
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ViewModel.ErrorMessage = $"This folder can't be opened: {ex.Message}";
+            ViewModel.ErrorMessage = L.F($"This folder can't be opened: {ex.Message}");
         }
     }
 
@@ -101,12 +101,14 @@ public sealed partial class BackupsPage : Page
         if (e.DataView.Contains(StandardDataFormats.StorageItems) && ViewModel.CanChoose)
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Open this backup";
+            e.DragUIOverride.Caption = L.T("Open this backup");
+            e.Handled = true;
         }
     }
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
+        e.Handled = true;
         if (e.DataView.Contains(StandardDataFormats.StorageItems)
             && ViewModel.CanChoose
             && (await e.DataView.GetStorageItemsAsync()).OfType<Windows.Storage.StorageFile>().FirstOrDefault() is { } file)

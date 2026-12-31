@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.AboutPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AboutPage">
@@ -36,7 +37,7 @@
                             Width="72"
                             Height="72"
                             Margin="0,0,0,8"
-                            AutomationProperties.Name="Comicly app icon"
+                            AutomationProperties.Name="{l:T Text='Comicly app icon'}"
                             Source="ms-appx:///Assets/AppLogo.png" />
                         <TextBlock
                             HorizontalAlignment="Center"
@@ -64,7 +65,7 @@
                             x:Name="DeveloperInfo"
                             Margin="0,8,0,0"
                             IsOpen="False"
-                            Message="Developer options are on: Settings › Advanced."
+                            Message="{l:T Text='Developer options are on: Settings › Advanced.'}"
                             Severity="Success" />
                     </StackPanel>
                 </Border>
@@ -72,7 +73,7 @@
                 <Border Height="12" />
                 <toolkit:SettingsCard
                     Click="OnLinkClick"
-                    Header="Source code on GitHub"
+                    Header="{l:T Text='Source code on GitHub'}"
                     IsClickEnabled="True"
                     Tag="https://github.com/ntxetyee/comicly">
                     <toolkit:SettingsCard.HeaderIcon>
@@ -83,10 +84,10 @@
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                    Text="Built on" />
+                    Text="{l:T Text='Built on'}" />
                 <toolkit:SettingsCard
                     Click="OnLinkClick"
-                    Description="Source format and layout inspiration"
+                    Description="{l:T Text='Source format and layout inspiration'}"
                     Header="Aidoku"
                     IsClickEnabled="True"
                     Tag="https://github.com/Aidoku/Aidoku" />
@@ -104,8 +105,8 @@
                     Tag="https://github.com/bloc97/Anime4K" />
                 <toolkit:SettingsCard
                     Click="OnLinkClick"
-                    Description="GPL-3.0 for Comicly; MIT for the Windows App SDK, Community Toolkit, ONNX Runtime, QuickJS and Vortice"
-                    Header="Open source licenses"
+                    Description="{l:T Text='GPL-3.0 for Comicly; MIT for the Windows App SDK, Community Toolkit, ONNX Runtime, QuickJS and Vortice'}"
+                    Header="{l:T Text='Open source licenses'}"
                     IsClickEnabled="True"
                     Tag="https://www.gnu.org/licenses/gpl-3.0.html" />
             </StackPanel>

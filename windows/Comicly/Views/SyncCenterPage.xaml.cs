@@ -18,7 +18,7 @@ public sealed partial class SyncCenterPage : Page, INotifyPropertyChanged
 
     public TrackerSync Sync => App.Sync;
 
-    public string[] Crumbs { get; } = ["Library", "Sync center"];
+    public string[] Crumbs { get; } = [L.T("Library"), L.T("Sync center")];
 
     public bool HasUnlinked => ViewModel.UnlinkedCount > 0;
     public bool HasRemoved => ViewModel.RemovedCount > 0;

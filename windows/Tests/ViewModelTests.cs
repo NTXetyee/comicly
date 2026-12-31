@@ -264,6 +264,7 @@ public sealed class ViewModelTests
         vm.HideBars = false;
         vm.PreloadPages = 25;
         vm.StripGaps = true;
+        vm.CropBorders = true;
         vm.KeepScreenOn = false;
         await vm.PendingSave;
 
@@ -277,6 +278,7 @@ public sealed class ViewModelTests
         Assert.False(s.ReaderHideBars);
         Assert.Equal(10, s.ReaderPreloadPages);
         Assert.True(s.ReaderStripGaps);
+        Assert.True(s.ReaderCropBorders);
         Assert.False(s.ReaderKeepScreenOn);
 
         vm.ModeIndex = 0;
@@ -359,7 +361,7 @@ public sealed class ViewModelTests
         var titles = SettingsCatalog.AllRows.Select(r => r.Title).ToArray();
         Assert.Equal(
             ["Preferred tracker", "Appearance", "Library", "Reader", "Upscaling", "Downloads",
-             "Tracking", "Source Lists", "Backups & import", "Advanced", "About"],
+             "Tracking", "Source Lists", "Sync between devices", "Backups & import", "Advanced", "About"],
             titles);
         Assert.Equal(["General", "Sync & data", "Other"], SettingsCatalog.Groups.Select(g => g.Header).OfType<string>());
         Assert.All(SettingsCatalog.AllRows.Where(r => r.Target == SettingsTarget.ComingSoon), r => Assert.StartsWith("M", r.Milestone));
@@ -413,8 +415,8 @@ public sealed class ViewModelTests
     public void About_shows_app_and_core_versions()
     {
         var vm = new AboutViewModel(typeof(ShellViewModel).Assembly);
-        Assert.Equal("1.2.0", vm.AppVersion);
-        Assert.Equal("Version 1.2.0 (13)", vm.VersionLine);
+        Assert.Equal("2.0.0", vm.AppVersion);
+        Assert.Equal("Version 2.0.0 (14)", vm.VersionLine);
         Assert.Equal("Core " + CoreHost.CoreVersion, vm.CoreLine);
         Assert.Matches(@"^\d+\.\d+\.\d+$", vm.CoreVersion);
         Assert.Contains("GPL-3.0", vm.License);

@@ -15,7 +15,7 @@ public sealed partial class DownloadSettingsPage : Page
 
     public DownloadSettingsViewModel ViewModel { get; } = new(App.Core);
 
-    public string[] Crumbs { get; } = ["Settings", "Downloads"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Downloads")];
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {

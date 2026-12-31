@@ -2,6 +2,32 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## v2.0 (core 0.29.0, 2026-12-31)
+Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the app with made-up libraries (`C:\comicly-test`).
+- **Crop borders** (reader), **accent colors** (eight and an own one), **your own files** (CBZ, ZIP, picture EPUB, PDF), **sync between devices** through a
+  folder, **Turkish** (System, English, Türkçe).
+- **Checked:** each feature's main path, cancel, Esc and errors; sync between two running copies (joining, reading then closing at once, removing, the
+  folder gone and back); every page in Turkish, dark; most pages in both languages, light and maximized.
+- **Fixed on the way:** in the strip modes, changing a reader setting or resizing left later pages black (`26321c2`; also in v1.2).
+- **Not checked:** sync through a real cloud folder or with two PCs (the owner: after v2, in v2.x); Turkish on the pages behind a tracker sign-in and in
+  notifications (texts are complete by test, not looked at); PDF in the strip modes; very large files; a screen reader.
+- **MangaBaka can be the preferred tracker.** Checked in the app with a made-up account: picking it in setup, Settings, the change dialog, the tracking
+  sheet (score out of 100), "sign in again". Checked by test against a made-up MangaBaka: a list over several pages, busy, a broken answer, sending
+  chapters, scores and status. The first sync with the owner's real account: every title with the status, chapters and score MangaBaka sent.
+  Reading a chapter reaches the real account too (seen by the owner).
+- **Tracker sign-in in the browser** (AniList, MyAnimeList, MangaBaka). **Checked:** real sign-ins to MangaBaka, AniList and MyAnimeList by the owner; a refusal, another tracker's
+  answer, "Open the page again", Cancel, nothing left in Windows. **Not checked:** a PC without a default browser.
+- **The language on every title.** **Checked:** library (covers and list), title page, updates, history, a source's page; English light and Turkish dark.
+  Search results, downloads and change source: seen by the owner. **Not checked** (built only): link titles, the name on hover. Also fixed: the list view called own files "comicly.files".
+- **Dynamic refresh rate** (Windows' setting; the owner saw stutters of 0.3 to 0.5 s). Comicly never asked for the high rate, so the strip got every second
+  refresh and Windows changed the rate in the middle of a scroll. Now it asks while something scrolls and 2 s after (`StripRenderer/src/pace.rs`,
+  `Services/ScreenRate.cs`). In the reader with the real wheel, 60 Hz at rest: before 60 frames a second and hitches of 33 to 42 ms, now 120 and 9 to 16 ms.
+  Measured with `StripRenderer/examples/refresh.rs`. A fixed rate takes the same path as in v1.2. The owner scrolled with it and calls it smooth.
+- **Updating a v1.2 library:** checked with the owner's own (core database 15 to 16): no title, folder or read chapter went missing.
+- **A library from a newer version stays closed**, with a message. The owner opened v1.2 on a v2 library: it didn't know MangaBaka as the preferred tracker,
+  fell back to AniList and added 58 titles again. v1.2 can't be changed; the v2 setup replaces it. No automatic backup is written when the library didn't open.
+- **Turkish:** read in the app and approved by the owner (2026-12-30). The setup program and its uninstaller follow the language of Windows too: Turkish, else English.
+
 ## v1.2: a setup program (core 0.27.0, 2026-12-29)
 `Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64 (built in CI, not released).
 Released as v1.2.
