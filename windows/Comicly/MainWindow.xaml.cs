@@ -103,7 +103,46 @@ public sealed partial class MainWindow : Window
         Services.SessionEnd.Watch(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
         Navigate("library");
+        ReturnAfterUpdate();
+        ShowUpdate();
+        Services.AppUpdate.Updater.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(ShowUpdate);
         await StartOnboardingAsync();
+    }
+
+    // Updates of Comicly itself ----------------------------------------------------------------
+
+    private void ShowUpdate()
+    {
+        var u = Services.AppUpdate.Updater;
+        UpdateNavItem.Visibility = u.HasUpdate ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNavItem.Content = u.Label;
+        UpdateNavItem.IsEnabled = u.CanStart;
+        UpdateBadge.Visibility = u.CanStart ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(UpdateNavItem, u.Label);
+        ToolTipService.SetToolTip(UpdateNavItem, u.Hint);
+    }
+
+    /// <summary>Where the reader is, for the start after an update.</summary>
+    public Services.Whereabouts Whereabouts()
+    {
+        var (tag, folder) = CurrentDestination();
+        var title = (ContentFrame.Content as TitlePage)?.ViewModel.Ref;
+        return new(tag, folder, title?.SourceId, title?.Key, title?.Title);
+    }
+
+    private void ReturnAfterUpdate()
+    {
+        if (App.Prefs.Reopen is not { } at)
+        {
+            return;
+        }
+        App.Prefs.Reopen = null;
+        App.Prefs.Save();
+        Navigate(at.Tag, at.Tag == "library" ? at.Folder : null);
+        if (at is { SourceId: { } source, Key: { } key })
+        {
+            NavigateSub(typeof(TitlePage), new TitleRef(source, key, at.Title));
+        }
     }
 
     private void OnOpenCrashFolderClick(object sender, RoutedEventArgs e)
@@ -455,6 +494,11 @@ public sealed partial class MainWindow : Window
     {
         if (_syncingSelection)
         {
+            return;
+        }
+        if (ReferenceEquals(args.InvokedItemContainer, UpdateNavItem))
+        {
+            _ = Services.AppUpdate.InstallAsync();
             return;
         }
         if (ReferenceEquals(args.InvokedItemContainer, IncognitoNavItem))

@@ -135,6 +135,8 @@ public sealed class CoreHost : IDisposable
 
     public Task CreateBackupAsync(string path) => Run(() => { _core.CreateBackup(path); return true; });
 
+    public Task BackupBeforeUpdateAsync() => Run(() => { _core.BackupBeforeUpdate(); return true; });
+
     public Task<BackupSummary> ReadBackupAsync(string path) => Run(() => _core.ReadBackup(path));
 
     public Task<ImportResult> ImportBackupAsync(string path, bool useSettings) => Run(() => _core.ImportBackup(path, useSettings));

@@ -185,6 +185,19 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
+                <!-- Only while there is a newer Comicly: one click updates it (Services/AppUpdate.cs). -->
+                <NavigationViewItem
+                    x:Name="UpdateNavItem"
+                    AutomationProperties.AutomationId="Nav_update"
+                    SelectsOnInvoked="False"
+                    Visibility="Collapsed">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE74A;" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="UpdateBadge" />
+                    </NavigationViewItem.InfoBadge>
+                </NavigationViewItem>
                 <!-- W29: Incognito sits above Settings. Collapsed, the icon is the button (a dot
                      marks it on); expanded, the name and a switch show. -->
                 <NavigationViewItem

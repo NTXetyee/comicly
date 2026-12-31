@@ -120,6 +120,8 @@ Name: "{autodesktop}\Comicly"; Filename: "{app}\Comicly.exe"; Check: IsNew
 
 [Run]
 Filename: "{app}\Comicly.exe"; Description: "{cm:OpenComicly}"; Flags: postinstall nowait skipifsilent
+; Comicly updates itself with /SILENT /UPDATE and opens again, as the reader and not as the administrator.
+Filename: "{app}\Comicly.exe"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [Code]
 const
@@ -131,6 +133,21 @@ var
 function IsNew: Boolean;
 begin
   Result := not WasInstalled;
+end;
+
+function HasParam(Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+      Result := True;
+end;
+
+function IsUpdate: Boolean;
+begin
+  Result := WizardSilent and HasParam('/UPDATE');
 end;
 
 function InitializeSetup: Boolean;
@@ -170,16 +187,6 @@ begin
 end;
 
 // Uninstalling ----------------------------------------------------------------------------------
-
-function HasParam(Name: String): Boolean;
-var
-  I: Integer;
-begin
-  Result := False;
-  for I := 1 to ParamCount do
-    if CompareText(ParamStr(I), Name) = 0 then
-      Result := True;
-end;
 
 function AskReader: Boolean;
 var

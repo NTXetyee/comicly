@@ -71,6 +71,29 @@
                 </Border>
 
                 <Border Height="12" />
+                <!-- The sidebar has the button that updates; here is how it stands. -->
+                <toolkit:SettingsCard
+                    AutomationProperties.AutomationId="UpdateStatus"
+                    Description="{x:Bind Updater.AboutText, Mode=OneWay}"
+                    Header="{x:Bind Updater.AboutTitle, Mode=OneWay}">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE74A;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <Button
+                        AutomationProperties.AutomationId="WhatsNew"
+                        Click="OnWhatsNewClick"
+                        Content="{l:T Text='What`s new'}" />
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard Description="{l:T Text='Asks GitHub once a day. Nothing about you is sent.'}" Header="{l:T Text='Check for updates'}">
+                    <ToggleSwitch
+                        x:Name="UpdatesSwitch"
+                        AutomationProperties.AutomationId="CheckForUpdates"
+                        AutomationProperties.Name="{l:T Text='Check for updates'}"
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
+                        Toggled="OnUpdatesToggled" />
+                </toolkit:SettingsCard>
+                <Border Height="12" />
                 <toolkit:SettingsCard
                     Click="OnLinkClick"
                     Header="{l:T Text='Source code on GitHub'}"

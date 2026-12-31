@@ -33,6 +33,12 @@ public sealed class UiPrefs
     /// <summary>Library sort and filter (L3). STUB until the core keeps them (CORE_REQUESTS #19).</summary>
     public Comicly.ViewModels.LibraryViewOptions? LibraryView { get; set; }
 
+    /// <summary>Settings › About: look on GitHub for a new version once a day.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>Set while an update closes Comicly.</summary>
+    public Whereabouts? Reopen { get; set; }
+
     private static string FilePath => Path.Combine(App.DataDirectory, "windows-ui.json");
 
     public static UiPrefs Load()

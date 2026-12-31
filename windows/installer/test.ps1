@@ -218,6 +218,49 @@ Check 'Cancel changes nothing' (Test-Path $exe)
 [void](Remove-Comicly @())
 Check 'the program folder is gone' (-not (Test-Path $app))
 
+Step 'Comicly updates itself with one click'
+Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
+$old = (Get-ItemProperty $key).DisplayVersion
+# In GitHub's place: one newer version, and its setup program.
+$name = Split-Path $Newer -Leaf; $port = 18457
+$feed = ConvertTo-Json -Depth 5 -InputObject @(@{ tag_name = 'windows-v99.0'; draft = $false; prerelease = $false; assets = @(@{
+  name = $name; size = (Get-Item $Newer).Length; digest = 'sha256:' + (Get-FileHash $Newer -Algorithm SHA256).Hash.ToLower(); browser_download_url = "http://127.0.0.1:$port/$name" }) })
+$server = Start-Job -ArgumentList $port, $feed, $Newer {
+  param($port, $feed, $file)
+  $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$port/"); $l.Start()
+  while ($true) {
+    $c = $l.GetContext(); $c.Request.RawUrl
+    $b = if ($c.Request.RawUrl -eq '/feed') { [Text.Encoding]::UTF8.GetBytes($feed) } else { [IO.File]::ReadAllBytes($file) }
+    $c.Response.ContentLength64 = $b.Length
+    try { $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close() } catch { "$_" }
+  }
+}
+$env:COMICLY_UPDATE_FEED = "http://127.0.0.1:$port/feed"
+$p = Open-Comicly
+function By-Id([string]$Id, [int]$Seconds) {
+  $c = New-Object Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $Id)
+  for ($i = 0; $i -lt $Seconds * 4; $i++) { $p.Refresh(); $e = $AE::FromHandle($p.MainWindowHandle).FindFirst('Descendants', $c); if ($e) { return $e }; Start-Sleep -Milliseconds 250 }
+}
+function Invoke-It($e) { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700 }
+# A first start asks how to set up; not today.
+foreach ($i in 1..6) { if ($e = By-Id 'OnboardingSkip' 1) { Invoke-It $e } elseif ($e = By-Id 'OnboardingPrimary' 1) { Invoke-It $e } else { break } }
+Invoke-It (By-Id 'Nav_history' 10)
+$update = By-Id 'Nav_update' 90
+Receive-Job $server | ForEach-Object { "  asked for $_" }
+Check 'the sidebar offers it' ($update -and $update.Current.Name -eq 'Update to v99.0'); Shot '9-offered'
+if ($update) {
+  Invoke-It $update
+  for ($i = 0; $i -lt 240 -and -not ($p.HasExited -and (Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle)); $i++) { Start-Sleep -Milliseconds 500 }
+  Start-Sleep 6; Shot '9-updated'
+  Check "from $old to 99.0.0" ((Get-ItemProperty $key).DisplayVersion -eq '99.0.0')
+  $p = Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle | Select-Object -First 1
+  Check 'Comicly is open again' ([bool]$p)
+  if ($p) { Check 'on the page it was on' ([bool](By-Id 'HistoryPage' 10)); [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000) }
+}
+Remove-Item Env:COMICLY_UPDATE_FEED; Stop-Job $server; Remove-Job $server -Force
+[void](Remove-Comicly @())
+Check 'the program folder is gone' (-not (Test-Path $app))
+
 foreach ($round in 1..3) {
   Step "Once more through Windows' own way, keeping the library ($round)"
   Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
