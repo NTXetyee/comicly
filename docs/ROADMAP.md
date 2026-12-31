@@ -34,7 +34,7 @@ nothing behind.
 - **Done when** install, update, repair and uninstall are tested on a clean Windows, with a list of files, registry entries and sign-ins before and after.
 
 ## Later v1.x
-Bugs found in v1.0; real Aidoku and Paperback backups; a note when a new version is out (needs the owner's OK on the flow).
+Bugs found in v1.0; real Aidoku and Paperback backups. Updates: see v2.x.
 
 ## v2: one library on all your devices
 Released for Windows as v2.0 on 2026-12-31: 2 to 5 and 7, and MangaBaka as the preferred tracker. Still open: 1 and 6.
@@ -59,6 +59,20 @@ Results per source stay out of this repo (private lab repo).
    both the `uniffi` default and `Default`). That alone doesn't reach people who have v2.0: `set_settings` writes every setting, so "off" is stored as soon
    as any setting was changed. Plan: store it under a new key and ignore `reader_crop_borders`, so everyone starts with it on, no migration is needed,
    and a later "off" stays off. Who turned it off on purpose in v2.0 has to do so once more. The long strip stays as it is.
+3. **Comicly updates itself** (owner, 2026-12-31): it checks GitHub for a new version and installs it. Replaces "a note when a new version is out" from
+   v1.x. Proposed flow, waiting for the owner's OK:
+   - Looks at the latest published release on GitHub soon after the start, at most once a day. Nothing about the reader is sent. Offline: says nothing.
+   - A new version is downloaded in the background. Then one quiet line in the sidebar: "Update to v2.2". No dialog, never while reading.
+   - One click: an automatic backup, Windows asks for permission (Program Files), Comicly closes, installs, and opens again where the reader was. Not
+     clicked: it stays there. It never installs or restarts by itself.
+   - Settings > About shows the version, "up to date" or the update, and what's new.
+   - New setting to OK: "Check for updates" (on).
+   - Safety: only from this repo's releases over HTTPS, and only if the file matches the SHA-256 GitHub gives for it; downloaded where other programs of
+     the reader can't swap it before it runs. Stronger once releases are signed (see SmartScreen).
+   - The zip copy can't use the installer: it shows the line too, but opens the release page.
+   - The setup needs a silent update that reopens Comicly. Drafts and Android or iOS releases in the same repo must never count as a Windows version.
+   - v2.0 can't do this yet, so the version that brings it is installed by hand once.
+   - Android: the same check, then Android's own install question. Planned in its own session.
 
 ## Later
 Reading stats, macOS, Linux, web, light novels, dictionary and text recognition.
