@@ -142,7 +142,7 @@ public sealed partial class FilterOptionViewModel(string name, string id, bool c
 
     public bool IsIncluded => State == 1;
     public bool IsExcluded => State == 2;
-    public string AutomationName => $"{Name}, {(State switch { 1 => "included", 2 => "excluded", _ => "off" })}";
+    public string AutomationName => $"{Name}, {(State switch { 1 => L.T("included"), 2 => L.T("excluded"), _ => L.T("off") })}";
 
     /// <summary>Click cycles off → include → exclude (if allowed) → off.</summary>
     public void Cycle() => State = State switch { 0 => 1, 1 when CanExclude => 2, _ => 0 };
@@ -393,9 +393,9 @@ public sealed partial class SearchSectionViewModel(string id, string name) : Obs
     public bool HasItems => Items.Count > 0;
     /// <summary>U9: a source section links to that source's own search; the library has none.</summary>
     public bool CanSeeAll => HasItems && Id != SearchViewModel.LibrarySectionId;
-    public string SeeAllLabel => $"See all results from {Name}";
+    public string SeeAllLabel => L.F($"See all results from {Name}");
 
-    public string StatusText => IsLoading ? "Searching…" : HasError ? Error! : Items.Count switch { 0 => "No results", 1 => "1 result", var n => $"{n} results" };
+    public string StatusText => IsLoading ? L.T("Searching…") : HasError ? Error! : Items.Count switch { 0 => L.T("No results"), 1 => L.T("1 result"), var n => L.F($"{n} results") };
 
     public void Fill(IEnumerable<MangaSummary> items, string? error)
     {
@@ -448,7 +448,7 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
         HasSearched = true;
         Sections.Clear();
 
-        var library = new SearchSectionViewModel(LibrarySectionId, "In your library");
+        var library = new SearchSectionViewModel(LibrarySectionId, L.T("In your library"));
         Sections.Add(library);
         var sourcesSections = new Dictionary<string, SearchSectionViewModel>();
         if (Scope == 0)
@@ -511,7 +511,7 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
             }
             foreach (var s in sourcesSections.Values.Where(s => s.IsLoading))
             {
-                s.Fill([], error ?? "No answer from this source.");
+                s.Fill([], error ?? L.T("No answer from this source."));
             }
         }
         finally
@@ -527,10 +527,10 @@ public sealed partial class SearchViewModel(CoreHost core) : CoreViewModel(core)
     public static string FriendlySourceError(string error) =>
         // A browser check comes back as the challenged URL (core 0.2.8).
         Uri.TryCreate(error, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
-            ? "Asks for a quick browser check. Open this source to do it."
+            ? L.T("Asks for a quick browser check. Open this source to do it.")
             : error.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase)
-            ? "This source needs the source runtime, which arrives in a later update."
+            ? L.T("This source needs the source runtime, which arrives in a later update.")
             : error.StartsWith("network error", StringComparison.OrdinalIgnoreCase)
-                ? "Couldn't reach this source."
+                ? L.T("Couldn't reach this source.")
                 : error;
 }

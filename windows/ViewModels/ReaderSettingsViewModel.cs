@@ -5,8 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Comicly.ViewModels;
 
 /// <summary>
-/// T4 Settings › Reader: the reader defaults the core stores. Rows the core can't do yet (crop
-/// borders, split wide images, mark read at, skip duplicates) and phone-only ones (volume keys,
+/// T4 Settings › Reader: the reader defaults the core stores. Rows the core can't do yet (split
+/// wide images, mark read at, skip duplicates) and phone-only ones (volume keys,
 /// double tap) are left out, per decision 13. The reader's own pane (R3) changes the same values.
 /// </summary>
 public sealed partial class ReaderSettingsViewModel(CoreHost core) : SettingsEditor(core)
@@ -50,6 +50,9 @@ public sealed partial class ReaderSettingsViewModel(CoreHost core) : SettingsEdi
     public partial bool StripGaps { get; set; }
 
     [ObservableProperty]
+    public partial bool CropBorders { get; set; }
+
+    [ObservableProperty]
     public partial bool KeepScreenOn { get; set; } = true;
 
     protected override void OnApply(AppSettings s)
@@ -64,6 +67,7 @@ public sealed partial class ReaderSettingsViewModel(CoreHost core) : SettingsEdi
         AskMarkCompleted = s.ReaderAskMarkCompleted;
         PreloadPages = s.ReaderPreloadPages;
         StripGaps = s.ReaderStripGaps;
+        CropBorders = s.ReaderCropBorders;
         KeepScreenOn = s.ReaderKeepScreenOn;
     }
 
@@ -123,6 +127,8 @@ public sealed partial class ReaderSettingsViewModel(CoreHost core) : SettingsEdi
     }
 
     partial void OnStripGapsChanged(bool value) => Update(s => s with { ReaderStripGaps = value });
+
+    partial void OnCropBordersChanged(bool value) => Update(s => s with { ReaderCropBorders = value });
 
     partial void OnKeepScreenOnChanged(bool value) => Update(s => s with { ReaderKeepScreenOn = value });
 }

@@ -76,8 +76,30 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
-- **0.26.1** (no API change). `read_backup` also counts titles on a source that the file doesn't list (it was uninstalled before the backup, or
+- **0.29.1** (no API change; 0.26.1 on the Android branch). `read_backup` also counts titles on a source that the file doesn't list (it was uninstalled before the backup, or
   Aidoku gave no name for it): `titles_to_match` and `sources_missing` left them out, so the preview promised less than the import then said.
+- **0.29.0** (v2, also). Opening a library that a newer Comicly made fails with `CoreError.Database` ("it was made by a newer version…") instead of
+  working on it. Show the message; don't write an automatic backup then.
+- **0.29.0** (v2, the language on every title; `languages.rs`). `title_languages() -> TitleLanguages`: a language code ("tr") or "multi" by source id, and
+  the titles of multi-language sources whose chapters are all in one language. Ask again after `SourcesChanged` and `LibraryChanged`, and keep it
+  in memory: covers look it up while scrolling. Additive.
+- **0.29.0** (v2, MangaBaka as the preferred tracker). `preferred_tracker_choices()` has `MangaBaka` too: platforms that build the list from it only
+  need its texts, and a score out of 100. Its list comes in and changes go back like for the other four. Saving to MangaBaka sends only what
+  differs, so "considering" and a half chapter stay as they are there; a "busy" answer is waited out. No new calls.
+- **0.28.0** (v2, sync between devices; `device_sync.rs`, migration 16). `set_device_sync(folder?, device_name)`, `device_sync_state()`, `sync_devices() ->
+  DeviceSyncResult` (blocks; call it after the start, some seconds after a change, when a `*.comiclysync` file in the folder changes, and when the app goes to
+  the background). Each device writes `Comicly Sync/<id>.comiclysync` and reads the others'.
+- **0.28.0** (v2, your own files; `own_files.rs`, `source/files.rs`). `add_files(paths, folder_ids) -> AddFilesResult` (files and folders; blocks),
+  `own_files_source()` (the source id; it isn't among the installed sources), `own_page(url) -> bytes` for `comicly-file:` page and cover URLs. Pages of PDFs
+  are `comicly-pdf:///<path>?page=n`: the platform draws them, and tells the core how many there are (`set_pdf_reader`, call it at start).
+  `CoreError.File` says why a file can't be read. Titles of this source have nothing to download, no web page and no other source.
+- **0.28.0** (v2, also). Setting `accent_color` (0xRRGGBB, none = lime) and `accent_palette(color) -> AccentPalette`: the shades to draw with in dark and
+  light themes, readable whatever was picked. Never use the raw color for text.
+- **0.28.0** (v2: crop borders). `page_crop(gray, width, height) -> PageCrop?`: the part of a decoded page without its empty margins (one byte of
+  brightness per pixel). Setting `reader_crop_borders` (off); platforms leave the long strip alone. `UpscaleKey.cropped` (default false) keeps upscaled
+  pages with and without margins apart. Additive.
+- **0.27.0** (the Windows installer). `remove_all_downloads(data_dir)`, a function without a `Core`: deletes every downloaded chapter of
+  that library in whichever folder it is, for uninstalling. Additive.
 - **0.26.0** (M5: backups and imports; `backup.rs`, `backup_formats.rs`, migration 14).
   - `create_backup(path)`, `backup_file_name()`; `backup_settings()` / `set_backup_settings()`, `automatic_backup(default_folder)`: call it after
     start and hourly, the core decides whether one is due (once a day, when something changed; the last 7 are kept).

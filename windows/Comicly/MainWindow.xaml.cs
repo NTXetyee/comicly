@@ -74,7 +74,7 @@ public sealed partial class MainWindow : Window
             if (e.PropertyName == nameof(ShellViewModel.LastError) && _shell.LastError is { } error)
             {
                 CrashLog.Note("Shell: " + error);
-                StartupInfoBar.Title = "Something went wrong";
+                StartupInfoBar.Title = L.T("Something went wrong");
                 StartupInfoBar.Message = error;
                 StartupInfoBar.IsOpen = true;
             }
@@ -90,12 +90,16 @@ public sealed partial class MainWindow : Window
 
         if (_shell.StartupError is { } error)
         {
-            StartupInfoBar.Message = $"Comicly is running without saving changes this time. {error}";
+            StartupInfoBar.Message = L.F($"Comicly is running without saving changes this time. {error}");
             StartupInfoBar.IsOpen = true;
         }
 
         CrashInfoBar.IsOpen = Services.CrashLog.LastRunCrashed && _shell.StartupError is null;
-        Closed += (_, _) => Services.CrashLog.EndSession();
+        Closed += (_, _) =>
+        {
+            Services.DeviceSync.Finish();
+            Services.CrashLog.EndSession();
+        };
         Services.SessionEnd.Watch(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
         Navigate("library");
@@ -108,6 +112,32 @@ public sealed partial class MainWindow : Window
         CrashInfoBar.IsOpen = false;
     }
 
+    /// <summary>The page on screen.</summary>
+    public object? CurrentPage => ContentFrame.Content;
+
+    // Your own comics dropped anywhere on the window go to the library (a page with a use of its own for files handles them first).
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Handled && OnboardingHost.Visibility != Visibility.Visible && !OwnFiles.Busy
+            && e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Link;
+            e.DragUIOverride.Caption = L.T("Add to library");
+        }
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Handled || !e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+        e.Handled = true;
+        var folder = (ContentFrame.Content as LibraryPage)?.FolderId;
+        var items = await e.DataView.GetStorageItemsAsync();
+        await OwnFiles.AddAsync(items.Select(i => i.Path), folder);
+    }
+
     private IncognitoViewModel? _incognito;
 
     private void UpdateIncognito()
@@ -115,9 +145,9 @@ public sealed partial class MainWindow : Window
         var on = _incognito?.Incognito ?? _shell.Settings.Incognito;
         IncognitoBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         IncognitoSwitch.IsOn = on;
-        var state = on ? "on" : "off";
-        AutomationProperties.SetName(IncognitoNavItem, $"Incognito mode, {state}");
-        ToolTipService.SetToolTip(IncognitoNavItem, on ? "Incognito mode: on. History and tracker sync are paused" : "Incognito mode: off");
+        var state = on ? L.T("on") : L.T("off");
+        AutomationProperties.SetName(IncognitoNavItem, L.F($"Incognito mode, {state}"));
+        ToolTipService.SetToolTip(IncognitoNavItem, on ? L.T("Incognito mode: on. History and tracker sync are paused") : L.T("Incognito mode: off"));
     }
 
     private async Task LoadIncognitoAsync()

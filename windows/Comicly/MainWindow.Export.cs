@@ -32,7 +32,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e)
         {
-            ShowExportResult("Couldn't export", ExportError(e), InfoBarSeverity.Error, null);
+            ShowExportResult(L.T("Couldn't export"), ExportError(e), InfoBarSeverity.Error, null);
             return;
         }
         var cbz = name.EndsWith(".cbz", StringComparison.OrdinalIgnoreCase);
@@ -41,7 +41,7 @@ public sealed partial class MainWindow
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
             SuggestedFileName = Path.GetFileNameWithoutExtension(name),
         };
-        picker.FileTypeChoices.Add(cbz ? "Comic book archive" : "ZIP archive", [cbz ? ".cbz" : ".zip"]);
+        picker.FileTypeChoices.Add(cbz ? L.T("Comic book archive") : L.T("ZIP archive"), [cbz ? ".cbz" : ".zip"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         if (await picker.PickSaveFileAsync().OrExplainAsync() is not { } file)
         {
@@ -51,12 +51,12 @@ public sealed partial class MainWindow
         var cancel = _exportCancel = new CancellationTokenSource();
         _exportedPath = null;
         ExportInfoBar.Severity = InfoBarSeverity.Informational;
-        ExportInfoBar.Title = chapterKeys.Count == 1 ? "Exporting 1 chapter" : $"Exporting {chapterKeys.Count} chapters";
+        ExportInfoBar.Title = chapterKeys.Count == 1 ? L.T("Exporting 1 chapter") : L.F($"Exporting {chapterKeys.Count} chapters");
         ExportInfoBar.Message = file.Name;
         ExportInfoBar.IsClosable = false;
         ExportProgressBar.Visibility = Visibility.Visible;
         ExportProgressBar.IsIndeterminate = true;
-        ExportActionButton.Content = "Cancel";
+        ExportActionButton.Content = L.T("Cancel");
         ExportActionButton.Visibility = Visibility.Visible;
         ExportInfoBar.IsOpen = true;
 
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
             var finished = await App.Core.ExportCbzAsync(sourceId, mangaKey, chapterKeys, file.Path, progress);
             if (finished)
             {
-                ShowExportResult("Exported", file.Name, InfoBarSeverity.Success, file.Path);
+                ShowExportResult(L.T("Exported"), file.Name, InfoBarSeverity.Success, file.Path);
             }
             else
             {
@@ -79,7 +79,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e)
         {
-            ShowExportResult("Couldn't export", ExportError(e), InfoBarSeverity.Error, null);
+            ShowExportResult(L.T("Couldn't export"), ExportError(e), InfoBarSeverity.Error, null);
         }
         finally
         {
@@ -96,7 +96,7 @@ public sealed partial class MainWindow
         ExportInfoBar.Message = message;
         ExportInfoBar.IsClosable = true;
         ExportProgressBar.Visibility = Visibility.Collapsed;
-        ExportActionButton.Content = "Show in folder";
+        ExportActionButton.Content = L.T("Show in folder");
         ExportActionButton.Visibility = path is null ? Visibility.Collapsed : Visibility.Visible;
         ExportInfoBar.IsOpen = true;
     }
@@ -107,7 +107,7 @@ public sealed partial class MainWindow
         {
             cancel.Cancel();
             ExportActionButton.Visibility = Visibility.Collapsed;
-            ExportInfoBar.Title = "Cancelling";
+            ExportInfoBar.Title = L.T("Cancelling");
             return;
         }
         if (_exportedPath is { } path)
@@ -120,7 +120,7 @@ public sealed partial class MainWindow
     /// <summary>File errors from the core arrive as "database" errors; say it was the file.</summary>
     private static string ExportError(Exception e) => e switch
     {
-        CoreFailure { Kind: CoreFailureKind.Database } f => $"The file couldn't be written. ({f.InnerException?.Message ?? f.Message})",
+        CoreFailure { Kind: CoreFailureKind.Database } f => L.F($"The file couldn't be written. ({f.InnerException?.Message ?? f.Message})"),
         CoreFailure f => f.Message,
         _ => e.Message,
     };

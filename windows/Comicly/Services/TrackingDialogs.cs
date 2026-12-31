@@ -44,22 +44,22 @@ public static class TrackingDialogs
         var dialog = new ContentDialog
         {
             XamlRoot = owner.XamlRoot,
-            Title = $"Tracking · {title}",
+            Title = L.F($"Tracking · {title}"),
             Content = new ScrollViewer { Content = panel, MaxHeight = 620 },
-            CloseButtonText = "Close",
+            CloseButtonText = L.T("Close"),
             RequestedTheme = owner.ActualTheme,
         };
         void UpdateButtons()
         {
             if (vm.IsTracked)
             {
-                dialog.PrimaryButtonText = vm.IsRemoved ? "" : "Save";
+                dialog.PrimaryButtonText = vm.IsRemoved ? "" : L.T("Save");
                 dialog.IsPrimaryButtonEnabled = vm.HasChanges;
                 dialog.DefaultButton = ContentDialogButton.Primary;
             }
             else if (vm.IsSignedIn)
             {
-                dialog.PrimaryButtonText = "Track";
+                dialog.PrimaryButtonText = L.T("Track");
                 dialog.IsPrimaryButtonEnabled = vm.CanTrack;
                 dialog.DefaultButton = ContentDialogButton.Primary;
             }
@@ -115,15 +115,15 @@ public static class TrackingDialogs
         var dialog = new ContentDialog
         {
             XamlRoot = owner.XamlRoot,
-            Title = vm.IsTracked ? $"{vm.Name} · {title}" : $"Track on {vm.Name}",
+            Title = vm.IsTracked ? $"{vm.Name} · {title}" : L.F($"Track on {vm.Name}"),
             Content = new ScrollViewer { Content = panel, MaxHeight = 620 },
-            CloseButtonText = "Cancel",
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = owner.ActualTheme,
         };
         void UpdateButtons()
         {
-            dialog.PrimaryButtonText = vm.IsTracked ? "Save" : "Track";
+            dialog.PrimaryButtonText = vm.IsTracked ? L.T("Save") : L.T("Track");
             dialog.IsPrimaryButtonEnabled = vm.IsTracked ? vm.Status is not null : vm.CanTrack;
         }
         vm.PropertyChanged += (_, e) =>

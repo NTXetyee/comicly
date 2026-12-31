@@ -3,12 +3,13 @@
     x:Class="Comicly.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:views="using:Comicly.Views"
     Title="Comicly">
 
     <!-- Navigation shell (design 2.2 / chapter 10): title bar with search, NavigationView with folders under Library. -->
     <!-- B12: Grid-level shortcuts showed a "Ctrl+K" tip wherever the mouse rested. -->
-    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="RootGrid" Background="{ThemeResource ComiclyWindowBrush}" KeyboardAcceleratorPlacementMode="Hidden" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -61,8 +62,8 @@
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="TitleSearch"
                     AutomationProperties.AcceleratorKey="Control+K"
-                    AutomationProperties.Name="Search your library and sources"
-                    PlaceholderText="Search library and sources (Ctrl+K)"
+                    AutomationProperties.Name="{l:T Text='Search your library and sources'}"
+                    PlaceholderText="{l:T Text='Search library and sources (Ctrl+K)'}"
                     QueryIcon="Find"
                     QuerySubmitted="OnTitleSearchSubmitted" />
             </TitleBar.Content>
@@ -78,7 +79,7 @@
                     AutomationProperties.AutomationId="ZoomLevel"
                     Background="Transparent"
                     BorderThickness="0"
-                    ToolTipService.ToolTip="Zoom (Ctrl+plus, Ctrl+minus, Ctrl+0)"
+                    ToolTipService.ToolTip="{l:T Text='Zoom (Ctrl+plus, Ctrl+minus, Ctrl+0)'}"
                     Visibility="Collapsed">
                     <TextBlock x:Name="ZoomText" Style="{StaticResource CaptionTextBlockStyle}" />
                     <Button.Flyout>
@@ -86,10 +87,10 @@
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <Button
                                     AutomationProperties.AutomationId="ZoomOut"
-                                    AutomationProperties.Name="Zoom out"
+                                    AutomationProperties.Name="{l:T Text='Zoom out'}"
                                     Click="OnZoomOutClick"
                                     Style="{StaticResource SubtleIconButtonStyle}"
-                                    ToolTipService.ToolTip="Zoom out (Ctrl+minus)">
+                                    ToolTipService.ToolTip="{l:T Text='Zoom out (Ctrl+minus)'}">
                                     <FontIcon FontSize="14" Glyph="&#xE738;" />
                                 </Button>
                                 <TextBlock
@@ -99,18 +100,18 @@
                                     TextAlignment="Center" />
                                 <Button
                                     AutomationProperties.AutomationId="ZoomIn"
-                                    AutomationProperties.Name="Zoom in"
+                                    AutomationProperties.Name="{l:T Text='Zoom in'}"
                                     Click="OnZoomInClick"
                                     Style="{StaticResource SubtleIconButtonStyle}"
-                                    ToolTipService.ToolTip="Zoom in (Ctrl+plus)">
+                                    ToolTipService.ToolTip="{l:T Text='Zoom in (Ctrl+plus)'}">
                                     <FontIcon FontSize="14" Glyph="&#xE710;" />
                                 </Button>
                                 <Button
                                     Margin="8,0,0,0"
                                     AutomationProperties.AutomationId="ZoomReset"
                                     Click="OnZoomResetClick"
-                                    Content="Reset"
-                                    ToolTipService.ToolTip="Back to 100% (Ctrl+0)" />
+                                    Content="{l:T Text='Reset'}"
+                                    ToolTipService.ToolTip="{l:T Text='Back to 100% (Ctrl+0)'}" />
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>
@@ -121,11 +122,11 @@
                     Height="32"
                     Padding="0"
                     AutomationProperties.AutomationId="CompactSearch"
-                    AutomationProperties.Name="Search"
+                    AutomationProperties.Name="{l:T Text='Search'}"
                     Click="OnCompactSearchClick"
                     Background="Transparent"
                     BorderThickness="0"
-                    ToolTipService.ToolTip="Search (Ctrl+K)"
+                    ToolTipService.ToolTip="{l:T Text='Search (Ctrl+K)'}"
                     Visibility="Collapsed">
                     <FontIcon FontSize="15" Glyph="&#xE721;" />
                 </Button>
@@ -149,7 +150,7 @@
                 <NavigationViewItem
                     x:Name="LibraryNavItem"
                     AutomationProperties.AutomationId="Nav_library"
-                    Content="Library"
+                    Content="{l:T Text='Library'}"
                     IsExpanded="True"
                     SelectsOnInvoked="True"
                     Tag="library">
@@ -157,27 +158,27 @@
                         <FontIcon Glyph="&#xE8F1;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_updates" Content="Updates" Tag="updates">
+                <NavigationViewItem AutomationProperties.AutomationId="Nav_updates" Content="{l:T Text='Updates'}" Tag="updates">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEA8F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_downloads" Content="Downloads" Tag="downloads">
+                <NavigationViewItem AutomationProperties.AutomationId="Nav_downloads" Content="{l:T Text='Downloads'}" Tag="downloads">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE896;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_browse" Content="Browse" Tag="browse">
+                <NavigationViewItem AutomationProperties.AutomationId="Nav_browse" Content="{l:T Text='Browse'}" Tag="browse">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE774;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_history" Content="History" Tag="history">
+                <NavigationViewItem AutomationProperties.AutomationId="Nav_history" Content="{l:T Text='History'}" Tag="history">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE81C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem AutomationProperties.AutomationId="Nav_search" Content="Search" Tag="search">
+                <NavigationViewItem AutomationProperties.AutomationId="Nav_search" Content="{l:T Text='Search'}" Tag="search">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE721;" />
                     </NavigationViewItem.Icon>
@@ -189,9 +190,9 @@
                 <NavigationViewItem
                     x:Name="IncognitoNavItem"
                     AutomationProperties.AutomationId="Nav_incognito"
-                    AutomationProperties.Name="Incognito mode, off"
+                    AutomationProperties.Name="{l:T Text='Incognito mode, off'}"
                     SelectsOnInvoked="False"
-                    ToolTipService.ToolTip="Incognito mode: off">
+                    ToolTipService.ToolTip="{l:T Text='Incognito mode: off'}">
                     <NavigationViewItem.Icon>
                         <PathIcon x:Name="IncognitoNavIcon" />
                     </NavigationViewItem.Icon>
@@ -203,7 +204,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" Text="Incognito" />
+                        <TextBlock VerticalAlignment="Center" Text="{l:T Text='Incognito'}" />
                         <ToggleSwitch
                             x:Name="IncognitoSwitch"
                             Grid.Column="1"
@@ -220,7 +221,7 @@
                 <NavigationViewItem
                     x:Name="SettingsNavItem"
                     AutomationProperties.AutomationId="Nav_settings"
-                    Content="Settings"
+                    Content="{l:T Text='Settings'}"
                     Tag="settings">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE713;" />
@@ -235,21 +236,21 @@
                 </Grid.RowDefinitions>
                 <InfoBar
                     x:Name="StartupInfoBar"
-                    Title="Your library couldn't be opened"
+                    Title="{l:T Text='Your library couldn`t be opened'}"
                     Margin="36,16,36,0"
                     IsOpen="False"
                     Severity="Error" />
                 <!-- The previous run crashed: say so once, with the way to the local logs. -->
                 <InfoBar
                     x:Name="CrashInfoBar"
-                    Title="Comicly closed unexpectedly last time"
+                    Title="{l:T Text='Comicly closed unexpectedly last time'}"
                     Margin="36,16,36,0"
                     AutomationProperties.AutomationId="CrashInfoBar"
                     IsOpen="False"
-                    Message="What happened is saved in crash.log on this PC. Nothing was sent anywhere."
+                    Message="{l:T Text='What happened is saved in crash.log on this PC. Nothing was sent anywhere.'}"
                     Severity="Warning">
                     <InfoBar.ActionButton>
-                        <Button Click="OnOpenCrashFolderClick" Content="Open the log folder" />
+                        <Button Click="OnOpenCrashFolderClick" Content="{l:T Text='Open the log folder'}" />
                     </InfoBar.ActionButton>
                 </InfoBar>
                 <!--

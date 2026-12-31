@@ -67,14 +67,14 @@ public sealed partial class UpdatesPage : Page
             item.Click += async (_, _) => await action();
             menu.Items.Add(item);
         }
-        Add("Read", "", async () =>
+        Add(L.T("Read"), "", async () =>
         {
             if (await ViewModel.ReaderForAsync(row) is { } reader)
             {
                 App.MainWindow.NavigateSub(typeof(ReaderPage), reader);
             }
         });
-        Add("Open title", "", () =>
+        Add(L.T("Open title"), "", () =>
         {
             App.MainWindow.NavigateSub(typeof(TitlePage), new TitleRef(row.SourceId, row.Key, row.Title, row.CoverUrl));
             return Task.CompletedTask;
@@ -82,15 +82,15 @@ public sealed partial class UpdatesPage : Page
         menu.Items.Add(new MenuFlyoutSeparator());
         if (row.Read)
         {
-            Add("Mark unread", "", () => ViewModel.MarkReadAsync(row, false));
+            Add(L.T("Mark unread"), "", () => ViewModel.MarkReadAsync(row, false));
         }
         else
         {
-            Add("Mark read", "", () => ViewModel.MarkReadAsync(row, true));
+            Add(L.T("Mark read"), "", () => ViewModel.MarkReadAsync(row, true));
         }
         if (row.CanDownload)
         {
-            Add("Download", "", () => ViewModel.DownloadAsync(row));
+            Add(L.T("Download"), "", () => ViewModel.DownloadAsync(row));
         }
         if (args.TryGetPosition(element, out var point))
         {

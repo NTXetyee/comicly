@@ -65,7 +65,7 @@ public sealed partial class LibraryRefresher : ObservableObject
             }
             if (settings is { RefreshWifiOnly: true } && !NetworkAllowed())
             {
-                StatusText = "Not checked for new chapters: this network is metered.";
+                StatusText = L.T("Not checked for new chapters: this network is metered.");
                 await pull;
                 return;
             }
@@ -80,7 +80,7 @@ public sealed partial class LibraryRefresher : ObservableObject
             }
             catch (CoreFailure e)
             {
-                StatusText = $"Couldn't check for new chapters. {e.Message}";
+                StatusText = L.F($"Couldn't check for new chapters. {e.Message}");
             }
             await pull;
         }
@@ -96,19 +96,19 @@ public sealed partial class LibraryRefresher : ObservableObject
         if (r.Checked == 0 && r.Failed == 0)
         {
             // An empty library says so itself; a skipped one is the settings' doing.
-            return r.Skipped == 0 ? "" : $"Nothing checked at {time}: Settings › Library skips every title.";
+            return r.Skipped == 0 ? "" : L.F($"Nothing checked at {time}: Settings › Library skips every title.");
         }
-        var titles = r.Checked == 1 ? "1 title" : $"{r.Checked} titles";
+        var titles = r.Checked == 1 ? L.T("1 title") : L.F($"{r.Checked} titles");
         var found = r.NewChapters switch
         {
-            0 => "no new chapters",
-            1 => "1 new chapter",
-            var n => $"{n} new chapters",
+            0 => L.T("no new chapters"),
+            1 => L.T("1 new chapter"),
+            var n => L.F($"{n} new chapters"),
         };
-        var text = $"Checked {titles} at {time}: {found}";
+        var text = L.F($"Checked {titles} at {time}: {found}");
         if (r.Failed > 0)
         {
-            text += r.Failed == 1 ? ". 1 title couldn't be checked" : $". {r.Failed} titles couldn't be checked";
+            text += r.Failed == 1 ? L.T(". 1 title couldn't be checked") : L.F($". {r.Failed} titles couldn't be checked");
         }
         return text + ".";
     }
@@ -116,17 +116,19 @@ public sealed partial class LibraryRefresher : ObservableObject
     /// <summary>Notification body: "3 new chapters of Ashen Crown and 2 more".</summary>
     public static string NotificationText(LibraryRefreshResult r)
     {
-        var what = r.NewChapters == 1 ? "1 new chapter" : $"{r.NewChapters} new chapters";
-        var titles = r.UpdatedTitles;
-        var of = titles.Length switch
-        {
-            0 => "",
-            1 => $" of {titles[0]}",
-            2 => $" of {titles[0]} and {titles[1]}",
-            _ => $" of {titles[0]} and {titles.Length - 1} more",
-        };
-        return what + of + ".";
+        var what = r.NewChapters == 1 ? L.T("1 new chapter") : L.F($"{r.NewChapters} new chapters");
+        var whose = Whose(r.UpdatedTitles);
+        return whose.Length == 0 ? what + "." : L.F($"{what} of {whose}.");
     }
+
+    /// <summary>"Ashen Crown", "Ashen Crown and Nine Tides", "Ashen Crown and 2 more".</summary>
+    public static string Whose(IReadOnlyList<string> titles) => titles.Count switch
+    {
+        0 => "",
+        1 => titles[0],
+        2 => L.F($"{titles[0]} and {titles[1]}"),
+        _ => L.F($"{titles[0]} and {titles.Count - 1} more"),
+    };
 }
 
 /// <summary>One new chapter in the Updates list.</summary>
@@ -149,10 +151,10 @@ public sealed record UpdateRow(ChapterUpdate Update)
         get
         {
             var c = Update.Chapter;
-            var number = c.Number is { } n ? $"Ch. {n.ToString("0.##", CultureInfo.CurrentCulture)}" : null;
+            var number = c.Number is { } n ? L.F($"Ch. {n.ToString("0.##", CultureInfo.CurrentCulture)}") : null;
             return (number, string.IsNullOrWhiteSpace(c.Title)) switch
             {
-                (null, true) => "New chapter",
+                (null, true) => L.T("New chapter"),
                 (null, false) => c.Title!,
                 (_, true) => number,
                 _ => $"{number} · {c.Title}",
@@ -161,8 +163,8 @@ public sealed record UpdateRow(ChapterUpdate Update)
     }
 
     public bool CanDownload => !Downloaded && !Update.Chapter.Locked;
-    public string DownloadLabel => $"Download {Title} {ChapterText}";
-    public string AutomationName => $"{Title}, {ChapterText}{(Read ? ", read" : "")}{(Downloaded ? ", downloaded" : "")}";
+    public string DownloadLabel => L.F($"Download {Title} {ChapterText}");
+    public string AutomationName => $"{LanguageLabels.Spoken(Title, SourceId, Key)}, {ChapterText}{(Read ? ", " + L.T("read") : "")}{(Downloaded ? ", " + L.T("downloaded") : "")}";
 }
 
 public sealed class UpdateGroup(string header, IEnumerable<UpdateRow> rows) : ObservableCollection<UpdateRow>(rows)
@@ -201,8 +203,8 @@ public sealed partial class UpdatesViewModel : CoreViewModel, IDisposable
         var today = DateTime.Today;
         foreach (var day in updates.Select(u => new UpdateRow(u)).GroupBy(r => r.FoundAt.LocalDateTime.Date).OrderByDescending(g => g.Key))
         {
-            var header = day.Key == today ? "Today"
-                : day.Key == today.AddDays(-1) ? "Yesterday"
+            var header = day.Key == today ? L.T("Today")
+                : day.Key == today.AddDays(-1) ? L.T("Yesterday")
                 : Models.Days.Heading(day.Key, today);
             groups.Add(new UpdateGroup(header, day));
         }

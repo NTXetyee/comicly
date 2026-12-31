@@ -20,7 +20,7 @@ public sealed record ChapterActions(bool Download, bool DeleteDownload, bool Mar
 {
     /// <param name="canUpscale">This device can upscale (M4): "Download upscaled" shows only then.</param>
     public static ChapterActions For(IReadOnlyCollection<ChapterRow> rows, bool canUpscale = false) => new(
-        Download: rows.Any(r => !r.IsDownloaded && r.QueueState is null && !r.Chapter.Locked),
+        Download: rows.Any(r => !r.IsDownloaded && r.QueueState is null && !r.Chapter.Locked && !r.IsOwnFile),
         DeleteDownload: rows.Any(r => r.IsDownloaded),
         MarkRead: rows.Any(r => !r.IsRead),
         MarkUnread: rows.Any(r => r.IsRead || r.HasProgressText),
@@ -30,6 +30,9 @@ public sealed record ChapterActions(bool Download, bool DeleteDownload, bool Mar
 public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = null)
 {
     public bool IsRead => Progress?.Read == true;
+
+    /// <summary>One of the reader's own files: it is on this PC already.</summary>
+    public bool IsOwnFile { get; init; }
 
     /// <summary>All pages are on disk (reads offline).</summary>
     public bool IsDownloaded { get; init; }
@@ -46,15 +49,15 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
     public bool IsUpscaled => UpscaledScale > 0;
 
     /// <summary>"Download upscaled" would change something: not upscaled or on its way to it.</summary>
-    public bool CanDownloadUpscaled => !IsUpscaled && QueueUpscale == 0 && !Chapter.Locked;
+    public bool CanDownloadUpscaled => !IsUpscaled && QueueUpscale == 0 && !Chapter.Locked && !IsOwnFile;
 
     /// <summary>Export as CBZ: from the download, or from the source unless the chapter is locked there.</summary>
-    public bool CanExport => IsDownloaded || !Chapter.Locked;
+    public bool CanExport => (IsDownloaded || !Chapter.Locked) && !IsOwnFile;
 
     /// <summary>M1: " · " and "Upscaled 2×" after the date and group (the badge is in the accent colour).</summary>
     public string UpscaledSeparator => IsUpscaled && Subtitle.Length > 0 ? " · " : "";
 
-    public string UpscaledText => IsUpscaled ? $"Upscaled {UpscaledScale}×" : "";
+    public string UpscaledText => IsUpscaled ? L.F($"Upscaled {UpscaledScale}×") : "";
 
     public bool HasDownloadMark => IsDownloaded || QueueState is not null;
 
@@ -63,15 +66,15 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
 
     public string DownloadText => (QueueState, IsDownloaded) switch
     {
-        (DownloadState.Upscaling, _) => "Downloaded, upscaling",
-        (DownloadState.WaitingToUpscale, _) => "Downloaded, waiting to upscale",
-        (DownloadState.Paused, true) => "Downloaded, upscaling paused",
-        (DownloadState.Failed, true) => "Downloaded, upscaling failed",
-        (_, true) => IsUpscaled ? $"Downloaded, upscaled {UpscaledScale}×" : "Downloaded",
-        (DownloadState.Downloading, _) => "Downloading",
-        (DownloadState.Paused, _) => "Download paused",
-        (DownloadState.Failed, _) => "Download failed",
-        (DownloadState.Queued, _) => "Waiting to download",
+        (DownloadState.Upscaling, _) => L.T("Downloaded, upscaling"),
+        (DownloadState.WaitingToUpscale, _) => L.T("Downloaded, waiting to upscale"),
+        (DownloadState.Paused, true) => L.T("Downloaded, upscaling paused"),
+        (DownloadState.Failed, true) => L.T("Downloaded, upscaling failed"),
+        (_, true) => IsUpscaled ? L.F($"Downloaded, upscaled {UpscaledScale}×") : L.T("Downloaded"),
+        (DownloadState.Downloading, _) => L.T("Downloading"),
+        (DownloadState.Paused, _) => L.T("Download paused"),
+        (DownloadState.Failed, _) => L.T("Download failed"),
+        (DownloadState.Queued, _) => L.T("Waiting to download"),
         _ => "",
     };
 
@@ -85,7 +88,7 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
 
     /// <summary>"Page 5 of 12" for a chapter in progress; empty otherwise.</summary>
     public string ProgressText => Progress is { Read: false, Page: > 0 } p
-        ? p.PageCount is { } count ? $"Page {p.Page + 1} of {count}" : $"Page {p.Page + 1}"
+        ? p.PageCount is { } count ? L.F($"Page {p.Page + 1} of {count}") : L.F($"Page {p.Page + 1}")
         : "";
 
     public bool HasProgressText => ProgressText.Length > 0;
@@ -97,12 +100,12 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
     {
         get
         {
-            var number = Chapter.Number is { } n ? $"Chapter {n.ToString("0.##", CultureInfo.CurrentCulture)}" : null;
-            var volume = Chapter.Volume is { } v ? $"Vol. {v.ToString("0.##", CultureInfo.CurrentCulture)}" : null;
+            var number = Chapter.Number is { } n ? L.F($"Chapter {n.ToString("0.##", CultureInfo.CurrentCulture)}") : null;
+            var volume = Chapter.Volume is { } v ? L.F($"Vol. {v.ToString("0.##", CultureInfo.CurrentCulture)}") : null;
             var head = string.Join(" ", new[] { volume, number }.Where(s => s is not null));
             return (head.Length, string.IsNullOrWhiteSpace(Chapter.Title)) switch
             {
-                (0, true) => "Untitled chapter",
+                (0, true) => L.T("Untitled chapter"),
                 (0, false) => Chapter.Title!,
                 (_, true) => head,
                 _ => $"{head} · {Chapter.Title}",
@@ -125,7 +128,7 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
             }
             if (Chapter.Locked)
             {
-                parts.Add("Locked");
+                parts.Add(L.T("Locked"));
             }
             return string.Join(" · ", parts);
         }
@@ -142,11 +145,11 @@ public sealed record ChapterRow(Chapter Chapter, ChapterProgress? Progress = nul
             }
             if (IsRead)
             {
-                parts.Add("read");
+                parts.Add(L.T("read"));
             }
             if (DownloadText.Length > 0)
             {
-                parts.Add(DownloadText.ToLowerInvariant());
+                parts.Add(L.Lower(DownloadText));
             }
             else if (HasProgressText)
             {
@@ -163,7 +166,7 @@ public sealed partial class FolderChoiceViewModel(FolderInfo folder, bool select
     public FolderInfo Folder { get; } = folder;
     public long Id => Folder.Id;
     public string Name => Folder.Name;
-    public string Kind => Folder.IsTracker ? "Tracker status" : "Folder";
+    public string Kind => Folder.IsTracker ? L.T("Tracker status") : L.T("Folder");
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; } = selected;
@@ -225,22 +228,22 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     /// <summary>Under the source name: "AniList · Ch. 97 synced" (the preferred tracker), or why it isn't.</summary>
     public string TrackerLine => !IsSignedIn || !InLibrary ? ""
-        : Tracked is null ? $"Not on {Core.PreferredName}"
-        : Tracked.Removed ? $"Removed on {TrackerNames.Name(Tracked.Tracker)}"
-        : Sending ? $"{TrackerNames.Name(Tracked.Tracker)} · waiting to send"
-        : Tracked.Progress > 0 ? $"{TrackerNames.Name(Tracked.Tracker)} · Ch. {Tracked.Progress} synced" : $"{TrackerNames.Name(Tracked.Tracker)} · not started";
+        : Tracked is null ? L.F($"Not on {Core.PreferredName}")
+        : Tracked.Removed ? L.F($"Removed on {TrackerNames.Name(Tracked.Tracker)}")
+        : Sending ? L.F($"{TrackerNames.Name(Tracked.Tracker)} · waiting to send")
+        : Tracked.Progress > 0 ? L.F($"{TrackerNames.Name(Tracked.Tracker)} · Ch. {Tracked.Progress} synced") : L.F($"{TrackerNames.Name(Tracked.Tracker)} · not started");
 
-    public string TrackerTileText => IsTracked ? TrackerNames.Name(Tracked!.Tracker) : "Tracking";
+    public string TrackerTileText => IsTracked ? TrackerNames.Name(Tracked!.Tracker) : L.T("Tracking");
 
     /// <summary>W6.1: the Tracking tile's tooltip. A title outside the library can't be tracked yet.</summary>
     public string TrackingTileTip => TrackingTip(InLibrary);
 
-    public static string TrackingTip(bool inLibrary) => inLibrary ? "Tracking" : "Add to library first";
+    public static string TrackingTip(bool inLibrary) => inLibrary ? L.T("Tracking") : L.T("Add to library first");
 
-    public string TrackerTileName => IsTracked ? $"Tracking on {TrackerNames.Name(Tracked!.Tracker)}: {StatusChoice.NameOf(Tracked!.Status)}, chapter {Tracked.Progress}" : "Tracking";
+    public string TrackerTileName => IsTracked ? L.F($"Tracking on {TrackerNames.Name(Tracked!.Tracker)}: {StatusChoice.NameOf(Tracked!.Status)}, chapter {Tracked.Progress}") : L.T("Tracking");
 
     /// <summary>The library tile: the tracker status folder (Reading…) or "In library".</summary>
-    public string FolderTileText => Tracked is { Removed: false } t ? StatusChoice.NameOf(t.Status) : "In library";
+    public string FolderTileText => Tracked is { Removed: false } t ? StatusChoice.NameOf(t.Status) : L.T("In library");
 
     partial void OnTitleIdChanged(long? value)
     {
@@ -416,7 +419,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(LibraryButtonText), nameof(ShowActions), nameof(TrackerLine), nameof(TrackingTileTip))]
+    [NotifyPropertyChangedFor(nameof(InLibrary), nameof(CanChangeSource), nameof(LibraryButtonText), nameof(ShowActions), nameof(TrackerLine), nameof(TrackingTileTip))]
     public partial long? TitleId { get; private set; }
 
     /// <summary>B11: the source was uninstalled; the page shows what the library knows and a way back to Browse.</summary>
@@ -431,7 +434,14 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
 
     public bool CanReinstall => SourceMissing && !FromAnotherApp;
 
-    public bool CanDownload => ShowChapterHeader && !FromAnotherApp;
+    public bool CanDownload => ShowChapterHeader && !FromAnotherApp && !IsOwnFiles;
+
+    /// <summary>Made of files on this PC: nothing to download, no other source, no web page.</summary>
+    public bool IsOwnFiles => Ref.SourceId == ComiclyCoreMethods.OwnFilesSource();
+
+    public bool HasWebPage => !IsOwnFiles;
+
+    public bool CanChangeSource => InLibrary && !IsOwnFiles;
 
     /// <summary>"Showing the chapters saved last time": not for a title that never had a source here.</summary>
     public bool ShowSavedNote => IsOffline && !FromAnotherApp;
@@ -446,7 +456,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     /// <summary>Library actions show with details, and for a library title whose source is gone (to remove it).</summary>
     public bool ShowActions => HasDetails || InLibrary || IsOffline;
     public bool InLibrary => TitleId is not null;
-    public string LibraryButtonText => InLibrary ? "In library" : "Add to library";
+    public string LibraryButtonText => InLibrary ? L.T("In library") : L.T("Add to library");
     public string Title => Details?.Title ?? Ref.Title ?? "";
     // Some sources give details without a cover (or an empty one); keep the one from the list.
     public string? CoverUrl => Details?.CoverUrl is { Length: > 0 } cover ? cover : Ref.CoverUrl is { Length: > 0 } r ? r : FallbackCover;
@@ -463,26 +473,26 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
                 return "";
             }
             var people = Details.Authors.Concat(Details.Artists).Distinct().ToList();
-            return people.Count == 0 ? "Unknown author" : string.Join(", ", people);
+            return people.Count == 0 ? IsOwnFiles ? "" : L.T("Unknown author") : string.Join(", ", people);
         }
     }
 
     public string StatusText => Details is null
-        ? SourceMissing ? "Source not installed" : ""
+        ? SourceMissing ? L.T("Source not installed") : ""
         : Details.Status switch
     {
-        MangaStatus.Ongoing => "Ongoing",
-        MangaStatus.Completed => "Completed",
-        MangaStatus.Cancelled => "Cancelled",
-        MangaStatus.Hiatus => "On hiatus",
-        _ => "Unknown status",
+        MangaStatus.Ongoing => L.T("Ongoing"),
+        MangaStatus.Completed => L.T("Completed"),
+        MangaStatus.Cancelled => L.T("Cancelled"),
+        MangaStatus.Hiatus => L.T("On hiatus"),
+        _ => IsOwnFiles ? "" : L.T("Unknown status"),
     };
 
     public string ChapterCountText => Chapters.Count switch
     {
-        0 => "No chapters from this source", // U11
-        1 => "1 chapter",
-        var n => $"{n} chapters",
+        0 => L.T("No chapters from this source"), // U11
+        1 => L.T("1 chapter"),
+        var n => L.F($"{n} chapters"),
     };
 
     public async Task LoadAsync()
@@ -495,7 +505,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             {
                 result = await Core.GetMangaWithChaptersAsync(Ref.SourceId, Ref.Key);
                 var sources = await Core.GetInstalledSourcesAsync();
-                SourceName = sources.FirstOrDefault(s => s.Id == Ref.SourceId)?.Name ?? Ref.SourceId;
+                SourceName = IsOwnFiles ? L.T("Your files") : sources.FirstOrDefault(s => s.Id == Ref.SourceId)?.Name ?? Ref.SourceId;
             }, busy: false);
             if (result is null)
             {
@@ -508,7 +518,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             Chapters.Clear();
             foreach (var c in result.Chapters)
             {
-                Chapters.Add(new ChapterRow(c));
+                Chapters.Add(new ChapterRow(c) { IsOwnFile = IsOwnFiles });
             }
             OnPropertyChanged(nameof(ChapterCountText));
             await RefreshProgressAsync();
@@ -614,8 +624,8 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
     public string ResumeText => Resume switch
     {
         null => "",
-        { Started: false } => "Start reading",
-        { } r => $"Continue · {new ChapterRow(r.Chapter).Title}",
+        { Started: false } => L.T("Start reading"),
+        { } r => L.F($"Continue · {new ChapterRow(r.Chapter).Title}"),
     };
 
     /// <summary>Read state per chapter and the resume point, from the core.</summary>
@@ -684,7 +694,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
             Chapters.Clear();
             foreach (var c in stored)
             {
-                Chapters.Add(new ChapterRow(c));
+                Chapters.Add(new ChapterRow(c) { IsOwnFile = IsOwnFiles });
             }
             IsOffline = true;
             OnPropertyChanged(nameof(ChapterCountText));
@@ -710,7 +720,7 @@ public sealed partial class TitleViewModel : CoreViewModel, IDisposable
         try
         {
             var sources = await Core.GetInstalledSourcesAsync();
-            SourceMissing = sources.All(s => s.Id != Ref.SourceId);
+            SourceMissing = !IsOwnFiles && sources.All(s => s.Id != Ref.SourceId);
             if (SourceMissing)
             {
                 var from = (await Core.GetTitlesWithoutSourceAsync()).FirstOrDefault(t => t.SourceId == Ref.SourceId && t.Key == Ref.Key)?.From;
@@ -794,12 +804,12 @@ public sealed record HistoryRow(HistoryEntry Entry)
         get
         {
             var time = When.ToString("t", CultureInfo.CurrentCulture);
-            return Entry.ChapterLabel is { } c ? $"{c} · {time}" : $"Opened · {time}";
+            return Entry.ChapterLabel is { } c ? $"{L.Chapter(c)} · {time}" : L.F($"Opened · {time}");
         }
     }
 
-    public string RemoveLabel => $"Remove {Title} from history";
-    public string AutomationName => $"{Title}, {Subtitle}";
+    public string RemoveLabel => L.F($"Remove {Title} from history");
+    public string AutomationName => $"{LanguageLabels.Spoken(Title, SourceId, Key)}, {Subtitle}";
 }
 
 public sealed class HistoryGroup(string header, IEnumerable<HistoryRow> rows) : ObservableCollection<HistoryRow>(rows)
@@ -841,8 +851,8 @@ public sealed partial class HistoryViewModel : CoreViewModel, IDisposable
         var today = DateTime.Today;
         foreach (var day in entries.Select(e => new HistoryRow(e)).GroupBy(r => r.When.LocalDateTime.Date).OrderByDescending(g => g.Key))
         {
-            var header = day.Key == today ? "Today"
-                : day.Key == today.AddDays(-1) ? "Yesterday"
+            var header = day.Key == today ? L.T("Today")
+                : day.Key == today.AddDays(-1) ? L.T("Yesterday")
                 : Models.Days.Heading(day.Key, today);
             Groups.Add(new HistoryGroup(header, day.OrderByDescending(r => r.When)));
         }

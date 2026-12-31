@@ -3,6 +3,7 @@
     x:Class="Comicly.Controls.SyncProgressPanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     AutomationProperties.AutomationId="SyncProgress">
 
     <!-- O5 "First sync", also opened from Settings › Tracking after connecting or switching:
@@ -23,7 +24,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="24" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Lists pulled" />
+                    <TextBlock Text="{l:T Text='Lists pulled'}" />
                     <TextBlock Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.PullText, Mode=OneWay}" />
                     <FontIcon Grid.Column="2" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="&#xE73E;" Visibility="{x:Bind ViewModel.PullDone, Mode=OneWay}" />
                     <ProgressRing Grid.Column="2" Width="18" Height="18" IsActive="{x:Bind ViewModel.IsPulling, Mode=OneWay}" />
@@ -35,7 +36,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="24" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Folders created" />
+                    <TextBlock Text="{l:T Text='Folders created'}" />
                     <TextBlock Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.FoldersText, Mode=OneWay}" />
                     <FontIcon Grid.Column="2" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="&#xE73E;" Visibility="{x:Bind ViewModel.FoldersDone, Mode=OneWay}" />
                 </Grid>
@@ -47,7 +48,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="24" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Matching to sources" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{l:T Text='Matching to sources'}" />
                         <TextBlock Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.MatchText, Mode=OneWay}" />
                         <FontIcon Grid.Column="2" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="&#xE73E;" Visibility="{x:Bind ViewModel.IsFinished, Mode=OneWay}" />
                     </Grid>
@@ -62,15 +63,15 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel HorizontalAlignment="Center">
                         <TextBlock HorizontalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.LinkedText, Mode=OneWay}" />
-                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Linked" />
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Linked'}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" HorizontalAlignment="Center">
                         <TextBlock HorizontalAlignment="Center" Foreground="{ThemeResource SystemFillColorCautionBrush}" Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.NeedALookText, Mode=OneWay}" />
-                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Need a look" />
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Need a look'}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" HorizontalAlignment="Center">
                         <TextBlock HorizontalAlignment="Center" Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.WaitingText, Mode=OneWay}" />
-                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="Waiting" />
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{l:T Text='Waiting'}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>

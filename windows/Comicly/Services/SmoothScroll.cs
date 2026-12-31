@@ -35,6 +35,7 @@ public static class SmoothScroll
         {
             root.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(LogWheel), handledEventsToo: true);
         }
+        root.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler((_, _) => ScreenRate.Hold()), handledEventsToo: true);
         root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPressed), handledEventsToo: true);
         root.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnRootReleased), handledEventsToo: true);
         root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnRootMoved), handledEventsToo: true);
@@ -219,6 +220,7 @@ public static class SmoothScroll
 
         private void OnFrame(object? sender, object e)
         {
+            ScreenRate.Hold();
             var gap = _clock.Elapsed.TotalSeconds;
             _clock.Restart();
             _frames++;
@@ -357,6 +359,7 @@ public static class SmoothScroll
 
     private static void OnAutoFrame(object? sender, object e)
     {
+        ScreenRate.Hold();
         if (_auto is not { } sv)
         {
             return;

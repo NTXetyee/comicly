@@ -1,5 +1,24 @@
 # Comicly handoff
 
+## Update 2026-12-31: Windows v2.0 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v2.0 (app 2.0.0, core 0.29.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0>, tag `windows-v2.0`,
+  built on branch `windows/v2`. What's in it and what isn't checked: `docs/status/windows.md`; the choices made: `docs/tasks/v2-windows.md`.
+- **Never open an older Comicly on a v2 library** (v1.2 doubles titles when MangaBaka is the preferred tracker). Test with `COMICLY_DATA_DIR`.
+- **Next:** what the owner finds in v2.0; sync with a real cloud folder and two PCs; Marvel and DC sources (the owner passes the bot checks); Android.
+
+## Update 2026-12-29 (night): Windows v1.2 released, with a setup program
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v1.2 (app 1.2.0, core 0.27.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v1.2>, tag
+  `windows-v1.2` on `b5fe924`. New: `Comicly-Setup-v1.2-x64.exe` (`windows/installer/`, `docs/status/windows.md`).
+- **A release has two files now:** the setup from the CI artifact `comicly-windows-setup`, unchanged, and the zip, packed as before. CI installs and
+  uninstalls that very setup file, so release only from a green run.
+- **The README on `main` and the release change at the same moment** (owner: never let them differ). Upload the files to a draft release, prepare the
+  merge for `main`, then push `main` and publish the draft in one command, and compare the live page.
+- **Never change the `AppId`** in `Comicly.iss`: updates find the installed Comicly by it.
+
 ## Update 2026-12-29: Android catches up
 - **Branch:** `claude/android-catch-up-0fab41`: Android alpha v0.1 with `windows/m3` merged in (up to Windows v1.1) and a first round of fixes. State, what is missing and
   how to build it on a Windows PC: `docs/status/android.md`. Not merged to `main`.
@@ -21,7 +40,6 @@
   `windows-v1.1` on `94733f8`. One change: animevideov3 upscales on the graphics card's queue for calculations, so scrolling no longer
   waits for it (`docs/status/windows.md`). The owner tried it in the real reader: smooth at any speed.
 - **Android** goes on in a session of its own, branch `claude/android-catch-up-0fab41` (core 0.26.0, backups and import). Not merged.
-- **What's next on Windows:** the installer (`docs/ROADMAP.md`), its flow first.
 
 ## Update 2026-12-29: Windows v1.0 released
 **Read this section first**; the sections below it are still right except where this one differs.

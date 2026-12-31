@@ -14,12 +14,12 @@ public sealed record StatusChoice(TrackerStatus? Status, string Name)
 
     public static string NameOf(TrackerStatus s) => s switch
     {
-        TrackerStatus.Reading => "Reading",
-        TrackerStatus.Planning => "Plan to Read",
-        TrackerStatus.Completed => "Completed",
-        TrackerStatus.OnHold => "On Hold",
-        TrackerStatus.Dropped => "Dropped",
-        TrackerStatus.Rereading => "Rereading",
+        TrackerStatus.Reading => L.T("Reading"),
+        TrackerStatus.Planning => L.T("Plan to Read"),
+        TrackerStatus.Completed => L.T("Completed"),
+        TrackerStatus.OnHold => L.T("On Hold"),
+        TrackerStatus.Dropped => L.T("Dropped"),
+        TrackerStatus.Rereading => L.T("Rereading"),
         _ => s.ToString(),
     };
 
@@ -44,8 +44,8 @@ public sealed class TrackerResultRow(TrackerSearchResult r)
                 parts.Add(Result.Format switch
                 {
                     "MANGA" => "Manga",
-                    "ONE_SHOT" => "One-shot",
-                    "NOVEL" => "Novel",
+                    "ONE_SHOT" => L.T("One-shot"),
+                    "NOVEL" => L.T("Novel"),
                     var f => f,
                 });
             }
@@ -55,11 +55,11 @@ public sealed class TrackerResultRow(TrackerSearchResult r)
             }
             if (Result.Chapters > 0)
             {
-                parts.Add($"{Result.Chapters} ch.");
+                parts.Add(L.F($"{Result.Chapters} ch."));
             }
             if (Result.ListStatus is { } s)
             {
-                parts.Add($"on your list: {StatusChoice.NameOf(s)}, Ch. {Result.ListProgress}");
+                parts.Add(L.F($"on your list: {StatusChoice.NameOf(s)}, Ch. {Result.ListProgress}"));
             }
             return string.Join(" · ", parts);
         }
@@ -94,17 +94,17 @@ public sealed record OtherTrackerRow(string Name, string State, string ActionTex
             var behind = t.Behind switch
             {
                 0 => "",
-                1 => "1 chapter behind your progress",
-                var n => $"{n} chapters behind your progress",
+                1 => L.T("1 chapter behind your progress"),
+                var n => L.F($"{n} chapters behind your progress"),
             };
             var state = t.HasProgress
-                ? $"Manual · {StatusChoice.NameOf(e.Status)} · Ch. {e.Progress}"
-                : $"Manual · {StatusChoice.NameOf(e.Status)}";
-            return new(name, state, "Edit", OtherTrackerAction.Edit, t, behind);
+                ? L.F($"Manual · {StatusChoice.NameOf(e.Status)} · Ch. {e.Progress}")
+                : L.F($"Manual · {StatusChoice.NameOf(e.Status)}");
+            return new(name, state, L.T("Edit"), OtherTrackerAction.Edit, t, behind);
         }
         return t.Connected
-            ? new(name, "Not tracked", "Track", OtherTrackerAction.Track, t)
-            : new(name, "Not connected", "Connect", OtherTrackerAction.Connect, t);
+            ? new(name, L.T("Not tracked"), L.T("Track"), OtherTrackerAction.Track, t)
+            : new(name, L.T("Not connected"), L.T("Connect"), OtherTrackerAction.Connect, t);
     }
 }
 
@@ -121,7 +121,7 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
 
     /// <summary>"Automatic" (folder, else reading/planning) and the statuses, for tracking a title.</summary>
     public IReadOnlyList<StatusChoice> TrackStatuses { get; } =
-        [new StatusChoice(null, "Automatic"), .. StatusChoice.All];
+        [new StatusChoice(null, L.T("Automatic")), .. StatusChoice.All];
 
     public ObservableCollection<TrackerResultRow> Results { get; } = [];
 
@@ -140,23 +140,23 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
     public bool ShowSearch => IsSignedIn && Entry is null;
     public bool ShowSignIn => !IsSignedIn;
 
-    public string ChaptersText => Entry is { Chapters: > 0 } e ? $"of {e.Chapters}" : "";
+    public string ChaptersText => Entry is { Chapters: > 0 } e ? L.F($"of {e.Chapters}") : "";
 
     /// <summary>The preferred tracker, whose entry this sheet edits.</summary>
     public string PreferredName => Core.PreferredName;
 
-    public string ConnectText => $"Connect {PreferredName} in Settings › Tracking to keep this title's status and chapters in sync.";
-    public string AsOnTracker => $"As on {PreferredName}";
-    public string RemoveText => $"Remove from {PreferredName}";
-    public string RemoveButtonText => $"Remove from {PreferredName}…";
-    public string RemoveQuestion => $"Remove this title from your {PreferredName} list? It stays in your library. You can undo it in the Sync center.";
-    public string NotOnListText => $"This title isn't on your {PreferredName}. Pick it to add it, or to link it when it's on your list already.";
-    public string SearchName => $"Search {PreferredName}";
-    public string ResultsName => $"Results on {PreferredName}";
-    public string StatusHeader => $"Status on {PreferredName}";
+    public string ConnectText => L.F($"Connect {PreferredName} in Settings › Tracking to keep this title's status and chapters in sync.");
+    public string AsOnTracker => L.F($"As on {PreferredName}");
+    public string RemoveText => L.F($"Remove from {PreferredName}");
+    public string RemoveButtonText => L.F($"Remove from {PreferredName}…");
+    public string RemoveQuestion => L.F($"Remove this title from your {PreferredName} list? It stays in your library. You can undo it in the Sync center.");
+    public string NotOnListText => L.F($"This title isn't on your {PreferredName}. Pick it to add it, or to link it when it's on your list already.");
+    public string SearchName => L.F($"Search {PreferredName}");
+    public string ResultsName => L.F($"Results on {PreferredName}");
+    public string StatusHeader => L.F($"Status on {PreferredName}");
 
-    /// <summary>AniList takes the score in the user's own format; the others out of 10.</summary>
-    public double ScoreMax => Core.Preferred == Tracker.AniList ? 100 : 10;
+    /// <summary>AniList takes the score in the user's own format, MangaBaka out of 100, the others out of 10.</summary>
+    public double ScoreMax => Core.Preferred is Tracker.AniList or Tracker.MangaBaka ? 100 : 10;
 
     [ObservableProperty]
     public partial string StateText { get; private set; } = "";
@@ -200,9 +200,9 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
                 Progress = e.Progress;
                 Score = e.Score;
                 var waiting = (await Core.GetSyncQueueAsync(Core.Preferred)).Where(q => q.MediaId == e.MediaId).ToList();
-                StateText = e.Removed ? $"Removed on {PreferredName}"
-                    : waiting.Count > 0 ? waiting.Any(w => w.Error is not null) ? "Waiting to send" : "Sending…"
-                    : "Synced";
+                StateText = e.Removed ? L.F($"Removed on {PreferredName}")
+                    : waiting.Count > 0 ? waiting.Any(w => w.Error is not null) ? L.T("Waiting to send") : L.T("Sending…")
+                    : L.T("Synced");
             }
             TrackStatus = TrackStatuses[0];
         }, busy: false);
@@ -234,7 +234,7 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
         {
             return;
         }
-        SearchStatus = $"Searching {PreferredName}…";
+        SearchStatus = L.F($"Searching {PreferredName}…");
         Results.Clear();
         SelectedResult = null;
         try
@@ -243,7 +243,7 @@ public sealed partial class TrackingSheetViewModel(CoreHost core, long titleId, 
             {
                 Results.Add(new TrackerResultRow(r));
             }
-            SearchStatus = Results.Count == 0 ? $"Nothing found on {PreferredName}. Try another name." : "";
+            SearchStatus = Results.Count == 0 ? L.F($"Nothing found on {PreferredName}. Try another name.") : "";
         }
         catch (CoreFailure e)
         {

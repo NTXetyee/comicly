@@ -308,6 +308,17 @@ public sealed class SourcesTests
         Assert.Equal(2, again.CurrentPage);
         Assert.True(again.IsPaged ? again.CurrentSpread!.Contains(2) : again.PendingScrollPage == 2);
 
+        // In the strip a setting or a resized window doesn't ask for a jump: the page view would wait for it forever.
+        await again.SetTitleModeAsync(TitleReadingMode.Vertical);
+        Assert.Equal(2, again.PendingScrollPage);
+        again.ScrolledToPending();
+        await again.UpdateSettingsAsync(s => s with { ReaderBackground = ReaderBackground.Gray });
+        again.SetWideWindow(true);
+        await again.SetTitleModeAsync(TitleReadingMode.Vertical); // The mode that's on already.
+        Assert.Equal((-1, 2), (again.PendingScrollPage, again.CurrentPage));
+        await again.SetTitleModeAsync(TitleReadingMode.Default);
+        again.ScrolledToPending();
+
         // Mark previous as read from the third chapter (reading order) marks three chapters.
         await title.MarkPreviousReadAsync(title.Chapters[^3]);
         Assert.True(title.Chapters[^1].IsRead && title.Chapters[^2].IsRead && title.Chapters[^3].IsRead);

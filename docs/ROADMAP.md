@@ -20,6 +20,9 @@ frame to it, also when one graphics card does both.
 - **Done when** a scroll with upscaling misses no more than one without it, on one card, at 60 Hz and at 165 Hz, with both models.
 
 ## v1.x: an installer (owner, 2026-12-29)
+Built and tested on 2026-12-29 (`windows/installer/`, details in `docs/status/windows.md`); released with v1.2. The owner agreed to: one page
+without choices, a Start menu entry besides the desktop shortcut, and an uninstaller that asks once, unticked, about the library.
+
 One setup file that puts Comicly in Program Files, makes one desktop shortcut and lists it under Windows' installed apps. Uninstalling there leaves
 nothing behind.
 - **Outside the program folder** Comicly keeps: its data in `%LOCALAPPDATA%\Comicly` (library, cache, browser profile), tracker sign-ins in Credential
@@ -34,12 +37,16 @@ nothing behind.
 Bugs found in v1.0; real Aidoku and Paperback backups; a note when a new version is out (needs the owner's OK on the flow).
 
 ## v2: one library on all your devices
+Released for Windows as v2.0 on 2026-12-31: 2 to 5 and 7, and MangaBaka as the preferred tracker. Still open: 1 and 6.
 1. **The phone and tablet apps at Windows level** (core 0.26 or newer, backups and import, JavaScript sources), tested on real devices.
 2. **Sync between devices** through a folder the user already syncs; no account, no server. Library, folders, sources, the page last read, and removals.
 3. **Your own files:** CBZ, PDF, EPUB.
 4. **Custom colors and themes.**
 5. **Turkish:** the app in Turkish, and Turkish sources checked and improved.
 6. **Marvel and DC:** check whether sources for Western comics work, and what the reader needs for them.
+7. **Crop borders automatically** (owner, 2026-12-29), as Aidoku does: the empty margins around a page are cut off, so the picture fills more of the
+   screen. In the core, for all platforms; the setting needs a flow first. Watch out for: pages whose art runs into the margin, the long strip (cuts
+   must not make pages jump), two pages side by side, and upscaling (crop first, so margins cost no time).
 
 Results per source stay out of this repo (private lab repo).
 

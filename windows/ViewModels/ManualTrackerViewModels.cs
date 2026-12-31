@@ -30,11 +30,11 @@ public sealed class ManualResultRow(ManualSearchResult r)
             }
             if (Result.Chapters > 0)
             {
-                parts.Add($"{Result.Chapters} ch.");
+                parts.Add(L.F($"{Result.Chapters} ch."));
             }
             if (Result.ListStatus is { } s)
             {
-                parts.Add($"on your list: {StatusChoice.NameOf(s)}, Ch. {Result.ListProgress}");
+                parts.Add(L.F($"on your list: {StatusChoice.NameOf(s)}, Ch. {Result.ListProgress}"));
             }
             return string.Join(" · ", parts);
         }
@@ -66,7 +66,7 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
     public IReadOnlyList<StatusChoice> Statuses { get; } = StatusesFor(info.Tracker);
 
     public IReadOnlyList<StatusChoice> TrackStatuses { get; } =
-        [new StatusChoice(null, "Automatic"), .. StatusesFor(info.Tracker)];
+        [new StatusChoice(null, L.T("Automatic")), .. StatusesFor(info.Tracker)];
 
     public static IReadOnlyList<StatusChoice> StatusesFor(Tracker tracker) => tracker == Tracker.MangaUpdates
         ? [.. StatusChoice.All.Where(c => c.Status != TrackerStatus.Rereading)]
@@ -89,14 +89,14 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
     [ObservableProperty]
     public partial double Score { get; set; }
 
-    public string ChaptersText => Entry is { Chapters: > 0 } e ? $"of {e.Chapters}" : "";
+    public string ChaptersText => Entry is { Chapters: > 0 } e ? L.F($"of {e.Chapters}") : "";
 
-    public string LocalText => LocalProgress > 0 ? $"Read in Comicly: Ch. {LocalProgress}" : "Nothing read in Comicly yet";
+    public string LocalText => LocalProgress > 0 ? L.F($"Read in Comicly: Ch. {LocalProgress}") : L.T("Nothing read in Comicly yet");
 
     /// <summary>The "Use Ch. N" shortcut shows while the form is behind Comicly.</summary>
     public bool UseLocalVisible => HasProgress && LocalProgress > 0 && Math.Abs(Progress - LocalProgress) > 0.001;
 
-    public string UseLocalText => $"Use Ch. {LocalProgress}";
+    public string UseLocalText => L.F($"Use Ch. {LocalProgress}");
 
     [ObservableProperty]
     public partial string Note { get; private set; } = "";
@@ -130,7 +130,7 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
             var fresh = await Core.ManualRefreshAsync(TitleId, Tracker);
             if (fresh is null)
             {
-                Note = $"This title isn't on your {Name} list anymore. Track it again to add it.";
+                Note = L.F($"This title isn't on your {Name} list anymore. Track it again to add it.");
                 Entry = null;
                 await SearchAsync(TitleName);
                 return;
@@ -140,7 +140,7 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
         }
         catch (CoreFailure e)
         {
-            Note = $"Showing what was saved last. {e.Message}";
+            Note = L.F($"Showing what was saved last. {e.Message}");
         }
     }
 
@@ -162,10 +162,10 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
         }
         if (query.Trim().Length < 3)
         {
-            SearchStatus = "Type at least 3 letters.";
+            SearchStatus = L.T("Type at least 3 letters.");
             return;
         }
-        SearchStatus = $"Searching {Name}…";
+        SearchStatus = L.F($"Searching {Name}…");
         Results.Clear();
         SelectedResult = null;
         try
@@ -174,7 +174,7 @@ public sealed partial class ManualTrackerViewModel(CoreHost core, long titleId, 
             {
                 Results.Add(new ManualResultRow(r));
             }
-            SearchStatus = Results.Count == 0 ? $"Nothing found on {Name}. Try another name." : "";
+            SearchStatus = Results.Count == 0 ? L.F($"Nothing found on {Name}. Try another name.") : "";
         }
         catch (CoreFailure e)
         {

@@ -53,11 +53,11 @@ public abstract partial class CoreViewModel(CoreHost core) : ObservableObject
 
 public sealed record SourceListRow(string Url, string Name, uint SourceCount, string? Error)
 {
-    public string Subtitle => $"{Url} · {(SourceCount == 1 ? "1 source" : $"{SourceCount} sources")}";
+    public string Subtitle => $"{Url} · {(SourceCount == 1 ? L.T("1 source") : L.F($"{SourceCount} sources"))}";
     public bool HasError => Error is not null;
-    public string RemoveLabel => $"Remove {Name}";
+    public string RemoveLabel => L.F($"Remove {Name}");
 
-    public static SourceListRow From(SourceList l) => new(l.Url, l.Name, l.SourceCount, l.Error);
+    public static SourceListRow From(SourceList l) => new(l.Url, l.Name, l.SourceCount, l.Error is { } e ? L.Core(e) : null);
 }
 
 /// <summary>Settings › Source Lists (T9): list, add by URL, remove, refresh.</summary>
@@ -87,7 +87,7 @@ public sealed partial class SourceListsViewModel : CoreViewModel, IDisposable
         var url = NewUrl.Trim();
         if (url.Length == 0)
         {
-            ErrorMessage = "Paste the address of a source list first.";
+            ErrorMessage = L.T("Paste the address of a source list first.");
             return ErrorMessage;
         }
         var error = await Attempt(() => Core.AddSourceListAsync(url));
@@ -107,12 +107,13 @@ public sealed partial class SourceListsViewModel : CoreViewModel, IDisposable
 
     public async Task<string?> RefreshAsync()
     {
-        RefreshStatus = "Refreshing…";
+        RefreshStatus = L.T("Refreshing…");
         var error = await Attempt(async () => Fill(await Core.RefreshSourceListsAsync()));
         var failed = Lists.Count(l => l.HasError);
         RefreshStatus = error is not null ? null
-            : failed > 0 ? $"Updated; {failed} {(failed == 1 ? "list" : "lists")} couldn't be read."
-            : Lists.Count == 1 ? "Updated 1 list." : $"Updated {Lists.Count} lists.";
+            : failed == 1 ? L.T("Updated; 1 list couldn't be read.")
+            : failed > 0 ? L.F($"Updated; {failed} lists couldn't be read.")
+            : Lists.Count == 1 ? L.T("Updated 1 list.") : L.F($"Updated {Lists.Count} lists.");
         return error;
     }
 
@@ -165,11 +166,11 @@ public sealed partial class SourceRowViewModel(SourceInfo info, string? listName
             }
             else if (Info.ContentRating == SourceContentRating.ContainsNsfw)
             {
-                parts.Add("Some 18+");
+                parts.Add(L.T("Some 18+"));
             }
             if (Info.Preferred)
             {
-                parts.Add("Preferred");
+                parts.Add(L.T("Preferred"));
             }
             if (ListName is not null)
             {
@@ -179,13 +180,13 @@ public sealed partial class SourceRowViewModel(SourceInfo info, string? listName
         }
     }
 
-    public string AutomationName => $"{Name}, {Subtitle}{(UpdateAvailable ? ", update available" : "")}";
+    public string AutomationName => $"{Name}, {Subtitle}{(UpdateAvailable ? ", " + L.T("update available") : "")}";
     public string InstallId => "Install_" + Id;
-    public string InstallLabel => $"Install {Name}";
-    public string OpenLabel => $"Open {Name}";
-    public string UpdateLabel => $"Update {Name}";
-    public string MoreLabel => $"More options for {Name}";
-    public string PreferredActionText => Preferred ? "Stop preferring this source" : "Make preferred source";
+    public string InstallLabel => L.F($"Install {Name}");
+    public string OpenLabel => L.F($"Open {Name}");
+    public string UpdateLabel => L.F($"Update {Name}");
+    public string MoreLabel => L.F($"More options for {Name}");
+    public string PreferredActionText => Preferred ? L.T("Stop preferring this source") : L.T("Make preferred source");
 
     [ObservableProperty]
     public partial bool IsWorking { get; set; }
@@ -194,11 +195,12 @@ public sealed partial class SourceRowViewModel(SourceInfo info, string? listName
     {
         if (code == "multi")
         {
-            return "Multi-language";
+            return L.T("Multi-language");
         }
         try
         {
-            return CultureInfo.GetCultureInfo(code).EnglishName;
+            var language = CultureInfo.GetCultureInfo(code);
+            return L.Language == "en" ? language.EnglishName : language.DisplayName;
         }
         catch (CultureNotFoundException)
         {
@@ -247,7 +249,7 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
     [ObservableProperty]
     public partial string AvailableCountText { get; private set; } = "";
 
-    public const string AllLanguages = "All languages";
+    public static string AllLanguages => L.T("All languages");
 
     partial void OnAvailableQueryChanged(string value) => ApplyFilter();
     partial void OnLanguageIndexChanged(int value) => ApplyFilter();
@@ -268,8 +270,8 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
             Available.Add(r);
         }
         AvailableCountText = shown.Count == _available.Count
-            ? _available.Count == 1 ? "1 source" : $"{_available.Count} sources"
-            : $"{shown.Count} of {_available.Count} sources";
+            ? _available.Count == 1 ? L.T("1 source") : L.F($"{_available.Count} sources")
+            : L.F($"{shown.Count} of {_available.Count} sources");
     }
 
     // Lists that were never fetched are fetched once per launch, so their sources show up
@@ -364,16 +366,17 @@ public sealed partial class BrowseViewModel : CoreViewModel, IDisposable
         var parts = new List<string>();
         if (installed > 0 || reinstalled == 0)
         {
-            parts.Add($"Installed {installed} {(installed == 1 ? "source" : "sources")}");
+            parts.Add(installed == 1 ? L.T("Installed 1 source") : L.F($"Installed {installed} sources"));
         }
         if (reinstalled > 0)
         {
-            parts.Add($"{(parts.Count == 0 ? "R" : "r")}einstalled {reinstalled} already installed {(reinstalled == 1 ? "source" : "sources")}");
+            var again = L.Count((uint)reinstalled, "already installed source");
+            parts.Add(parts.Count == 0 ? L.F($"Reinstalled {again}") : L.F($"reinstalled {again}"));
         }
         var summary = string.Join(", ", parts);
         if (failures.Count > 0)
         {
-            summary += $", {failures.Count} failed: {string.Join("; ", failures)}";
+            summary += L.F($", {failures.Count} failed: {string.Join("; ", failures)}");
         }
         LastInstallSummary = summary + ".";
         LastInstallHadFailures = failures.Count > 0;

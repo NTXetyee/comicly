@@ -26,13 +26,13 @@ public sealed partial class NavFolderViewModel : ObservableObject
 
     /// <summary>Narrator text, e.g. "Reading, tracker folder, 0 titles".</summary>
     public string AutomationName =>
-        $"{Name}, {(IsAll ? "all titles" : IsTracker ? "tracker folder" : "folder")}, {Count} {(Count == 1 ? "title" : "titles")}";
+        $"{Name}, {(IsAll ? L.T("all titles") : IsTracker ? L.T("tracker folder") : L.T("folder"))}, {L.Count(Count, "title")}";
 }
 
 /// <summary>Navigation shell: folder items under Library and the current theme settings.</summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public const string AllFolderName = "All";
+    public static string AllFolderName => L.T("All");
 
     private readonly CoreHost _core;
 

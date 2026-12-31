@@ -353,7 +353,7 @@ dependencies = [
 
 [[package]]
 name = "comicly-core"
-version = "0.26.1"
+version = "0.29.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -364,6 +364,7 @@ dependencies = [
  "plist",
  "png",
  "postcard",
+ "quick-xml",
  "reqwest",
  "rquickjs",
  "rusqlite",
@@ -2488,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen"
-version = "0.26.1"
+version = "0.29.1"
 dependencies = [
  "uniffi",
 ]

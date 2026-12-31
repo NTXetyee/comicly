@@ -27,6 +27,12 @@ public sealed partial class AppearanceViewModel(CoreHost core) : SettingsEditor(
     [ObservableProperty]
     public partial int CoverTitleIndex { get; set; }
 
+    /// <summary>The reader's own accent color, 0xRRGGBB; null is lime.</summary>
+    [ObservableProperty]
+    public partial uint? AccentColor { get; set; }
+
+    partial void OnAccentColorChanged(uint? value) => Update(s => s with { AccentColor = value });
+
     partial void OnThemeIndexChanged(int value) =>
         Update(s => s with { Theme = (Theme)Math.Clamp(value, 0, 2) });
 
@@ -40,5 +46,6 @@ public sealed partial class AppearanceViewModel(CoreHost core) : SettingsEditor(
         ThemeIndex = (int)s.Theme;
         TrueBlack = s.TrueBlack;
         CoverTitleIndex = (int)s.CoverTitle;
+        AccentColor = s.AccentColor;
     }
 }

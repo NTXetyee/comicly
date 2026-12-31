@@ -120,7 +120,7 @@ public sealed partial class ImportViewModel(CoreHost core) : CoreViewModel(core)
         Stage = ImportStage.Importing;
         IsIndeterminate = true;
         IsStopping = false;
-        ProgressText = "Adding titles…";
+        ProgressText = L.T("Adding titles…");
         Core.Importing += OnProgress;
         ImportResult? r = null;
         var error = await Attempt(async () => r = await Core.ImportBackupAsync(path, OffersSettings && UseSettings));
@@ -132,14 +132,14 @@ public sealed partial class ImportViewModel(CoreHost core) : CoreViewModel(core)
             return;
         }
         Lines.Clear();
-        Title = r.Cancelled ? "Imported; the search for sources was stopped" : "Imported";
+        Title = r.Cancelled ? L.T("Imported; the search for sources was stopped") : L.T("Imported");
         foreach (var line in Describe(r))
         {
             Lines.Add(line);
         }
         foreach (var p in r.Problems)
         {
-            Problems.Add(p);
+            Problems.Add(L.Core(p));
         }
         HasProblems = Problems.Count > 0;
         _path = null;
@@ -149,7 +149,7 @@ public sealed partial class ImportViewModel(CoreHost core) : CoreViewModel(core)
     public void Stop()
     {
         IsStopping = true;
-        ProgressText = "Stopping…";
+        ProgressText = L.T("Stopping…");
         Core.CancelImport();
     }
 
@@ -178,11 +178,11 @@ public sealed partial class ImportViewModel(CoreHost core) : CoreViewModel(core)
     }
 
     internal static string SearchText(CoreEvent.Importing e) =>
-        $"Looking for titles in your sources: {N(e.Done)} of {N(e.Total)}, {N(e.Found)} found";
+        L.F($"Looking for titles in your sources: {N(e.Done)} of {N(e.Total)}, {N(e.Found)} found");
 
     internal static string AppName(BackupApp app) => app switch
     {
-        BackupApp.Mihon => "Mihon or Tachiyomi",
+        BackupApp.Mihon => L.T("Mihon or Tachiyomi"),
         BackupApp.Aidoku => "Aidoku",
         BackupApp.Paperback => "Paperback",
         _ => "Comicly",
@@ -190,70 +190,73 @@ public sealed partial class ImportViewModel(CoreHost core) : CoreViewModel(core)
 
     internal static string TitleOf(BackupSummary s) =>
         s.CreatedAt is { } at
-            ? $"{AppName(s.App)} backup from {DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime:D}"
-            : $"{AppName(s.App)} backup";
+            ? L.F($"{AppName(s.App)} backup from {DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime:D}")
+            : L.F($"{AppName(s.App)} backup");
 
     internal static IEnumerable<string> Describe(BackupSummary s, int installedSources)
     {
         if (s.Titles == 0)
         {
-            yield return "There are no library titles in it.";
+            yield return L.T("There are no library titles in it.");
         }
         else
         {
             var known = s.Titles - s.NewTitles;
             yield return $"{Join(Count(s.Titles, "title"), Count(s.Folders, "folder"), Count(s.ReadChapters, "read chapter"))}."
-                + (known == 0 ? "" : known == s.Titles ? " All of them are in your library already: only their reading is added." : $" {N(known)} of them are in your library already.");
+                + (known == 0 ? "" : known == s.Titles ? L.T(" All of them are in your library already: only their reading is added.") : L.F($" {N(known)} of them are in your library already."));
         }
         if (s.SourceListsAdded.Length > 0)
         {
-            yield return $"Adds {(s.SourceListsAdded.Length == 1 ? "the source list" : "these source lists:")} {string.Join(", ", s.SourceListsAdded)}";
+            var lists = string.Join(", ", s.SourceListsAdded);
+            yield return s.SourceListsAdded.Length == 1 ? L.F($"Adds the source list {lists}") : L.F($"Adds these source lists: {lists}");
         }
         if (s.SourcesAdded.Length > 0)
         {
-            yield return $"Installs {Names(s.SourcesAdded)}.";
+            yield return L.F($"Installs {Names(s.SourcesAdded)}.");
         }
         if (s.TitlesToMatch > 0)
         {
-            var titles = s.TitlesToMatch == 1 ? "1 title is" : $"{N(s.TitlesToMatch)} titles are";
-            yield return $"{titles} from sources you don't have here: {Names(s.SourcesMissing)}. "
-                + (installedSources == 0
-                    ? $"You have no sources yet, so {(s.TitlesToMatch == 1 ? "it comes" : "they come")} in marked “Needs a source”. Add sources first and Comicly looks there."
+            var missing = Names(s.SourcesMissing);
+            yield return (s.TitlesToMatch == 1 ? L.F($"1 title is from sources you don't have here: {missing}.") : L.F($"{N(s.TitlesToMatch)} titles are from sources you don't have here: {missing}."))
+                + " " + (installedSources == 0
+                    ? s.TitlesToMatch == 1
+                        ? L.T("You have no sources yet, so it comes in marked “Needs a source”. Add sources first and Comicly looks there.")
+                        : L.T("You have no sources yet, so they come in marked “Needs a source”. Add sources first and Comicly looks there.")
                     : s.TitlesToMatch == 1
-                    ? "Comicly looks for it in the sources you have; if it isn't there, it comes in marked “Needs a source”."
-                    : "Comicly looks for them in the sources you have; the rest come in marked “Needs a source”.");
+                    ? L.T("Comicly looks for it in the sources you have; if it isn't there, it comes in marked “Needs a source”.")
+                    : L.T("Comicly looks for them in the sources you have; the rest come in marked “Needs a source”."));
         }
     }
 
     internal static IEnumerable<string> Describe(ImportResult r)
     {
         yield return r.Added == 0 && r.AlreadyThere == 0
-            ? "There were no titles to add."
-            : $"{(r.Added == 0 ? "No new titles" : Count(r.Added, "new title"))} in your library"
-                + (r.AlreadyThere == 0 ? "." : $", {N(r.AlreadyThere)} {(r.AlreadyThere == 1 ? "was" : "were")} there already.");
+            ? L.T("There were no titles to add.")
+            : L.F($"{(r.Added == 0 ? L.T("No new titles") : Count(r.Added, "new title"))} in your library")
+                + (r.AlreadyThere == 0 ? "." : r.AlreadyThere == 1 ? L.T(", 1 was there already.") : L.F($", {N(r.AlreadyThere)} were there already."));
         if (r.ChaptersRead > 0 || r.FoldersAdded > 0)
         {
-            yield return $"Added {Join(r.FoldersAdded == 0 ? "" : Count(r.FoldersAdded, "folder"), r.ChaptersRead == 0 ? "" : Count(r.ChaptersRead, "read chapter"))}.";
+            yield return L.F($"Added {Join(r.FoldersAdded == 0 ? "" : Count(r.FoldersAdded, "folder"), r.ChaptersRead == 0 ? "" : Count(r.ChaptersRead, "read chapter"))}.");
         }
         if (r.SourcesAdded.Length > 0)
         {
-            yield return $"Installed {Names(r.SourcesAdded)}.";
+            yield return L.F($"Installed {Names(r.SourcesAdded)}.");
         }
         if (r.Matched > 0)
         {
-            yield return $"{Count(r.Matched, "title")} found in your sources.";
+            yield return L.F($"{Count(r.Matched, "title")} found in your sources.");
         }
         if (r.NeedSource.Length > 0)
         {
-            yield return $"{Count((uint)r.NeedSource.Length, "title")} still {(r.NeedSource.Length == 1 ? "needs" : "need")} a source.";
+            yield return r.NeedSource.Length == 1 ? L.T("1 title still needs a source.") : L.F($"{N((uint)r.NeedSource.Length)} titles still need a source.");
         }
     }
 
     /// <summary>At most eight names, then how many more.</summary>
     internal static string Names(IReadOnlyList<string> names) =>
-        names.Count <= 8 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(8))} and {N((uint)names.Count - 8)} more";
+        names.Count <= 8 ? string.Join(", ", names) : L.F($"{string.Join(", ", names.Take(8))} and {N((uint)names.Count - 8)} more");
 
-    internal static string Count(uint n, string what) => $"{N(n)} {what}{(n == 1 ? "" : "s")}";
+    internal static string Count(uint n, string what) => L.Count(n, what);
 
     private static string Join(params string[] parts) => string.Join(", ", parts.Where(p => p.Length > 0));
 
@@ -291,7 +294,7 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
 
     // Back up -----------------------------------------------------------------------------------
 
-    public const string CreateHint = "Library, reading, folders, sources and settings in one file. Not downloads or sign-ins.";
+    public static string CreateHint => L.T("Library, reading, folders, sources and settings in one file. Not downloads or sign-ins.");
 
     [ObservableProperty]
     public partial string CreateText { get; private set; } = CreateHint;
@@ -302,7 +305,7 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
     {
         if (await Attempt(() => Core.CreateBackupAsync(path)) is null)
         {
-            CreateText = $"Saved to {path}";
+            CreateText = L.F($"Saved to {path}");
         }
     }
 
@@ -366,7 +369,7 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
             Automatic = s.Automatic;
             _loading = false;
             Folder = s.Folder ?? _defaultFolder;
-            AutomaticError = s.LastError;
+            AutomaticError = s.LastError is { } e ? L.Core(e) : null;
             AutomaticText = AutomaticTextFor(s, DateTime.Now);
             OnPropertyChanged(nameof(HasAutomaticError));
         }, busy: false);
@@ -375,14 +378,14 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
 
     internal static string AutomaticTextFor(BackupSettings s, DateTime now)
     {
-        const string how = "Once a day when something changed. The last 7 are kept.";
+        var how = L.T("Once a day when something changed. The last 7 are kept.");
         if (!s.Automatic || s.LastAt is not { } at)
         {
             return how;
         }
         var t = DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime;
-        var day = (now.Date - t.Date).Days switch { 0 => "today", 1 => "yesterday", _ => t.ToString("D", CultureInfo.CurrentCulture) };
-        return $"{how} Last one: {day}, {t.ToString("t", CultureInfo.CurrentCulture)}.";
+        var day = (now.Date - t.Date).Days switch { 0 => L.T("today"), 1 => L.T("yesterday"), _ => t.ToString("D", CultureInfo.CurrentCulture) };
+        return L.F($"{how} Last one: {day}, {t.ToString("t", CultureInfo.CurrentCulture)}.");
     }
 
     // After an import ---------------------------------------------------------------------------
@@ -399,7 +402,7 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
     [ObservableProperty]
     public partial string UnsourcedText { get; private set; } = UnsourcedHint;
 
-    private const string UnsourcedHint = "Comicly searches the sources you have for the same name. Or open a title and use Change source.";
+    private static string UnsourcedHint => L.T("Comicly searches the sources you have for the same name. Or open a title and use Change source.");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanFind), nameof(CanChoose))]
@@ -440,7 +443,7 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
                 }
             }
             HasUnsourced = Unsourced.Count > 0;
-            UnsourcedHeader = Unsourced.Count == 1 ? "1 title needs a source" : $"{ImportViewModel.N((uint)Unsourced.Count)} titles need a source";
+            UnsourcedHeader = Unsourced.Count == 1 ? L.T("1 title needs a source") : L.F($"{ImportViewModel.N((uint)Unsourced.Count)} titles need a source");
             var waiting = await Core.GetImportedTitlesToSendAsync();
             if (!waiting.Select(t => t.TitleId).SequenceEqual(ToSend.Select(u => u.Title.TitleId)))
             {
@@ -453,10 +456,10 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
             var send = (uint)waiting.Length;
             HasToSend = send > 0;
             var tracker = Core.PreferredName;
-            SendHeader = send == 1 ? $"1 imported title isn't up to date on {tracker}" : $"{ImportViewModel.N(send)} imported titles aren't up to date on {tracker}";
+            SendHeader = send == 1 ? L.F($"1 imported title isn't up to date on {tracker}") : L.F($"{ImportViewModel.N(send)} imported titles aren't up to date on {tracker}");
             if (!IsSending && _sent is null)
             {
-                SendText = $"{tracker} hasn't been told about them. Sending adds the titles it doesn't have and raises progress; it never lowers it.";
+                SendText = L.F($"{tracker} hasn't been told about them. Sending adds the titles it doesn't have and raises progress; it never lowers it.");
             }
         }
         catch (CoreFailure e)
@@ -468,14 +471,14 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
     public async Task FindAsync()
     {
         IsFinding = _finding = true;
-        UnsourcedText = "Looking for them…";
+        UnsourcedText = L.T("Looking for them…");
         uint found = 0;
         var error = await Attempt(async () => found = await Core.FindMissingSourcesAsync(), busy: false);
         IsFinding = _finding = false;
         await LoadTitlesAsync();
         UnsourcedText = error is not null ? UnsourcedHint
-            : found == 0 ? $"None of them were found in your sources. {UnsourcedHint}"
-            : $"{ImportViewModel.Count(found, "title")} found. {UnsourcedHint}";
+            : found == 0 ? L.F($"None of them were found in your sources. {UnsourcedHint}")
+            : L.F($"{ImportViewModel.Count(found, "title")} found. {UnsourcedHint}");
     }
 
     /// <summary>Imported titles the tracker hasn't been told about.</summary>
@@ -485,15 +488,15 @@ public sealed partial class BackupsViewModel : CoreViewModel, IDisposable
     private uint? _sent;
 
     internal static string SentText(uint sent, uint left, string tracker) =>
-        (sent == 0 ? "" : $"{ImportViewModel.Count(sent, "title")} sent. ")
+        (sent == 0 ? "" : L.F($"{ImportViewModel.Count(sent, "title")} sent.") + " ")
         + (left == 1
-            ? $"Comicly isn't sure which title on {tracker} this one is: there may be several with its name, or none. Open it and choose under Tracking."
-            : $"Comicly isn't sure which titles on {tracker} these are: there may be several with the same name, or none. Open each and choose under Tracking.");
+            ? L.F($"Comicly isn't sure which title on {tracker} this one is: there may be several with its name, or none. Open it and choose under Tracking.")
+            : L.F($"Comicly isn't sure which titles on {tracker} these are: there may be several with the same name, or none. Open each and choose under Tracking."));
 
     public async Task SendAsync()
     {
         IsSending = true;
-        SendText = "Sending…";
+        SendText = L.T("Sending…");
         uint sent = 0;
         var error = await Attempt(async () => sent = await Core.SendImportedTitlesAsync(), busy: false);
         IsSending = false;
@@ -549,5 +552,5 @@ public sealed record UnsourcedRow(UnsourcedTitle Title)
     public string Name => Title.Name;
 
     /// <summary>"From MangaDex", or the source's id when the backup had no name for it.</summary>
-    public string From => $"From {(Title.From.Length > 0 ? Title.From : Title.SourceId)}";
+    public string From => L.F($"From {(Title.From.Length > 0 ? Title.From : Title.SourceId)}");
 }

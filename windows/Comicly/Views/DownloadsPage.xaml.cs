@@ -36,10 +36,10 @@ public sealed partial class DownloadsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = count == 1 ? "Cancel 1 download?" : $"Cancel all {count} downloads?",
-            Content = "The queue is emptied. Chapters already downloaded stay.",
-            PrimaryButtonText = "Cancel all",
-            CloseButtonText = "Keep",
+            Title = count == 1 ? L.T("Cancel 1 download?") : L.F($"Cancel all {count} downloads?"),
+            Content = L.T("The queue is emptied. Chapters already downloaded stay."),
+            PrimaryButtonText = L.T("Cancel all"),
+            CloseButtonText = L.T("Keep"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
