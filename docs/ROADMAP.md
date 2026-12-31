@@ -55,6 +55,10 @@ Results per source stay out of this repo (private lab repo).
    chapter so far read, shows the button, as big and bright as Continue. Being up to date isn't being finished: don't offer it while the series is
    ongoing (`TitleViewModel.Offers`: the rule "everything is read" doesn't look at the status). Completed stays reachable through the folders and the
    tracking sheet. Where the button does belong, it should stand back behind Continue.
+2. **Crop borders on by default** (owner, 2026-12-31), Windows and Android. It shipped in v2.0 switched off. The default is in the core (`AppSettings`,
+   both the `uniffi` default and `Default`). That alone doesn't reach people who have v2.0: `set_settings` writes every setting, so "off" is stored as soon
+   as any setting was changed. Plan: store it under a new key and ignore `reader_crop_borders`, so everyone starts with it on, no migration is needed,
+   and a later "off" stays off. Who turned it off on purpose in v2.0 has to do so once more. The long strip stays as it is.
 
 ## Later
 Reading stats, macOS, Linux, web, light novels, dictionary and text recognition.
