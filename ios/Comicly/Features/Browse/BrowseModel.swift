@@ -78,7 +78,7 @@ final class BrowseModel {
 
     /// "English", "Turkish"; "Multiple languages".
     static func languageName(_ code: String) -> String {
-        code == "multi" ? String(localized: "Multiple languages") : Locale.current.localizedString(forIdentifier: code)?.capitalized ?? code.uppercased()
+        LanguageLabels.name(code)
     }
 
     /// Sources whose name or id matches the Browse search field.

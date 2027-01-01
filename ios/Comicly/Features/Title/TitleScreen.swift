@@ -126,7 +126,9 @@ struct TitleScreen: View {
                     if let details = model.details {
                         let people = (details.authors + details.artists).uniqued { $0 }
                         Text(people.isEmpty ? String(localized: "Unknown author") : people.joined(separator: ", ")).font(.subheadline).foregroundStyle(palette.secondaryLabel)
-                        Label("\(details.status.title) · \(model.sourceName)", systemImage: details.status.systemImage).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                        LanguageLine(sourceID: ref.sourceID, key: ref.key) {
+                            Label("\(details.status.title) · \(model.sourceName)", systemImage: details.status.systemImage).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                        }
                     } else if !model.sourceName.isEmpty {
                         Text(model.sourceMissing ? String(localized: "Source not installed") : model.sourceName).font(.footnote).foregroundStyle(palette.secondaryLabel)
                     }

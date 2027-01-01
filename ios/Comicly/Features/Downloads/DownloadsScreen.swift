@@ -99,7 +99,9 @@ struct DownloadRowView: View {
             CoverImage(sourceID: item.sourceId, url: model.cover(item), cornerRadius: 6).frame(width: 40)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.name).foregroundStyle(palette.label).lineLimit(1)
-                Text(item.detail(waitingForNetwork: model.waitingForNetwork)).font(.footnote).foregroundStyle(item.state == .failed ? palette.danger : palette.secondaryLabel).lineLimit(2)
+                LanguageLine(sourceID: item.sourceId, key: item.mangaKey) {
+                    Text(item.detail(waitingForNetwork: model.waitingForNetwork)).font(.footnote).foregroundStyle(item.state == .failed ? palette.danger : palette.secondaryLabel).lineLimit(2)
+                }
                 if item.isRunning, let fraction = item.fraction { ProgressView(value: min(fraction, 1)).tint(palette.accent) }
             }
             .accessibilityElement(children: .combine)

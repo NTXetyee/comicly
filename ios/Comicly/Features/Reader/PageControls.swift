@@ -30,6 +30,8 @@ struct ReaderContent: Equatable {
     var spreads: [Spread]
     var loads: [Int: PageLoad]
     var upscaled: [Int: PageImageFile]
+    /// Pages that are shown without their margins.
+    var parts: [Int: CGRect]
     var scaling: PageScaling
     var gaps: Bool
     /// Taps on the sides turn the page, and which side goes forward.
@@ -44,8 +46,11 @@ struct ReaderContent: Equatable {
         return upscaled[page] ?? own
     }
 
+    func part(_ page: Int) -> CGRect { parts[page] ?? PagePart.whole }
+
+    /// The size of what is shown, in the page's own pixels.
     func size(_ page: Int) -> CGSize? {
-        if case .ready(let own) = loads[page] { return own.size }
+        if case .ready(let own) = loads[page] { return PagePart.size(part(page), of: own.size) }
         return nil
     }
 }

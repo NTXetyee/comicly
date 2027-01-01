@@ -25,6 +25,8 @@ final class AppModel {
     private(set) var downloadsRevision = 0
     /// Bumped on `TrackersChanged` (accounts, links, the sync queue).
     private(set) var trackersRevision = 0
+    /// The language of every title, for its badge.
+    private(set) var languages = LanguageLabels()
     /// Titles in the whole library (the "All" folder's count).
     private(set) var libraryCount = 0
     /// Error from the last settings write, shown as an alert by the settings screens.
@@ -103,6 +105,7 @@ final class AppModel {
             folders = try await client.folders()
             preferences = try await client.preferences()
             libraryCount = try await client.libraryCount()
+            await loadLanguages()
             phase = .ready
         } catch {
             phase = .failed(error.localizedDescription)
@@ -121,8 +124,10 @@ final class AppModel {
             // Title counts live on folders, so they change with the library.
             if let value = try? await client.folders() { folders = value }
             if let value = try? await client.libraryCount() { libraryCount = value }
+            await loadLanguages()
         case .sourcesChanged:
             sourcesRevision &+= 1
+            await loadLanguages()
         case .historyChanged:
             historyRevision &+= 1
         case .downloadsChanged:
@@ -133,6 +138,12 @@ final class AppModel {
             // Followed where they are shown.
             break
         }
+    }
+
+    /// When it fails, the badges stay as they were.
+    private func loadLanguages() async {
+        guard let value = try? await client?.run({ LanguageLabels(try $0.titleLanguages()) }), value != languages else { return }
+        languages = value
     }
 
     /// Applies the change immediately (live re-theme) and writes it through the core.

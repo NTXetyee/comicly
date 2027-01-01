@@ -122,7 +122,7 @@ struct PaletteProvider<Content: View>: View {
     @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
-        let palette = Palette.resolve(scheme: colorScheme, trueBlack: model.preferences.trueBlack)
+        let palette = Palette.resolve(scheme: colorScheme, trueBlack: model.preferences.trueBlack, accent: model.preferences.accentColor)
         content
             .environment(\.palette, palette)
             .tint(palette.accentText)

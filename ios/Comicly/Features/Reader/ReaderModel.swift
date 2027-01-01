@@ -112,6 +112,7 @@ final class ReaderModel {
         request: ReaderRequest,
         files: PageFiles,
         sizeOf: @escaping @Sendable (URL) -> CGSize?,
+        partOf: @escaping @Sendable (URL) -> CGRect? = { _ in nil },
         upscaler: (any PageUpscaling)? = nil,
         now: @escaping () -> Date = Date.init
     ) {
@@ -120,7 +121,7 @@ final class ReaderModel {
         self.upscaler = upscaler
         self.now = now
         mangaTitle = request.title ?? ""
-        store = PageStore(files: files, sizeOf: sizeOf)
+        store = PageStore(files: files, sizeOf: sizeOf, partOf: partOf)
         store.onSize = { [weak self] page, size in
             guard let self, size.width > size.height, !wide.contains(page) else { return }
             wide.insert(page)
@@ -280,11 +281,15 @@ final class ReaderModel {
         if let value = try? await client.preferences() { settings = value }
         if let value = try? await call({ try $0.titleReadingMode(sourceId: $1, mangaKey: $2) }) { titleMode = value }
         if let value = try? await call({ try $0.effectiveReadingMode(sourceId: $1, mangaKey: $2) }) { mode = value }
+        applyCrop()
         upscale.settings = (try? await client.run { try $0.upscaleSettings() }) ?? upscale.settings
         upscale.choice = (try? await call { try $0.titleUpscale(sourceId: $1, mangaKey: $2) }) ?? upscale.choice
         upscale.status = upscaler?.status ?? upscale.status
         scheduleUpscaling()
     }
+
+    /// The long strip stays whole: its pages are one drawing cut into pieces of one width.
+    private func applyCrop() { store.setCrop(settings.cropBorders && mode != .webtoon) }
 
     /// The title's own reading mode. The page on screen stays.
     func setTitleMode(_ mode: TitleReadingMode) {
@@ -297,6 +302,7 @@ final class ReaderModel {
     /// Changes a reader setting; it applies to every title.
     func changeSettings(_ change: @escaping (inout Preferences) -> Void) {
         change(&settings)
+        applyCrop()
         Task {
             if var stored = try? await client.preferences() {
                 change(&stored)

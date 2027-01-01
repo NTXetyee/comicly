@@ -110,7 +110,7 @@ final class StripController: UIViewController, PageControls, UIScrollViewDelegat
     }
 
     private func newLayout() -> StripLayout {
-        let known = content.loads.values.compactMap { if case .ready(let image) = $0 { image.size } else { nil } }
+        let known = content.loads.keys.compactMap(content.size)
         // Vertical always has gaps: that is what tells it from long strip.
         let gap: CGFloat = content.mode == .vertical || content.gaps ? 12 : 0
         return StripLayout(heights: heights(), estimate: SpreadLayout.estimatedHeight(known: known, width: width), gap: gap, top: content.topInset)
@@ -225,7 +225,7 @@ final class StripController: UIViewController, PageControls, UIScrollViewDelegat
             view.accent = content.surround.accent
             view.onRetry = actions.retry
             view.onBroken = actions.broken
-            view.show(page: index, load: content.loads[index], image: content.image(index), width: width * traitCollection.displayScale * (zoom > 1.4 ? min(zoom, 3) : 1))
+            view.show(page: index, load: content.loads[index], image: content.image(index), part: content.part(index), width: width * traitCollection.displayScale * (zoom > 1.4 ? min(zoom, 3) : 1))
         }
     }
 

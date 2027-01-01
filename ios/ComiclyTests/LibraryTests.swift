@@ -228,3 +228,25 @@ struct UpdatesModelTests {
         #expect(!model.isLoading && model.items.isEmpty && !model.hasMore)
     }
 }
+
+@MainActor
+struct LanguageTests {
+    @Test func aTitlesOwnLanguageGoesBeforeItsSources() {
+        let labels = LanguageLabels(TitleLanguages(
+            sources: ["one": "en", "many": "multi"],
+            titles: [TitleLanguage(sourceId: "many", key: "a", lang: "tr")]
+        ))
+        #expect(labels.code(sourceID: "one", key: "a") == "en")
+        #expect(labels.code(sourceID: "many", key: "a") == "tr" && labels.code(sourceID: "many", key: "b") == "multi")
+        #expect(labels.code(sourceID: "unknown", key: "a") == nil && labels.name(sourceID: "unknown", key: "a") == nil)
+        #expect(LanguageLabels.short("tr") == "TR" && LanguageLabels.short("multi") == "Multi")
+    }
+
+    @Test func theAppKnowsThemOnceItIsOpen() async throws {
+        let client = try CoreClient.inMemory()
+        let title = try await DemoTitle.open(client)
+        let app = AppModel(client: client)
+        await app.load()
+        #expect(app.languages.code(sourceID: demoSource, key: title.key) != nil)
+    }
+}

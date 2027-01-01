@@ -39,6 +39,20 @@ struct SpreadLayoutTests {
         #expect(ltr == [CGRect(x: 0, y: 0, width: 50, height: 100), CGRect(x: 50, y: 0, width: 100, height: 100)])
     }
 
+    @Test func pagesWithoutMarginsKeepOneScale() {
+        // The first page lost a quarter of its height at the top, the second nothing.
+        let parts = [CGRect(x: 0, y: 0.25, width: 1, height: 0.75), PagePart.whole], page = CGSize(width: 600, height: 800)
+        let sizes = parts.map { PagePart.size($0, of: page) }, bands = SpreadLayout.bands(parts)
+        #expect(sizes == [CGSize(width: 600, height: 600), page])
+        let frames = SpreadLayout.frames(of: sizes, bands: bands, height: 400, rightToLeft: false)
+        #expect(frames == [CGRect(x: 0, y: 100, width: 300, height: 300), CGRect(x: 300, y: 0, width: 300, height: 400)])
+        #expect(SpreadLayout.height(of: sizes, bands: bands, in: CGSize(width: 600, height: 900), scaling: .fitWidth, displayScale: 2) == 400)
+        // One page alone fills the height, whatever was cut from it.
+        #expect(SpreadLayout.bands([parts[0]]) == [.full])
+        // The whole image lies so that its part fills the view.
+        #expect(PagePart.frame(parts[0], in: CGSize(width: 300, height: 300)) == CGRect(x: 0, y: -100, width: 300, height: 400))
+    }
+
     @Test func stripFindsPagesAndKeepsItsPlace() {
         let guess = StripLayout(heights: [nil, nil, nil], estimate: 1000, gap: 10, top: 60)
         #expect(guess.items.map(\.top) == [60, 1070, 2080] && guess.end == 3080)
@@ -175,9 +189,9 @@ struct ReaderModelTests {
     }
 
     /// A reader that finished opening.
-    func reader(_ chapter: Chapter? = nil, page: Int? = nil, pages: FakePages = FakePages(), upscaler: FakeUpscaler? = nil, now: @escaping () -> Date = Date.init) async -> ReaderModel {
+    func reader(_ chapter: Chapter? = nil, page: Int? = nil, pages: FakePages = FakePages(), part: CGRect? = nil, upscaler: FakeUpscaler? = nil, now: @escaping () -> Date = Date.init) async -> ReaderModel {
         let request = ReaderRequest(sourceID: demoSource, mangaKey: demo.key, chapterKey: chapter?.key, page: page)
-        let model = ReaderModel(client: client, request: request, files: testFiles(pages), sizeOf: FakePages.sizeOf, upscaler: upscaler, now: now)
+        let model = ReaderModel(client: client, request: request, files: testFiles(pages), sizeOf: FakePages.sizeOf, partOf: { _ in part }, upscaler: upscaler, now: now)
         await opened(model)
         return model
     }
@@ -250,6 +264,25 @@ struct ReaderModelTests {
         model.store.want(2)
         await waitUntil("page 3's size") { model.wide == [2] }
         #expect(model.spreads.contains(Spread(first: 2)))
+    }
+
+    @Test func croppingFollowsItsSwitchAndLeavesTheLongStripWhole() async throws {
+        let part = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8)
+        let model = await reader(demo.chapters.last, part: part)
+        #expect(model.settings.cropBorders, "on unless it was switched off")
+        model.setTitleMode(.rightToLeft)
+        model.store.want(0)
+        await waitUntil("cut") { model.store.parts[0] == part }
+        let size = model.store.size(0)
+        model.changeSettings { $0.cropBorders = false }
+        #expect(model.store.parts.isEmpty && model.store.size(0) == size)
+        // A page that is on screen is cut in place.
+        model.changeSettings { $0.cropBorders = true }
+        await waitUntil("cut again") { model.store.parts[0] == part }
+        model.setTitleMode(.webtoon)
+        await waitUntil("whole in the long strip") { model.mode == .webtoon && model.store.parts.isEmpty }
+        model.setTitleMode(.vertical)
+        await waitUntil("cut in vertical") { model.store.parts[0] == part }
     }
 
     @Test func modeAndSettingsKeepThePage() async throws {

@@ -95,6 +95,7 @@ struct ReaderSettingsPane: View {
                         settings.scaling
                     }
                     settings.background
+                    if model.mode != .webtoon { settings.crop }
                     // Vertical always has gaps: that is what tells it from long strip.
                     if model.mode == .webtoon { settings.gaps }
                 }
@@ -215,6 +216,8 @@ struct ReaderSettingsRows {
         }
     }
 
+    var crop: some View { Toggle("Crop borders", isOn: binding(\.cropBorders)).accentToggle().accessibilityIdentifier("reader.crop") }
+
     var gaps: some View { Toggle("Gaps between long strip pages", isOn: binding(\.stripGaps)).accentToggle() }
 
     @ViewBuilder var taps: some View {
@@ -264,11 +267,12 @@ struct ReaderSettingsView: View {
                 rows.layout
                 rows.scaling
                 rows.background
+                rows.crop
                 rows.gaps
             } header: {
                 Text("Defaults")
             } footer: {
-                Text("Auto picks right to left for manga, and long strip for manhwa, manhua and webtoons.")
+                Text("Auto picks right to left for manga, and long strip for manhwa, manhua and webtoons. Crop borders takes empty margins off pages, except in the long strip.")
             }
             .themedRow()
             Section("Controls") {

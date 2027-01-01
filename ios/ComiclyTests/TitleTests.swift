@@ -85,8 +85,17 @@ struct TitleModelTests {
         await waitUntil("the row follows") { model.rows.last?.pageInProgress == 4 }
     }
 
+    @Test func aRunningSeriesIsNotFinishedWhenItsNewestChapterIsRead() async throws {
+        let model = await page(try await DemoTitle.open(client, index: 1))
+        #expect(model.details?.status == .ongoing)
+        await model.add(folderIDs: [])
+        await model.mark(model.rows, read: true)
+        #expect(!model.offersCompleted)
+    }
+
     @Test func everythingReadOffersCompletedOnce() async throws {
         let model = await page()
+        #expect(model.details?.status == .completed)
         await model.mark(model.rows, read: true)
         #expect(!model.offersCompleted, "not in the library")
         await model.add(folderIDs: [])

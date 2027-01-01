@@ -122,9 +122,11 @@ struct HistoryRow: View {
                 Text(entry.title)
                     .foregroundStyle(palette.label)
                     .lineLimit(2)
-                Text(subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(palette.secondaryLabel)
+                LanguageLine(sourceID: entry.sourceId, key: entry.key) {
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondaryLabel)
+                }
             }
         }
         .padding(.vertical, 2)

@@ -17,24 +17,43 @@ struct Palette: Equatable, Sendable {
     let secondaryLabel: Color
     let tertiaryLabel: Color
     /// Lime fill: same in every theme. Use for filled buttons, selected chips, toggles, badges.
-    let accent: Color
+    var accent: Color
     /// Text and icons in the accent color (dark lime on light backgrounds).
-    let accentText: Color
+    var accentText: Color
     /// Text and icons on an `accent` fill.
-    let onAccent: Color
+    var onAccent: Color
     /// Subtle lime wash behind selected rows.
-    let accentWash: Color
+    var accentWash: Color
     let fill: Color
     let fillSecondary: Color
     let danger: Color
+    /// Accent-colored text in the reader, whose background doesn't follow the theme.
+    var accentOnDark = Color(hex: 0xB2D44A)
+    var accentOnLight = Color(hex: 0x4E6B07)
 
     var isDark: Bool { variant != .light }
 
-    static func resolve(scheme: ColorScheme, trueBlack: Bool) -> Palette {
-        switch scheme {
+    static func resolve(scheme: ColorScheme, trueBlack: Bool, accent: UInt32? = nil) -> Palette {
+        let base: Palette = switch scheme {
         case .light: .light
         default: trueBlack ? .trueBlack : .dark
         }
+        return base.with(accent: accent)
+    }
+
+    /// With another accent color. Lime's shades were chosen by hand; those of the others come from the core, which
+    /// keeps them readable whatever was picked.
+    func with(accent: UInt32?) -> Palette {
+        guard let accent, accent != Accent.lime else { return self }
+        let shades = accentPalette(color: accent)
+        var palette = self
+        palette.accent = Color(hex: isDark ? shades.fillDark : shades.fillLight)
+        palette.onAccent = Color(hex: isDark ? shades.onFillDark : shades.onFillLight)
+        palette.accentText = Color(hex: isDark ? shades.textDark : shades.textLight)
+        palette.accentWash = palette.accent.opacity(isDark ? 0.18 : 0.22)
+        palette.accentOnDark = Color(hex: shades.textDark)
+        palette.accentOnLight = Color(hex: shades.textLight)
+        return palette
     }
 
     static let dark = Palette(
@@ -92,7 +111,13 @@ struct Palette: Equatable, Sendable {
         danger: Color(hex: 0xFF6B5E)
     )
 
-    var raised: Palette { isDark ? .raisedDark : self }
+    var raised: Palette {
+        guard isDark else { return self }
+        var palette = Palette.raisedDark
+        (palette.accent, palette.onAccent, palette.accentText, palette.accentWash) = (accent, onAccent, accentText, accentWash)
+        (palette.accentOnDark, palette.accentOnLight) = (accentOnDark, accentOnLight)
+        return palette
+    }
 
     static let light = Palette(
         variant: .light,
@@ -117,11 +142,25 @@ extension Palette {
     /// Colors around the reader's pages: Settings › Reader › Background, whatever the app's theme.
     func surround(_ background: ReaderBackground) -> Surround {
         switch background {
-        case .black: Surround(background: .black, text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(Color(hex: 0xB2D44A)))
-        case .gray: Surround(background: UIColor(Color(hex: 0x2B2D29)), text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(Color(hex: 0xB2D44A)))
-        case .white: Surround(background: .white, text: UIColor(Color(hex: 0x12150F)), accent: UIColor(Color(hex: 0x4E6B07)))
+        case .black: Surround(background: .black, text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(accentOnDark))
+        case .gray: Surround(background: UIColor(Color(hex: 0x2B2D29)), text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(accentOnDark))
+        case .white: Surround(background: .white, text: UIColor(Color(hex: 0x12150F)), accent: UIColor(accentOnLight))
         }
     }
+}
+
+/// The accent colors to pick from.
+enum Accent {
+    static let lime: UInt32 = 0x9FC131
+
+    /// nil is lime, which the app comes with. The same eight as on Windows and Android.
+    static var ready: [(color: UInt32?, name: LocalizedStringKey)] { [
+        (nil, "Lime"), (0x22A699, "Teal"), (0x3E8EF7, "Blue"), (0x8B6CF0, "Violet"),
+        (0xE85D9E, "Pink"), (0xE5484D, "Red"), (0xF2803A, "Orange"), (0xE8B931, "Yellow"),
+    ] }
+
+    /// True for a color that isn't among `ready`.
+    static func isOwn(_ accent: UInt32?) -> Bool { accent != lime && !ready.contains { $0.color == accent } }
 }
 
 /// Fixed icon-tile colors for Settings rows (same in every theme, white glyph on top).
@@ -142,6 +181,13 @@ enum SettingsTint {
 }
 
 extension Color {
+    /// 0xRRGGBB, without transparency; colors outside sRGB become the nearest one inside.
+    var hex: UInt32 {
+        var (r, g, b): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: nil)
+        return [r, g, b].reduce(0) { $0 << 8 | UInt32((min(max($1, 0), 1) * 255).rounded()) }
+    }
+
     init(hex: UInt32, opacity: Double = 1) {
         self.init(
             .sRGB,

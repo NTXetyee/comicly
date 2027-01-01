@@ -114,9 +114,10 @@ final class TitleModel {
 
     /// "Mark as completed" shows on a library title when everything is read but it isn't in Completed yet,
     /// or when the source calls the series completed and Continue is at its last chapter. An ongoing
-    /// series' newest chapter isn't its end, so it doesn't count.
+    /// or paused series' newest chapter isn't its end: being up to date isn't being finished.
     var offersCompleted: Bool {
         guard isInLibrary, !rows.isEmpty else { return false }
+        if details?.status == .ongoing || details?.status == .hiatus { return false }
         if rows.allSatisfy(\.isRead) { return !inCompletedFolder }
         let last = rows.max { ($0.chapter.number ?? -.infinity) < ($1.chapter.number ?? -.infinity) }
         return details?.status == .completed && resume?.chapter.key == last?.id

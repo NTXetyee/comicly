@@ -151,6 +151,10 @@ struct Preferences: Equatable, Sendable {
     var keepScreenOn = true
     var hideBars = true
     var askMarkCompleted = true
+    /// Pages are shown without their empty margins. Not in the long strip.
+    var cropBorders = true
+    /// 0xRRGGBB; nil = lime, which the app comes with.
+    var accentColor: UInt32?
 
     static let `default` = Preferences()
     static let portraitColumnRange = 2...5
@@ -207,6 +211,8 @@ struct Preferences: Equatable, Sendable {
         keepScreenOn = s.readerKeepScreenOn
         hideBars = s.readerHideBars
         askMarkCompleted = s.readerAskMarkCompleted
+        cropBorders = s.readerCropBorders
+        accentColor = s.accentColor
     }
 
     /// Writes every modelled field onto settings read from the core.
@@ -253,6 +259,8 @@ struct Preferences: Equatable, Sendable {
         s.readerKeepScreenOn = keepScreenOn
         s.readerHideBars = hideBars
         s.readerAskMarkCompleted = askMarkCompleted
+        s.readerCropBorders = cropBorders
+        s.accentColor = accentColor
     }
 }
 

@@ -72,7 +72,9 @@ struct UpdatesPage: View {
                 CoverImage(sourceID: item.sourceId, url: item.coverUrl, cornerRadius: 6).frame(width: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title).foregroundStyle(item.read ? palette.tertiaryLabel : palette.label).lineLimit(1)
-                    Text(item.chapter.displayName).font(.footnote).foregroundStyle(item.read ? palette.tertiaryLabel : palette.secondaryLabel).lineLimit(2)
+                    LanguageLine(sourceID: item.sourceId, key: item.mangaKey) {
+                        Text(item.chapter.displayName).font(.footnote).foregroundStyle(item.read ? palette.tertiaryLabel : palette.secondaryLabel).lineLimit(2)
+                    }
                 }
                 Spacer(minLength: 8)
                 if !model.isSelecting { state(item, model) }

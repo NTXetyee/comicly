@@ -111,7 +111,7 @@ struct ResultRow: View {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(items) { item in
                         NavigationLink(value: AppRoute.title(item.ref)) {
-                            CoverTile(sourceID: item.ref.sourceID, coverURL: item.ref.coverURL, title: item.ref.title, titleMode: .below) {
+                            CoverTile(sourceID: item.ref.sourceID, coverURL: item.ref.coverURL, title: item.ref.title, titleMode: .below, key: item.ref.key) {
                                 if item.inLibrary, seeAll != nil {
                                     Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(palette.onAccent).padding(5).background(palette.accent, in: Circle()).accessibilityLabel("In library")
                                 }

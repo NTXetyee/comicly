@@ -96,7 +96,10 @@ struct CoverTile<Badges: View>: View {
     let coverURL: String?
     let title: String
     var titleMode: CoverTitleMode = .onCover
+    /// The title's key at its source, for the language badge; nil leaves the badge out.
+    var key: String?
     @ViewBuilder var badges: Badges
+    @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
 
     var body: some View {
@@ -116,6 +119,7 @@ struct CoverTile<Badges: View>: View {
                             )
                     }
                 }
+                .overlay(alignment: .topLeading) { if let key { LanguageBadge(sourceID: sourceID, key: key).padding(6) } }
                 .overlay(alignment: .topTrailing) { badges.padding(6) }
             if titleMode == .below {
                 Text(title)
@@ -125,12 +129,12 @@ struct CoverTile<Badges: View>: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(title)
+        .accessibilityLabel([title, key.flatMap { app.languages.name(sourceID: sourceID, key: $0) }].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
 extension CoverTile where Badges == EmptyView {
-    init(sourceID: String, coverURL: String?, title: String, titleMode: CoverTitleMode = .onCover) {
-        self.init(sourceID: sourceID, coverURL: coverURL, title: title, titleMode: titleMode) { EmptyView() }
+    init(sourceID: String, coverURL: String?, title: String, titleMode: CoverTitleMode = .onCover, key: String? = nil) {
+        self.init(sourceID: sourceID, coverURL: coverURL, title: title, titleMode: titleMode, key: key) { EmptyView() }
     }
 }

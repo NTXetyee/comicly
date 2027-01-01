@@ -366,7 +366,7 @@ struct LibraryTitles<Menu: View>: View {
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: max(count, 1)), spacing: 16) {
             ForEach(model.items) { item in
                 Button { open(item) } label: {
-                    CoverTile(sourceID: item.sourceID, coverURL: item.coverURL, title: item.name, titleMode: app.preferences.coverTitle) { badges(item) }
+                    CoverTile(sourceID: item.sourceID, coverURL: item.coverURL, title: item.name, titleMode: app.preferences.coverTitle, key: model.isSelecting ? nil : item.key) { badges(item) }
                         .overlay { selectionMark(item) }
                 }
                 .buttonStyle(.plain)
@@ -389,7 +389,9 @@ struct LibraryTitles<Menu: View>: View {
                         CoverImage(sourceID: item.sourceID, url: item.coverURL, cornerRadius: 6).frame(width: 48)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name).foregroundStyle(palette.label).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(model.sourceNames[item.sourceID] ?? item.sourceID).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                            LanguageLine(sourceID: item.sourceID, key: item.key) {
+                                Text(model.sourceNames[item.sourceID] ?? item.sourceID).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                            }
                         }
                         Spacer()
                         badges(item)
@@ -457,6 +459,7 @@ struct LibraryTitles<Menu: View>: View {
     func label(_ item: LibraryEntry) -> String {
         [
             item.name,
+            app.languages.name(sourceID: item.sourceID, key: item.key),
             item.unreadCount > 0 ? String(localized: "\(item.unreadCount) unread") : nil,
             item.downloadedCount > 0 ? String(localized: "\(item.downloadedCount) downloaded") : nil,
             item.trackerRemoved && model.signedIn ? String(localized: "Removed on your tracker") : nil,

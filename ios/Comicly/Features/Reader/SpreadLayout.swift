@@ -25,26 +25,43 @@ enum SpreadLayout {
     }
 
     /// Height a page of a spread is drawn at. Pages of a spread share it; widths follow their own proportions.
-    static func height(of pages: [CGSize], in viewport: CGSize, scaling: PageScaling, displayScale: CGFloat) -> CGFloat {
-        let aspect = pages.reduce(0) { $0 + $1.width / max($1.height, 1) }
+    /// `bands`: what of that height each page takes (all of it, unless margins were cut).
+    static func height(of pages: [CGSize], bands: [Band]? = nil, in viewport: CGSize, scaling: PageScaling, displayScale: CGFloat) -> CGFloat {
+        let bands = bands ?? pages.map { _ in .full }
+        let widths: [CGFloat] = zip(pages, bands).map { page, band in page.width / max(page.height, 1) * band.height }
+        let aspect = widths.reduce(0, +)
         guard aspect > 0 else { return viewport.height }
         return switch scaling {
         case .fitWidth: viewport.width / aspect
         case .fitHeight: viewport.height
-        case .original: (pages.map(\.height).max() ?? viewport.height) / displayScale
+        case .original: (zip(pages, bands).map { $0.height / $1.height }.max() ?? viewport.height) / displayScale
         case .fitScreen: min(viewport.height, viewport.width / aspect)
         }
     }
 
     /// Where each page of a spread goes, in the pages' order, in a box that starts at 0,0.
-    static func frames(of pages: [CGSize], height: CGFloat, rightToLeft: Bool) -> [CGRect] {
+    static func frames(of pages: [CGSize], bands: [Band]? = nil, height: CGFloat, rightToLeft: Bool) -> [CGRect] {
         var x: CGFloat = 0
-        let placed = (rightToLeft ? pages.reversed() : pages).map { size -> CGRect in
-            let width = height * size.width / max(size.height, 1)
+        let all = Array(zip(pages, bands ?? pages.map { _ in .full }))
+        let placed = (rightToLeft ? all.reversed() : all).map { size, band -> CGRect in
+            let tall = height * band.height, width = tall * size.width / max(size.height, 1)
             defer { x += width }
-            return CGRect(x: x, y: 0, width: width, height: height)
+            return CGRect(x: x, y: height * band.top, width: width, height: tall)
         }
         return rightToLeft ? placed.reversed() : placed
+    }
+
+    /// What a page takes of its spread's height, both from 0 to 1.
+    struct Band: Equatable, Sendable {
+        let top: CGFloat
+        let height: CGFloat
+        static let full = Band(top: 0, height: 1)
+    }
+
+    /// Two pages without their margins keep one scale and stand as they stood on the paper.
+    static func bands(_ parts: [CGRect]) -> [Band] {
+        guard parts.count > 1, let top = parts.map(\.minY).min(), let bottom = parts.map(\.maxY).max(), bottom > top else { return parts.map { _ in .full } }
+        return parts.map { Band(top: ($0.minY - top) / (bottom - top), height: $0.height / (bottom - top)) }
     }
 
     /// Height for a page that isn't loaded yet, from the pages known so far (a manga page's 3:2 until then).

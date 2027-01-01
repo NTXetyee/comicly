@@ -97,7 +97,7 @@ struct MangaGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 118, maximum: 190), spacing: 12, alignment: .top)], spacing: 14) {
             ForEach(items) { item in
                 NavigationLink(value: AppRoute.title(item.ref)) {
-                    CoverTile(sourceID: item.sourceId, coverURL: item.coverUrl, title: item.title, titleMode: app.preferences.coverTitle == .hidden ? .below : app.preferences.coverTitle) {
+                    CoverTile(sourceID: item.sourceId, coverURL: item.coverUrl, title: item.title, titleMode: app.preferences.coverTitle == .hidden ? .below : app.preferences.coverTitle, key: item.key) {
                         if item.inLibrary != nil {
                             Image(systemName: "checkmark")
                                 .font(.caption2.weight(.bold))

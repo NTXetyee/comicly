@@ -19,7 +19,7 @@ struct ReaderScreen: View {
         }
         .onAppear {
             if model == nil {
-                model = ReaderModel(client: services.client, request: request, files: services.pages, sizeOf: imageSize, upscaler: services.upscaler)
+                model = ReaderModel(client: services.client, request: request, files: services.pages, sizeOf: imageSize, partOf: pagePart, upscaler: services.upscaler)
             }
         }
     }
@@ -139,7 +139,7 @@ struct ReaderView: View {
     func content(_ topInset: CGFloat) -> ReaderContent {
         let settings = model.settings
         return ReaderContent(
-            generation: model.generation, mode: model.mode, pages: model.pages, spreads: model.spreads, loads: model.store.loads, upscaled: model.store.upscaled,
+            generation: model.generation, mode: model.mode, pages: model.pages, spreads: model.spreads, loads: model.store.loads, upscaled: model.store.upscaled, parts: model.store.parts,
             scaling: settings.pageScaling, gaps: settings.stripGaps, sidesTurn: settings.tapZones != .off,
             leftIsForward: (model.mode == .rightToLeft) != settings.invertTapZones, surround: surround, topInset: topInset
         )

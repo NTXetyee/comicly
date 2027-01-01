@@ -263,7 +263,7 @@ final class SpreadCell: UICollectionViewCell, UIScrollViewDelegate {
     private var text: UITextView?
     private var spread = Spread(first: 0)
     private var content: ReaderContent?
-    private var laidOut: (sizes: [CGSize], bounds: CGSize, scaling: PageScaling)?
+    private var laidOut: (sizes: [CGSize], parts: [CGRect], bounds: CGSize, scaling: PageScaling)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -347,13 +347,15 @@ final class SpreadCell: UICollectionViewCell, UIScrollViewDelegate {
         }
         // A page that isn't loaded yet holds the place of a usual one.
         let sizes = spread.pages.map { content.size($0) ?? CGSize(width: 2, height: 3) }
-        if laidOut?.sizes != sizes || laidOut?.bounds != bounds.size || laidOut?.scaling != content.scaling {
-            laidOut = (sizes, bounds.size, content.scaling)
+        let parts = spread.pages.map(content.part)
+        if laidOut?.sizes != sizes || laidOut?.parts != parts || laidOut?.bounds != bounds.size || laidOut?.scaling != content.scaling {
+            laidOut = (sizes, parts, bounds.size, content.scaling)
             scroll.zoomScale = 1
             scroll.frame = bounds
             let rightToLeft = content.mode == .rightToLeft
-            let height = SpreadLayout.height(of: sizes, in: bounds.size, scaling: content.scaling, displayScale: traitCollection.displayScale)
-            let frames = SpreadLayout.frames(of: sizes, height: height, rightToLeft: rightToLeft)
+            let bands = SpreadLayout.bands(parts)
+            let height = SpreadLayout.height(of: sizes, bands: bands, in: bounds.size, scaling: content.scaling, displayScale: traitCollection.displayScale)
+            let frames = SpreadLayout.frames(of: sizes, bands: bands, height: height, rightToLeft: rightToLeft)
             holder.frame = CGRect(x: 0, y: 0, width: frames.map(\.maxX).max() ?? 0, height: height)
             for (view, frame) in zip(pages, frames) { view.frame = frame }
             scroll.contentSize = holder.frame.size
@@ -369,7 +371,7 @@ final class SpreadCell: UICollectionViewCell, UIScrollViewDelegate {
         guard let content else { return }
         let sharp = scroll.zoomScale > Self.sharpZoom
         for (view, page) in zip(pages, spread.pages) where content.pages.indices.contains(page) && content.pages[page].url != nil {
-            view.show(page: page, load: content.loads[page], image: content.image(page), width: view.bounds.width * traitCollection.displayScale * (sharp ? Self.maxZoom : 1))
+            view.show(page: page, load: content.loads[page], image: content.image(page), part: content.part(page), width: view.bounds.width * traitCollection.displayScale * (sharp ? Self.maxZoom : 1))
         }
     }
 

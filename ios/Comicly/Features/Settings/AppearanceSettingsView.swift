@@ -35,22 +35,7 @@ struct AppearanceSettingsView: View {
             }
 
             Section("Accent color") {
-                HStack(spacing: 12) {
-                    Circle().fill(palette.accent).frame(width: 26, height: 26).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Lime")
-                        Text("Pantone 14-0452 TCX · #9FC131")
-                            .font(.footnote)
-                            .foregroundStyle(palette.secondaryLabel)
-                    }
-                    Spacer()
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(palette.accentText)
-                        .accessibilityHidden(true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isSelected)
-                .themedRow()
+                AccentPicker().themedRow()
             }
 
             Section {
@@ -87,6 +72,54 @@ struct AppearanceSettingsView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(app.settingsError ?? "")
+        }
+    }
+}
+
+/// Eight ready accent colors and the reader's own.
+struct AccentPicker: View {
+    @Environment(AppModel.self) var app
+    @Environment(\.palette) var palette
+    /// Follows the system's color picker, which reports every step of a drag.
+    @State var own = Color(hex: Accent.lime)
+
+    var body: some View {
+        let accent = app.preferences.accentColor
+        VStack(alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44, maximum: 64), spacing: 4)], alignment: .leading, spacing: 4) {
+                ForEach(Accent.ready, id: \.color) { ready in
+                    let isPicked = (accent ?? Accent.lime) == (ready.color ?? Accent.lime)
+                    Button { app.edit { $0.accentColor = ready.color } } label: {
+                        Circle()
+                            .fill(Color(hex: ready.color ?? Accent.lime))
+                            .frame(width: 30, height: 30)
+                            .padding(4)
+                            .overlay { Circle().strokeBorder(isPicked ? palette.label : .clear, lineWidth: 2) }
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(ready.name))
+                    .accessibilityAddTraits(isPicked ? .isSelected : [])
+                }
+            }
+            ColorPicker(selection: $own, supportsOpacity: false) {
+                HStack {
+                    Text("Your own color")
+                    Spacer()
+                    if Accent.isOwn(accent) { Image(systemName: "checkmark").foregroundStyle(palette.accentText).accessibilityHidden(true) }
+                }
+            }
+            .accessibilityAddTraits(Accent.isOwn(accent) ? .isSelected : [])
+        }
+        .onAppear { own = Color(hex: accent ?? Accent.lime) }
+        .onChange(of: accent) { _, now in if own.hex != now ?? Accent.lime { own = Color(hex: now ?? Accent.lime) } }
+        .task(id: own) {
+            // Once the finger rests: each change is written to the database.
+            try? await Task.sleep(for: .milliseconds(200))
+            let picked = own.hex
+            guard !Task.isCancelled, picked != app.preferences.accentColor ?? Accent.lime else { return }
+            app.edit { $0.accentColor = picked == Accent.lime ? nil : picked }
         }
     }
 }

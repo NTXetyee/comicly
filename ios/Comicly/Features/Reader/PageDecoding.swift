@@ -66,6 +66,7 @@ final class PageContentView: UIView {
     private(set) var page = -1
     private var shown: PageImageFile?
     private var shownWidth: CGFloat = 0
+    private var part = PagePart.whole
     private var rows: [CALayer] = []
     private var decoding: Task<Void, Never>?
     private var spinner: UIActivityIndicatorView?
@@ -86,8 +87,8 @@ final class PageContentView: UIView {
         failed(false)
     }
 
-    /// `width`: how wide the page is drawn, in pixels. The picture on screen stays until the next one is decoded.
-    func show(page: Int, load: PageLoad?, image: PageImageFile?, width: CGFloat) {
+    /// `part`: what of the image this view shows. `width`: how wide that is drawn, in pixels. The picture on screen stays until the next one is decoded.
+    func show(page: Int, load: PageLoad?, image: PageImageFile?, part: CGRect, width: CGFloat) {
         if self.page != page {
             clear()
             self.page = page
@@ -98,6 +99,12 @@ final class PageContentView: UIView {
         failed(load == .failed)
         waiting(load == nil || load == .loading)
         guard let image else { return }
+        if self.part != part {
+            self.part = part
+            clipsToBounds = part != PagePart.whole
+            setNeedsLayout()
+        }
+        let width = width / part.width
         let sharper = PageDecoder.scale(image.size, width: width) > PageDecoder.scale(image.size, width: shownWidth) * 1.2
         guard shown != image || sharper else { return }
         shown = image
@@ -132,9 +139,10 @@ final class PageContentView: UIView {
     }
 
     private func place() {
+        let whole = PagePart.frame(part, in: bounds.size)
         for row in rows {
-            guard let part = row.value(forKey: "part") as? [CGFloat] else { continue }
-            row.frame = CGRect(x: 0, y: bounds.height * part[0], width: bounds.width, height: bounds.height * part[1])
+            guard let strip = row.value(forKey: "part") as? [CGFloat] else { continue }
+            row.frame = CGRect(x: whole.minX, y: whole.minY + whole.height * strip[0], width: whole.width, height: whole.height * strip[1])
         }
     }
 
