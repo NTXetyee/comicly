@@ -181,6 +181,7 @@ style of the earlier releases (how to run, New, Good to know). `publish/` is git
   `COMICLY_EXE=C:\comicly-test\Comicly.exe`, core `cargo fmt/clippy -D warnings/test` (78).
 - **Disk:** every new core version leaves another copy in `core/target/debug`; on the owner's PC that came to 48 GB in two weeks (2027-01-01).
   `core/scripts/clean-stale.ps1` deletes that folder (not while a Rust build runs), and `build-windows.ps1` calls it when it's over 5 GB. The
+  owner's PC has no clang, so `build-windows.ps1` stops at ARM64 there; take the ARM64 DLL from CI, never the old one in the folder. The
   Windows app doesn't need `core/target`: the build copies the DLLs to `windows/Core/runtimes/`. Android's unit tests need `core/target/release`.
   Debug builds carry only file and line since then (`[profile.dev]` in `core/Cargo.toml`): 1.8 GB instead of 3.6 GB for a first build.
 - Tracker test accounts exist for all five trackers. The owner signs in (over Remote Desktop, as pasting
