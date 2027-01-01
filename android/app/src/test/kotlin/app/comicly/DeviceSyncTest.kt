@@ -11,6 +11,7 @@ import app.comicly.core.DeviceSyncResult
 import app.comicly.core.SyncedDevice
 import app.comicly.core.Theme
 import app.comicly.data.CoreGateway
+import app.comicly.devicesync.AskGoogle
 import app.comicly.devicesync.DeviceSync
 import app.comicly.devicesync.DeviceSyncActions
 import app.comicly.devicesync.DeviceSyncContent
@@ -25,12 +26,7 @@ import app.comicly.ui.common.UiText
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.file.Files
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -65,17 +61,12 @@ private class Cloud : SharedFolder {
 /** Google, as far as the phone sees it. */
 private class FakeGoogle(override val available: Boolean = true) : GoogleDrive {
     var account: GoogleAccount? = null
-    var token: String? = null
-    var restores = 0
+    var answers: () -> Boolean = { true }
+    val refreshes = mutableListOf<Boolean>()
+    var away = false
     override suspend fun account() = account
-    override suspend fun signInUrl(redirect: String) = "https://google/?redirect=$redirect"
-    override suspend fun finish(answer: String, deviceName: String) {
-        if ("error=" in answer) throw CoreException.Backup("Google Drive wasn't connected: Comicly wasn't allowed to use it")
-        account = GoogleAccount("reader@example.com")
-        token = answer.substringAfter("code=")
-    }
-    override suspend fun restore() { restores++ }
-    override suspend fun forget() { account = null; token = null }
+    override suspend fun signIn(deviceName: String, ask: AskGoogle): Boolean = answers().also { if (it) account = GoogleAccount("reader@example.com") }
+    override suspend fun refresh(refused: Boolean) { refreshes += refused; if (away) throw IOException("offline") }
 }
 
 private class Device(name: String, cloud: Cloud, val google: FakeGoogle = FakeGoogle()) {
@@ -123,10 +114,6 @@ class DeviceSyncTest : CoreTest() {
         assertEquals(setOf(b), phone.titles())
     }
 
-    /** What the browser does once the reader has answered Google. */
-    private fun browser(url: String, query: String): String =
-        (URL(url.substringAfter("redirect=") + query).openConnection() as HttpURLConnection).run { if (responseCode == 200) inputStream.reader().readText() else "$responseCode" }
-
     @Test
     fun `signing in to Google turns syncing on, and takes over from a folder`() = runBlocking {
         val phone = Device("Phone", cloud)
@@ -135,52 +122,48 @@ class DeviceSyncTest : CoreTest() {
         phone.sync.sync()
         assertEquals(1, cloud.files().size)
 
-        // Said no: the folder goes on.
-        assertFalse(phone.sync.signIn("Done") { url -> thread { browser(url, "?error=access_denied") } })
+        // Changed their mind: nothing to say. Said no: said. The folder goes on either way.
+        phone.google.answers = { false }
+        assertFalse(phone.sync.signIn { null })
+        assertNull(phone.sync.state.value.error)
+        phone.google.answers = { throw CoreException.Backup("Google Drive wasn't connected: Comicly wasn't allowed to use it") }
+        assertFalse(phone.sync.signIn { null })
         assertNotNull(phone.sync.state.value.error)
         assertEquals("Comics", phone.sync.state.value.folder)
         assertEquals(1, cloud.files().size)
 
-        val page = CompletableFuture<String>()
-        val spare = CompletableFuture<String>()
-        assertTrue(
-            phone.sync.signIn("Done <b>") { url ->
-                assertTrue(phone.sync.state.value.signingIn)
-                thread {
-                    spare.complete(browser(url, "favicon.ico"))
-                    page.complete(browser(url, "?state=s&code=abc"))
-                }
-            },
-        )
-        assertEquals("404", spare.get())
-        assertEquals("abc", phone.google.token)
+        phone.google.answers = { true }
+        assertTrue(phone.sync.signIn { null })
         val state = phone.sync.state.value
         assertEquals(GoogleAccount("reader@example.com"), state.google)
         assertNull(state.folder)
         assertNull(state.error)
-        assertFalse(state.signingIn)
         assertTrue(state.on && phone.sync.throughGoogle)
         assertEquals("gone from the folder", 0, cloud.files().size)
         assertEquals(1, phone.titles().size)
-        assertTrue("Done &lt;b&gt;" in page.get(5, TimeUnit.SECONDS))
 
+        // The core needs access to take this device's file along.
+        phone.google.refreshes.clear()
         phone.sync.turnOff()
+        assertEquals(listOf(false), phone.google.refreshes)
         assertFalse(phone.sync.state.value.on)
-        assertNull(phone.google.token)
         assertEquals(1, phone.titles().size)
     }
 
     @Test
-    fun `the stored sign-in is handed over once, before the first round`() = runBlocking {
+    fun `every round gets fresh access, and without a connection says so`() = runBlocking {
         val phone = Device("Phone", cloud)
         phone.sync.sync()
-        assertEquals(0, phone.google.restores)
+        assertEquals(emptyList<Boolean>(), phone.google.refreshes)
         phone.store.google = true
         phone.google.account = GoogleAccount("reader@example.com", signInAgain = true)
         phone.sync.sync()
         phone.sync.sync()
-        assertEquals(1, phone.google.restores)
+        assertEquals(listOf(false, false), phone.google.refreshes)
         assertTrue(phone.sync.state.value.google!!.signInAgain)
+        phone.google.away = true
+        phone.sync.sync()
+        assertEquals(UiText.res(R.string.devsync_google_away), phone.sync.state.value.error)
     }
 
     @Test

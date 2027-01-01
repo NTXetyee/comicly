@@ -1,5 +1,6 @@
 package app.comicly.devicesync
 
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -7,12 +8,13 @@ import android.content.res.Resources
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +28,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -48,14 +49,13 @@ import app.comicly.ui.common.UiText
 import app.comicly.ui.common.text
 import app.comicly.ui.settings.NameDialog
 import java.util.Date
-import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 class DeviceSyncViewModel(private val sync: DeviceSync) : ViewModel() {
     val state = sync.state
@@ -67,22 +67,32 @@ class DeviceSyncViewModel(private val sync: DeviceSync) : ViewModel() {
         viewModelScope.launch { sync.load() }
     }
 
-    private var signIn: Job? = null
+    /** Google's window that is open now, and who waits for its answer. */
+    private val _window = MutableStateFlow<PendingIntent?>(null)
+    val window = _window.asStateFlow()
+    private var answer: CompletableDeferred<Intent?>? = null
 
-    /** Asked again while Google's page is open: starts over. */
-    fun signIn(done: String, open: (String) -> Unit, back: () -> Unit) {
-        val before = signIn
-        signIn = work.launch {
-            before?.cancelAndJoin()
-            // Nobody came back from the browser: then nothing may jump to the front either.
-            val on = withTimeoutOrNull(15.minutes) { sync.signIn(done, open) } ?: return@launch
-            back()
+    fun signIn() {
+        work.launch {
+            val on = sync.signIn { window ->
+                val waiting = CompletableDeferred<Intent?>().also { answer = it }
+                _window.value = window
+                waiting.await()
+            }
             if (on) sync.sync()
         }
     }
 
+    fun windowShown() {
+        _window.value = null
+    }
+
+    fun answered(data: Intent?) {
+        answer?.complete(data)
+        answer = null
+    }
+
     fun pick(uri: String, name: String) {
-        signIn?.cancel()
         work.launch { if (sync.turnOn(uri, name)) sync.sync() }
     }
 
@@ -119,8 +129,14 @@ fun DeviceSyncPage(onBack: (() -> Unit)?) {
     val state by vm.state.collectAsStateWithLifecycle()
     val show = LocalShowMessage.current
     val none = stringResource(R.string.backup_no_picker)
-    val done = stringResource(R.string.devsync_google_done)
-    val activity = LocalContext.current
+    val window by vm.window.collectAsStateWithLifecycle()
+    val google = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { vm.answered(it.data) }
+    LaunchedEffect(window) {
+        window?.let {
+            vm.windowShown()
+            google.launch(IntentSenderRequest.Builder(it).build())
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             context.keepBackupFolder(uri, null)
@@ -138,7 +154,7 @@ fun DeviceSyncPage(onBack: (() -> Unit)?) {
         state,
         onBack,
         DeviceSyncActions(
-            google = { vm.signIn(done, { url -> CustomTabsIntent.Builder().build().launchUrl(activity, url.toUri()) }, { activity.comeBack() }) },
+            google = vm::signIn,
             stop = vm::turnOff,
             folder = pick,
             syncNow = vm::syncNow,
@@ -159,7 +175,7 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
             if (state.googleOffered) {
                 SettingsRow(
                     title = stringResource(R.string.devsync_google),
-                    subtitle = stringResource(if (state.signingIn) R.string.devsync_google_waiting else R.string.devsync_google_sub),
+                    subtitle = stringResource(R.string.devsync_google_sub),
                     icon = R.drawable.ic_sync,
                     onClick = actions.google,
                     modifier = Modifier.testTag("devsync_google"),
@@ -191,7 +207,6 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
             Problem(stringResource(R.string.devsync_google_again))
             SettingsRow(
                 title = stringResource(R.string.devsync_google),
-                subtitle = if (state.signingIn) stringResource(R.string.devsync_google_waiting) else null,
                 onClick = actions.google,
                 modifier = Modifier.testTag("devsync_google"),
             )
@@ -244,12 +259,6 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
             onDismiss = { naming = false },
         )
     }
-}
-
-/** Out of the browser and back to this page. Android allows it: Google's page lies over Comicly's own screen. */
-private fun Context.comeBack() {
-    val open = packageManager.getLaunchIntentForPackage(packageName) ?: return
-    runCatching { startActivity(open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
 }
 
 @Composable

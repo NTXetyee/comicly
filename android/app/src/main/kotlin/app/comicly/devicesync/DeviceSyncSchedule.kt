@@ -16,7 +16,6 @@ import androidx.work.WorkerParameters
 import app.comicly.ComiclyApplication
 import app.comicly.core.CoreEvent
 import app.comicly.data.CoreGateway
-import app.comicly.tracking.TokenStore
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -54,7 +53,7 @@ object DeviceSyncs {
 
     fun of(context: Context, core: CoreGateway): DeviceSync = instance ?: synchronized(this) {
         val app = context.applicationContext
-        instance ?: DeviceSync(core, File(app.filesDir, "device-sync"), StoredSync(app), { TreeFolder(app, Uri.parse(it)) }, deviceName(app), CoreGoogleDrive(core, TokenStore(app))).also { instance = it }
+        instance ?: DeviceSync(core, File(app.filesDir, "device-sync"), StoredSync(app), { TreeFolder(app, Uri.parse(it)) }, deviceName(app), PlayGoogleDrive(app, core)).also { instance = it }
     }
 
     private fun deviceName(context: Context): String =

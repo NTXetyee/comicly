@@ -76,16 +76,14 @@ class TokenStore(private val prefs: SharedPreferences, private val cipher: Token
         this(context.getSharedPreferences(FILE, Context.MODE_PRIVATE), cipher)
 
     /** The token, or null. One that can never be decrypted (key lost, restored phone) is deleted. */
-    fun load(tracker: Tracker): String? = load(keyFor(tracker))
-
     @Synchronized
-    fun load(key: String): String? {
-        val stored = prefs.getString(key, null) ?: return null
+    fun load(tracker: Tracker): String? {
+        val stored = prefs.getString(keyFor(tracker), null) ?: return null
         return try {
             String(cipher.decrypt(Base64.decode(stored, Base64.NO_WRAP)), Charsets.UTF_8)
         } catch (e: Exception) {
             // The Keystore can also be out of reach for a moment: then the token stays for the next start.
-            if (e.isLoss) delete(key)
+            if (e.isLoss) delete(tracker)
             null
         }
     }
@@ -94,31 +92,24 @@ class TokenStore(private val prefs: SharedPreferences, private val cipher: Token
      * Written before it returns: a refreshed token retires the old one. False when the Keystore
      * can't be used; the sign-in then lasts until the app closes.
      */
-    fun save(tracker: Tracker, token: String): Boolean = save(keyFor(tracker), token)
-
     @Synchronized
-    fun save(key: String, token: String): Boolean = try {
+    fun save(tracker: Tracker, token: String): Boolean = try {
         val plain = token.toByteArray(Charsets.UTF_8)
         // Once more before giving up: the old token is no good after this either way.
         val bytes = runCatching { cipher.encrypt(plain) }.getOrElse { cipher.encrypt(plain) }
         val sealed = Base64.encodeToString(bytes, Base64.NO_WRAP)
-        prefs.edit(commit = true) { putString(key, sealed) }
+        prefs.edit(commit = true) { putString(keyFor(tracker), sealed) }
         true
     } catch (e: Exception) {
-        delete(key)
+        delete(tracker)
         false
     }
 
-    fun delete(tracker: Tracker) = delete(keyFor(tracker))
-
     @Synchronized
-    fun delete(key: String) = prefs.edit(commit = true) { remove(key) }
+    fun delete(tracker: Tracker) = prefs.edit(commit = true) { remove(keyFor(tracker)) }
 
     companion object {
         const val FILE = "tracker_tokens"
-
-        /** The sign-in for sync between devices. */
-        const val GOOGLE_DRIVE = "googledrive"
 
         /** The names the Windows app uses. */
         fun keyFor(tracker: Tracker): String = when (tracker) {
