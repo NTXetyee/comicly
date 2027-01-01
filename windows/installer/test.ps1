@@ -226,7 +226,7 @@ Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART
 $old = (Get-ItemProperty $key).DisplayVersion
 # In GitHub's place: one newer version, and its setup program.
 $name = Split-Path $Newer -Leaf; $port = 18457
-$feed = ConvertTo-Json -Depth 5 -InputObject @(@{ tag_name = 'windows-v99.0'; draft = $false; prerelease = $false; assets = @(@{
+$feed = ConvertTo-Json -Depth 5 -InputObject @(@{ tag_name = 'windows-v99.0'; html_url = 'https://github.com/NTXetyee/comicly/releases/tag/windows-v99.0'; draft = $false; prerelease = $false; assets = @(@{
   name = $name; size = (Get-Item $Newer).Length; digest = 'sha256:' + (Get-FileHash $Newer -Algorithm SHA256).Hash.ToLower(); browser_download_url = "http://127.0.0.1:$port/$name" }) })
 $server = Start-Job -ArgumentList $port, $feed, $Newer {
   param($port, $feed, $file)
