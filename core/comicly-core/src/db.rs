@@ -390,6 +390,7 @@ impl Db {
                     }
                 }
             }
+            crate::own_files::folder_moved(&tx, &before, &now)?;
         }
         tx.execute(
             "INSERT INTO setting (key, value) VALUES ('data_dir', ?1)

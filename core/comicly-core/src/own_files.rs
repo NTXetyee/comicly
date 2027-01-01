@@ -181,6 +181,48 @@ impl Core {
     }
 }
 
+/// The app's own folder has a new path, and with it the files the app keeps there: a chapter's key is its
+/// file's path. Only files that are there under the new path change.
+pub fn folder_moved(conn: &rusqlite::Connection, before: &str, now: &str) -> Result<(), CoreError> {
+    let titles: Vec<i64> = conn
+        .prepare("SELECT id FROM title WHERE source_id = ?1")?
+        .query_map([files::ID], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in titles {
+        let keys: Vec<String> = conn
+            .prepare("SELECT key FROM chapter WHERE title_id = ?1 ORDER BY sort")?
+            .query_map([id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        let mut cover = None;
+        for old in &keys {
+            let Some(rest) = old
+                .strip_prefix(before)
+                .filter(|r| r.starts_with(['/', '\\']))
+            else {
+                continue;
+            };
+            let new = format!("{now}{rest}");
+            if !Path::new(&new).exists() {
+                continue;
+            }
+            conn.execute(
+                "UPDATE chapter SET key = ?3 WHERE title_id = ?1 AND key = ?2",
+                params![id, old, new],
+            )?;
+            rename(conn, id, old, &new)?;
+            cover = Some(files::page_url(Path::new(&new), 0));
+        }
+        // The first volume's first page; the newest is stored first.
+        if let Some(cover) = cover {
+            conn.execute(
+                "UPDATE title SET cover_url = ?2 WHERE id = ?1",
+                params![id, cover],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// A file has a new place: what was read in it goes along.
 fn rename(
     conn: &rusqlite::Connection,
@@ -338,6 +380,65 @@ mod tests {
         let progress = core.chapter_progress(ID.into(), key).unwrap();
         assert!(progress[0].read && progress[0].chapter_key == chapters[0].key);
         assert_eq!(core.history(10, 0).unwrap().len(), 1);
+    }
+
+    /// iOS gives the app's folder a new path with every update.
+    #[test]
+    fn files_in_the_apps_own_folder_move_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (dir.path().join("old"), dir.path().join("new app"));
+        let open = |d: &Path| {
+            Core::new(crate::CoreConfig {
+                data_dir: d.to_string_lossy().into(),
+                demo_sources: false,
+            })
+            .unwrap()
+        };
+        let volumes = ["own/Tide v01.cbz", "own/Tide v02.cbz"];
+        let outside = dir.path().join("Else v01.cbz");
+        for file in volumes.map(|v| old.join(v)).iter().chain([&outside]) {
+            archive(file, &[("1.png", b"1"), ("2.png", b"2")]);
+        }
+        let (key, other) = {
+            let core = open(&old);
+            let paths = volumes.map(|v| old.join(v));
+            let key = add(&core, &[&paths[0], &paths[1]]).only_title.unwrap();
+            let c = core
+                .stored_chapters(ID.into(), key.clone())
+                .unwrap()
+                .remove(1);
+            core.record_progress(ID.into(), key.clone(), c, 1, 2)
+                .unwrap();
+            (key, add(&core, &[&outside]).only_title.unwrap())
+        };
+        std::fs::rename(&old, &new).unwrap();
+
+        let core = open(&new);
+        let chapters = core.stored_chapters(ID.into(), key.clone()).unwrap();
+        let first = new.join(volumes[0]);
+        assert_eq!(chapters.len(), 2);
+        assert_eq!(chapters[1].key, first.to_string_lossy());
+        assert_eq!(
+            core.pages(ID.into(), key.clone(), chapters[1].clone())
+                .unwrap()
+                .len(),
+            2
+        );
+        let progress = core.chapter_progress(ID.into(), key.clone()).unwrap();
+        assert!(progress
+            .iter()
+            .any(|p| p.read && p.chapter_key == chapters[1].key));
+        let library = core.library(None).unwrap();
+        let cover = library
+            .iter()
+            .find(|t| t.key == key)
+            .unwrap()
+            .cover_url
+            .clone();
+        assert_eq!(cover.as_deref(), Some(files::page_url(&first, 0).as_str()));
+        // A file that is somewhere else stays as it was.
+        let elsewhere = core.stored_chapters(ID.into(), other).unwrap();
+        assert_eq!(elsewhere[0].key, outside.to_string_lossy());
     }
 
     #[test]

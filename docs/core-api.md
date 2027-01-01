@@ -76,6 +76,8 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.31.2** (own files on iOS; no API change). When the data folder moved (every iOS update does that), own files inside it are found again: their
+  chapter keys, reading and covers follow. An app that keeps copies of own files must keep them under `data_dir`.
 - **0.31.1** (joins the iOS branch, 0.24.0 below; no API change). `Core::new` corrects stored file paths when the data folder moved.
 - **0.31.0** (joins two branches that were both called 0.30.0: Google Drive and crop borders from Windows, app updates from Android). New:
   `app_update_checked_at() -> time?`, for "Checked today". On a PC or phone under test, `COMICLY_UPDATE_FEED=http://127.0.0.1:<port>/…` stands in for
