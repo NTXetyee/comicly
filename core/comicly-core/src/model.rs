@@ -146,6 +146,9 @@ pub struct AppSettings {
     /// The reader's own accent color, 0xRRGGBB; None is lime. See `accent_palette`.
     #[uniffi(default = None)]
     pub accent_color: Option<u32>,
+    /// Look for a new Comicly by itself (`check_app_update`). Not part of backups.
+    #[uniffi(default = true)]
+    pub check_for_updates: bool,
 }
 
 /// Page layout in the paged modes (T4 "Page layout").
@@ -226,6 +229,7 @@ impl Default for AppSettings {
             reader_hide_bars: true,
             reader_ask_mark_completed: true,
             accent_color: None,
+            check_for_updates: true,
         }
     }
 }

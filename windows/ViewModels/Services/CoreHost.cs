@@ -147,6 +147,15 @@ public sealed class CoreHost : IDisposable
 
     public Task CreateBackupAsync(string path) => Run(() => { _core.CreateBackup(path); return true; });
 
+    // New versions of Comicly itself (core 0.31.0, app_update.rs). --------------------------------
+
+    public Task<AppUpdate?> CheckAppUpdateAsync(string running, string fileName, bool now) =>
+        Run(() => _core.CheckAppUpdate(AppPlatform.Windows, running, fileName, now));
+
+    public Task<string> DownloadAppUpdateAsync(AppUpdate update, string folder) => Run(() => _core.DownloadAppUpdate(update, folder));
+
+    public Task<long?> AppUpdateCheckedAtAsync() => Run(() => _core.AppUpdateCheckedAt());
+
     public Task BackupBeforeUpdateAsync() => Run(() => { _core.BackupBeforeUpdate(); return true; });
 
     public Task<BackupSummary> ReadBackupAsync(string path) => Run(() => _core.ReadBackup(path));

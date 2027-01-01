@@ -1,11 +1,18 @@
 # Comicly handoff
 
+## Update 2026-12-31 (evening): Android has what Windows v2.0 has
+- **Branch `android/v2`** (core 0.29.1 = 0.29.0 plus the import preview fix): `docs/status/android.md`. Not merged, not released.
+- **Android v1.0:** the owner's phone has build 74 of `android/v2` now, and an older build can't open its library, so v1.0 comes from `android/v2`, with their OK.
+- **Next:** the owner reads the Turkish and tries the build; test on their phone (they asked for it, when the phone is free): with a test copy beside their app
+  (`-Pcomicly.suffix=.v2`), and sync through Google Drive with the PC.
+
 ## Update 2026-12-31: Windows v2.0 released
 **Read this section first**; the sections below it are still right except where this one differs.
 
 - **Released:** Comicly for Windows v2.0 (app 2.0.0, core 0.29.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0>, tag `windows-v2.0`,
   built on branch `windows/v2`. What's in it and what isn't checked: `docs/status/windows.md`; the choices made: `docs/tasks/v2-windows.md`.
 - **Never open an older Comicly on a v2 library** (v1.2 doubles titles when MangaBaka is the preferred tracker). Test with `COMICLY_DATA_DIR`.
+- **Core 0.31.0** is on `windows/v2.1` and holds all of `android/v1.9.1` up to `4279c7c` (both had a 0.30.0). Android: merge this branch before the next core change.
 - **v2.1** is being built on `windows/v2.1` (`docs/status/windows.md`). The owner still has to make the Google Cloud project for sync.
 - **Next:** what the owner finds in v2.0; sync with a real cloud folder and two PCs; Marvel and DC sources (the owner passes the bot checks); Android.
 
@@ -19,6 +26,20 @@
 - **The README on `main` and the release change at the same moment** (owner: never let them differ). Upload the files to a draft release, prepare the
   merge for `main`, then push `main` and publish the draft in one command, and compare the live page.
 - **Never change the `AppId`** in `Comicly.iss`: updates find the installed Comicly by it.
+
+## Update 2026-12-29: Android catches up
+- **Branch:** `claude/android-catch-up-0fab41`: Android alpha v0.1 with `windows/m3` merged in (up to Windows v1.1) and a first round of fixes. State, what is missing and
+  how to build it on a Windows PC: `docs/status/android.md`. Not merged to `main`.
+- **Released:** Android alpha v0.2 (app 0.2.0, version code 68, core 0.26.1), pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.2>, tag on `2a38687`, all CI jobs green. The owner tests it before anything is
+  called v1. The signed files of the CI run were tried first (updating from v0.1) and then uploaded as they were, instead of a second build by the
+  release job. The README table on `main` still names alpha v0.1.
+- **Backups and import** (T10) are built there, with a core fix that Windows needs too (0.26.1: the import preview left out some titles).
+- **Next Android release is v1.0, no alpha v0.3** (owner, 2026-12-29): only after the owner's own tests pass and with their OK for it. They test version code 70
+  (`c5ca690`, the upscaling lag fixed): real chapters with upscaling, real sources, their own backup, a folder for automatic backups, Send to AniList, a few days of use.
+- **Every release (relayed by the Windows session as the owner's rule, 2026-12-29):** the README on `main` and the GitHub release never show different versions.
+  Upload to a draft, prepare the README commit for `main`, push it and publish the draft in one command, then check both live pages.
+- **iOS** is still on `claude/eloquent-sagan-7k27er` with core 0.24.0 (`006a5d3`, downloads when the app's folder moves), which isn't in this branch.
 
 ## Update 2026-12-29 (evening): Windows v1.1 released
 **Read this section first**; the sections below it are still right except where this one differs.
@@ -88,6 +109,27 @@
 - **Clicks and keys in the reader (W15):** no click scrolling and Up / Down in the strip modes, double click for full screen. Released in v0.5.4.
 - **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
   feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
+
+## Update 2026-12-23: Android caught up with Windows, alpha v0.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Branch:** `claude/nice-lamport-517njk`. It started from `windows/m3` and `android/size`, so it holds all the
+  Windows work plus Android M2, M3 and M4 on core 0.22.0. No core change. Nothing is merged to `main`: the owner
+  merges, or asks for it.
+- **Released:** Android alpha v0.1 (app 0.1.0, version code 59, core 0.22.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1>, tag `android-alpha-v0.1` on
+  `1910d1d`, CI green. The recipe: raise `versionName`, write `docs/releases/<tag>.md`, run the Android workflow by
+  hand with `release_tag`. It tests, signs and publishes by itself.
+  Get the notes right first: a cloud session may not edit a release afterwards. The page of alpha v0.1 still lacks the
+  line about untried sources that `docs/releases/android-alpha-v0.1.md` has; the owner can paste it in.
+- **How it was tested:** by a cloud session without a phone. An emulator in CI goes through the whole app and
+  photographs every step; `docs/status/android.md` lists what is Checked and what isn't. Real tracker accounts,
+  a real phone's GPU and how it feels under a finger are the big open ones.
+- **Android UI in cloud sessions works**, unlike Windows UI: the CI emulator runs the real app, so a session can see
+  what it built. How to read its pictures is in `docs/status/android.md`.
+- **Only on Android so far:** Link titles has a section "In your library, not on X".
+- **Open items, in order:** owner feedback on Android alpha v0.1 and Windows beta v0.5.1; the Not checked lists;
+  then M5 (backups and import) on both, and iOS from M2 on.
 
 ## Update 2026-12-21 (night): beta v0.5.1 released
 **Read this section first**; the sections below it are still right except where this one differs.

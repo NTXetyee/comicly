@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tracker tokens are encrypted with a key that stays on this device: they are never copied off it,
+     also not by a device-to-device transfer, which allowBackup="false" doesn't stop. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="tracker_tokens.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="tracker_tokens.xml" />
+    </device-transfer>
+</data-extraction-rules>

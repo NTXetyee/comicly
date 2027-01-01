@@ -76,14 +76,23 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
-- **0.30.0** (v2.1, sync through Google Drive without its app; `google_drive.rs`). `google_drive_available()` (false in a build without
+- **0.31.0** (joins two branches that were both called 0.30.0: Google Drive and crop borders from Windows, app updates from Android). New:
+  `app_update_checked_at() -> time?`, for "Checked today". On a PC or phone under test, `COMICLY_UPDATE_FEED=http://127.0.0.1:<port>/…` stands in for
+  GitHub; any other address is ignored.
+- **0.31.0** (v2.1, sync through Google Drive without its app; `google_drive.rs`). `google_drive_available()` (false in a build without
   `COMICLY_GOOGLE_CLIENT_ID`: show nothing about it), `google_drive_sign_in_url(redirect_uri)`, `google_drive_finish_sign_in(callback_url, device_name)
   -> token` (turns syncing on; keep the token in Keychain / Keystore / Credential Manager), `google_drive_use_token(token?)` at every start. Then
   `sync_devices()` as before, but nothing tells when another device wrote: ask every few minutes and when the app comes back. `DeviceSyncState` has
   `google_account` (syncing is on when this or `folder` is set) and `needs_sign_in`. `set_device_sync(None, …)` signs out; delete the stored token then.
   `rename_sync_device(name)` renames without a folder. Scope `drive.appdata`: a hidden folder of our own, nothing else in the Drive.
-- **0.30.0** (v2.1, also). `reader_crop_borders` is **on** by default, also for libraries from 0.28 and 0.29, whose stored "off" is ignored.
+- **0.31.0** (v2.1, also). `reader_crop_borders` is **on** by default, also for libraries from 0.28 and 0.29, whose stored "off" is ignored.
   `backup_before_update()`: call it before the app installs a new version of itself.
+- **0.30.0** (Comicly updates itself; `app_update.rs`). `check_app_update(platform, running, file_name, now) -> AppUpdate?` 🌐 looks at this repo's published releases
+  (`android-v…`, `windows-v…`; drafts and pre-releases don't count). `now = false` for the check by itself: at most once a day, None while
+  `AppSettings.check_for_updates` (new, on; not in backups) is off. `file_name` may hold `{version}`: `Comicly-Setup-v{version}-x64.exe`.
+  `download_app_update(update, folder) -> path` 🌐 keeps the file only if size and SHA-256 are the ones GitHub gives. Installing is each platform's own part.
+- **0.29.1** (no API change; 0.26.1 on the Android branch). `read_backup` also counts titles on a source that the file doesn't list (it was uninstalled before the backup, or
+  Aidoku gave no name for it): `titles_to_match` and `sources_missing` left them out, so the preview promised less than the import then said.
 - **0.29.0** (v2, also). Opening a library that a newer Comicly made fails with `CoreError.Database` ("it was made by a newer version…") instead of
   working on it. Show the message; don't write an automatic backup then.
 - **0.29.0** (v2, the language on every title; `languages.rs`). `title_languages() -> TitleLanguages`: a language code ("tr") or "multi" by source id, and

@@ -12,7 +12,7 @@ import org.junit.Test
  *   COMICLY_LIVE_SOURCE  source id (or part of its name) in that list
  *   COMICLY_LIVE_QUERY   optional search text; otherwise the first listing is used
  *   COMICLY_LIVE_CHAPTERS optional expected chapter count of the first result
- * Run: COMICLY_LIVE_LIST=… COMICLY_LIVE_SOURCE=… ./gradlew testDebugUnitTest -Pcomicly.live=true --tests '*LiveSourceTest*'
+ * Run: COMICLY_LIVE_LIST=… COMICLY_LIVE_SOURCE=… ./gradlew testMinifiedUnitTest -Pcomicly.live=true --tests '*LiveSourceTest*' (task testMinifiedUnitTest)
  */
 class LiveSourceTest {
     private fun setting(name: String): String? = (System.getenv(name) ?: System.getProperty(name))?.takeIf { it.isNotBlank() }

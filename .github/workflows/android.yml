@@ -2,54 +2,106 @@ name: Android
 
 on:
   push:
-    branches: ['main', 'android/**']
-    paths: ['android/**', 'core/**', '.github/workflows/android.yml']
+    branches: ['main', 'android/**', 'claude/**']
+    paths: ['android/**', 'core/**', '.github/workflows/android.yml', '.github/actions/android-setup/**']
   pull_request:
-    paths: ['android/**', 'core/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'core/**', '.github/workflows/android.yml', '.github/actions/android-setup/**']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Publish the signed APKs as a pre-release with this tag, once every job passed (empty: just build)'
+        default: ''
+
+permissions:
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  # The Rust core for every ABI, its Kotlin bindings and a host build for the unit tests. Kept until
+  # something in core/ changes: building it takes about ten minutes.
+  core:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/cache/restore@v4
+        id: built
         with:
-          distribution: temurin
-          java-version: 21
+          key: android-core-2-${{ hashFiles('core/**') }}
+          path: |
+            android/core/src/main/jniLibs
+            android/core/src/main/kotlin/app/comicly/core
+            core/target/release/libcomicly_core.so
 
       - name: Set up NDK
+        if: steps.built.outputs.cache-hit != 'true'
         # The runner image ships NDK r27 (LTS); point the build at it instead of downloading.
         run: |
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
-          ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt
           cat "$ANDROID_NDK_HOME/source.properties"
 
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.built.outputs.cache-hit != 'true'
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
       - uses: Swatinem/rust-cache@v2
+        if: steps.built.outputs.cache-hit != 'true'
         with:
           workspaces: core
 
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked || cargo install cargo-ndk
-
       - name: Build core (.so per ABI + Kotlin bindings)
-        run: core/scripts/build-android.sh
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          cargo install cargo-ndk --locked || cargo install cargo-ndk
+          core/scripts/build-android.sh
 
-      - uses: gradle/actions/setup-gradle@v4
+      # Right away: rust-cache's own last step deletes the host library from target/.
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.built.outputs.cache-primary-key }}
+          path: |
+            android/core/src/main/jniLibs
+            android/core/src/main/kotlin/app/comicly/core
+            core/target/release/libcomicly_core.so
 
-      - name: Build, unit test, lint
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-core
+          path: |
+            android/core/src/main/jniLibs
+            android/core/src/main/kotlin/app/comicly/core
+            core/target/release/libcomicly_core.so
+          retention-days: 3
+          if-no-files-found: error
+
+  test:
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android-setup
+
+      - name: Unit tests and lint
         working-directory: android
-        run: ./gradlew --stacktrace assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
+        run: ./gradlew --stacktrace --continue testMinifiedUnitTest lintDebug
+
+      - name: Test summary and screenshots
+        if: always()
+        run: |
+          for f in android/app/build/test-results/testMinifiedUnitTest/*.xml; do
+            grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
+          done
+          # Screenshots as base64 so they can be reviewed from the log as well as the artifact.
+          for p in android/app/build/screenshots/*.png; do
+            echo "SHOT $(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
+          done
 
       - name: Live source check (network, informational; skipped without the secrets)
         continue-on-error: true
@@ -60,9 +112,58 @@ jobs:
           COMICLY_LIVE_QUERY: ${{ secrets.COMICLY_LIVE_QUERY }}
           COMICLY_LIVE_CHAPTERS: ${{ secrets.COMICLY_LIVE_CHAPTERS }}
         run: |
-          ./gradlew testDebugUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
-          f=app/build/test-results/testDebugUnitTest/TEST-app.comicly.LiveSourceTest.xml
+          ./gradlew testMinifiedUnitTest -Pcomicly.live=true --tests 'app.comicly.LiveSourceTest' || true
+          f=app/build/test-results/testMinifiedUnitTest/TEST-app.comicly.LiveSourceTest.xml
           [ -f "$f" ] && sed -e 's/&#10;/\n/g' "$f" | grep -E "LIVE:|<skipped|<failure|testsuite " | head -20
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+            android/app/build/outputs/androidTest-results/
+            android/app/build/reports/androidTests/
+            android/app/build/screenshots/
+          if-no-files-found: ignore
+
+  # The shrunk build the emulators run.
+  test-build:
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android-setup
+
+      - name: Build the app and its device tests
+        working-directory: android
+        run: ./gradlew --stacktrace assembleMinified assembleMinifiedAndroidTest
+
+      - name: Upload the test build for the emulator jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-apks
+          path: |
+            android/app/build/outputs/apk/minified/app-x86_64-minified.apk
+            android/app/build/outputs/apk/androidTest/minified/*.apk
+          retention-days: 3
+          if-no-files-found: error
+
+  # What people install: debug and signed release APKs.
+  apks:
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android-setup
+
+      - name: Build debug APKs
+        working-directory: android
+        run: ./gradlew --stacktrace assembleDebug
 
       - name: Build signed release APKs
         # Only once android/release.p12 is committed and the secret is set (QUESTIONS #4).
@@ -86,17 +187,6 @@ jobs:
             grep -q "CN=Comicly" /tmp/certs.txt || { echo "::error::$f is not signed with the Comicly key"; exit 1; }
           done
 
-      - name: Test summary and screenshots
-        if: always()
-        run: |
-          for f in android/app/build/test-results/testDebugUnitTest/*.xml; do
-            grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
-          done
-          # Screenshots as base64 so they can be reviewed from the log as well as the artifact.
-          for p in android/app/build/screenshots/*.png; do
-            echo "SHOT $(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
-          done
-
       - name: Collect APKs
         run: |
           mkdir -p dist
@@ -113,6 +203,17 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+      - name: APK size report
+        if: hashFiles('android/release.p12') != ''
+        run: |
+          for f in dist-release/*.apk; do
+            dex=$(unzip -l "$f" | awk '/classes[0-9]*\.dex$/ {s+=$1} END {print s}')
+            so=$(unzip -l "$f" | awk '/libcomicly_core\.so$/ {s+=$1} END {print s}')
+            total=$(unzip -l "$f" | tail -1 | awk '{print $1}')
+            printf "SIZE %-28s apk=%6.1f MB  unpacked=%6.1f MB  dex=%5.1f MB  core.so=%5.1f MB\n" "$(basename "$f")" \
+              "$(echo "$(stat -c %s "$f")/1048576" | bc -l)" "$(echo "$total/1048576" | bc -l)" "$(echo "${dex:-0}/1048576" | bc -l)" "$(echo "${so:-0}/1048576" | bc -l)"
+          done
+
       - name: Upload release APKs
         if: hashFiles('android/release.p12') != ''
         uses: actions/upload-artifact@v4
@@ -121,13 +222,94 @@ jobs:
           path: dist-release/*.apk
           if-no-files-found: error
 
-      - name: Upload reports
-        if: always()
+      - name: Upload R8 mapping
+        if: hashFiles('android/app/build/outputs/mapping/release/mapping.txt') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: android-reports
-          path: |
-            android/app/build/reports/
-            android/app/build/test-results/
-            android/app/build/screenshots/
+          name: comicly-android-r8-mapping
+          path: android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+
+  # The shrunk (R8) build on real Android, side by side: a phone, a tablet and the oldest version
+  # the app supports. Screenshots are printed to the log as well as kept in the artifact.
+  emulator:
+    needs: test-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Anime4K needs OpenGL ES 3.1. The usual software renderer has 3.0, the one of "graphics" more.
+          - { name: phone, api: 34, target: google_apis, profile: pixel_6, size: 1080x2400, density: 420, gpu: swiftshader_indirect, tests: '-e notClass app.comicly.Anime4KOutputTest' }
+          - { name: tablet, api: 34, target: google_apis, profile: pixel_tablet, size: 2560x1600, density: 320, gpu: swiftshader_indirect, tests: '-e class app.comicly.WalkthroughTest' }
+          - { name: oldest, api: 26, target: default, profile: pixel, size: 1080x1920, density: 420, gpu: swiftshader_indirect, tests: '-e class app.comicly.AppLaunchTest,app.comicly.CoreBindingsTest,app.comicly.TokenStoreDeviceTest' }
+          - { name: graphics, api: 34, target: google_apis, profile: pixel_6, size: 1080x2400, density: 420, gpu: 'swangle -feature GLESDynamicVersion', tests: '-e class app.comicly.Anime4KOutputTest' }
+    name: emulator (${{ matrix.name }}, API ${{ matrix.api }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-emulator-apks
+          path: apks
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: ${{ matrix.profile }}
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: android/tools/emulator-tests.sh apks out '${{ matrix.size }}' '${{ matrix.density }}' '${{ matrix.tests }}'
+
+      - name: Results and screenshots
+        if: always()
+        run: |
+          cat out/tests.txt || true
+          for p in out/shots/*.jpg; do
+            [ -f "$p" ] || continue
+            echo "SHOT ${{ matrix.name }}_$(basename "$p")"; base64 -w 0 "$p" | fold -w 1500; echo; echo "ENDSHOT"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator-${{ matrix.name }}
+          path: out
           if-no-files-found: ignore
+
+  # Only by hand ("Run workflow" with a tag), and only when every other job passed.
+  release:
+    needs: [test, apks, emulator]
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: comicly-android-release-apks
+          path: apks
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$TAG" =~ ^android-[a-z]+-v[0-9.]+$ ]] || { echo "::error::tag must look like android-alpha-v0.1"; exit 1; }
+          notes="docs/releases/$TAG.md"
+          [ -f "$notes" ] || { echo "::error::$notes is missing"; exit 1; }
+          (cd apks && sha256sum *.apk | tee SHA256SUMS.txt)
+          gh release create "$TAG" apks/*.apk apks/SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" \
+            --title "Comicly for Android — $(sed 's/^android-//; s/-/ /' <<<"$TAG")" --notes-file "$notes"

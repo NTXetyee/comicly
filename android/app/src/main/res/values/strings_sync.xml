@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tracker statuses and search results -->
+    <string name="sync_status_reading">Reading</string>
+    <string name="sync_status_planning">Plan to Read</string>
+    <string name="sync_status_completed">Completed</string>
+    <string name="sync_status_on_hold">On Hold</string>
+    <string name="sync_status_dropped">Dropped</string>
+    <string name="sync_status_rereading">Rereading</string>
+    <string name="sync_status_automatic">Automatic</string>
+    <string name="sync_format_manga">Manga</string>
+    <string name="sync_format_one_shot">One-shot</string>
+    <string name="sync_format_novel">Novel</string>
+    <string name="sync_result_chapters">%1$d ch.</string>
+    <string name="sync_result_on_list">on your list: %1$s, Ch. %2$d</string>
+
+    <!-- Tracking sheet -->
+    <string name="sheet_title">Tracking</string>
+    <string name="sheet_title_search">Track on %1$s</string>
+    <string name="sheet_close">Close</string>
+    <string name="sheet_save">Save</string>
+    <string name="sheet_track">Track</string>
+    <string name="sheet_edit">Edit</string>
+    <string name="sheet_connect_text">Connect %1$s to keep this title’s status and chapters in sync.</string>
+    <string name="sheet_preferred">Preferred · syncs automatically</string>
+    <string name="sheet_synced">Synced</string>
+    <string name="sheet_sending">Sending…</string>
+    <string name="sheet_waiting">Waiting to send</string>
+    <string name="sheet_removed">Removed on %1$s. It’s still in your library.</string>
+    <string name="sheet_status">Status</string>
+    <string name="sheet_chapters">Chapters read</string>
+    <string name="sheet_chapters_of">of %1$d</string>
+    <string name="sheet_score">Score</string>
+    <string name="sheet_score_of">out of %1$d, as on %2$s</string>
+    <string name="sheet_less">One less: %1$s</string>
+    <string name="sheet_more">One more: %1$s</string>
+    <string name="sheet_stop">Stop tracking</string>
+    <string name="sheet_stop_title">Stop tracking on %1$s?</string>
+    <string name="sheet_stop_text">The title stays in your library.</string>
+    <string name="sheet_stop_also">Also remove it from my %1$s list</string>
+    <string name="sheet_stop_undo">You can undo removing it in the Sync center.</string>
+    <string name="sheet_not_on_list">This title isn’t on your %1$s. Pick it to add it, or to link it when it’s on your list already.</string>
+    <string name="sheet_search">Search %1$s</string>
+    <string name="sheet_search_clear">Clear search</string>
+    <string name="sheet_searching">Searching %1$s…</string>
+    <string name="sheet_nothing_found">Nothing found on %1$s. Try another name.</string>
+    <string name="sheet_search_short">Type at least 3 letters.</string>
+    <string name="sheet_results">Results on %1$s</string>
+    <string name="sheet_status_on">Status on %1$s</string>
+    <string name="sheet_status_added">Status when added</string>
+    <string name="sheet_add_note">A title already on your list is linked as it is. A new one is added with the chapters read in Comicly.</string>
+    <string name="sheet_others">Other trackers · edited by hand</string>
+    <string name="sheet_not_tracked">Not tracked</string>
+    <string name="sheet_manual_state">Manual · %1$s · Ch. %2$d</string>
+    <string name="sheet_manual_state_no_chapters">Manual · %1$s</string>
+    <plurals name="sheet_behind">
+        <item quantity="one">%1$d chapter behind your progress</item>
+        <item quantity="other">%1$d chapters behind your progress</item>
+    </plurals>
+    <string name="sheet_manual_note">Manual · changes are sent when you tap Save.</string>
+    <string name="sheet_local">Read in Comicly: Ch. %1$d</string>
+    <string name="sheet_local_none">Nothing read in Comicly yet</string>
+    <string name="sheet_use_local">Use Ch. %1$d</string>
+    <string name="sheet_gone">This title isn’t on your %1$s list anymore. Track it again to add it.</string>
+    <string name="sheet_stale">Showing what was saved last. %1$s</string>
+    <string name="sheet_connect_cd">Connect %1$s</string>
+    <string name="sheet_track_cd">Track on %1$s</string>
+    <string name="sheet_edit_cd">Edit on %1$s</string>
+
+    <!-- Title page -->
+    <string name="title_tracker_not_on">Not on %1$s</string>
+    <string name="title_tracker_removed">Removed on %1$s</string>
+    <string name="title_tracker_waiting">%1$s · waiting to send</string>
+    <string name="title_tracker_synced">%1$s · Ch. %2$d synced</string>
+    <string name="title_tracker_not_started">%1$s · not started</string>
+    <string name="title_tracking_cd">Tracking on %1$s: %2$s, chapter %3$d</string>
+
+    <!-- Sync center -->
+    <string name="center_title">Sync center</string>
+    <string name="center_not_connected">%1$s · not connected</string>
+    <string name="center_sign_in_again">%1$s · sign in again</string>
+    <string name="center_changes_waiting">%1$s · changes waiting</string>
+    <string name="center_in_sync">%1$s · in sync</string>
+    <string name="center_pulled">pulled %1$s</string>
+    <string name="center_pushed">pushed %1$s</string>
+    <string name="center_connect_text">Connect %1$s to bring your lists in and keep them up to date.</string>
+    <string name="center_stopped">The sign-in stopped working</string>
+    <string name="center_waiting_header">Waiting to send</string>
+    <string name="center_waiting">Waiting</string>
+    <string name="center_waiting_footer">Sync now tries these again.</string>
+    <string name="center_attention">Needs your attention</string>
+    <plurals name="center_unlinked">
+        <item quantity="one">%1$d %2$s title has no source yet</item>
+        <item quantity="other">%1$d %2$s titles have no source yet</item>
+    </plurals>
+    <plurals name="center_removed">
+        <item quantity="one">%1$d title was removed on %2$s</item>
+        <item quantity="other">%1$d titles were removed on %2$s</item>
+    </plurals>
+    <string name="center_recent">Recent activity</string>
+    <string name="center_empty">Nothing synced yet. Changes you make here and on your tracker show up here, and you can undo them.</string>
+    <string name="center_undo">Undo</string>
+    <string name="center_undo_cd">Undo: %1$s</string>
+    <string name="center_a_title">A title</string>
+    <string name="log_chapter">%1$s → Ch. %2$s</string>
+    <string name="log_status">%1$s → %2$s</string>
+    <string name="log_score">%1$s → score %2$s</string>
+    <string name="log_created">%1$s added to %2$s</string>
+    <string name="log_removed">%1$s removed from %2$s</string>
+    <string name="log_added">%1$s added</string>
+    <string name="log_removed_there">%1$s removed on %2$s</string>
+    <string name="log_to_remove">%1$s: remove from %2$s</string>
+    <string name="log_sent">Sent to %1$s</string>
+    <string name="log_sent_lowered">Sent to %1$s · lowered from %2$s</string>
+    <string name="log_sent_had">Sent to %1$s · %1$s had %2$s</string>
+    <string name="log_pulled_chapter">Changed on %1$s · you were at Ch. %2$s</string>
+    <string name="log_pulled_status">Changed on %1$s · was %2$s</string>
+    <string name="log_changed">Changed on %1$s</string>
+    <string name="log_from">From %1$s · %2$s</string>
+    <string name="log_kept">Kept in your library and flagged</string>
+    <string name="log_undone">undone</string>
+    <string name="log_just_now">just now</string>
+    <string name="log_minutes_ago">%1$d min ago</string>
+    <string name="log_hours_ago">%1$d h ago</string>
+
+    <!-- Link titles -->
+    <string name="link_intro">After each sync Comicly searches your sources for your %1$s titles and links the clear matches by itself. The ones left here had no clear match: link them yourself and they join your library in their tracker folder, with your %1$s progress. Installing another source searches again.</string>
+    <plurals name="link_to_link">
+        <item quantity="one">%1$d title to link</item>
+        <item quantity="other">%1$d titles to link</item>
+    </plurals>
+    <string name="link_all_linked">Every %1$s title has a source</string>
+    <string name="link_no_list">No titles from your %1$s list yet. Sync to bring them in.</string>
+    <string name="link_search_again">Search again</string>
+    <string name="link_matching">Searching your sources: %1$d of %2$d, %3$d linked</string>
+    <string name="link_button">Link</string>
+    <string name="link_button_cd">Link %1$s to a source</string>
+    <string name="link_linked">Linked</string>
+    <string name="link_more_cd">Options for %1$s</string>
+    <string name="link_change">Change source</string>
+    <string name="link_unlink">Unlink</string>
+    <string name="link_removed_header">Removed on %1$s</string>
+    <string name="link_removed_text">No longer on your %1$s. Keep it here, or remove it from your library too.</string>
+    <string name="link_keep">Keep</string>
+    <string name="link_keep_cd">Keep %1$s and stop tracking it</string>
+    <string name="link_remove">Remove</string>
+    <string name="link_remove_cd">Remove %1$s from the library</string>
+    <string name="link_untracked_header">In your library, not on %1$s</string>
+    <string name="link_track_cd">Track %1$s</string>
+    <string name="link_sheet_title">Link to a source</string>
+    <string name="link_sheet_text">Pick the title to read “%1$s” from. It’s added to your library with your %2$s progress.</string>
+    <string name="link_sheet_search">Search your sources</string>
+    <string name="link_sheet_searching">Searching…</string>
+    <string name="link_sheet_nothing">Nothing found in your sources. Try another name, or install more sources.</string>
+    <string name="link_sheet_linking">Linking…</string>
+</resources>

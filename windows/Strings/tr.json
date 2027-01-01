@@ -87,7 +87,7 @@
     "Built on": "Şunlarla yapıldı",
     "Source format and layout inspiration": "Kaynak biçimi ve düzen için ilham",
     "GPL-3.0 for Comicly; MIT for the Windows App SDK, Community Toolkit, ONNX Runtime, QuickJS and Vortice": "Comicly için GPL-3.0; Windows App SDK, Community Toolkit, ONNX Runtime, QuickJS ve Vortice için MIT",
-    "Downloading v{0}, {1}%": "v{0} indiriliyor, %{1}",
+    "Downloading v{0}…": "v{0} indiriliyor…",
     "Updating to v{0}…": "v{0} sürümüne güncelleniyor…",
     "Update failed. Try again": "Güncellenemedi. Yeniden dene",
     "Update to v{0}": "v{0} sürümüne güncelle",
@@ -101,7 +101,6 @@
     "Not checked yet": "Henüz denetlenmedi",
     "Checked {0}": "Denetlendi: {0}",
     "The download was damaged.": "İndirilen dosya bozuk.",
-    "The download stopped. Check your internet connection.": "İndirme yarıda kaldı. İnternet bağlantını kontrol et.",
     "The update couldn't be saved: {0}": "Güncelleme kaydedilemedi: {0}",
     "Nothing was changed: the backup before the update didn't work. {0}": "Hiçbir şey değişmedi: güncelleme öncesi yedek alınamadı. {0}",
     "The setup program stopped. Nothing was changed.": "Kurulum programı durdu. Hiçbir şey değişmedi.",
@@ -1106,6 +1105,10 @@
     "{0} · {1} %": "{0} · %{1}"
   },
   "core": {
+    "The update can't be saved: {0}": "Güncelleme kaydedilemiyor: {0}",
+    "The downloaded update isn't the file that was released. Try again later.": "İndirilen güncelleme, yayımlanan dosya değil. Daha sonra yeniden dene.",
+    "the download stopped": "indirme yarıda kaldı",
+    "GitHub gave an answer Comicly can't read": "GitHub, Comicly'nin okuyamadığı bir yanıt verdi",
     "Start the sign-in again": "Oturum açmayı yeniden başlat",
     "Google Drive wasn't connected: Comicly wasn't allowed to use it": "Google Drive bağlanmadı: Comicly'ye izin verilmedi",
     "Your Google Drive is full": "Google Drive'ın dolu",

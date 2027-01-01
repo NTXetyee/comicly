@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Current [AppSettings], kept fresh from [CoreEvent.SETTINGS_CHANGED]. Used by the activity to
+ * Current [AppSettings], kept fresh from [CoreEvent.SettingsChanged]. Used by the activity to
  * theme the whole app and by Settings › Appearance (T2) to edit them.
  */
 class AppearanceViewModel(private val core: CoreGateway) : ViewModel() {
@@ -30,13 +30,16 @@ class AppearanceViewModel(private val core: CoreGateway) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.SETTINGS_CHANGED) reload() }
+            core.events.collect { if (it == CoreEvent.SettingsChanged) reload() }
         }
         viewModelScope.launch { reload() }
     }
 
     fun setTheme(theme: Theme) = update { it.copy(theme = theme) }
     fun setTrueBlack(enabled: Boolean) = update { it.copy(trueBlack = enabled) }
+
+    /** 0xRRGGBB, or null for lime. */
+    fun setAccent(color: UInt?) = update { it.copy(accentColor = color) }
 
     /** Portrait columns on phones; the core accepts 2–5. */
     fun setGridColumns(columns: Int) = update { it.copy(gridColumnsPortrait = columns.coerceIn(2, 5).toUByte()) }
@@ -93,7 +96,7 @@ class FoldersViewModel(private val core: CoreGateway) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.FOLDERS_CHANGED) reload() }
+            core.events.collect { if (it == CoreEvent.FoldersChanged) reload() }
         }
         viewModelScope.launch { reload() }
     }

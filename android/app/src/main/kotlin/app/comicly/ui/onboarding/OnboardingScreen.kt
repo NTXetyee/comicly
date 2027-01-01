@@ -26,14 +26,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,17 +42,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.comicly.R
+import app.comicly.backup.BackupImport
+import app.comicly.backup.ImportState
+import app.comicly.ui.backup.ImportActions
+import app.comicly.ui.backup.ImportPanel
+import app.comicly.ui.backup.rememberImportActions
 import app.comicly.core.OnboardingStep
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.ui.LocalCoreGateway
+import app.comicly.ui.LocalShowMessage
+import app.comicly.ui.rememberShowMessage
 import app.comicly.ui.browse.AddListField
 import app.comicly.ui.browse.AvailableSourceRow
 import app.comicly.ui.browse.BrowseViewModel
+import app.comicly.ui.browse.InstallSummaryCard
+import app.comicly.ui.browse.listProblem
 import app.comicly.ui.browse.SourceIcon
 import app.comicly.ui.browse.rememberSourceFilePicker
 import androidx.compose.foundation.clickable
@@ -67,21 +74,27 @@ import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.RowIcon
 import app.comicly.ui.settings.AppLogo
 import app.comicly.ui.theme.ComiclyTheme
-import kotlinx.coroutines.launch
 
-/** O1 Welcome and O4 Sources, one step at a time; centered panel on wide screens. */
+/** First-launch setup (O1, O2, O4, O6), one step at a time; centered panel on wide screens. */
 @Composable
 fun OnboardingScreen(
     state: OnboardingUiState,
     onNext: () -> Unit,
     onSkip: () -> Unit,
     onBack: () -> Unit,
+    onTrackerConnected: () -> Unit = {},
 ) {
-    val step = state.current ?: return
+    val importer = BackupImport.of(LocalCoreGateway.current)
+    val import by importer.state.collectAsStateWithLifecycle()
+    val step = state.current
+    // An import on the welcome step ends before setup goes on.
+    val waiting = step == OnboardingStep.WELCOME && import.working
+    if (step == null && !state.showsFirstSync) return
+    // A step's own name for Continue ("Continue with AniList", "Done").
+    var continueLabel by remember(state.index) { mutableStateOf<String?>(null) }
     BackHandler(enabled = state.index > 0, onBack = onBack)
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val importComing = stringResource(R.string.import_coming)
+    val showMessage = rememberShowMessage(snackbar)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -100,35 +113,26 @@ fun OnboardingScreen(
                     .fillMaxSize()
                     .padding(horizontal = 24.dp),
             ) {
-                TopRow(state, step, onBack, onSkip)
+                TopRow(state, step, !waiting, onBack, onSkip)
                 Column(
                     Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 16.dp),
                 ) {
+                    CompositionLocalProvider(LocalShowMessage provides showMessage) {
                     when (step) {
-                        OnboardingStep.WELCOME -> WelcomeStep()
+                        null -> FirstSyncStep(onContinueLabel = { continueLabel = it })
+                        OnboardingStep.WELCOME -> WelcomeStep(import, rememberImportActions(importer))
+                        OnboardingStep.TRACKER -> TrackerStep({ continueLabel = it }, onTrackerConnected)
                         OnboardingStep.SOURCES -> SourcesStep()
+                        OnboardingStep.UPSCALING -> UpscalingStep()
+                    }
                     }
                 }
                 Column(Modifier.padding(bottom = 16.dp)) {
-                    Button(onClick = onNext, modifier = Modifier.fillMaxWidth().testTag("onboarding_next")) {
-                        Text(stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_get_started else R.string.ob_continue))
-                    }
-                    if (step == OnboardingStep.WELCOME) {
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(importComing) } },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.library_import_backup)) }
-                        Text(
-                            stringResource(R.string.ob_import_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        )
+                    Button(onClick = onNext, enabled = !waiting, modifier = Modifier.fillMaxWidth().testTag("onboarding_next")) {
+                        Text(continueLabel ?: stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_get_started else R.string.ob_continue))
                     }
                 }
             }
@@ -137,8 +141,8 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun TopRow(state: OnboardingUiState, step: OnboardingStep, onBack: () -> Unit, onSkip: () -> Unit) {
-    val progress = stringResource(R.string.ob_progress, state.index + 1, state.steps.size)
+private fun TopRow(state: OnboardingUiState, step: OnboardingStep?, canSkip: Boolean, onBack: () -> Unit, onSkip: () -> Unit) {
+    val progress = stringResource(R.string.ob_progress, state.index + 1, state.pages)
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp)) {
             if (state.index > 0) {
@@ -151,7 +155,7 @@ private fun TopRow(state: OnboardingUiState, step: OnboardingStep, onBack: () ->
             Modifier.weight(1f).semantics { contentDescription = progress },
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
-            state.steps.indices.forEach { i ->
+            repeat(state.pages) { i ->
                 Box(
                     Modifier
                         .size(width = if (i == state.index) 20.dp else 8.dp, height = 8.dp)
@@ -160,16 +164,20 @@ private fun TopRow(state: OnboardingUiState, step: OnboardingStep, onBack: () ->
                 )
             }
         }
-        AccentTextButton(
-            stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_skip else R.string.ob_later),
-            onSkip,
-            modifier = Modifier.testTag("onboarding_skip"),
-        )
+        // The first sync has nothing to skip: it goes on either way.
+        if (step != null) {
+            AccentTextButton(
+                stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_skip else R.string.ob_later),
+                onSkip,
+                modifier = Modifier.testTag("onboarding_skip"),
+                enabled = canSkip,
+            )
+        }
     }
 }
 
 @Composable
-private fun StepHeader(title: String, text: String) {
+internal fun StepHeader(title: String, text: String) {
     Text(
         title,
         style = MaterialTheme.typography.headlineSmall,
@@ -181,12 +189,19 @@ private fun StepHeader(title: String, text: String) {
 }
 
 @Composable
-private fun WelcomeStep() {
+private fun WelcomeStep(import: ImportState, actions: ImportActions) {
     Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) { AppLogo(96.dp) }
     StepHeader(stringResource(R.string.ob_welcome_title), stringResource(R.string.ob_welcome_text))
     Feature(R.drawable.ic_sync, R.string.ob_feat_tracker, R.string.ob_feat_tracker_sub)
     Feature(R.drawable.ic_wand_stars, R.string.ob_feat_upscale, R.string.ob_feat_upscale_sub)
     Feature(R.drawable.ic_list_alt, R.string.ob_feat_sources, R.string.ob_feat_sources_sub)
+    Text(
+        stringResource(R.string.ob_import),
+        style = MaterialTheme.typography.titleSmall,
+        color = ComiclyTheme.colors.accentText,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
+    )
+    ImportPanel(import, actions)
 }
 
 @Composable
@@ -226,10 +241,11 @@ private fun SourcesStep() {
         }
     }
     OptionCard(R.drawable.ic_download, R.string.file_install, R.string.file_install_sub, selected = false, tag = "ob_file", onClick = pickFile)
+    state.installSummary?.let { InstallSummaryCard(it, vm::dismissInstallSummary, Modifier.padding(bottom = 10.dp)) }
 
     val all = state.installed + state.available
     state.lists.forEach { list ->
-        SettingsGroup(header = list.name, footer = list.error?.let { stringResource(R.string.lists_error, it) }) {
+        SettingsGroup(header = list.name, footer = list.error?.let { listProblem(it) }) {
             val sources = all.filter { it.listUrl == list.url }.distinctBy { it.id }
             if (sources.isEmpty()) SettingsRow(title = stringResource(R.string.ob_list_empty), enabled = false)
             sources.forEach { source -> SourceInstallRow(source, state.busy, vm) }
@@ -258,7 +274,7 @@ private fun SourceInstallRow(source: app.comicly.core.SourceInfo, busy: Set<Stri
 }
 
 @Composable
-private fun OptionCard(@DrawableRes icon: Int, title: Int, sub: Int, selected: Boolean, tag: String, onClick: () -> Unit) {
+internal fun OptionCard(@DrawableRes icon: Int, title: Int, sub: Int, selected: Boolean, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier

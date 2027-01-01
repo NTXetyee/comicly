@@ -1,16 +1,14 @@
 package app.comicly.ui.settings
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.os.Build
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,29 +39,50 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
+import app.comicly.appupdate.AppUpdateState
+import app.comicly.appupdate.UpdateRow
+import app.comicly.appupdate.UpdateStep
+import app.comicly.appupdate.rememberAppUpdates
+import app.comicly.appupdate.rememberInstall
 import app.comicly.core.CoverTapAction
 import app.comicly.core.CoverTitle
 import app.comicly.core.Folder
 import app.comicly.core.Theme
+import app.comicly.data.AppLanguage
+import app.comicly.library.notificationsAllowed
 import app.comicly.ui.LocalAppearance
 import app.comicly.ui.LocalCoreGateway
 import app.comicly.ui.LocalShowMessage
@@ -73,7 +92,11 @@ import app.comicly.ui.common.RowIcon
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
 import app.comicly.ui.common.SwitchRow
+import app.comicly.ui.common.shownName
+import app.comicly.ui.common.text
 import app.comicly.ui.theme.ComiclyTheme
+import app.comicly.ui.theme.isDark
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------------------------
 // T2 · Appearance
@@ -123,34 +146,27 @@ fun AppearancePage(onBack: (() -> Unit)?) {
                     }
                 }
             }
-            SwitchRow(
-                title = stringResource(R.string.appearance_true_black),
-                subtitle = stringResource(R.string.appearance_true_black_sub),
-                checked = s.trueBlack,
-                onCheckedChange = vm::setTrueBlack,
-            )
+            // Only while the app is dark: light mode never uses it (W2).
+            if (s.theme.isDark()) {
+                SwitchRow(
+                    title = stringResource(R.string.appearance_true_black),
+                    subtitle = stringResource(R.string.appearance_true_black_sub),
+                    checked = s.trueBlack,
+                    onCheckedChange = vm::setTrueBlack,
+                )
+            }
+            AccentPicker(s.accentColor, vm::setAccent)
         }
 
-        SettingsGroup(header = stringResource(R.string.appearance_accent)) {
-            val selectedLabel = stringResource(R.string.selected)
-            SettingsRow(
-                title = stringResource(R.string.appearance_lime),
-                subtitle = stringResource(R.string.appearance_lime_sub),
-                leading = { Swatch(filled = true) },
-                trailing = {
-                    Icon(
-                        painterResource(R.drawable.ic_check),
-                        contentDescription = selectedLabel,
-                        tint = ComiclyTheme.colors.accentText,
-                    )
-                },
-            )
-            SettingsRow(
-                title = stringResource(R.string.appearance_custom_accent),
-                subtitle = stringResource(R.string.coming_later),
-                leading = { Swatch(filled = false) },
-                value = stringResource(R.string.later),
-                enabled = false,
+        SettingsGroup {
+            val activity = LocalActivity.current
+            val system = stringResource(R.string.language_system)
+            val picked = activity?.let(AppLanguage::picked)
+            MenuRow(
+                title = stringResource(R.string.appearance_language),
+                value = AppLanguage.choices.firstOrNull { it.first == picked }?.second ?: system,
+                options = listOf(system) + AppLanguage.choices.map { it.second },
+                onSelect = { name -> activity?.let { AppLanguage.pick(it, AppLanguage.choices.firstOrNull { c -> c.second == name }?.first) } },
             )
         }
 
@@ -182,38 +198,24 @@ fun AppearancePage(onBack: (() -> Unit)?) {
     }
 }
 
-@Composable
-private fun Swatch(filled: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .then(
-                if (filled) {
-                    Modifier.background(colors.primary)
-                } else {
-                    Modifier.border(2.dp, colors.outline, CircleShape)
-                },
-            ),
-    )
-}
-
 /** Row with a dropdown value (md kit .m-ldd). */
 @Composable
-private fun MenuRow(title: String, value: String, options: List<String>, onSelect: (String) -> Unit) {
+fun MenuRow(title: String, value: String, options: List<String>, onSelect: (String) -> Unit, subtitle: String? = null, enabled: Boolean = true) {
     var open by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Box {
         SettingsRow(
             title = title,
+            subtitle = subtitle,
+            enabled = enabled,
             onClick = { open = true },
             trailing = {
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp))
-                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+                        .alpha(if (enabled) 1f else 0.45f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(value, style = MaterialTheme.typography.bodyMedium)
@@ -264,12 +266,12 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
                 onClick = onEditFolders,
             )
             val ask = stringResource(R.string.libset_default_folder_value)
-            val folders = state.trackerFolders + state.customFolders
+            val folders = (state.trackerFolders + state.customFolders).map { it.id to it.shownName() }
             MenuRow(
                 title = stringResource(R.string.libset_default_folder),
-                value = folders.firstOrNull { it.id == s.defaultFolderId }?.name ?: ask,
-                options = listOf(ask) + folders.map { it.name },
-                onSelect = { name -> set { it.copy(defaultFolderId = folders.firstOrNull { f -> f.name == name }?.id) } },
+                value = folders.firstOrNull { it.first == s.defaultFolderId }?.second ?: ask,
+                options = listOf(ask) + folders.map { it.second },
+                onSelect = { name -> set { it.copy(defaultFolderId = folders.firstOrNull { f -> f.second == name }?.first) } },
             )
             SwitchRow(stringResource(R.string.libset_show_all), checked = s.showAllFolder, onCheckedChange = { on -> set { it.copy(showAllFolder = on) } })
         }
@@ -277,7 +279,6 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
             SwitchRow(stringResource(R.string.libset_badge_unread), checked = s.badgeUnread, onCheckedChange = { on -> set { it.copy(badgeUnread = on) } })
             SwitchRow(stringResource(R.string.libset_badge_downloaded), checked = s.badgeDownloaded, onCheckedChange = { on -> set { it.copy(badgeDownloaded = on) } })
             SwitchRow(stringResource(R.string.libset_badge_tracker), checked = s.badgeTrackerStatus, onCheckedChange = { on -> set { it.copy(badgeTrackerStatus = on) } })
-            SwitchRow(stringResource(R.string.libset_badge_upscaled), checked = s.badgeUpscaled, onCheckedChange = { on -> set { it.copy(badgeUpscaled = on) } })
         }
         SettingsGroup(header = stringResource(R.string.libset_opening)) {
             val tapOptions = listOf(
@@ -297,14 +298,47 @@ fun LibrarySettingsPage(onBack: (() -> Unit)?, onEditFolders: () -> Unit) {
                 onCheckedChange = { on -> set { it.copy(resumeButton = on) } },
             )
         }
+        // The switch shows what really happens: off while Android doesn't let Comicly notify.
+        val context = LocalContext.current
+        val show = LocalShowMessage.current
+        var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
+        LifecycleResumeEffect(Unit) {
+            allowed = notificationsAllowed(context)
+            onPauseOrDispose {}
+        }
+        val blocked = stringResource(R.string.notifications_blocked)
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            allowed = notificationsAllowed(context)
+            if (!allowed) show(blocked)
+        }
         SettingsGroup(
             header = stringResource(R.string.libset_refresh),
-            footer = stringResource(R.string.libset_refresh_footer),
+            footer = stringResource(R.string.libset_refresh_pull_footer),
         ) {
-            SwitchRow(stringResource(R.string.libset_refresh_open), checked = s.refreshOnAppOpen, onCheckedChange = { on -> set { it.copy(refreshOnAppOpen = on) } })
-            SwitchRow(stringResource(R.string.libset_new_chapter_notif), checked = s.notifyNewChapters, onCheckedChange = { on -> set { it.copy(notifyNewChapters = on) } })
-            SwitchRow(stringResource(R.string.libset_wifi_only), checked = s.refreshWifiOnly, onCheckedChange = { on -> set { it.copy(refreshWifiOnly = on) } })
-            SwitchRow(stringResource(R.string.libset_skip_completed), checked = s.refreshOngoingOnly, onCheckedChange = { on -> set { it.copy(refreshOngoingOnly = on) } })
+            SwitchRow(
+                stringResource(R.string.libset_refresh_open),
+                subtitle = stringResource(R.string.libset_refresh_open_sub),
+                checked = s.refreshOnAppOpen,
+                onCheckedChange = { on -> set { it.copy(refreshOnAppOpen = on) } },
+            )
+            SwitchRow(
+                stringResource(R.string.libset_new_chapter_notif),
+                checked = s.notifyNewChapters && allowed,
+                onCheckedChange = { on ->
+                    set { it.copy(notifyNewChapters = on) }
+                    if (on && !allowed) {
+                        // Before Android 13 there is nothing to ask; only the app's switch in Android's settings.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else show(blocked)
+                    }
+                },
+            )
+            SwitchRow(stringResource(R.string.libset_unmetered), checked = s.refreshWifiOnly, onCheckedChange = { on -> set { it.copy(refreshWifiOnly = on) } })
+            SwitchRow(
+                stringResource(R.string.libset_skip_completed),
+                subtitle = stringResource(R.string.libset_skip_completed_sub),
+                checked = s.refreshOngoingOnly,
+                onCheckedChange = { on -> set { it.copy(refreshOngoingOnly = on) } },
+            )
             SwitchRow(stringResource(R.string.libset_skip_not_started), checked = s.refreshSkipUnstarted, onCheckedChange = { on -> set { it.copy(refreshSkipUnstarted = on) } })
         }
     }
@@ -335,7 +369,7 @@ fun EditFoldersPage(onBack: () -> Unit) {
             val locked = stringResource(R.string.folders_locked_cd)
             state.trackerFolders.forEach { folder ->
                 SettingsRow(
-                    title = folder.name,
+                    title = folder.shownName(),
                     value = folder.titleCount.toString(),
                     icon = R.drawable.ic_folder,
                     trailing = {
@@ -486,7 +520,7 @@ private fun CustomFolderRow(
 ) {
     SettingsRow(
         title = folder.name,
-        subtitle = stringResource(R.string.folders_titles, folder.titleCount.toInt()),
+        subtitle = folder.titleCount.toInt().let { pluralStringResource(R.plurals.folders_titles, it, it) },
         icon = R.drawable.ic_folder,
         onClick = { onRename(folder) },
         modifier = modifier,
@@ -515,7 +549,7 @@ private fun CustomFolderRow(
 }
 
 @Composable
-private fun NameDialog(
+internal fun NameDialog(
     title: String,
     initial: String,
     confirmLabel: String,
@@ -523,6 +557,7 @@ private fun NameDialog(
     onNameChange: () -> Unit,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    label: String = stringResource(R.string.folders_name),
 ) {
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
     val accent = ComiclyTheme.colors.accentText
@@ -536,7 +571,7 @@ private fun NameDialog(
                     name = it
                     onNameChange()
                 },
-                label = { Text(stringResource(R.string.folders_name)) },
+                label = { Text(label) },
                 singleLine = true,
                 isError = error != null,
                 supportingText = error?.let { { Text(it) } },
@@ -581,6 +616,12 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
         (info.versionName ?: "") to PackageInfoCompat.getLongVersionCode(info).toInt()
     }
     val coreVersion = remember(core) { core.coreVersion }
+    val updates = rememberAppUpdates()
+    val update by updates.state.collectAsStateWithLifecycle()
+    val install = rememberInstall(updates)
+    val scope = rememberCoroutineScope()
+    val appearance = LocalAppearance.current
+    val settings = appearance?.settings?.collectAsStateWithLifecycle()?.value
 
     PageScaffold(title = stringResource(R.string.settings_about), onBack = onBack) {
         SettingsGroup {
@@ -610,25 +651,25 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.about_placeholder_icon),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
             }
         }
-        SettingsGroup {
-            SettingsRow(title = stringResource(R.string.about_source), icon = R.drawable.ic_code, onClick = { open(REPO_URL) })
-            SettingsRow(
-                title = stringResource(R.string.about_updates),
-                subtitle = stringResource(R.string.about_updates_sub),
-                icon = R.drawable.ic_update,
-                onClick = { open("$REPO_URL/releases") },
+        if (update.supported) {
+            UpdateSettings(
+                state = update,
+                automatic = settings?.checkForUpdates ?: true,
+                onLook = { scope.launch { updates.look(asked = true) } },
+                onInstall = install,
+                onAutomatic = { on -> appearance?.update { it.copy(checkForUpdates = on) } },
             )
+        }
+        SettingsGroup {
+            SettingsRow(
+                title = stringResource(R.string.update_news),
+                subtitle = stringResource(R.string.update_news_sub),
+                icon = R.drawable.ic_info,
+                onClick = { open(update.update?.pageUrl ?: "$REPO_URL/releases") },
+            )
+            SettingsRow(title = stringResource(R.string.about_source), icon = R.drawable.ic_code, onClick = { open(REPO_URL) })
         }
         SettingsGroup(header = stringResource(R.string.about_built_on)) {
             SettingsRow(title = "Aidoku", subtitle = stringResource(R.string.about_aidoku_sub), onClick = { open("https://aidoku.app") })
@@ -643,7 +684,37 @@ fun AboutPage(onBack: (() -> Unit)?, onOpenLicenses: () -> Unit) {
     }
 }
 
-/** Placeholder icon: lime squircle with the dark "C" arc and spark, drawn from theme tokens. */
+/** About's part for new versions: the update when there is one, otherwise the way to look for it. */
+@Composable
+fun UpdateSettings(state: AppUpdateState, automatic: Boolean, onLook: () -> Unit, onInstall: () -> Unit, onAutomatic: (Boolean) -> Unit, allowed: Boolean? = null) = SettingsGroup {
+    if (state.update != null) {
+        if (allowed == null) UpdateRow(state, onInstall) else UpdateRow(state, onInstall, allowed = allowed)
+    } else {
+        SettingsRow(
+            title = stringResource(R.string.update_check),
+            subtitle = when {
+                state.step != UpdateStep.Idle -> stringResource(R.string.update_looking)
+                state.error != null -> state.error.text()
+                state.upToDate -> stringResource(R.string.update_none)
+                else -> stringResource(R.string.update_where)
+            },
+            icon = R.drawable.ic_update,
+            enabled = state.step == UpdateStep.Idle,
+            onClick = onLook,
+            modifier = Modifier.testTag("update_check").semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    SwitchRow(
+        title = stringResource(R.string.update_auto),
+        subtitle = stringResource(R.string.update_auto_sub),
+        icon = R.drawable.ic_schedule,
+        checked = automatic,
+        onCheckedChange = onAutomatic,
+        modifier = Modifier.testTag("update_auto"),
+    )
+}
+
+/** App icon: lime squircle with the dark "C" arc and spark, drawn from theme tokens. */
 @Composable
 fun AppLogo(size: androidx.compose.ui.unit.Dp = 72.dp) {
     Box(

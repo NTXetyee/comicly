@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish. Same words as windows/Strings/tr.json. -->
+<resources>
+    <string name="settings_device_sync">Cihazlar arası eşitleme</string>
+    <string name="devsync_switch">Cihazlarını eşit tut</string>
+    <string name="devsync_switch_sub">Google Drive veya Syncthing’in cihazlarında aynı tuttuğu bir klasör üzerinden. Comicly hesabı da sunucu da yok.</string>
+    <string name="devsync_what">Kitaplığın, klasörlerin, kaynakların, okuduğun yer ve kaldırdıkların. Oturumlar, ayarlar, indirilenler ve kendi dosyaların hariç. OneDrive uygulaması, Android’de Comicly’nin klasörlerini kullanmasına izin vermiyor.</string>
+    <string name="devsync_status">Durum</string>
+    <string name="devsync_never">Henüz eşitlenmedi</string>
+    <string name="devsync_last">Son eşitleme: %1$s%2$s</string>
+    <string name="devsync_again">%1$s. Comicly kendiliğinden yeniden dener.</string>
+    <string name="devsync_folder">Klasör</string>
+    <string name="devsync_name">Bu cihaz</string>
+    <string name="devsync_name_label">Bu cihazın adı</string>
+    <string name="devsync_others">Diğer cihazlar</string>
+    <string name="devsync_no_others">Henüz başka cihaz yok. Diğer cihazdaki Comicly’de bunu aç ve aynı klasörü seç.</string>
+    <string name="devsync_unnamed">Adsız cihaz</string>
+    <string name="devsync_heard">Son haber: %1$s</string>
+    <string name="devsync_today">bugün, %1$s</string>
+    <string name="devsync_yesterday">dün, %1$s</string>
+    <string name="devsync_came">%1$s geldi</string>
+    <string name="devsync_removed">%1$s kaldırıldı</string>
+    <string name="devsync_read">%1$s için okuma güncellendi</string>
+    <string name="devsync_added">%1$s eklendi</string>
+    <string name="devsync_folder_gone">Comicly eşitleme klasörünü artık açamıyor. Yeniden seç</string>
+    <string name="devsync_folder_away">Eşitleme klasörüne şu an ulaşılamıyor</string>
+</resources>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- M10 Change source -->
+    <string name="migration_reading_from">Reading from</string>
+    <string name="migration_current">Current</string>
+    <plurals name="migration_chapters">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
+    <string name="migration_counting">Counting chapters…</string>
+    <string name="migration_count_failed">Chapters couldn’t be loaded</string>
+    <string name="migration_search_hint">Search for another name</string>
+    <string name="migration_searching">Searching your other sources…</string>
+    <string name="migration_best_first">Best matches first.</string>
+    <string name="migration_no_clear_match">No clear match: check the name before you switch.</string>
+    <string name="migration_none_found">None of your other sources found it. Try another name.</string>
+    <string name="migration_search_failed">Couldn’t search %s.</string>
+    <string name="migration_need_source">Install another source first: this title can only move to a source you have.</string>
+    <string name="migration_match">%d%% match</string>
+    <string name="migration_in_library">in library</string>
+    <string name="migration_when_switching">When switching</string>
+    <string name="migration_keep_read">Keep read chapters</string>
+    <string name="migration_keep_read_hint">Matched by chapter number</string>
+    <string name="migration_keep_folders">Keep my folders</string>
+    <string name="migration_delete_downloads">Delete the old source’s downloads</string>
+    <string name="migration_tracking_note">Tracking moves with the title. Nothing changes on your trackers.</string>
+    <string name="migration_tracking_note_many">Tracking moves with each title. Nothing changes on your trackers.</string>
+    <string name="migration_switch">Switch</string>
+    <string name="migration_switching">Switching…</string>
+    <string name="migration_pick_first">Pick a title to switch to.</string>
+
+    <!-- Several titles -->
+    <plurals name="migration_heading">
+        <item quantity="one">Move %d title</item>
+        <item quantity="other">Move %d titles</item>
+    </plurals>
+    <string name="migration_intro">Pick where to look. You’ll see what was found for each title before anything moves.</string>
+    <string name="migration_move_to">Move to</string>
+    <string name="migration_no_sources_title">No sources installed</string>
+    <string name="migration_no_sources_text">Install a source in Browse first.</string>
+    <string name="migration_search">Search</string>
+    <string name="migration_pick_source">Pick at least one source.</string>
+    <string name="migration_searching_count">Searching %1$d of %2$d…</string>
+    <string name="migration_row_searching">Searching…</string>
+    <string name="migration_row_waiting">Waiting</string>
+    <string name="migration_row_already">Already on %s: stays</string>
+    <string name="migration_row_skipped">Stays where it is</string>
+    <string name="migration_row_unclear">No clear match: stays unless you pick one</string>
+    <string name="migration_row_not_found">Not found: stays</string>
+    <string name="migration_row_now">On %s</string>
+    <string name="migration_change_choice">Choose another match</string>
+    <string name="migration_dont_move">Don’t move</string>
+    <plurals name="migration_move">
+        <item quantity="one">Move %d title</item>
+        <item quantity="other">Move %d titles</item>
+    </plurals>
+    <string name="migration_move_none">Move titles</string>
+    <string name="migration_nothing_to_move">Nothing is picked to move. Tap a title to pick a match.</string>
+    <string name="migration_moving">Moving %1$d of %2$d…</string>
+    <string name="migration_stop">Stop</string>
+    <string name="migration_stopping">Stopping…</string>
+    <plurals name="migration_moved">
+        <item quantity="one">%d title moved.</item>
+        <item quantity="other">%d titles moved.</item>
+    </plurals>
+    <plurals name="migration_moved_to">
+        <item quantity="one">%1$d title moved to %2$s.</item>
+        <item quantity="other">%1$d titles moved to %2$s.</item>
+    </plurals>
+    <string name="migration_not_moved">Not moved</string>
+    <string name="migration_moved_header">Moved</string>
+    <string name="migration_outcome_no_match">No clear match. Use Change source on it.</string>
+    <string name="migration_outcome_not_found">Not found</string>
+    <string name="migration_outcome_skipped">You left it where it is</string>
+    <string name="migration_outcome_already">Already on %s</string>
+    <string name="migration_outcome_stopped">Stopped before its turn</string>
+    <string name="migration_outcome_moved">Now on %s</string>
+
+    <!-- New folder, in the folder sheets -->
+    <string name="migration_new_folder_name">New folder name</string>
+</resources>

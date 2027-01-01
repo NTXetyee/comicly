@@ -16,9 +16,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** UI smoke test on the JVM with the real core (demo source): tabs, browse, add to library. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xxhdpi", application = Application::class)
 class AppSmokeTest {
     @get:Rule val compose = createComposeRule()
@@ -37,7 +39,9 @@ class AppSmokeTest {
 
         compose.onNodeWithTag("nav_Settings").performClick()
         compose.onNodeWithTag("settings_appearance").performClick()
-        compose.onNodeWithText("True black").assertIsDisplayed()
+        compose.onNodeWithText("Library grid").assertIsDisplayed()
+        // W2: only offered while the app is dark, and this test runs in light mode.
+        compose.onNodeWithText("True black").assertDoesNotExist()
         // F1: re-tapping the current tab pops back to its root.
         compose.onNodeWithTag("nav_Settings").performClick()
         compose.onNodeWithText("Search settings").assertIsDisplayed()

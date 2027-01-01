@@ -2,15 +2,15 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
-## v2.1, not released (branch `windows/v2.1`, core 0.30.0, 2026-12-31)
+## v2.1, not released (branch `windows/v2.1`, core 0.31.0, 2026-12-31)
 The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up libraries, English and Turkish, dark and light.
 - **Mark as completed** only when no more chapters are to come, and plain behind Continue. **Checked:** everything read in a completed and in an ongoing series.
 - **Crop borders on by default**, for v2.0's libraries too. **Checked:** the switch in a new library; an "off" from v2.0 by core test.
 - **Comicly updates itself** (`ViewModels/Services/AppUpdater.cs`, `Services/AppUpdate.cs`, `Comicly.iss` `/UPDATE`). **Checked:** the line in the sidebar,
-  Settings > About, the switch; by test: which release counts, checksum, a damaged or swapped file, offline, metered, once a day. The click itself, from an
+  Settings > About, the switch; by test (core and Windows): which release counts, checksum, a damaged or swapped file, offline, metered, once a day. The click itself, from an
   installed copy to the next and back to the same page, passes in `installer/test.ps1` on GitHub's runner (run 53148270268). **Not checked:** Windows' permission question and saying no to it (the
-  runner has none), the zip copy opening the download page, a real release. **Before the release:** Android's branch `android/v1.9.1` has its own core 0.30.0 with the same check in the core
-  (`app_update.rs`, setting `check_for_updates`). Shared behaviour belongs there: merge the two, give the result one new version and let Windows use it.
+  runner has none), the zip copy opening the download page, a real release. Finding, downloading and checking is the core's since 0.31.0
+  (`app_update.rs`, from Android), so both apps share it; `AppUpdater.cs` only says what Windows does with it.
 - **Sync through Google Drive** (`google_drive.rs`, `LoopbackReply.cs`). **Checked:** the page before and after, with a folder; by core test against a made-up
   Drive: two devices, no needless traffic, a sign-in that ran out or was withdrawn, no permission, a full Drive, names that aren't ours. **Not checked:**
   Google itself: it needs the owner's client ID. Until a build has `COMICLY_GOOGLE_CLIENT_ID` the card doesn't show.

@@ -19,22 +19,28 @@ public sealed partial class AboutPage : Page
         }
         // B4: text selection marks Tapped as handled, so listen to handled taps too.
         VersionText.AddHandler(TappedEvent, new Microsoft.UI.Xaml.Input.TappedEventHandler(OnVersionTapped), handledEventsToo: true);
-        UpdatesSwitch.IsOn = App.Prefs.CheckForUpdates;
-        _ = Updater.CheckAsync(now: true); // Who looks here wants to know now.
+        Loaded += async (_, _) =>
+        {
+            await Updates.LoadAsync();
+            if (Updates.CheckForUpdates)
+            {
+                await Services.AppUpdate.AskAsync(); // Who looks here wants to know now.
+            }
+            Updates.PropertyChanged += async (_, e) =>
+            {
+                if (e.PropertyName == nameof(Updates.CheckForUpdates) && Updates.CheckForUpdates)
+                {
+                    await Updates.PendingSave;
+                    await Services.AppUpdate.AskAsync();
+                }
+            };
+        };
+        Unloaded += (_, _) => Updates.Dispose();
     }
+
+    public Comicly.ViewModels.Services.UpdateSettingsViewModel Updates { get; } = new(App.Core);
 
     public Comicly.ViewModels.Services.AppUpdater Updater => Services.AppUpdate.Updater;
-
-    private void OnUpdatesToggled(object sender, RoutedEventArgs e)
-    {
-        if (App.Prefs.CheckForUpdates == UpdatesSwitch.IsOn)
-        {
-            return;
-        }
-        App.Prefs.CheckForUpdates = UpdatesSwitch.IsOn;
-        App.Prefs.Save();
-        _ = Updater.CheckAsync(now: true);
-    }
 
     private async void OnWhatsNewClick(object sender, RoutedEventArgs e) =>
         await Windows.System.Launcher.LaunchUriAsync(new Uri(Updater.Page));

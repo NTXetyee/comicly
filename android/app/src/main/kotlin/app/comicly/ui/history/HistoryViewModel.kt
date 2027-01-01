@@ -7,6 +7,9 @@ import app.comicly.core.CoreEvent
 import app.comicly.core.HistoryEntry
 import app.comicly.data.CoreGateway
 import app.comicly.data.userMessageRes
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +24,12 @@ data class HistoryUiState(
     @StringRes val message: Int? = null,
 )
 
+/** [entries] (newest first) by the day they were read, keeping the order. */
+fun groupByDay(entries: List<HistoryEntry>, zone: ZoneId): List<Pair<LocalDate, List<HistoryEntry>>> =
+    entries.groupBy { Instant.ofEpochSecond(it.lastReadAt).atZone(zone).toLocalDate() }
+        .toList()
+        .sortedByDescending { it.first }
+
 /** H1: titles opened, newest first; remove one or clear all. Incognito records nothing (core). */
 class HistoryViewModel(private val core: CoreGateway) : ViewModel() {
     private val _state = MutableStateFlow(HistoryUiState())
@@ -28,7 +37,7 @@ class HistoryViewModel(private val core: CoreGateway) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            core.events.collect { if (it == CoreEvent.HISTORY_CHANGED || it == CoreEvent.SETTINGS_CHANGED) reload() }
+            core.events.collect { if (it == CoreEvent.HistoryChanged || it == CoreEvent.SettingsChanged) reload() }
         }
         viewModelScope.launch { reload() }
     }

@@ -22,7 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class LibraryViewModelTest {
+class LibraryViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -66,7 +66,7 @@ class LibraryViewModelTest {
     }
 }
 
-class FoldersViewModelTest {
+class FoldersViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -106,7 +106,7 @@ class FoldersViewModelTest {
     }
 }
 
-class AppearanceViewModelTest {
+class AppearanceViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -128,17 +128,22 @@ class AppearanceViewModelTest {
     }
 }
 
-class OnboardingViewModelTest {
+class OnboardingViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
     fun `walks the core's pending steps and completes them`() = runTest {
         val core = testCore(main.dispatcher)
         val vm = OnboardingViewModel(core)
-        assertEquals(listOf(OnboardingStep.WELCOME, OnboardingStep.SOURCES), vm.state.value.steps)
+        assertEquals(
+            listOf(OnboardingStep.WELCOME, OnboardingStep.TRACKER, OnboardingStep.SOURCES, OnboardingStep.UPSCALING),
+            vm.state.value.steps,
+        )
         vm.next()
-        assertEquals(OnboardingStep.SOURCES, vm.state.value.current)
+        assertEquals(OnboardingStep.TRACKER, vm.state.value.current)
         vm.back()
+        vm.next()
+        vm.skip()
         vm.next()
         vm.skip()
         assertTrue(vm.state.value.finished)
@@ -147,7 +152,7 @@ class OnboardingViewModelTest {
     }
 }
 
-class BrowseViewModelTest {
+class BrowseViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -175,7 +180,7 @@ class BrowseViewModelTest {
     }
 }
 
-class SourceViewModelTest {
+class SourceViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -202,7 +207,7 @@ class SourceViewModelTest {
     }
 }
 
-class SearchViewModelTest {
+class SearchViewModelTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -216,7 +221,7 @@ class SearchViewModelTest {
     }
 }
 
-class TitleAndHistoryTest {
+class TitleAndHistoryTest : CoreTest() {
     @get:Rule val main = MainDispatcherRule()
 
     @Test
@@ -225,7 +230,7 @@ class TitleAndHistoryTest {
         val key = core.browse(DEMO, null, null, emptyList(), 1).items.first().key
         val vm = TitleViewModel(core, DEMO, key)
         assertNotNull(vm.state.value.details)
-        assertTrue(vm.state.value.chapters.isNotEmpty())
+        assertTrue(vm.state.value.rows.isNotEmpty())
         assertNull(vm.state.value.titleId)
 
         vm.onLibraryButton() // no default folder: ask

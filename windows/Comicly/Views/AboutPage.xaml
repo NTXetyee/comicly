@@ -89,12 +89,11 @@
                         <FontIcon Glyph="&#xE895;" />
                     </toolkit:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="UpdatesSwitch"
                         AutomationProperties.AutomationId="CheckForUpdates"
                         AutomationProperties.Name="{l:T Text='Check for updates'}"
                         OffContent="{l:T Text='Off'}"
                         OnContent="{l:T Text='On'}"
-                        Toggled="OnUpdatesToggled" />
+                        IsOn="{x:Bind Updates.CheckForUpdates, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <Border Height="12" />
                 <toolkit:SettingsCard

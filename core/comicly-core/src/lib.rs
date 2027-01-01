@@ -9,6 +9,7 @@
 //! the UI thread.
 
 mod accent;
+mod app_update;
 mod backup;
 mod backup_formats;
 mod bake;
@@ -46,6 +47,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 pub use accent::{accent_palette, AccentPalette};
+pub use app_update::{AppPlatform, AppUpdate};
 pub use backup::{BackupSettings, BackupSummary, ImportResult, UnsourcedTitle};
 pub use backup_formats::BackupApp;
 pub use bake::{BakeOutcome, ChapterUpscaled, PageUpscaler};

@@ -2,7 +2,6 @@ package app.comicly
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,16 +18,12 @@ class AppLaunchTest {
 
     @Test
     fun launchesWithCoreAndSwitchesTabs() {
-        // First launch: skip the onboarding steps.
-        repeat(2) {
-            if (compose.onAllNodesWithTag("onboarding_skip").fetchSemanticsNodes().isNotEmpty()) {
-                compose.onNodeWithTag("onboarding_skip").performClick()
-                compose.waitForIdle()
-            }
-        }
+        compose.skipOnboarding()
         compose.onNodeWithTag("nav_Library").assertIsDisplayed()
         compose.onNodeWithTag("nav_Browse").performClick()
-        compose.onNodeWithText("No sources yet").assertIsDisplayed()
+        compose.onNodeWithTag("source_comicly.demo").assertIsDisplayed()
+        compose.onNodeWithTag("nav_Search").performClick()
+        compose.onNodeWithTag("nav_History").performClick()
         compose.onNodeWithTag("nav_Settings").performClick()
         compose.onNodeWithTag("settings_about").performScrollTo().performClick()
         compose.onNodeWithText("Core", substring = true).assertIsDisplayed()

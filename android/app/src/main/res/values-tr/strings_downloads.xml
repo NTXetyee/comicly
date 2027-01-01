@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish. Same words as windows/Strings/tr.json. -->
+<resources>
+    <string name="downloads_pause_all">Tümünü duraklat</string>
+    <string name="downloads_resume_all">Tümünü sürdür</string>
+    <string name="downloads_cancel_all">Tümünü iptal et</string>
+    <string name="downloads_more">Diğer seçenekler</string>
+    <plurals name="downloads_cancel_all_title">
+        <item quantity="one">%1$d indirme iptal edilsin mi?</item>
+        <item quantity="other">%1$d indirme iptal edilsin mi?</item>
+    </plurals>
+    <string name="downloads_cancel_all_text">Sıra boşaltılır. İndirilmiş bölümler kalır.</string>
+    <string name="downloads_keep">Kalsın</string>
+    <string name="downloads_section_downloading">İndiriliyor</string>
+    <string name="downloads_section_upscaling">Üst ölçekleme</string>
+    <string name="downloads_section_waiting">Bekliyor</string>
+    <string name="downloads_section_failed">Başarısız</string>
+    <string name="downloads_row_title">%1$s · %2$s</string>
+    <string name="downloads_chapter_short">Bölüm %1$s</string>
+    <string name="downloads_pages">%1$d / %2$d sayfa</string>
+    <string name="downloads_starting">Başlıyor</string>
+    <string name="downloads_upscaling_pages">Üst ölçekleniyor: %1$d / %2$d sayfa · %3$d×</string>
+    <string name="downloads_upscaling">Üst ölçekleniyor · %1$d×</string>
+    <string name="downloads_waiting_upscale">İndirildi · üst ölçeklenmeyi bekliyor</string>
+    <string name="downloads_paused">Duraklatıldı</string>
+    <string name="downloads_waiting_network">Bağlantı bekleniyor</string>
+    <string name="downloads_waiting">Bekliyor</string>
+    <string name="downloads_waiting_then_upscale">Bekliyor · sonra %1$d× üst ölçeklenecek</string>
+    <string name="downloads_failed">Başarısız</string>
+    <string name="downloads_failed_network">Başarısız · sunucudan alınamadı</string>
+    <string name="downloads_failed_source">Başarısız · kaynak yükleyemedi</string>
+    <string name="downloads_failed_check">Site kısa bir tarayıcı kontrolü istiyor</string>
+    <string name="downloads_check">Tarayıcı kontrolü</string>
+    <string name="downloads_cancel_cd">İndirmeyi iptal et: %1$s</string>
+    <string name="downloads_retry_cd">Yeniden indir: %1$s</string>
+    <string name="downloads_move_up">Yukarı taşı</string>
+    <string name="downloads_move_down">Aşağı taşı</string>
+    <string name="downloads_used">İndirilenler %1$s kaplıyor</string>
+    <string name="downloads_storage">Depolama</string>
+    <string name="downloads_location_phone">Dahili depolama</string>
+    <string name="downloads_location_card">SD kart</string>
+    <string name="downloads_location_free">%1$s boş</string>
+    <string name="downloads_location_missing">Kart takılı değil</string>
+    <string name="downloads_location_footer">Konumu değiştirirsen yeni indirmeler oraya gider. Daha önce indirilen bölümler yerinde kalır ve çalışmaya devam eder.</string>
+    <string name="downloads_used_by">İndirilenlerin kapladığı yer</string>
+    <string name="downloads_nothing">İndirilen bir şey yok</string>
+    <string name="downloads_channel">İndirilenler</string>
+    <string name="downloads_notification_title">İndiriliyor</string>
+    <string name="downloads_notification_chapter">Bölüm %1$s</string>
+    <string name="downloads_notification_left">%1$d kaldı</string>
+    <string name="downloads_notification_pause">Duraklat</string>
+    <string name="downloads_notification_done_title">İndirmeler bitti</string>
+    <string name="downloads_notification_failed_title">İndirmeler başarısız</string>
+    <plurals name="downloads_notification_done">
+        <item quantity="one">%1$d bölüm indirildi</item>
+        <item quantity="other">%1$d bölüm indirildi</item>
+    </plurals>
+    <plurals name="downloads_notification_failed">
+        <item quantity="one">%1$d indirme başarısız</item>
+        <item quantity="other">%1$d indirme başarısız</item>
+    </plurals>
+</resources>

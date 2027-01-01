@@ -13,7 +13,7 @@ namespace Comicly.Services;
 public sealed record Whereabouts(string Tag, long? Folder, string? SourceId, string? Key, string? Title);
 
 /// <summary>
-/// Updates this copy of Comicly (<see cref="AppUpdater"/> finds and fetches the version): a click makes a backup and
+/// Updates this copy of Comicly (the core finds and fetches the version, <see cref="AppUpdater"/>): a click makes a backup and
 /// starts the setup program, which asks for Windows' permission, closes Comicly, installs and opens it again.
 /// </summary>
 internal static class AppUpdate
@@ -22,21 +22,28 @@ internal static class AppUpdate
 
     private static DispatcherTimer? _timer;
 
-    public static AppUpdater Updater { get; } = new(Options());
-
-    private static UpdaterOptions Options()
+    public static AppUpdater Updater { get; } = new(new UpdaterOptions(Version, Path.Combine(App.DataDirectory, "update"))
     {
-        var o = new UpdaterOptions(new AboutViewModel(typeof(App).Assembly).AppVersion,
-            RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64", Path.Combine(App.DataDirectory, "update"))
-        {
-            Installed = IsInstalled(),
-            Unmetered = MeteredNetwork.IsUnmetered,
-            Enabled = () => App.Prefs.CheckForUpdates,
-        };
-        // Tests answer in GitHub's place, on this PC only; other test runs ask nobody.
-        return Environment.GetEnvironmentVariable("COMICLY_UPDATE_FEED") is { } feed && Uri.TryCreate(feed, UriKind.Absolute, out var u) && u is { Scheme: "http", Host: "127.0.0.1" }
-            ? o with { Feed = feed, Downloads = u.GetLeftPart(UriPartial.Authority) + "/" }
-            : Environment.GetEnvironmentVariable("COMICLY_DATA_DIR") is { Length: > 0 } ? o with { Enabled = () => false } : o;
+        Installed = IsInstalled(),
+        Unmetered = MeteredNetwork.IsUnmetered,
+    }, new FromCore());
+
+    private static string Version => new AboutViewModel(typeof(App).Assembly).AppVersion;
+
+    /// <summary>Test runs with a library of their own ask nobody, unless they bring a stand-in for GitHub (the core reads it).</summary>
+    private static bool MayAsk => Environment.GetEnvironmentVariable("COMICLY_DATA_DIR") is not { Length: > 0 }
+        || Environment.GetEnvironmentVariable("COMICLY_UPDATE_FEED") is { Length: > 0 };
+
+    /// <summary>The core finds and downloads versions, the same way for every system.</summary>
+    private sealed class FromCore : IUpdateSource
+    {
+        private static string File => $"Comicly-Setup-v{{version}}-{(RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64")}.exe";
+
+        public Task<Comicly.Core.AppUpdate?> FindAsync(bool now) => App.Core.CheckAppUpdateAsync(Version, File, now);
+
+        public Task<string> DownloadAsync(Comicly.Core.AppUpdate update, string folder) => App.Core.DownloadAppUpdateAsync(update, folder);
+
+        public Task<long?> CheckedAtAsync() => App.Core.AppUpdateCheckedAtAsync();
     }
 
     private static bool IsInstalled()
@@ -55,7 +62,10 @@ internal static class AppUpdate
 
     public static void Start()
     {
-        Updater.Load();
+        if (!MayAsk)
+        {
+            return;
+        }
         // Out of the way of the start; then every hour whether a day has passed, for a window that stays open.
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _timer.Tick += (t, _) =>
@@ -65,6 +75,9 @@ internal static class AppUpdate
         };
         _timer.Start();
     }
+
+    /// <summary>Settings › About was opened, or looking was turned on there: that is asking.</summary>
+    public static Task AskAsync() => MayAsk ? Updater.CheckAsync(now: true) : Task.CompletedTask;
 
     /// <summary>The click on "Update to v…".</summary>
     public static async Task InstallAsync()
