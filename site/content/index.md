@@ -56,7 +56,7 @@ Yes. It is free, has no ads and is open source under GPL-3.0.
 
 ### Is Comicly safe?
 
-The setup file isn't signed, so Windows shows a warning. The full source code is public, and GitHub lists a SHA-256 checksum for each download. Comicly has no telemetry. It connects only to the trackers you sign in to and the sources you add.
+The setup file isn't signed, so Windows shows a warning. The full source code is public, and GitHub lists a SHA-256 checksum for each download. Comicly has no telemetry. It connects only to services you use, such as your tracker and the sources you add. The [privacy policy](privacy/) lists what each one gets.
 
 ### Can I use my Mihon or Tachiyomi library on Windows?
 
