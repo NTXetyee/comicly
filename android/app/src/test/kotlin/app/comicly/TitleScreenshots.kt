@@ -195,7 +195,7 @@ class TitlePhoneScreenshots : TitleShots() {
     }
 
     @Test fun remove() {
-        show { RemoveDialog("Ashen Crown", {}, {}) }
+        show { RemoveDialog("Ashen Crown", false, {}, {}) }
         shotWindows("phone_M11_dark")
     }
 

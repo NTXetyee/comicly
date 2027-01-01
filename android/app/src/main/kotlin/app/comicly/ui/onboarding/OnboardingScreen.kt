@@ -44,6 +44,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.comicly.R
+import app.comicly.backup.BackupImport
+import app.comicly.backup.ImportState
+import app.comicly.ui.backup.ImportActions
+import app.comicly.ui.backup.ImportPanel
+import app.comicly.ui.backup.rememberImportActions
 import app.comicly.core.OnboardingStep
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,7 +84,11 @@ fun OnboardingScreen(
     onBack: () -> Unit,
     onTrackerConnected: () -> Unit = {},
 ) {
+    val importer = BackupImport.of(LocalCoreGateway.current)
+    val import by importer.state.collectAsStateWithLifecycle()
     val step = state.current
+    // An import on the welcome step ends before setup goes on.
+    val waiting = step == OnboardingStep.WELCOME && import.working
     if (step == null && !state.showsFirstSync) return
     // A step's own name for Continue ("Continue with AniList", "Done").
     var continueLabel by remember(state.index) { mutableStateOf<String?>(null) }
@@ -104,7 +113,7 @@ fun OnboardingScreen(
                     .fillMaxSize()
                     .padding(horizontal = 24.dp),
             ) {
-                TopRow(state, step, onBack, onSkip)
+                TopRow(state, step, !waiting, onBack, onSkip)
                 Column(
                     Modifier
                         .weight(1f)
@@ -114,7 +123,7 @@ fun OnboardingScreen(
                     CompositionLocalProvider(LocalShowMessage provides showMessage) {
                     when (step) {
                         null -> FirstSyncStep(onContinueLabel = { continueLabel = it })
-                        OnboardingStep.WELCOME -> WelcomeStep()
+                        OnboardingStep.WELCOME -> WelcomeStep(import, rememberImportActions(importer))
                         OnboardingStep.TRACKER -> TrackerStep({ continueLabel = it }, onTrackerConnected)
                         OnboardingStep.SOURCES -> SourcesStep()
                         OnboardingStep.UPSCALING -> UpscalingStep()
@@ -122,7 +131,7 @@ fun OnboardingScreen(
                     }
                 }
                 Column(Modifier.padding(bottom = 16.dp)) {
-                    Button(onClick = onNext, modifier = Modifier.fillMaxWidth().testTag("onboarding_next")) {
+                    Button(onClick = onNext, enabled = !waiting, modifier = Modifier.fillMaxWidth().testTag("onboarding_next")) {
                         Text(continueLabel ?: stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_get_started else R.string.ob_continue))
                     }
                 }
@@ -132,7 +141,7 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun TopRow(state: OnboardingUiState, step: OnboardingStep?, onBack: () -> Unit, onSkip: () -> Unit) {
+private fun TopRow(state: OnboardingUiState, step: OnboardingStep?, canSkip: Boolean, onBack: () -> Unit, onSkip: () -> Unit) {
     val progress = stringResource(R.string.ob_progress, state.index + 1, state.pages)
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp)) {
@@ -161,6 +170,7 @@ private fun TopRow(state: OnboardingUiState, step: OnboardingStep?, onBack: () -
                 stringResource(if (step == OnboardingStep.WELCOME) R.string.ob_skip else R.string.ob_later),
                 onSkip,
                 modifier = Modifier.testTag("onboarding_skip"),
+                enabled = canSkip,
             )
         }
     }
@@ -179,12 +189,19 @@ internal fun StepHeader(title: String, text: String) {
 }
 
 @Composable
-private fun WelcomeStep() {
+private fun WelcomeStep(import: ImportState, actions: ImportActions) {
     Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) { AppLogo(96.dp) }
     StepHeader(stringResource(R.string.ob_welcome_title), stringResource(R.string.ob_welcome_text))
     Feature(R.drawable.ic_sync, R.string.ob_feat_tracker, R.string.ob_feat_tracker_sub)
     Feature(R.drawable.ic_wand_stars, R.string.ob_feat_upscale, R.string.ob_feat_upscale_sub)
     Feature(R.drawable.ic_list_alt, R.string.ob_feat_sources, R.string.ob_feat_sources_sub)
+    Text(
+        stringResource(R.string.ob_import),
+        style = MaterialTheme.typography.titleSmall,
+        color = ComiclyTheme.colors.accentText,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
+    )
+    ImportPanel(import, actions)
 }
 
 @Composable

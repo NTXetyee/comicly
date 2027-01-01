@@ -14,6 +14,9 @@ internal static class TokenStore
     // MyAnimeList token pair is longer: long tokens go in parts ("myanimelist", "myanimelist#1"…).
     private const int PartLength = 1000;
 
+    /// <summary>Not a tracker: sync between devices through Google Drive.</summary>
+    public const string GoogleDrive = "googledrive";
+
     public static string KeyFor(Comicly.Core.Tracker tracker) => tracker switch
     {
         Comicly.Core.Tracker.AniList => "anilist",
@@ -56,6 +59,16 @@ internal static class TokenStore
         DeleteOne(tracker);
         for (var i = 1; i < 32 && DeleteOne($"{tracker}#{i}"); i++)
         {
+        }
+    }
+
+    /// <summary>Every sign-in, also of trackers this version doesn't know (uninstalling).</summary>
+    public static void DeleteAll()
+    {
+        var vault = new PasswordVault();
+        foreach (var credential in vault.RetrieveAll().Where(c => c.Resource == Resource))
+        {
+            vault.Remove(credential);
         }
     }
 

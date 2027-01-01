@@ -328,7 +328,8 @@ impl Painter {
         }
     }
 
-    pub fn draw(&mut self, background: [f32; 4], pages: &[(Placed, Arc<PageTexture>)]) -> Result<()> {
+    /// `queued`: after the frame before, one a refresh; else at once, in place of one that hasn't shown yet.
+    pub fn draw(&mut self, background: [f32; 4], pages: &[(Placed, Arc<PageTexture>)], queued: bool) -> Result<()> {
         unsafe {
             if self.target.is_none() {
                 let buffer: ID3D11Texture2D = self.chain.GetBuffer(0)?;
@@ -369,7 +370,7 @@ impl Painter {
                     c.Draw(4, 0);
                 }
             }
-            self.chain.Present(1, DXGI_PRESENT(0)).ok()
+            self.chain.Present(queued as u32, DXGI_PRESENT(0)).ok()
         }
     }
 }

@@ -13,6 +13,7 @@ import app.comicly.core.FolderKind
 import app.comicly.core.HistoryEntry
 import app.comicly.core.LibraryItem
 import app.comicly.data.CoreGateway
+import app.comicly.files.OWN_FILES
 import app.comicly.ui.common.UiText
 import app.comicly.ui.common.uiText
 import kotlinx.coroutines.CancellationException
@@ -24,7 +25,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** One entry of the folder tab row. `id == null` is "All". */
-data class FolderTab(val id: Long?, val name: String, val count: Int)
+data class FolderTab(
+    val id: Long?,
+    val name: String,
+    val count: Int,
+    /** One of the user's own, not the tracker's. */
+    val custom: Boolean = false,
+    /** Which of the tracker's folders it is. */
+    val statusKey: String? = null,
+)
 
 /** Which selection actions have something to do (never a button that does nothing). */
 data class SelectionActions(
@@ -42,26 +51,34 @@ data class FolderChoice(val folder: Folder, val initial: Membership, val chosen:
 /** What a bulk action did: [done] for the titles that worked, and how many failed and why. */
 data class BulkResult(val done: UiText?, val failed: Int = 0, val error: UiText? = null)
 
+/** What one folder shows. */
+data class FolderPage(
+    /** Titles, sorted and filtered by [options]. */
+    val items: List<LibraryItem>,
+    /** The folder itself has no titles. */
+    val empty: Boolean,
+    val options: LibraryViewOptions,
+    /** The title to resume is here: elsewhere the button would be for something not on the page. */
+    val hasResume: Boolean = false,
+) {
+    /** The folder has titles, but none pass the filters. */
+    val nothingMatches: Boolean get() = !empty && items.isEmpty()
+}
+
 data class LibraryUiState(
     val folders: List<FolderTab> = listOf(FolderTab(null, "", 0)),
     val selectedFolderId: Long? = null,
-    /** The folder [items] were loaded for (trails [selectedFolderId] while it loads). */
-    val shownFolderId: Long? = null,
-    /** Titles shown, sorted and filtered. */
-    val items: List<LibraryItem> = emptyList(),
+    /** By folder id: the neighbours too, so a swipe shows them right away. */
+    val pages: Map<Long?, FolderPage> = emptyMap(),
     val loading: Boolean = true,
     /** Nothing in the library at all (not just this folder). */
     val libraryEmpty: Boolean = true,
-    /** The folder itself has no titles. */
-    val folderEmpty: Boolean = true,
     val options: LibraryViewOptions = LibraryViewOptions(),
     val settings: AppSettings? = null,
     val signedIn: Boolean = false,
     val sourceNames: Map<String, String> = emptyMap(),
     /** Most recently read title, for the Resume button. */
     val resume: HistoryEntry? = null,
-    /** Only where the title is: a folder without it would show a button for something not on the page. */
-    val showResume: Boolean = false,
     val selected: Set<Long> = emptySet(),
     val actions: SelectionActions = SelectionActions(),
     /** A bulk action is running. */
@@ -73,8 +90,11 @@ data class LibraryUiState(
     val selectedFolder: FolderTab get() = folders[selectedIndex]
     val selecting: Boolean get() = selected.isNotEmpty()
 
-    /** The folder has titles, but none pass the filters. */
-    val nothingMatches: Boolean get() = !folderEmpty && items.isEmpty()
+    /** The selected folder's; null until it is loaded. */
+    val page: FolderPage? get() = pages[selectedFolderId]
+    val items: List<LibraryItem> get() = page?.items.orEmpty()
+    val nothingMatches: Boolean get() = page?.nothingMatches == true
+    val showResume: Boolean get() = settings?.resumeButton == true && resume?.chapterKey != null && page?.hasResume == true
 }
 
 class LibraryViewModel(
@@ -106,8 +126,9 @@ class LibraryViewModel(
     }
 
     fun selectFolder(id: Long?) {
+        if (id == _state.value.selectedFolderId) return
         _state.update { it.copy(selectedFolderId = id, selected = emptySet()) }
-        reloads.trySend(Unit)
+        if (_state.value.page == null) reloads.trySend(Unit)
     }
 
     fun setOptions(options: LibraryViewOptions) {
@@ -164,7 +185,8 @@ class LibraryViewModel(
                     if (markUnread && (item.unreadCount == 0u || (download && upscale))) continue
                     val read = chapterProgress(item.sourceId, item.key).filter { it.read }.mapTo(HashSet()) { it.chapterKey }
                     markUnread = markUnread || read.isNotEmpty()
-                    if ((!download || !upscale) && item.unreadCount > 0u) {
+                    // Without a source there is nothing to download from.
+                    if ((!download || !upscale) && item.unreadCount > 0u && !item.needsSource && item.sourceId != OWN_FILES) {
                         val chapters = storedChapters(item.sourceId, item.key)
                         val have = downloadedChapters(item.sourceId, item.key).toHashSet()
                         have += queued[item.sourceId to item.key].orEmpty()
@@ -215,6 +237,7 @@ class LibraryViewModel(
         val refused = HashMap<String, CoreException>()
         val none = if (upscaled) R.string.upscale_nothing_to_download else R.string.result_nothing_to_download
         bulk(titles = null, chapters = R.plurals.result_queued, none = none) { item ->
+            if (item.needsSource || item.sourceId == OWN_FILES) return@bulk 0
             refused[item.sourceId]?.let { throw it }
             val result = try {
                 core.mangaWithChapters(item.sourceId, item.key)
@@ -359,7 +382,6 @@ class LibraryViewModel(
 
     private suspend fun reload() {
         try {
-            val wanted = _state.value.selectedFolderId
             val options = _state.value.options
             val loaded = core.call {
                 val settings = settings()
@@ -367,51 +389,57 @@ class LibraryViewModel(
                 val total = libraryCount().toInt()
                 val tabs = buildList {
                     if (settings.showAllFolder || folders.isEmpty()) add(FolderTab(null, "", total))
-                    folders.forEach { add(FolderTab(it.id, it.name, it.titleCount.toInt())) }
+                    folders.forEach { add(FolderTab(it.id, it.name, it.titleCount.toInt(), it.kind == FolderKind.CUSTOM, it.statusKey)) }
                 }
-                // A deleted (or hidden) folder falls back to the first tab.
-                val folderId = if (tabs.any { it.id == wanted }) wanted else tabs.first().id
-                val all = library(folderId)
                 val history = runCatching { history(1000u, 0u) }.getOrDefault(emptyList())
                 val rank = HashMap<Long, Int>()
                 history.forEachIndexed { i, entry -> rank.putIfAbsent(entry.titleId, i) }
                 val resume = history.firstOrNull { it.chapterKey != null } ?: history.firstOrNull()
                 val signedIn = runCatching { trackerAccount(preferredTracker()) != null }.getOrDefault(false)
                 val names = runCatching { installedSources().associate { it.id to it.name } }.getOrDefault(emptyMap())
-                Loaded(tabs, folderId, all, options.apply(all, rank), total, settings, signedIn, names, resume)
+                Loaded(tabs, rank, total, settings, signedIn, names, resume)
             }
+            suspend fun page(folderId: Long?): FolderPage = core.call {
+                val all = library(folderId)
+                FolderPage(options.apply(all, loaded.rank), all.isEmpty(), options, loaded.resume?.let { r -> all.any { it.titleId == r.titleId } } == true)
+            }
+            // A deleted (or hidden) folder falls back to the first tab.
+            fun shownOf(wanted: Long?) = if (loaded.tabs.any { it.id == wanted }) wanted else loaded.tabs.first().id
+            // The folder on the screen first, then the ones a swipe leads to.
+            val first = shownOf(_state.value.selectedFolderId)
+            val firstPage = page(first)
             _state.update { s ->
-                // The user tapped another folder meanwhile: its own reload is already queued.
-                if (s.selectedFolderId != wanted) return@update s
-                val shownIds = loaded.shown.mapTo(HashSet()) { it.titleId }
                 s.copy(
                     folders = loaded.tabs,
-                    selectedFolderId = loaded.folderId,
-                    shownFolderId = loaded.folderId,
-                    items = loaded.shown,
+                    selectedFolderId = shownOf(s.selectedFolderId),
+                    pages = s.pages.filterKeys { id -> loaded.tabs.any { it.id == id } } + (first to firstPage),
                     loading = false,
                     libraryEmpty = loaded.total == 0,
-                    folderEmpty = loaded.all.isEmpty(),
                     settings = loaded.settings,
                     signedIn = loaded.signedIn,
                     sourceNames = loaded.names,
                     resume = loaded.resume,
-                    showResume = loaded.settings.resumeButton && loaded.resume?.chapterKey != null &&
-                        loaded.all.any { it.titleId == loaded.resume.titleId },
-                    selected = s.selected.filterTo(HashSet()) { it in shownIds },
-                )
+                ).keepShownSelected()
             }
+            val others = loaded.tabs.map { it.id }.filter { it != first }.associateWith { page(it) }
+            _state.update { it.copy(pages = it.pages + others).keepShownSelected() }
             if (_state.value.selecting) actionChecks.trySend(Unit)
         } catch (e: CoreException) {
             _state.update { it.copy(loading = false, result = BulkResult(null, 1, e.uiText())) }
         }
     }
 
+    /** A title that left the folder isn't selected any more. */
+    private fun LibraryUiState.keepShownSelected(): LibraryUiState {
+        if (selected.isEmpty()) return this
+        val shown = items.mapTo(HashSet()) { it.titleId }
+        return copy(selected = selected.filterTo(HashSet()) { it in shown })
+    }
+
     private class Loaded(
         val tabs: List<FolderTab>,
-        val folderId: Long?,
-        val all: List<LibraryItem>,
-        val shown: List<LibraryItem>,
+        /** Place of each title in History. */
+        val rank: Map<Long, Int>,
         val total: Int,
         val settings: AppSettings,
         val signedIn: Boolean,

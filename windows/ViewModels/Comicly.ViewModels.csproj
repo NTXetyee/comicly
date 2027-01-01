@@ -12,6 +12,10 @@
     <ProjectReference Include="../Core/Comicly.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="Comicly.Localization" />
+    <EmbeddedResource Include="../Strings/*.json" LogicalName="Comicly.Strings.%(Filename).json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Comicly.Tests" />
   </ItemGroup>
 </Project>

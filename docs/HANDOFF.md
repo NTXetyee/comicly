@@ -1,5 +1,118 @@
 # Comicly handoff
 
+## Update 2026-12-31 (evening): Android has what Windows v2.0 has
+- **Branch `android/v2`** (core 0.29.1 = 0.29.0 plus the import preview fix): `docs/status/android.md`. Not merged, not released.
+- **Android v1.0:** the owner's phone has build 74 of `android/v2` now, and an older build can't open its library, so v1.0 comes from `android/v2`, with their OK.
+- **Next:** the owner reads the Turkish and tries the build; test on their phone (they asked for it, when the phone is free): with a test copy beside their app
+  (`-Pcomicly.suffix=.v2`), and sync through Google Drive with the PC.
+
+## Update 2026-12-31: Windows v2.0 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v2.0 (app 2.0.0, core 0.29.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0>, tag `windows-v2.0`,
+  built on branch `windows/v2`. What's in it and what isn't checked: `docs/status/windows.md`; the choices made: `docs/tasks/v2-windows.md`.
+- **Never open an older Comicly on a v2 library** (v1.2 doubles titles when MangaBaka is the preferred tracker). Test with `COMICLY_DATA_DIR`.
+- **Core 0.31.0** is on `windows/v2.1` and holds all of `android/v1.9.1` up to `4279c7c` (both had a 0.30.0). Android: merge this branch before the next core change.
+- **v2.1** is being built on `windows/v2.1` (`docs/status/windows.md`). Comicly is registered with Google since 2027-01-02.
+- **Next:** what the owner finds in v2.0; sync with a real cloud folder and two PCs; Marvel and DC sources (the owner passes the bot checks); Android.
+
+## Update 2026-12-29 (night): Windows v1.2 released, with a setup program
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v1.2 (app 1.2.0, core 0.27.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v1.2>, tag
+  `windows-v1.2` on `b5fe924`. New: `Comicly-Setup-v1.2-x64.exe` (`windows/installer/`, `docs/status/windows.md`).
+- **A release has two files now:** the setup from the CI artifact `comicly-windows-setup`, unchanged, and the zip, packed as before. CI installs and
+  uninstalls that very setup file, so release only from a green run.
+- **The README on `main` and the release change at the same moment** (owner: never let them differ). Upload the files to a draft release, prepare the
+  merge for `main`, then push `main` and publish the draft in one command, and compare the live page.
+- **Never change the `AppId`** in `Comicly.iss`: updates find the installed Comicly by it.
+
+## Update 2026-12-29: Android catches up
+- **Branch:** `claude/android-catch-up-0fab41`: Android alpha v0.1 with `windows/m3` merged in (up to Windows v1.1) and a first round of fixes. State, what is missing and
+  how to build it on a Windows PC: `docs/status/android.md`. Not merged to `main`.
+- **Released:** Android alpha v0.2 (app 0.2.0, version code 68, core 0.26.1), pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.2>, tag on `2a38687`, all CI jobs green. The owner tests it before anything is
+  called v1. The signed files of the CI run were tried first (updating from v0.1) and then uploaded as they were, instead of a second build by the
+  release job. The README table on `main` still names alpha v0.1.
+- **Backups and import** (T10) are built there, with a core fix that Windows needs too (0.26.1: the import preview left out some titles).
+- **Next Android release is v1.0, no alpha v0.3** (owner, 2026-12-29): only after the owner's own tests pass and with their OK for it. They test version code 70
+  (`c5ca690`, the upscaling lag fixed): real chapters with upscaling, real sources, their own backup, a folder for automatic backups, Send to AniList, a few days of use.
+- **Every release (relayed by the Windows session as the owner's rule, 2026-12-29):** the README on `main` and the GitHub release never show different versions.
+  Upload to a draft, prepare the README commit for `main`, push it and publish the draft in one command, then check both live pages.
+- **iOS** is still on `claude/eloquent-sagan-7k27er` with core 0.24.0 (`006a5d3`, downloads when the app's folder moves), which isn't in this branch.
+
+## Update 2026-12-29 (evening): Windows v1.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v1.1 (app 1.1.0, core 0.26.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v1.1>, tag
+  `windows-v1.1` on `94733f8`. One change: animevideov3 upscales on the graphics card's queue for calculations, so scrolling no longer
+  waits for it (`docs/status/windows.md`). The owner tried it in the real reader: smooth at any speed.
+- **Android** goes on in a session of its own, branch `claude/android-catch-up-0fab41` (core 0.26.0, backups and import). Not merged.
+
+## Update 2026-12-29: Windows v1.0 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v1.0 (app 1.0.0, core 0.26.0), a full GitHub release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-v1.0>, tag `windows-v1.0` on `14b2ca3`. It brings backups and
+  import (M5), Anime4K with its Restore step (W16) and the polish round (`docs/status/windows.md`).
+- **From here on** tags are `windows-vX.Y` and files `Comicly-vX.Y-win-x64.zip`, no longer "beta". The rest of the release
+  recipe stays; `windows/m3` was merged to `main` again.
+- **What's next:** `docs/ROADMAP.md`. First in v1.1: scrolling must never pay for upscaling on one graphics card.
+- **Owner's own work:** `windows/tools/anime4k/net.py` and `train.py` may have local edits. Leave them out of commits: add files by name,
+  not with `git add windows`.
+
+## Update 2026-12-28 (night): beta v0.5.4 released, `windows/m3` merged to `main`
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5.4 (app 0.5.4, core 0.25.0), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.4>, tag `windows-beta-v0.5.4` on
+  `89e05fc`, CI green. It brings, since v0.5.3:
+  - W12: the in-app browser check, tried on real sites and fixed;
+  - W13: sources that run plain JavaScript;
+  - W14: smooth trackpad scrolling and pinching in the long strip;
+  - W15: clicks and arrow keys that fit the mode, and a double click for full screen.
+- **Release recipe, one step more:** the README on the repo's main page has a "Latest releases" table. Update it with every
+  release, on `main` too.
+- **`main`:** the owner had `windows/m3` merged on 2026-12-28. The `ios/` and `android/` folders there are still the ones of
+  2026-12-15; the current apps are on `claude/eloquent-sagan-7k27er` (core 0.24.0) and still have to be merged with core 0.25.0.
+  Their builds need libclang from 0.25.0 on (see `core.yml`).
+- **Waiting for the owner:** sources that still refuse after a passed check (W12), hidden web pages and `canvas` (QUESTIONS #40).
+- **After the release, on `windows/m3`:** Anime4K restores before it upscales (W16, core 0.25.1); M5's backups and import (core 0.26.0,
+  `docs/status/windows.md`).
+- **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free and plugged
+  in); owner feedback on beta v0.5.4; the Not checked lists of W9 to W16 and M5; then the rest of M5 (accessibility, performance, layouts, icon).
+
+## Update 2026-12-24 (afternoon): beta v0.5.3 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5.3 (app 0.5.3, core 0.23.1), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.3>, tag `windows-beta-v0.5.3` on
+  `264b5b9`, CI green. Same recipe as v0.5.1. It brings, since v0.5.2 (released the same morning, W9):
+  - W10: animevideov3 runs on the fastest graphics card (beta v0.4 to v0.5.2 took the first one Windows listed), and
+    Settings › Upscaling lets the reader pick the card;
+  - W11: a right-drag slides on after letting go;
+  - a crash fix for opening a chapter and leaving at once (v0.5.1 and v0.5.2);
+  - no Visual C++ runtime needed: `core/.cargo/config.toml` and `windows/StripRenderer/.cargo/config.toml` link it in (a
+    `RUSTFLAGS` variable would override them), and CI runs `windows/tools/check-runtime.ps1` on both builds.
+- **The long strip** is drawn by a native renderer and upscaling runs in its own process (W9 in `docs/status/windows.md`, with
+  the Checked / Not checked lists).
+- **Build step:** `windows/tools/build-native.ps1` (`-Arch x64` for just this PC) builds `windows/StripRenderer` into
+  `windows/Core/runtimes`, next to the core. Run it after any change there; CI does. Without the DLL the strip shows no pages.
+  The ARM64 core needs `clang`, which the owner's PC doesn't have: CI builds it.
+- **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step). When a
+  release build is tested, look at which card it upscales on, too.
+- **After the release (W12):** the in-app browser check was tried on real sites and fixed; released in v0.5.4.
+- **JavaScript for sources (W13):** core 0.25.0, released in v0.5.4. Android and iOS builds need libclang from here on, and
+  their branches' core (0.24.0) has to be merged with this one. Hidden web pages (`js::webview_*`) and `canvas` wait for the owner (QUESTIONS #40).
+- **Trackpad in the strip (W14):** pinch drew frames in the wrong place and scrolling was uneven, since v0.5.2; fixed in v0.5.4.
+  `windows/tools/vm-testing/fingers.ps1` and `trace.py` measure it without a trackpad or the mouse.
+- **Clicks and keys in the reader (W15):** no click scrolling and Up / Down in the strip modes, double click for full screen. Released in v0.5.4.
+- **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
+  feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
+
+## Update 2026-12-23: Android caught up with Windows, alpha v0.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
 ## Update 2026-12-25: iPad and iPhone caught up, alpha v0.1
 **Read this section first**; the sections below it are still right except where this one differs.
 
@@ -156,9 +269,11 @@ style of the earlier releases (how to run, New, Good to know). `publish/` is git
   then `dotnet build windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64`. Tests:
   `dotnet test --project windows/Tests/Comicly.Tests.csproj -c Release` (99), UI smoke with
   `COMICLY_EXE=C:\comicly-test\Comicly.exe`, core `cargo fmt/clippy -D warnings/test` (78).
-- **Disk:** each core rebuild leaves ~1.2 GB in `core/target/debug/build/comicly-core/<hash>`; they once
-  filled 31 GB of the 89 GB disk. Delete `core/target/debug` after core work; keep
-  `core/target/<triple>/release`, which the Windows build links.
+- **Disk:** every new core version leaves another copy in `core/target/debug`; on the owner's PC that came to 48 GB in two weeks (2027-01-01).
+  `core/scripts/clean-stale.ps1` deletes that folder (not while a Rust build runs), and `build-windows.ps1` calls it when it's over 5 GB. The
+  owner's PC has no clang, so `build-windows.ps1` stops at ARM64 there; take the ARM64 DLL from CI, never the old one in the folder. The
+  Windows app doesn't need `core/target`: the build copies the DLLs to `windows/Core/runtimes/`. Android's unit tests need `core/target/release`.
+  Debug builds carry only file and line since then (`[profile.dev]` in `core/Cargo.toml`): 1.8 GB instead of 3.6 GB for a first build.
 - Tracker test accounts exist for all five trackers. The owner signs in (over Remote Desktop, as pasting
   into the VM's remote view doesn't work); sessions never type tracker passwords and use test accounts only.
 - Computer-use quirks: a hidden Claude window can catch clicks on the right side of the screen (move

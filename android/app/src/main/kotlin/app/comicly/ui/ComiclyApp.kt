@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -27,11 +29,11 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -43,6 +45,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,15 +58,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.comicly.R
+import app.comicly.appupdate.rememberAppUpdates
 import app.comicly.data.CoreGateway
 import app.comicly.downloads.DownloadsLink
+import app.comicly.files.OWN_FILES
+import app.comicly.files.OwnFilesResult
 import app.comicly.library.UpdatesRequest
-import app.comicly.ui.downloads.DownloadsScreen
-import app.comicly.ui.library.LibraryScreen
-import app.comicly.ui.reader.ReaderScreen
 import app.comicly.ui.browse.BrowseScreen
+import app.comicly.ui.common.LanguageLabels
+import app.comicly.ui.downloads.DownloadsScreen
 import app.comicly.ui.history.HistoryScreen
+import app.comicly.ui.library.LibraryScreen
 import app.comicly.ui.nav.TabNavHost
+import app.comicly.ui.reader.ReaderScreen
 import app.comicly.ui.search.SearchScreen
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.settings.SettingsPage
@@ -130,19 +139,23 @@ enum class Destination(
 private val RailWidth = 96.dp
 
 private const val ROUTE_MAIN = "main"
-private const val ROUTE_READER = "reader/{sourceId}/{mangaKey}?chapter={chapter}&page={page}"
+private const val ROUTE_READER = "reader/{sourceId}/{mangaKey}?chapter={chapter}&page={page}&fromTitle={fromTitle}"
 
 /** The tabs, and the reader over them (the only page that hides the navigation bar and rail). */
 @Composable
 fun ComiclyApp(modifier: Modifier = Modifier) {
+    val core = LocalCoreGateway.current
+    LaunchedEffect(core) { LanguageLabels.of(core).keepFresh() }
     val nav = rememberNavController()
     // A tapped notification closes the reader; MainTabs picks the tab, TabNavHost the page.
     val openUpdates = UpdatesRequest.pending.collectAsStateWithLifecycle().value
     LaunchedEffect(openUpdates) { if (openUpdates) nav.popBackStack(ROUTE_MAIN, inclusive = false) }
     val openDownloads = DownloadsLink.requested.collectAsStateWithLifecycle().value
     LaunchedEffect(openDownloads) { if (openDownloads) nav.popBackStack(ROUTE_MAIN, inclusive = false) }
+    // "Return to title" for a reader that wasn't opened from the title's page: it opens in the tab in front.
+    val returnTo = remember { MutableSharedFlow<Pair<String, String>>(replay = 1) }
     NavHost(nav, startDestination = ROUTE_MAIN, modifier = modifier) {
-        composable(ROUTE_MAIN) { MainTabs(nav) }
+        composable(ROUTE_MAIN) { MainTabs(nav, returnTo) }
         composable(
             ROUTE_READER,
             arguments = listOf(
@@ -150,6 +163,7 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                 navArgument("mangaKey") { type = NavType.StringType },
                 navArgument("chapter") { type = NavType.StringType; nullable = true },
                 navArgument("page") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("fromTitle") { type = NavType.BoolType; defaultValue = false },
             ),
         ) { entry ->
             val args = entry.arguments
@@ -161,6 +175,12 @@ fun ComiclyApp(modifier: Modifier = Modifier) {
                     page = args?.getInt("page", -1)?.takeIf { it >= 0 },
                 ),
                 onClose = { nav.popBackStack(ROUTE_MAIN, inclusive = false) },
+                onReturnToTitle = {
+                    if (args?.getBoolean("fromTitle") != true) {
+                        returnTo.tryEmit(args?.getString("sourceId").orEmpty() to args?.getString("mangaKey").orEmpty())
+                    }
+                    nav.popBackStack(ROUTE_MAIN, inclusive = false)
+                },
             )
         }
     }
@@ -170,6 +190,7 @@ private fun NavHostController.openReader(request: ReaderRequest) {
     val query = listOfNotNull(
         request.chapterKey?.let { "chapter=${Uri.encode(it)}" },
         request.page?.let { "page=$it" },
+        "fromTitle=true".takeIf { request.fromTitle },
     ).joinToString("&", prefix = "?").takeIf { it.length > 1 }.orEmpty()
     navigate("reader/${Uri.encode(request.sourceId)}/${Uri.encode(request.mangaKey)}$query") { launchSingleTop = true }
 }
@@ -188,8 +209,21 @@ fun rememberShowMessage(host: SnackbarHostState): (String) -> Unit {
     }
 }
 
+/**
+ * A tab's name on one line. Under an icon there is no room for the largest text sizes ("Brows-e"), so it grows
+ * less than the pages do, as in Android's own apps.
+ */
 @Composable
-private fun MainTabs(appNav: NavHostController) {
+private fun TabLabel(text: String, roomy: Boolean) {
+    val density = LocalDensity.current
+    val scale = if (roomy) density.fontScale else density.fontScale.coerceAtMost(1.3f)
+    CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+        Text(text, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun MainTabs(appNav: NavHostController, returnTo: MutableSharedFlow<Pair<String, String>>) {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val widthClass = widthClassOf(windowWidth)
     val wide = widthClass != WidthClass.Compact
@@ -218,12 +252,25 @@ private fun MainTabs(appNav: NavHostController) {
     val showResume = LocalAppearance.current?.settings?.collectAsStateWithLifecycle()?.value?.resumeButton ?: true
     val nothingToResume = stringResource(R.string.nothing_to_resume)
     val core = LocalCoreGateway.current
+    val newVersion = rememberAppUpdates().state.collectAsStateWithLifecycle().value.update != null
     // Replay 1, so a tab that isn't composed yet gets its request once it is.
     val openInLibrary = remember { MutableSharedFlow<Pair<String, String>>(replay = 1) }
     val openInSettings = remember { MutableSharedFlow<SettingsPage>(replay = 1) }
     val navigator = remember(appNav) {
         object : AppNavigator {
-            override fun openReader(request: ReaderRequest) = appNav.openReader(request)
+            override fun openReader(request: ReaderRequest) {
+                // Going on reading a title without a source leads to its page, which says what to do.
+                if (request.chapterKey != null || request.fromTitle) return appNav.openReader(request)
+                scope.launch {
+                    val opens = runCatching { core.canResume(request.sourceId, request.mangaKey) }.getOrDefault(true)
+                    when {
+                        opens -> appNav.openReader(request)
+                        // Settings has no pages for titles.
+                        selected == Destination.Settings -> openTitle(request.sourceId, request.mangaKey)
+                        else -> returnTo.tryEmit(request.sourceId to request.mangaKey)
+                    }
+                }
+            }
             override fun openSettings(page: SettingsPage) {
                 selected = Destination.Settings
                 openInSettings.tryEmit(page)
@@ -237,14 +284,25 @@ private fun MainTabs(appNav: NavHostController) {
             }
         }
     }
+    OwnFilesResult(
+        onTitle = { key ->
+            appNav.popBackStack(ROUTE_MAIN, inclusive = false)
+            navigator.openTitle(OWN_FILES, key)
+        },
+        onLibrary = {
+            appNav.popBackStack(ROUTE_MAIN, inclusive = false)
+            selected = Destination.Library
+        },
+    )
     // Rail Resume: straight into the reader where the last read title was left.
     val resume: () -> Unit = {
         scope.launch {
             val last = runCatching { core.history(1, 0).firstOrNull() }.getOrNull()
-            if (last == null) showMessage(nothingToResume) else appNav.openReader(ReaderRequest(last.sourceId, last.key))
+            if (last == null) showMessage(nothingToResume) else navigator.openReader(ReaderRequest(last.sourceId, last.key))
         }
     }
 
+    val updateLabel = stringResource(R.string.update_badge_cd)
     NavigationSuiteScaffold(
         navigationSuiteType = suiteType,
         navigationItems = {
@@ -261,7 +319,12 @@ private fun MainTabs(appNav: NavHostController) {
                             contentDescription = null,
                         )
                     },
-                    label = { Text(stringResource(destination.label)) },
+                    label = { TabLabel(stringResource(destination.label), roomy = railExpanded) },
+                    badge = if (newVersion && destination == Destination.Settings) {
+                        { Badge(containerColor = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { contentDescription = updateLabel }) }
+                    } else {
+                        null
+                    },
                     navigationSuiteType = suiteType,
                     modifier = Modifier.testTag("nav_${destination.name}"),
                 )
@@ -309,14 +372,14 @@ private fun MainTabs(appNav: NavHostController) {
             ) {
                 stateHolder.SaveableStateProvider(current.name) {
                     when (current) {
-                        Destination.Library -> TabNavHost(Destination.Library, openRequests = openInLibrary) { nav ->
+                        Destination.Library -> TabNavHost(Destination.Library, returnTo, openRequests = openInLibrary) { nav ->
                             LibraryScreen(nav, onBrowse = { selected = Destination.Browse })
                         }
-                        Destination.Updates -> TabNavHost(Destination.Updates) { UpdatesScreen(it, onBack = null) }
-                        Destination.Downloads -> TabNavHost(Destination.Downloads) { DownloadsScreen(it, onBack = null) }
-                        Destination.Browse -> TabNavHost(Destination.Browse) { BrowseScreen(it) }
-                        Destination.History -> TabNavHost(Destination.History) { HistoryScreen(it) }
-                        Destination.Search -> TabNavHost(Destination.Search) { SearchScreen(it) }
+                        Destination.Updates -> TabNavHost(Destination.Updates, returnTo) { UpdatesScreen(it, onBack = null) }
+                        Destination.Downloads -> TabNavHost(Destination.Downloads, returnTo) { DownloadsScreen(it, onBack = null) }
+                        Destination.Browse -> TabNavHost(Destination.Browse, returnTo) { BrowseScreen(it) }
+                        Destination.History -> TabNavHost(Destination.History, returnTo) { HistoryScreen(it) }
+                        Destination.Search -> TabNavHost(Destination.Search, returnTo) { SearchScreen(it) }
                         Destination.Settings -> SettingsScreen(openRequests = openInSettings)
                     }
                 }

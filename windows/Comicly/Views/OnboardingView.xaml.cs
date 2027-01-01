@@ -75,18 +75,53 @@ public sealed partial class OnboardingView : UserControl
     }
 
     // O1: three features (design obWelcome).
-    private static StackPanel WelcomeBody()
+    private StackPanel WelcomeBody()
     {
         var panel = new StackPanel { Spacing = 16 };
         foreach (var (glyph, title, text) in new[]
         {
-            ("", "Your tracker is the hub", "Pick one tracker: AniList, MyAnimeList, Kitsu or MangaUpdates. Lists come in, progress goes out."),
-            ("", "Bring your own sources", "Add any Aidoku-compatible source list or source file."),
-            ("", "Sharper pages on device", "Optional AI upscaling on this PC."),
+            ("", L.T("Your tracker is the hub"), L.T("Pick one tracker: AniList, MyAnimeList, Kitsu, MangaUpdates or MangaBaka. Lists come in, progress goes out.")),
+            ("", L.T("Bring your own sources"), L.T("Add any Aidoku-compatible source list or source file.")),
+            ("", L.T("Sharper pages on device"), L.T("Optional AI upscaling on this PC.")),
         })
         {
             panel.Children.Add(Feature(glyph, title, text));
         }
+        // Moving in with a backup: it opens right here, and setup goes on after it.
+        var open = new Button { Content = L.T("Open a backup…") };
+        AutomationProperties.SetAutomationId(open, "OnboardingImport");
+        var row = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(new TextBlock
+        {
+            Text = L.T("Coming from Mihon, Tachiyomi, Aidoku, Paperback or another PC?"),
+            Style = StyleOf("SecondaryBodyTextStyle"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        row.Children.Add(open);
+        // Kept, so the result is still there after going on and coming back.
+        _import ??= NewImport();
+        (_import.Parent as Panel)?.Children.Remove(_import);
+        row.Children.Add(_import);
+        void Update()
+        {
+            open.IsEnabled = _import.ViewModel.CanOpen;
+            PrimaryButton.IsEnabled = _import.ViewModel.CanOpen;
+            SkipButton.IsEnabled = _import.ViewModel.CanOpen;
+        }
+        _importChanged = Update;
+        Update();
+        open.Click += async (_, _) => await _import.PickAsync();
+        panel.Children.Add(row);
+        return panel;
+    }
+
+    private Controls.ImportPanel? _import;
+    private Action? _importChanged;
+
+    private Controls.ImportPanel NewImport()
+    {
+        var panel = new Controls.ImportPanel();
+        panel.StageChanged += (_, _) => _importChanged?.Invoke();
         return panel;
     }
 
@@ -94,7 +129,7 @@ public sealed partial class OnboardingView : UserControl
     private StackPanel TrackerBody()
     {
         var panel = new StackPanel { Spacing = 12 };
-        var choices = new RadioButtons { Header = "Preferred tracker" };
+        var choices = new RadioButtons { Header = L.T("Preferred tracker") };
         AutomationProperties.SetAutomationId(choices, "OnboardingTrackerChoice");
         foreach (var t in App.Core.PreferredChoices)
         {
@@ -125,7 +160,7 @@ public sealed partial class OnboardingView : UserControl
         text.Children.Add(status);
         Grid.SetColumn(text, 1);
         card.Children.Add(text);
-        var connect = new Button { Content = "Connect", VerticalAlignment = VerticalAlignment.Center };
+        var connect = new Button { Content = L.T("Connect"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(connect, "OnboardingConnectTracker");
         Grid.SetColumn(connect, 2);
         card.Children.Add(connect);
@@ -136,7 +171,7 @@ public sealed partial class OnboardingView : UserControl
             var tracker = Chosen();
             var name = ViewModels.Models.TrackerNames.Name(tracker);
             chosenName.Text = name;
-            AutomationProperties.SetName(connect, $"Connect {name}");
+            AutomationProperties.SetName(connect, L.F($"Connect {name}"));
             Comicly.Core.TrackerAccount? account = null;
             try
             {
@@ -158,7 +193,7 @@ public sealed partial class OnboardingView : UserControl
             connect.Visibility = account is null ? Visibility.Visible : Visibility.Collapsed;
             if (_vm?.Current?.Kind == OnboardingStepKind.Tracker)
             {
-                var primary = account is not null && App.Core.Preferred == tracker ? $"Continue with {name}" : _vm.Current.PrimaryText;
+                var primary = account is not null && App.Core.Preferred == tracker ? L.F($"Continue with {name}") : _vm.Current.PrimaryText;
                 PrimaryButton.Content = primary;
                 AutomationProperties.SetName(PrimaryButton, primary);
             }
@@ -228,9 +263,9 @@ public sealed partial class OnboardingView : UserControl
     private Border InstallFileRow()
     {
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = "Install source files", Style = StyleOf("BodyStrongTextBlockStyle") });
-        panel.Children.Add(new TextBlock { Text = "One or more Aidoku source packages (.aix) you downloaded.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
-        var pick = new Button { Content = "Choose files…" };
+        panel.Children.Add(new TextBlock { Text = L.T("Install source files"), Style = StyleOf("BodyStrongTextBlockStyle") });
+        panel.Children.Add(new TextBlock { Text = L.T("One or more Aidoku source packages (.aix) you downloaded."), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        var pick = new Button { Content = L.T("Choose files…") };
         AutomationProperties.SetAutomationId(pick, "OnboardingInstallFile");
         var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(result, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
@@ -253,16 +288,16 @@ public sealed partial class OnboardingView : UserControl
     private Border AddListRow()
     {
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = "Add a list by URL", Style = StyleOf("BodyStrongTextBlockStyle") });
-        panel.Children.Add(new TextBlock { Text = "Paste the address of an Aidoku-compatible source list.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = L.T("Add a list by URL"), Style = StyleOf("BodyStrongTextBlockStyle") });
+        panel.Children.Add(new TextBlock { Text = L.T("Paste the address of an Aidoku-compatible source list."), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap });
         var row = new Grid { ColumnSpacing = 8 };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var box = new TextBox { PlaceholderText = "Any Aidoku-compatible source list", InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
-        AutomationProperties.SetName(box, "Source list address");
-        var add = new Button { Content = "Add" };
+        var box = new TextBox { PlaceholderText = L.T("Any Aidoku-compatible source list"), InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Url) } } };
+        AutomationProperties.SetName(box, L.T("Source list address"));
+        var add = new Button { Content = L.T("Add") };
         AutomationProperties.SetAutomationId(add, "OnboardingAddList");
-        AutomationProperties.SetName(add, "Add source list");
+        AutomationProperties.SetName(add, L.T("Add source list"));
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         box.IsSpellCheckEnabled = false;
@@ -278,10 +313,10 @@ public sealed partial class OnboardingView : UserControl
             {
                 var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 line.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, Style = StyleOf("AccentGlyphStyle") });
-                var count = list.SourceCount == 1 ? "1 source" : $"{list.SourceCount} sources";
-                var text = list.HasError ? $"{list.Name} · couldn't be read" : $"{list.Name} · {count}";
+                var count = list.SourceCount == 1 ? L.T("1 source") : L.F($"{list.SourceCount} sources");
+                var text = list.HasError ? L.F($"{list.Name} · couldn't be read") : $"{list.Name} · {count}";
                 line.Children.Add(new TextBlock { Text = text, Style = StyleOf("BodyTextBlockStyle") });
-                AutomationProperties.SetName(line, $"Added {text}");
+                AutomationProperties.SetName(line, L.F($"Added {text}"));
                 added.Children.Add(line);
             }
             added.Visibility = added.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -307,7 +342,7 @@ public sealed partial class OnboardingView : UserControl
             if (message is null)
             {
                 box.Text = "";
-                error.Text = "Added. Install its sources from Browse.";
+                error.Text = L.T("Added. Install its sources from Browse.");
                 error.Style = StyleOf("AccentBodyTextStyle");
                 ShowAdded();
             }
@@ -342,10 +377,10 @@ public sealed partial class OnboardingView : UserControl
     {
         var panel = new StackPanel { Spacing = 12 };
         var device = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var toggle = new ToggleSwitch { Header = "Upscale while reading" };
+        var toggle = new ToggleSwitch { OnContent = L.T("On"), OffContent = L.T("Off"), Header = L.T("Upscale while reading") };
         AutomationProperties.SetAutomationId(toggle, "OnboardingUpscaleToggle");
-        AutomationProperties.SetName(toggle, "Upscale while reading");
-        var hint = new TextBlock { Text = "You can also turn it on for one title, from the reader's settings.", Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetName(toggle, L.T("Upscale while reading"));
+        var hint = new TextBlock { Text = L.T("You can also turn it on for one title, from the reader's settings."), Style = StyleOf("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap };
         void Show()
         {
             if (_vm?.Current?.Kind != OnboardingStepKind.Upscaling)
@@ -371,22 +406,22 @@ public sealed partial class OnboardingView : UserControl
             {
                 var ms = anime4kOnly ? Upscaler.Anime4KPageMs(tile) : Upscaler.PageMs(tile);
                 device.Content = Option(probe!.Device == UpscaleDevice.Npu ? "\uE964" : probe.Device == UpscaleDevice.Cpu ? "\uE9D9" : "\uE7F4",
-                    anime4kOnly ? $"{Upscaler.DeviceLabelFor(Comicly.Core.UpscaleModel.Anime4K)} found · Anime4K"
-                    : Upscaler.OnCpu ? "Runs on the CPU" : $"{Upscaler.DeviceLabel} found",
-                    $"{path.Name} · about {(ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms")} a page", true, "OnboardingUpscaleDevice");
+                    anime4kOnly ? L.F($"{Upscaler.DeviceLabelFor(Comicly.Core.UpscaleModel.Anime4K)} found · Anime4K")
+                    : Upscaler.OnCpu ? L.T("Runs on the CPU") : L.F($"{Upscaler.DeviceLabel} found"),
+                    L.F($"{path.Name} · about {(ms >= 1000 ? L.F($"{ms / 1000:0.#} s") : $"{ms:0} ms")} a page"), true, "OnboardingUpscaleDevice");
             }
             else
             {
                 device.Content = Option("\uE7BA",
-                    Upscaler.IsProbing || probe is null ? "Checking this device…" : "This device can't upscale",
-                    Upscaler.IsProbing || probe is null ? "This takes a few seconds." : "Upscaling stays off.",
+                    Upscaler.IsProbing || probe is null ? L.T("Checking this device…") : L.T("This device can't upscale"),
+                    Upscaler.IsProbing || probe is null ? L.T("This takes a few seconds.") : L.T("Upscaling stays off."),
                     false, "OnboardingUpscaleDevice");
             }
             toggle.Visibility = hint.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
             // On the processor it's slow: say so next to the switch, with this PC's time a page.
             var slow = Upscaler.SlowWarningFor(Comicly.Core.UpscaleModel.AnimeVideoV3);
-            hint.Text = slow.Length > 0 ? slow + " You can also turn it on for one title, from the reader's settings."
-                : "You can also turn it on for one title, from the reader's settings.";
+            hint.Text = slow.Length > 0 ? slow + " " + L.T("You can also turn it on for one title, from the reader's settings.")
+                : L.T("You can also turn it on for one title, from the reader's settings.");
         }
         void OnChanged() => DispatcherQueue.TryEnqueue(Show);
         Upscaler.Changed += OnChanged;
@@ -444,7 +479,7 @@ public sealed partial class OnboardingView : UserControl
             g.Children.Add(check);
         }
         var b = new Border { Style = StyleOf(selected ? "OptionCardSelectedStyle" : "OptionCardStyle"), Child = g };
-        AutomationProperties.SetName(b, $"{title}, {text}{(selected ? ", selected" : "")}");
+        AutomationProperties.SetName(b, $"{title}, {text}{(selected ? ", " + L.T("selected") : "")}");
         return b;
     }
 

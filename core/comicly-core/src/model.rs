@@ -33,6 +33,9 @@ pub struct LibraryItem {
     pub tracked: bool,
     /// Its tracker entry was removed on the tracker (red flag badge, Sync center).
     pub tracker_removed: bool,
+    /// Its source isn't installed: an imported title not found on another source yet, or one whose
+    /// source was uninstalled. "Change source" gives it one.
+    pub needs_source: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -129,6 +132,9 @@ pub struct AppSettings {
     /// Space between pages in the long strip.
     #[uniffi(default = false)]
     pub reader_strip_gaps: bool,
+    /// Cut a page's empty margins (`page_crop`), except in the long strip.
+    #[uniffi(default = true)]
+    pub reader_crop_borders: bool,
     #[uniffi(default = true)]
     pub reader_keep_screen_on: bool,
     /// Hide the reader's bars while reading (scrolling or turning pages).
@@ -137,6 +143,12 @@ pub struct AppSettings {
     /// Leaving the reader on the last page of the last chapter asks to mark the title completed.
     #[uniffi(default = true)]
     pub reader_ask_mark_completed: bool,
+    /// The reader's own accent color, 0xRRGGBB; None is lime. See `accent_palette`.
+    #[uniffi(default = None)]
+    pub accent_color: Option<u32>,
+    /// Look for a new Comicly by itself (`check_app_update`). Not part of backups.
+    #[uniffi(default = true)]
+    pub check_for_updates: bool,
 }
 
 /// Page layout in the paged modes (T4 "Page layout").
@@ -212,9 +224,12 @@ impl Default for AppSettings {
             reader_invert_tap_zones: false,
             reader_preload_pages: 4,
             reader_strip_gaps: false,
+            reader_crop_borders: true,
             reader_keep_screen_on: true,
             reader_hide_bars: true,
             reader_ask_mark_completed: true,
+            accent_color: None,
+            check_for_updates: true,
         }
     }
 }
@@ -262,6 +277,13 @@ pub enum CoreEvent {
         done: u32,
         total: u32,
         moved: u32,
+    },
+    /// Searching sources for titles without one (`import_backup`, `find_missing_sources`): `done`
+    /// of `total`, `found` so far. `total` 0 while the file itself is being imported.
+    Importing {
+        done: u32,
+        total: u32,
+        found: u32,
     },
 }
 
@@ -480,8 +502,9 @@ pub enum ContentRating {
 }
 
 /// Reading mode the source suggests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
 pub enum Viewer {
+    #[default]
     Unknown,
     LeftToRight,
     RightToLeft,

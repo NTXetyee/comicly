@@ -3,6 +3,7 @@ package app.comicly.ui.title
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.comicly.R
+import app.comicly.backup.isFromAnotherApp
 import app.comicly.core.Chapter
 import app.comicly.core.Core
 import app.comicly.core.CoreEvent
@@ -12,6 +13,7 @@ import app.comicly.core.Folder
 import app.comicly.core.MangaDetails
 import app.comicly.core.ResumePoint
 import app.comicly.data.CoreGateway
+import app.comicly.files.OWN_FILES
 import app.comicly.tracking.TrackerCalls
 import app.comicly.ui.common.ExportDestination
 import app.comicly.ui.common.UiText
@@ -47,6 +49,7 @@ sealed interface ExportState {
 
 data class TitleUiState(
     val sourceId: String = "",
+    val key: String = "",
     val loading: Boolean = true,
     /** From the details, or what the library remembers when they can't be loaded. */
     val title: String = "",
@@ -77,6 +80,12 @@ data class TitleUiState(
     val message: UiText? = null,
 ) {
     val inLibrary: Boolean get() = titleId != null
+
+    /** Made of files on this device: nothing to download or export, no other source, no web page. */
+    val ownFiles: Boolean get() = sourceId == OWN_FILES
+
+    /** Imported from an app whose sources can't be installed here: only another source helps. */
+    val fromAnotherApp: Boolean get() = sourceMissing && isFromAnotherApp(sourceId)
     val selecting: Boolean get() = selected.isNotEmpty()
     val selectedRows: List<ChapterRow> by lazy { rows.filter { it.key in selected } }
 
@@ -85,13 +94,13 @@ data class TitleUiState(
     val offersCompleted: Boolean by lazy {
         offersMarkCompleted(inLibrary, rows, resume?.chapter?.key, details?.status, inCompletedFolder)
     }
-    val unreadToDownload: Int by lazy { rows.count { !it.isRead && it.canDownload } }
-    val allToDownload: Int by lazy { rows.count { it.canDownload } }
-    val exportable: List<ChapterRow> by lazy { rows.filter(::opens) }
+    val unreadToDownload: Int by lazy { if (ownFiles) 0 else rows.count { !it.isRead && it.canDownload } }
+    val allToDownload: Int by lazy { if (ownFiles) 0 else rows.count { it.canDownload } }
+    val exportable: List<ChapterRow> by lazy { if (ownFiles) emptyList() else rows.filter(::opens) }
     val unreadToUpscale: Int by lazy { rows.count { !it.isRead && canUpscale(it) } }
 
     /** Without the source only what is already downloaded can be upscaled. */
-    fun canUpscale(row: ChapterRow): Boolean = row.canDownloadUpscaled && (row.downloaded || !sourceMissing)
+    fun canUpscale(row: ChapterRow): Boolean = !ownFiles && row.canDownloadUpscaled && (row.downloaded || !sourceMissing)
 
     /** Without the source only downloaded chapters open. */
     fun opens(row: ChapterRow): Boolean = row.downloaded || (!row.locked && !sourceMissing)
@@ -116,7 +125,7 @@ class TitleViewModel(
     private val calls: TrackerCalls = TrackerCalls(core),
     private val runExport: ExportRun = { source, manga, keys, dest, progress -> exportCbz(source, manga, keys, dest, progress) },
 ) : ViewModel() {
-    private val _state = MutableStateFlow(TitleUiState(sourceId))
+    private val _state = MutableStateFlow(TitleUiState(sourceId, key))
     val state: StateFlow<TitleUiState> = _state.asStateFlow()
 
     /** Queue item id to chapter key, for download progress. */
@@ -190,7 +199,7 @@ class TitleViewModel(
         _state.update {
             it.copy(
                 loading = false, error = error, title = it.details?.title ?: name.orEmpty(), coverUrl = it.coverUrl ?: cover,
-                sourceName = source?.name ?: sourceId, sourceMissing = installed != null && source == null,
+                sourceName = source?.name ?: sourceId, sourceMissing = installed != null && source == null && sourceId != OWN_FILES,
                 offline = chapters.isNotEmpty(), rows = rows.first, resume = rows.second, titleId = titleId,
             )
         }

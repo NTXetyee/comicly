@@ -15,7 +15,7 @@ public sealed partial class LibrarySettingsPage : Page
 
     public LibrarySettingsViewModel ViewModel { get; } = new(App.Core);
 
-    public string[] Crumbs { get; } = ["Settings", "Library"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Library")];
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -40,13 +40,13 @@ public sealed partial class LibrarySettingsPage : Page
     private void OnErrorClosed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.ErrorMessage = null;
 
     private async void OnNewFolderClick(object sender, RoutedEventArgs e) =>
-        await ShowNameDialogAsync("New folder", "Create", "", ViewModel.CreateFolderAsync);
+        await ShowNameDialogAsync(L.T("New folder"), L.T("Create"), "", ViewModel.CreateFolderAsync);
 
     private async void OnRenameClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: FolderRowViewModel row })
         {
-            await ShowNameDialogAsync($"Rename “{row.Name}”", "Rename", row.Name, name => ViewModel.RenameFolderAsync(row.Id, name));
+            await ShowNameDialogAsync(L.F($"Rename “{row.Name}”"), L.T("Rename"), row.Name, name => ViewModel.RenameFolderAsync(row.Id, name));
         }
     }
 
@@ -75,10 +75,10 @@ public sealed partial class LibrarySettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Delete “{row.Name}”?",
-            Content = "The folder is removed. Its titles stay in your library.",
-            PrimaryButtonText = "Delete",
-            CloseButtonText = "Cancel",
+            Title = L.F($"Delete “{row.Name}”?"),
+            Content = L.T("The folder is removed. Its titles stay in your library."),
+            PrimaryButtonText = L.T("Delete"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -95,8 +95,8 @@ public sealed partial class LibrarySettingsPage : Page
         var box = new TextBox
         {
             Text = initial,
-            PlaceholderText = "Folder name",
-            Header = "Name",
+            PlaceholderText = L.T("Folder name"),
+            Header = L.T("Name"),
             SelectionStart = 0,
             SelectionLength = initial.Length,
         };
@@ -118,7 +118,7 @@ public sealed partial class LibrarySettingsPage : Page
             Title = title,
             Content = panel,
             PrimaryButtonText = action,
-            CloseButtonText = "Cancel",
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };

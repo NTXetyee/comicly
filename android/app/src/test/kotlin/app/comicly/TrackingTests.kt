@@ -337,7 +337,7 @@ class TrackerServicesTest {
         rig.tracking.signIns.password(Tracker.KITSU, "a@b.c", "nope")
         val state = rig.tracking.signIns.state.value
         assertEquals(Tracker.KITSU, state.failed)
-        assertEquals(UiText.Plain("Kitsu didn’t accept that email or password."), state.error)
+        assertEquals(UiText.Core("Kitsu didn't accept that email or password"), state.error)
         assertNull(rig.tokens.load(Tracker.KITSU))
     }
 
@@ -382,7 +382,7 @@ class TrackerServicesTest {
         rig.calls.syncAnswer = { throw CoreException.TrackerSignedOut("Sign in to AniList again") }
         rig.tracking.sync.pull()
         assertTrue(rig.tracking.sync.state.value.signInNeeded)
-        assertEquals(UiText.Plain("Sign in to AniList again."), rig.tracking.sync.state.value.error)
+        assertEquals(UiText.Core("Sign in to AniList again"), rig.tracking.sync.state.value.error)
         rig.calls.syncAnswer = { throw CoreException.Network("offline") }
         rig.tracking.sync.pull()
         assertFalse(rig.tracking.sync.state.value.signInNeeded)
@@ -468,7 +468,7 @@ class TrackingViewModelTest {
         assertFalse(state.loading)
         assertEquals(Tracker.ANI_LIST, state.preferred)
         assertNull(state.account)
-        assertEquals(listOf(Tracker.ANI_LIST, Tracker.MY_ANIME_LIST, Tracker.KITSU, Tracker.MANGA_UPDATES), state.choices)
+        assertEquals(listOf(Tracker.ANI_LIST, Tracker.MY_ANIME_LIST, Tracker.KITSU, Tracker.MANGA_UPDATES, Tracker.MANGA_BAKA), state.choices)
         assertEquals(
             listOf(Tracker.MY_ANIME_LIST, Tracker.KITSU, Tracker.MANGA_UPDATES, Tracker.MANGA_BAKA),
             state.others,
@@ -526,7 +526,7 @@ class TrackingViewModelTest {
         rig.calls.switchFails = CoreException.Tracker("1 change is still waiting for AniList")
         val vm = TrackingViewModel(rig.tracking)
         vm.switchTo(Tracker.KITSU)
-        assertEquals(UiText.Plain("1 change is still waiting for AniList."), vm.state.value.switchError)
+        assertEquals(UiText.Core("1 change is still waiting for AniList"), vm.state.value.switchError)
         assertFalse(vm.state.value.switched)
     }
 

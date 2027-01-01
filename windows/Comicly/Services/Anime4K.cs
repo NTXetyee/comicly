@@ -8,21 +8,26 @@ using Vortice.DXGI;
 namespace Comicly.Services;
 
 /// <summary>
-/// Anime4K on Windows (design 5.1): the CNN x2 (M) upscaler as HLSL compute shaders on Direct3D 11,
-/// GPU only. The shaders are ported from the upstream mpv shaders by <c>tools/anime4k_to_hlsl.py</c>
-/// and compiled here at first use. Pages run in 512 px tiles (plus 8 px of overlap, more than the
-/// network's reach) so a long page needs no more video memory than a short one. One run doubles a
-/// page; 4× runs twice and 3× is scaled down from 4×.
+/// Anime4K on Windows (design 5.1): its mode A, Restore CNN (M) and then Upscale CNN x2 (M), as HLSL compute
+/// shaders on Direct3D 11, GPU only. Restore redraws worn lines and takes out compression noise; Upscale alone
+/// keeps a page as it is, only sharper. The shaders are ported from the upstream mpv shaders by <c>tools/anime4k_to_hlsl.py</c>
+/// and compiled here at first use. Pages run in 512 px tiles (plus 16 px of overlap, more than the
+/// two networks' reach) so a long page needs no more video memory than a short one. One run doubles a
+/// page; 4× runs Upscale twice and 3× is scaled down from 4×.
 /// </summary>
 public sealed class Anime4K : IDisposable
 {
     public const int Tile = 512;
-    private const int Pad = 8;
+    private const int Pad = 16;
     private const int Side = Tile + 2 * Pad;
 
     private readonly ID3D11Device _device;
     private readonly ID3D11DeviceContext _context;
+    private const string Page = "MAIN";
+    private const string Restored = "RESTORED";
+
     private readonly List<Pass> _passes = [];
+    private readonly int _restorePasses;
     private readonly Dictionary<string, (ID3D11Texture2D Tex, ID3D11ShaderResourceView Srv, ID3D11UnorderedAccessView? Uav)> _textures = [];
     private readonly ID3D11Texture2D _output;
     private readonly ID3D11UnorderedAccessView _outputUav;
@@ -48,9 +53,10 @@ public sealed class Anime4K : IDisposable
             var code = Compiler.Compile(source, "main", parts[0], "cs_5_0", ShaderFlags.OptimizationLevel3);
             _passes.Add(new Pass(device.CreateComputeShader(code.Span), parts[1], parts[2].Split(' ')));
         }
+        _restorePasses = _passes.FindIndex(p => p.Save == Restored) + 1;
         // MAIN is the page tile (8-bit RGBA); every convolution writes a half-float texture.
         _textures["MAIN"] = Make(Format.R8G8B8A8_UNorm, Side, Side, uav: false);
-        foreach (var p in _passes.Where(p => p.Save != "MAIN"))
+        foreach (var p in _passes.Where(p => p.Save != Page).DistinctBy(p => p.Save))
         {
             _textures[p.Save] = Make(Format.R16G16B16A16_Float, Side, Side, uav: true);
         }
@@ -121,7 +127,7 @@ public sealed class Anime4K : IDisposable
     }
 
     /// <summary>The PC's GPUs as Windows ranks them, without its software one; the caller disposes them.</summary>
-    private static IEnumerable<IDXGIAdapter1> FastestFirst(IDXGIFactory6 factory)
+    internal static IEnumerable<IDXGIAdapter1> FastestFirst(IDXGIFactory6 factory)
     {
         for (uint i = 0; factory.EnumAdapterByGpuPreference(i, GpuPreference.HighPerformance, out IDXGIAdapter1? adapter).Success; i++)
         {
@@ -135,7 +141,7 @@ public sealed class Anime4K : IDisposable
         }
     }
 
-    private static string NameOf(IDXGIAdapter1 adapter) => adapter.Description1.Description.Trim();
+    internal static string NameOf(IDXGIAdapter1 adapter) => adapter.Description1.Description.Trim();
 
     /// <summary>
     /// The names of the PC's GPUs, fastest first as Windows ranks them, each once: a card that also draws for a
@@ -163,12 +169,12 @@ public sealed class Anime4K : IDisposable
     /// <summary>Upscales BGRA pixels by 2, 3 or 4 and returns BGRA pixels.</summary>
     public byte[] Upscale(byte[] bgra, int w, int h, int scale, CancellationToken ct)
     {
-        var twice = Run2x(bgra, w, h, ct);
+        var twice = Run2x(bgra, w, h, restore: true, ct);
         if (scale == 2)
         {
             return twice;
         }
-        var four = Run2x(twice, 2 * w, 2 * h, ct);
+        var four = Run2x(twice, 2 * w, 2 * h, restore: false, ct);
         return scale == 4 ? four : Downscale(four, 4 * w, 4 * h, 3 * w, 3 * h);
     }
 
@@ -180,22 +186,22 @@ public sealed class Anime4K : IDisposable
         {
             pixels[i] = (byte)(i * 31 % 251);
         }
-        Run2x(pixels, Tile, Tile, CancellationToken.None);
+        Run2x(pixels, Tile, Tile, restore: true, CancellationToken.None);
         var sw = Stopwatch.StartNew();
         const int runs = 3;
         for (var i = 0; i < runs; i++)
         {
-            Run2x(pixels, Tile, Tile, CancellationToken.None);
+            Run2x(pixels, Tile, Tile, restore: true, CancellationToken.None);
         }
         return Math.Round(sw.Elapsed.TotalMilliseconds / runs, 1);
     }
 
-    private byte[] Run2x(byte[] src, int w, int h, CancellationToken ct)
+    private byte[] Run2x(byte[] src, int w, int h, bool restore, CancellationToken ct)
     {
         var dw = 2 * w;
         var dst = new byte[dw * 2 * h * 4];
         var tile = new byte[Side * Side * 4];
-        var main = _textures["MAIN"];
+        var main = _textures[Page];
         for (var cy = 0; cy < h; cy += Tile)
         {
             for (var cx = 0; cx < w; cx += Tile)
@@ -224,11 +230,11 @@ public sealed class Anime4K : IDisposable
                 _context.UpdateSubresource(new[] { rw, rh, 0, 0 }, _region);
                 _context.CSSetConstantBuffer(0, _region);
                 Upscaler.StageTimes.TilesIn += Upscaler.StageTimes.Since(inStart);
-                foreach (var p in _passes)
+                foreach (var p in restore ? _passes : _passes.Skip(_restorePasses))
                 {
-                    var final = p.Save == "MAIN";
+                    var final = p.Save == Page;
                     _context.CSSetShader(p.Shader);
-                    _context.CSSetShaderResources(0, p.Bind.Select(b => _textures[b].Srv).ToArray());
+                    _context.CSSetShaderResources(0, p.Bind.Select(b => _textures[!restore && b == Restored ? Page : b].Srv).ToArray());
                     _context.CSSetUnorderedAccessView(0, final ? _outputUav : _textures[p.Save].Uav);
                     var gw = final ? 2 * rw : rw;
                     var gh = final ? 2 * rh : rh;

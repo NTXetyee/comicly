@@ -27,8 +27,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import app.comicly.R
 import app.comicly.core.ReadingMode
 import app.comicly.core.TitleReadingMode
+import app.comicly.files.OwnPages
 import app.comicly.ui.LocalShowMessage
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.chapterName
@@ -109,6 +110,7 @@ fun ReaderSettingsSheet(state: ReaderState, vm: ReaderViewModel, onDismiss: () -
                     LayoutRow(settings, vm::changeSettings)
                     ScalingRow(settings, vm::changeSettings)
                 }
+                if (state.mode != ReadingMode.WEBTOON) CropRow(settings, vm::changeSettings)
                 BackgroundRow(settings, vm::changeSettings)
                 // Vertical always has gaps: that is what tells it from long strip.
                 if (state.mode == ReadingMode.WEBTOON) GapsRow(settings, vm::changeSettings)
@@ -244,8 +246,8 @@ fun PageMenu(page: Int, state: ReaderState, vm: ReaderViewModel, onCompare: () -
                 onCompare()
             }
         }
-        // A downloaded page has nowhere to load again from.
-        if (state.pages.getOrNull(page)?.url?.startsWith("file:") == false) {
+        // A downloaded page, or one of the reader's own files, has nowhere to load again from.
+        if (state.pages.getOrNull(page)?.url?.let { !it.startsWith("file:") && !OwnPages.has(it) } == true) {
             MenuLine(R.drawable.ic_refresh, stringResource(R.string.reader_reload)) {
                 onDismiss()
                 vm.store.reload(page)

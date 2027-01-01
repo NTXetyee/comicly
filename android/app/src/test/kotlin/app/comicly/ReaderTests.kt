@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
@@ -262,6 +263,7 @@ class ReaderViewModelTest {
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi", application = Application::class)
 class ReaderScreenTest : ScreenshotBase() {
     private var closed = 0
+    private var returned = 0
     private lateinit var key: String
     private lateinit var chapters: List<Chapter>
 
@@ -281,7 +283,7 @@ class ReaderScreenTest : ScreenshotBase() {
             setup(core)
         }) {
             CompositionLocalProvider(LocalPageFiles provides pages) {
-                ReaderScreen(ReaderRequest(DEMO, key, chapter(chapters).key, page), onClose = { closed++ })
+                ReaderScreen(ReaderRequest(DEMO, key, chapter(chapters).key, page), onClose = { closed++ }, onReturnToTitle = { returned++ })
             }
         }
         settle()
@@ -335,6 +337,19 @@ class ReaderScreenTest : ScreenshotBase() {
         compose.onNodeWithTag("reader_slider").assertDoesNotExist()
     }
 
+    @Test fun `every one of several quick taps turns a page`() {
+        open(TitleReadingMode.LEFT_TO_RIGHT)
+        compose.mainClock.autoAdvance = false
+        repeat(3) {
+            reader.performTouchInput { click(Offset(width * 0.9f, height / 2f)) }
+            // The page is still sliding when the next tap comes.
+            compose.mainClock.advanceTimeBy(80)
+        }
+        compose.mainClock.autoAdvance = true
+        settle()
+        pageShown(4)
+    }
+
     @Test fun `left to right turns the other way`() {
         open(TitleReadingMode.LEFT_TO_RIGHT, theme = Theme.LIGHT)
         shot("phone_R1_ltr_light")
@@ -373,7 +388,8 @@ class ReaderScreenTest : ScreenshotBase() {
         shot("phone_R5_latest")
         compose.onNodeWithText("Return to title").performClick()
         settle()
-        assertEquals(1, closed)
+        assertEquals(1, returned)
+        assertEquals(0, closed)
     }
 
     @Test fun `double tap and pinch zoom, a drag moves the zoomed page, and turning resets it`() {
@@ -387,6 +403,22 @@ class ReaderScreenTest : ScreenshotBase() {
         reader.performTouchInput { pinch(Offset(100f, 400f), Offset(180f, 440f), Offset(300f, 500f), Offset(210f, 460f)) }
         settle()
         pageShown(1)
+        tapAt(0.9f)
+        pageShown(2)
+    }
+
+    @Test fun `a tap that stops a sliding page doesn't also turn it`() {
+        open(TitleReadingMode.LEFT_TO_RIGHT)
+        reader.performTouchInput { doubleClick(Offset(width / 2f, height * 0.4f)) }
+        settle()
+        compose.mainClock.autoAdvance = false
+        reader.performTouchInput { swipe(Offset(centerX, centerY), Offset(centerX, centerY - 200), durationMillis = 60) }
+        compose.mainClock.advanceTimeBy(50)
+        reader.performTouchInput { click(Offset(width * 0.9f, height / 2f)) }
+        compose.mainClock.autoAdvance = true
+        settle()
+        pageShown(1)
+        // The page is still now: the same tap turns it.
         tapAt(0.9f)
         pageShown(2)
     }

@@ -2,6 +2,7 @@
 //! demo source), source lists and packages.
 
 pub mod demo;
+pub mod files;
 pub mod list;
 pub mod package;
 

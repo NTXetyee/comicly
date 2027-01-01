@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backups and import (T10), titles without a source. -->
+<resources>
+    <string name="settings_backups">Backups &amp; import</string>
+
+    <string name="backup_section">Back up</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_now_sub">Library, reading, folders, sources and settings in one file. Not downloads or sign-ins.</string>
+    <string name="backup_saving">Saving…</string>
+    <string name="backup_saved_to">Saved to %1$s</string>
+    <string name="backup_cant_save">The backup couldn’t be saved there. Try another place.</string>
+    <string name="backup_no_picker">This device has no app for choosing files.</string>
+    <string name="backup_automatic">Automatic backups</string>
+    <string name="backup_automatic_sub">Once a day when something changed. The last 7 are kept.</string>
+    <string name="backup_automatic_last">Once a day when something changed. The last 7 are kept. Last one: %1$s, %2$s.</string>
+    <string name="backup_today">today</string>
+    <string name="backup_yesterday">yesterday</string>
+    <string name="backup_folder">Folder for automatic backups</string>
+    <string name="backup_folder_none">Inside Comicly for now, where they are lost if you uninstall it. Pick a folder to keep them.</string>
+    <string name="backup_folder_failed">Comicly can’t save to “%1$s” any more. Pick the folder again, or another one.</string>
+
+    <string name="import_section">Import</string>
+    <string name="import_open">Open a backup</string>
+    <string name="import_open_sub">From Comicly, Mihon, Tachiyomi, Aidoku or Paperback. You see what’s in it before anything is added.</string>
+    <string name="import_reading">Reading the file…</string>
+    <string name="backup_cant_open">The file couldn’t be opened.</string>
+    <string name="import_app_mihon">Mihon or Tachiyomi</string>
+    <string name="import_title">%1$s backup</string>
+    <string name="import_title_date">%1$s backup from %2$s</string>
+    <string name="import_no_titles">There are no library titles in it.</string>
+    <string name="import_all_known">All of them are in your library already: only their reading is added.</string>
+    <string name="import_sentence">%1$s.</string>
+    <string name="import_adds_list">Adds the source list %1$s</string>
+    <string name="import_adds_lists">Adds these source lists: %1$s</string>
+    <string name="import_installs">Installs %1$s.</string>
+    <string name="import_and_more">%1$s and %2$s more</string>
+    <string name="import_use_settings">Use the settings in this backup too</string>
+    <string name="import_note">Importing only adds: nothing leaves your library, and the furthest reading wins. Your tracker isn’t told until you say so.</string>
+    <string name="import_button">Import</string>
+    <string name="import_adding">Adding titles…</string>
+    <string name="import_searching">Looking for titles in your sources: %1$s of %2$s, %3$s found</string>
+    <string name="import_stop">Stop</string>
+    <string name="import_stopping">Stopping…</string>
+    <string name="import_done">Imported</string>
+    <string name="import_done_stopped">Imported; the search for sources was stopped</string>
+    <string name="import_nothing">There were no titles to add.</string>
+    <string name="import_none_new">No new titles in your library</string>
+    <string name="import_added">Added %1$s.</string>
+    <string name="import_installed">Installed %1$s.</string>
+    <string name="import_close">Close</string>
+
+    <plurals name="count_titles">
+        <item quantity="one">%1$s title</item>
+        <item quantity="other">%1$s titles</item>
+    </plurals>
+    <plurals name="count_folders">
+        <item quantity="one">%1$s folder</item>
+        <item quantity="other">%1$s folders</item>
+    </plurals>
+    <plurals name="count_read">
+        <item quantity="one">%1$s read chapter</item>
+        <item quantity="other">%1$s read chapters</item>
+    </plurals>
+    <plurals name="import_known">
+        <item quantity="one">%1$s of them is in your library already.</item>
+        <item quantity="other">%1$s of them are in your library already.</item>
+    </plurals>
+    <plurals name="import_to_match">
+        <item quantity="one">%1$s title is from a source you don’t have here: %2$s. Comicly looks for it in the sources you have; if it isn’t there, it comes in marked “Needs a source”.</item>
+        <item quantity="other">%1$s titles are from sources you don’t have here: %2$s. Comicly looks for them in the sources you have; the rest come in marked “Needs a source”.</item>
+    </plurals>
+    <plurals name="import_to_match_no_sources">
+        <item quantity="one">%1$s title is from a source you don’t have here: %2$s. You have no sources yet, so it comes in marked “Needs a source”. Add sources first and Comicly looks there.</item>
+        <item quantity="other">%1$s titles are from sources you don’t have here: %2$s. You have no sources yet, so they come in marked “Needs a source”. Add sources first and Comicly looks there.</item>
+    </plurals>
+    <plurals name="import_new">
+        <item quantity="one">%1$s new title in your library</item>
+        <item quantity="other">%1$s new titles in your library</item>
+    </plurals>
+    <plurals name="import_there">
+        <item quantity="one">%1$s, %2$s was there already.</item>
+        <item quantity="other">%1$s, %2$s were there already.</item>
+    </plurals>
+    <plurals name="import_matched">
+        <item quantity="one">%1$s title found in your sources.</item>
+        <item quantity="other">%1$s titles found in your sources.</item>
+    </plurals>
+    <plurals name="import_need">
+        <item quantity="one">%1$s title still needs a source.</item>
+        <item quantity="other">%1$s titles still need a source.</item>
+    </plurals>
+
+    <!-- Titles without a source -->
+    <string name="badge_needs_source">Needs a source</string>
+    <string name="unsourced_hint">Comicly searches the sources you have for the same name. Or open a title and use Change source.</string>
+    <string name="unsourced_find">Find sources</string>
+    <string name="unsourced_finding">Looking for them…</string>
+    <string name="unsourced_none_found">None of them were found in your sources.</string>
+    <string name="unsourced_from">From %1$s</string>
+    <string name="unsourced_show_all">Show all %1$s</string>
+    <string name="title_other_app">This title came from another app and needs a source. Pick one with Change source; your reading moves with it.</string>
+    <string name="chapter_other_app_why">This title needs a source before you can read it. Pick one with Change source.</string>
+    <plurals name="unsourced_header">
+        <item quantity="one">%1$s title needs a source</item>
+        <item quantity="other">%1$s titles need a source</item>
+    </plurals>
+    <plurals name="unsourced_found">
+        <item quantity="one">%1$s title found.</item>
+        <item quantity="other">%1$s titles found.</item>
+    </plurals>
+
+    <!-- Imported titles the tracker hasn't been told about -->
+    <string name="send_hint">%1$s hasn’t been told about them. Sending adds the titles it doesn’t have and raises progress; it never lowers it.</string>
+    <string name="send_button">Send</string>
+    <string name="send_sending">Sending…</string>
+    <plurals name="send_header">
+        <item quantity="one">%1$s imported title isn’t up to date on %2$s</item>
+        <item quantity="other">%1$s imported titles aren’t up to date on %2$s</item>
+    </plurals>
+    <plurals name="send_sent">
+        <item quantity="one">%1$s title sent.</item>
+        <item quantity="other">%1$s titles sent.</item>
+    </plurals>
+    <plurals name="send_unsure">
+        <item quantity="one">Comicly isn’t sure which title on %1$s this one is: there may be several with its name, or none. Open it and choose under Tracking.</item>
+        <item quantity="other">Comicly isn’t sure which titles on %1$s these are: there may be several with the same name, or none. Open each and choose under Tracking.</item>
+    </plurals>
+
+    <!-- Ways in from elsewhere -->
+    <string name="ob_import">Coming from another app or phone?</string>
+    <string name="library_open_backup">Open a backup</string>
+</resources>

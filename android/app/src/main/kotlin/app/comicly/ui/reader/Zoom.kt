@@ -99,8 +99,11 @@ class ZoomState(private val rightToLeft: Boolean) {
         }
     }
 
-    fun stopFling() {
+    /** Whether the page was sliding. */
+    fun stopFling(): Boolean {
+        val sliding = fling?.isActive == true
         fling?.cancel()
+        return sliding
     }
 
     companion object {
@@ -120,8 +123,9 @@ private val Offset.Companion.VectorConverterForFling
  * left alone, so the pager turns the page.
  */
 suspend fun PointerInputScope.detectPageGestures(state: ZoomState, scope: CoroutineScope) = awaitEachGesture {
-    awaitFirstDown(requireUnconsumed = false)
-    state.stopFling()
+    val down = awaitFirstDown(requireUnconsumed = false)
+    // A touch that stops a sliding page is only that: not also a tap that turns it.
+    if (state.stopFling()) down.consume()
     val velocity = VelocityTracker()
     var moved = Offset.Zero
     var pinching = false

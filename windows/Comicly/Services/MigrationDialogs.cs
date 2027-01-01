@@ -15,10 +15,10 @@ public static class MigrationDialogs
         var dialog = new ContentDialog
         {
             XamlRoot = owner.XamlRoot,
-            Title = $"Change source for “{title}”",
+            Title = L.F($"Change source for “{title}”"),
             Content = new ChangeSourcePanel(vm),
-            PrimaryButtonText = "Switch",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = L.T("Switch"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             RequestedTheme = owner.ActualTheme,
@@ -65,7 +65,7 @@ public static class MigrationDialogs
         await vm.LoadAsync();
         if (vm.Sources.Count == 0)
         {
-            await Message(owner, "No sources installed", "Install a source in Browse first.");
+            await Message(owner, L.T("No sources installed"), L.T("Install a source in Browse first."));
             return false;
         }
         Comicly.Core.MigrateBatchResult? result = null;
@@ -74,8 +74,8 @@ public static class MigrationDialogs
             XamlRoot = owner.XamlRoot,
             Title = vm.Heading,
             Content = new MoveTitlesPanel(vm),
-            PrimaryButtonText = "Move",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = L.T("Move"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = owner.ActualTheme,
         };
@@ -104,7 +104,7 @@ public static class MigrationDialogs
         {
             return false;
         }
-        await Message(owner, "Done", result is null ? vm.ErrorMessage ?? "Nothing moved." : MoveTitlesViewModel.Describe(result, vm.Target?.Name ?? ""));
+        await Message(owner, L.T("Done"), result is null ? vm.ErrorMessage ?? L.T("Nothing moved.") : MoveTitlesViewModel.Describe(result, vm.Target?.Name ?? ""));
         return true;
     }
 

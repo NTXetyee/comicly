@@ -1,10 +1,123 @@
 # Android status
 
-Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) (2026-12-23)  
-Branch: `claude/nice-lamport-517njk` · Workflow: `.github/workflows/android.yml` · Core 0.22.0
+Released: [alpha v0.2](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.2) (2026-12-29; before it alpha v0.1, 2026-12-23)  
+Branch: `claude/android-catch-up-0fab41` · Workflow: `.github/workflows/android.yml` · Core 0.26.1
 
-Android has what Windows beta v0.5.1 has (M1–M4). It was built in a cloud session without a phone, so
-"Checked" means seen on an emulator in CI, never on real hardware.
+Android has what Windows beta v0.5.1 has (M1–M4), plus the round below. Alpha v0.1 was built in a cloud session
+without a phone; since 2026-12-29 the work runs on a PC with an emulator and a real phone.
+
+## Catching up with Windows v2.0 (2026-12-31, branch `android/v2`, core 0.29.1)
+The owner approved the plan: 2 to 7 of the list as they were approved for Windows (`docs/tasks/v2-windows.md`), in Android's style. The build that may become v1.0 stays on
+`claude/android-catch-up-0fab41`.
+- **MangaBaka** as the preferred tracker, scores out of 100.
+- **The language on every title:** a badge on covers, before the second line in rows. The rows of Change source already name the language.
+- **Crop borders** (off at first, not in the long strip). Unlike Windows, no copy is cut: the file stays whole and the reader shows a part (`PageLoad.Ready.part`), the
+  upscaled page the same part. Switching is instant and nothing is upscaled twice; the margins are upscaled too, though.
+- **Accent colors:** eight ready ones and one's own (`ui/theme/Accent.kt`, shades from the core).
+- **Turkish:** `res/values-tr`, taken from `windows/Strings/tr.json` where the English is the same (616 texts), the rest (about 390) written in the same voice. **The owner hasn't
+  read the new ones yet.** Messages of the core: `res/raw-tr/core_messages.json`. The language is Android's own per-app setting from 13 on.
+- **Your own files:** "+" in the library, or "Open with" / Share from another app. The core reads by path and Android only lends a file, so Comicly keeps a copy in
+  `files/own-files`; it goes when the title leaves the library, and the dialog says so. PDFs are drawn by Android's `PdfRenderer`.
+
+**Checked** on an emulator (Android 17), used by tapping: five trackers in setup; CBZ, PDF, picture EPUB and a broken file from the phone's own picker; reading them; Open with (sent by
+adb); crop on and off behind the open sheet, turned, and with animevideov3 at 2×, Compare included; violet; Turkish picked in Settings, after a restart, in Settings, library, title and
+reader; removing a file's title.
+**By test or picture only:** language badges, one's own color, light theme, two pages side by side when cropped, deleting the copies, the language before Android 13.
+**Not checked:** a real MangaBaka account; real comics; large files; Share from a real app; TalkBack.
+**Checked** with the signed build 74 on the emulator: updating from build 71 keeps a library of 6,003 titles. It is on the owner's phone since 2026-12-31. There is no way
+back from it to an older build without losing the library's data, so v1.0 has to come from this branch if they keep it.
+**Sync between devices** (`devicesync/`, Settings › Sync between devices; the owner said to build it): the core syncs a folder by path, so it gets a private copy of the picked
+one; a round fetches the others' files, lets the core work, and hands over this device's file. Rounds run when the app opens, a minute after a change (Windows: 20 s; each
+time the whole file is uploaded), every ten minutes, and as a WorkManager job when the app is left. On the owner's phone Google Drive's app says other apps may pick its folders,
+OneDrive's says no.
+**Checked** on the emulator with two copies of the app and a folder on the device: titles, a page read (leaving one copy, opening the other: page 6), a removal, renaming, turning off, a deleted
+folder. **By test:** half a file, no connection, joining again.
+**Not checked:** Google Drive itself (delays, no connection, its own copies of a file), sync between a phone and Windows.
+
+**On the owner's phone (Galaxy S24 Ultra, 2026-12-31):** the signed build 76 (with sync) went over build 74, starts and keeps its 154 titles.
+**Checked** there in a separate copy with small made-up comics: Open with for CBZ, PDF, EPUB and a broken file; two chapters in one title; crop; upscaling
+while turning pages (2 of 205 frames late); making a folder; swiping between folders (5 of 303 late); violet; Turkish in settings; sync with a folder on the phone, and joining it again as a
+new device (the folder came back). Found and fixed after that: the Scale button looked enabled while upscaling was off (`MenuRow`; built and unit-tested, not seen in the app yet).
+**Not checked** there: Google Drive, phone and Windows together, real chapters, MangaBaka with an account, Share, TalkBack.
+
+## Catching up with Windows v1.0, round 1 (2026-12-29)
+`windows/m3` is merged in (core 0.26.0). Nothing new to see in the app; these are fixes:
+- **Anime4K looked like no upscaling** (Windows' W16, the same cause): only its Upscale shader was shipped. Now mode A, Restore then Upscale.
+- **Browser check** (Windows' W12): a check met by a data request goes on to the site's front page instead of showing "Method not
+  allowed", and a site that refuses after the check says so.
+- **Covers could hold up the screen.** They asked the core for their headers on the main thread, and the core answers only when the source is done
+  loading. It happens on the network threads now (`SourceImages`), and a host that refuses the source's browser name is asked once more, as pages do.
+- **Reader:** each of several quick taps turns a page; a tap that stops a sliding page only stops it; "Return to title" opens the
+  title's page in the tab the reader was opened from.
+
+**Checked** on a Galaxy S24 Ultra (Android 17, Adreno 750): Anime4K against the original shaders at 2×, 3× and 4× (at most 2 of 255 apart);
+the browser check with the phone's own WebView and a small site on the phone (check, data address, refusing site); the core, the
+Keystore, the speed test (animevideov3 about 1.4 s a page, so it warns that it's slow); the welcome steps, Browse, covers, a title, the reader.
+**Checked** on an emulator (Android 17, 16 KB memory pages): the whole walk through the app; three taps 60 ms apart turn three pages; "Return to
+title" from History, and Back from there; a tap that stops a sliding page only stops it, and turns the page once it is still; Anime4K while
+reading, side by side with the original (sharper, with the faint halos Windows has too).
+**Unit tests only:** the retry of refused covers.
+**Not checked:** a real source: covers while it loads, a JavaScript source, a real browser check; upscaling and scrolling in the reader on the phone.
+**Known:** animevideov3 is slow even on this phone (over the 600 ms limit).
+
+## Backups and import (T10, core 0.26.1, 2026-12-29)
+The owner approved the flow before it was built.
+- **Settings › Backups & import:** back up now (Android's save dialog), automatic backups (on, daily when something changed, the last 7) and one
+  "Open a backup" for Comicly, Mihon/Tachiyomi, Aidoku and Paperback: preview, Import, Stop, a result that stays. An import goes on when the page is left.
+- **Automatic backups** are written inside the app. Once the user picks a folder the newest is copied there, since the core can't write to such a
+  folder (CORE_REQUESTS 21); a folder that is gone is reported there and tried again every hour.
+- **Welcome screen and empty library** have the same way in.
+- **Titles without a source:** a mark on the cover and "Needs a source" in the list, "Find sources" on the page, and Change source on the page of a
+  title from another app. Resume and History open that page instead of a reader that can't load anything.
+- **The tracker** hears nothing until "Send" is pressed on that page.
+
+**Checked** in the app on an emulator (Android 17, demo sources), used by tapping: the welcome screen with a backup made by Mihon itself; the mark, Resume,
+History, a chapter tap and Change source of a title without a source; Aidoku and Paperback files made by a script, a wrong file, Cancel, the same file twice;
+"Find sources"; 6,000 titles in about 10 s while in another tab and turning the screen, and Stop; saving a backup; a folder for automatic backups, one that holds
+today's backup already, and one that was deleted; the whole library restored from Comicly's own file on empty data; dark, light, 200 % text, tablet size.
+**Checked** with the signed files of alpha v0.2 on the emulator: updating from the public v0.1 keeps a folder and the theme; then an import and a backup.
+**Fixed on the way:** a newly picked folder got this morning's backup instead of the library as it is, and could have replaced a file from before a
+reinstall; the preview left out titles on sources that the file doesn't list (core 0.26.1, Windows too); tab names broke in the middle with large text;
+"Chapter 5 · Chapter 5".
+**Checked** on the Galaxy S24 Ultra with the signed alpha v0.2 (installed over Wi-Fi): the Mihon file on the welcome screen, saving a backup to Downloads.
+**Not checked:** a folder for automatic backups on a real phone; Send with a real account; real files from Aidoku or Paperback; matching against real sources; TalkBack; an import while the
+app is in the background for long (Android may end it; what was added by then stays).
+
+## Owner feedback on alpha v0.2: swiping between library folders (2026-12-30)
+Each folder is a page beside the next one: the page follows the finger, the tabs and the line under them move along, and each folder keeps its own place.
+Tapping a tab works as before. Swiping rests while titles are selected, since a selection belongs to one folder. All folders are loaded, the open one first.
+
+**Checked** on an emulator with the signed build 71, installed over alpha v0.2, and a library of 6,000 made-up titles: swiping both ways, stopping at the first folder, a tab
+tapped, the place kept (another folder, a title and back), a selection, pull to refresh, the back gesture from the screen's edge, covers and list, the turned screen; 5 % late frames.
+**By test and picture only:** the last folder, right-to-left languages, light theme.
+**Other screens looked at:** Browse, a source's listings, Search and the settings have filter chips, not tabs with pages, so nothing to swipe there.
+**Not checked:** on a real phone.
+
+## Owner feedback on alpha v0.2: turning and scrolling lag while upscaling (2026-12-29)
+**Cause:** both models used the graphics chip in the same line as drawing, and a tile of animevideov3 takes 22 to 27 ms there, three refreshes at 120 Hz. Pages were
+also prepared on every core, as important as the screen's own threads.
+**Now** animevideov3 holds the next tile back while a page moves (`ScreenMotion`; a finger on the screen counts already, so the running tile ends first), Anime4K has an
+OpenGL context of low priority, and preparing pages gets up to four threads that give way (`Workers`).
+
+Galaxy S24 Ultra at 120 Hz, a 1200×1700 page upscaled over and over at 2× (`android/tools/scroll-beside-upscaling.sh`). Frame time in ms, 90th / 99th percentile; a frame has 8.3:
+
+| | alpha v0.2 | now | no upscaling |
+|---|---|---|---|
+| animevideov3, long strip | 19.3 / 22.7 | 4.7 / 8.2 | 4.7 to 4.9 / 7.5 to 8.9 |
+| animevideov3, page turns | 20.2 / 23.9 | 12.3 / 21.9 | 12.8 to 13.5 / 22.1 to 23.2 |
+| Anime4K, long strip | 5.9 / 10.1 | 3.8 / 6.3 | as above |
+| Anime4K, page turns | 7.0 / 10.4 | 4.8 / 7.4 | as above |
+| Pages in 9 s with nothing moving, animevideov3 / Anime4K | 6 / 24 | 6 / 22 | |
+
+- **Tried, not kept:** LiteRT's low priority for animevideov3. As smooth, but the chip then slows down: 81 ms a tile instead of 22, also with nothing else to do.
+- **While a page moves without a pause** animevideov3 gets nothing done; it goes on 0.2 s after the last movement (0.4 s after a finger left).
+- **Page turns** begin with a slow frame with and without upscaling: the chip has just woken up.
+- **Not checked:** other phones, chips from Arm; a real chapter; Compose's test rule drives the app's drawing clock, so never measure with it.
+
+### Missing next to Windows v1.0, in order
+1. animevideov3's speed: about 1.4 s a page on the S24 Ultra.
+2. Small: "Export chapter as CBZ" in the reader, the sync line in the library, a way to the automatic tracker list backups, error texts that
+   tell "not found" from "no connection", QuickJS in the licences, the upscaling sign in the reader.
 
 ## Checked, on an emulator with the demo sources
 The app ran shrunk, as it is released, on Android 14 as a phone and as a tablet. Every picture was looked at.
@@ -33,7 +146,7 @@ check's decision when to show.
 ## Not checked
 - **Real tracker accounts:** signing in, syncing, editing an entry. Sessions never sign in; needs the owner.
 - **A real phone:** how page turns, zoom, scrolling and the Compare handle feel; haptics; battery.
-- **Upscaling on a real graphics chip:** which way the speed test picks, how fast and how it looks.
+- **Upscaling in the reader on a real graphics chip:** how it looks and what it costs while scrolling.
 - **Real sites:** any source from a real source list (the walk uses the demo sources), a browser check passed by hand,
   unusual image hosts.
 - TalkBack, a keyboard or D-pad, foldables, the SD card, a file picked with the phone's own picker, Save image and
@@ -70,6 +183,13 @@ check's decision when to show.
   from upstream Anime4K by `android/tools/anime4k_to_gles.py`. `android/tools/upscale_references.py` makes the
   pictures `UpscaleOutputTest` compares with.
 
+### On a Windows PC
+In Git Bash, with LLVM in `C:/Program Files/LLVM`, `cargo install cargo-ndk`, and Java 21 as `JAVA_HOME`:
+`ANDROID_NDK_HOME=C:/Users/<you>/AppData/Local/Android/Sdk/ndk/<version> LIBCLANG_PATH="C:/Program Files/LLVM/bin" ABIS="x86_64 arm64-v8a" core/scripts/build-android.sh`,
+then `./gradlew -Pcomicly.forks=5 testMinifiedUnitTest assembleMinified assembleMinifiedAndroidTest` in `android/`. `android/tools/emulator-tests.sh` runs the
+device tests. **Never run it, or `WalkthroughTest`, on someone's own phone:** it changes the screen size and switches the network off. Every device
+test clears the app's data first.
+
 ## CI
 `.github/workflows/android.yml` runs on every push that touches `android/`, `core/` or the workflow.
 - **core**: the core for four ABIs and its bindings, cached while `core/` stays the same.
@@ -96,4 +216,4 @@ The `SIZE` lines of the **apks** job.
 ## Known gaps
 - A failed download is tried again on the Downloads page, not from the title's chapter list (as on Windows).
 - Tracker error texts come from the core and some name internals (CORE_REQUESTS 20).
-- Not ported from Windows: the upscaling chip in the reader's top bar, the upscaled badge on library covers.
+- Not ported from Windows: the upscaling chip in the reader's top bar.

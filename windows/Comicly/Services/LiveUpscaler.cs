@@ -82,7 +82,7 @@ public sealed class LiveUpscaler : IDisposable
                     var path = await CachedAsync(job.Key);
                     if (path is null)
                     {
-                        if (await ImageLoader.GetPageBytesAsync(job.Url, job.Headers) is not { } bytes)
+                        if (await (job.Key.Cropped ? CroppedAsync(job) : ImageLoader.GetPageBytesAsync(job.Url, job.Headers)) is not { } bytes)
                         {
                             continue;
                         }
@@ -122,6 +122,8 @@ public sealed class LiveUpscaler : IDisposable
         }
     }
 
+    private static async Task<byte[]?> CroppedAsync(Job job) => (await CroppedPages.GetAsync(job.Url, job.Headers))?.Bytes;
+
     private Action<SharedPixels>? PixelsFor(Job job, CancellationToken ct)
     {
         if (PagePixels is null || SynchronizationContext.Current is not { } ui)
@@ -142,7 +144,7 @@ public sealed class LiveUpscaler : IDisposable
         }, null);
     }
 
-    private static string Id(string url, UpscaleKey key) => $"{url}|{key.Model}|{key.Scale}";
+    private static string Id(string url, UpscaleKey key) => $"{url}|{key.Model}|{key.Scale}|{key.Cropped}";
 
     public void Dispose()
     {

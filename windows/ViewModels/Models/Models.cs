@@ -4,7 +4,7 @@ namespace Comicly.ViewModels.Models;
 public sealed record FolderInfo(long Id, string Name, bool IsTracker, string? StatusKey, uint TitleCount);
 
 /// <summary>A library title as returned by <c>Core.Library()</c>.</summary>
-public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, string Key, uint UnreadCount, uint DownloadedCount, bool Tracked = false, bool TrackerRemoved = false);
+public sealed record LibraryEntry(long TitleId, string Name, string? CoverUrl, string SourceId, string Key, uint UnreadCount, uint DownloadedCount, bool Tracked = false, bool TrackerRemoved = false, bool NeedsSource = false);
 
 public enum CoreFailureKind
 {
@@ -31,6 +31,9 @@ public sealed class CoreFailure : Exception
         : base(message, inner) => Kind = kind;
 
     public CoreFailureKind Kind { get; }
+
+    /// <summary>The tracker's sign-in stopped working ("Sign in to AniList again").</summary>
+    public bool SignInAgain { get; init; }
 
     /// <summary>For <see cref="CoreFailureKind.ChallengeRequired"/>: the URL to open in the in-app browser.</summary>
     public string? Url { get; init; }

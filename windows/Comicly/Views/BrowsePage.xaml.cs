@@ -49,7 +49,7 @@ public sealed partial class BrowsePage : Page, INotifyPropertyChanged
         ViewModel.Dispose();
     }
 
-    private void OnSourceListsClick(object sender, RoutedEventArgs e) => App.MainWindow.NavigateSub(typeof(SourceListsPage), "Browse");
+    private void OnSourceListsClick(object sender, RoutedEventArgs e) => App.MainWindow.NavigateSub(typeof(SourceListsPage), L.T("Browse"));
 
     private async void OnInstallFileClick(object sender, RoutedEventArgs e)
     {
@@ -98,10 +98,10 @@ public sealed partial class BrowsePage : Page, INotifyPropertyChanged
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Uninstall {row.Name}?",
-            Content = "Titles from this source stay in your library and history.",
-            PrimaryButtonText = "Uninstall",
-            CloseButtonText = "Cancel",
+            Title = L.F($"Uninstall {row.Name}?"),
+            Content = L.T("Titles from this source stay in your library and history."),
+            PrimaryButtonText = L.T("Uninstall"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };

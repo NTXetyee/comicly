@@ -30,6 +30,9 @@ modelled on Aidoku's layout. The full spec is the design document in `design/` (
 - Write progress in `docs/status/<platform>.md` (what's done, what's next, blockers) at the end of each work block.
 - Questions for the owner go in `docs/QUESTIONS.md` — don't block on them; pick a sensible default, note it, move on.
 - Commit messages: imperative, short subject, body explaining why.
+- **Disk:** core builds leave old copies in `core/target`, about 600 MB with every version. After core work, run
+  `core/scripts/clean-stale.ps1`. When a worktree's branch is finished and its changes are committed and pushed, remove it with
+  `git worktree remove <path>`, never `--force`. Tell the owner if `core/target` is over 15 GB.
 
 ## UI work: how it is done
 These rules come from the owner's feedback rounds (W1–W37, W5.x, W6.x). For UI work they replace the

@@ -43,6 +43,10 @@ public sealed partial class CoverCard : UserControl
     /// <summary>"Removed on AniList" / "Not on AniList" (LibraryCard.TrackerFlag), or null.</summary>
     public string? TrackerFlag { get => (string?)GetValue(TrackerFlagProperty); set => SetValue(TrackerFlagProperty, value); }
 
+    public static readonly DependencyProperty MangaKeyProperty = Register(nameof(MangaKey), typeof(string), null);
+    /// <summary>The title's key in its source: with it, the cover shows the title's language.</summary>
+    public string? MangaKey { get => (string?)GetValue(MangaKeyProperty); set => SetValue(MangaKeyProperty, value); }
+
     private static DependencyProperty Register(string name, Type type, object? fallback) =>
         DependencyProperty.Register(name, type, typeof(CoverCard), new PropertyMetadata(fallback, (d, _) => ((CoverCard)d).Refresh()));
 
@@ -58,15 +62,21 @@ public sealed partial class CoverCard : UserControl
         DownloadedBadge.Visibility = string.IsNullOrEmpty(Downloaded) ? Visibility.Collapsed : Visibility.Visible;
         TrackerBadge.Visibility = string.IsNullOrEmpty(TrackerFlag) ? Visibility.Collapsed : Visibility.Visible;
         var removed = TrackerFlag == ViewModels.LibraryCard.RemovedFlag;
-        TrackerGlyph.Glyph = removed ? "\uE7C1" : "\uE9CE";
-        TrackerGlyph.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[removed ? "ComiclyDangerBrush" : "TextFillColorSecondaryBrush"];
+        RemovedGlyph.Visibility = removed ? Visibility.Visible : Visibility.Collapsed;
+        TrackerGlyph.Visibility = removed ? Visibility.Collapsed : Visibility.Visible;
+        TrackerGlyph.Glyph = TrackerFlag == ViewModels.LibraryCard.NeedsSourceFlag ? "\uE7BA" : "\uE9CE";
         ToolTipService.SetToolTip(TrackerBadge, TrackerFlag);
+        if (MangaKey is not null)
+        {
+            Language.SourceId = SourceId;
+            Language.MangaKey = MangaKey;
+        }
         ImageLoader.SetSourceId(CoverImage, SourceId);
         ImageLoader.SetUrl(CoverImage, CoverUrl);
-        var name = Title;
+        var name = MangaKey is null ? Title : ViewModels.Services.LanguageLabels.Spoken(Title, SourceId, MangaKey);
         if (!string.IsNullOrEmpty(Unread))
         {
-            name += $", {Unread} unread";
+            name += L.F($", {Unread} unread");
         }
         if (!string.IsNullOrEmpty(Subtitle))
         {

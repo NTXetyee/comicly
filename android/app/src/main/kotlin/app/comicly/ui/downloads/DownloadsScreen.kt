@@ -71,6 +71,7 @@ import app.comicly.ui.OnTabReselected
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.common.LanguageLine
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.text
 import app.comicly.ui.nav.TabNavigator
@@ -362,12 +363,13 @@ private fun QueueRow(
                 onTextLayout = { if (it.hasVisualOverflow) split = true },
             )
             if (split) Text(chapter, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                detailOf(item, waitingForNetwork).text(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (item.state == DownloadState.FAILED) colors.error else colors.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            LanguageLine(item.sourceId, item.mangaKey, Modifier.padding(top = 2.dp)) {
+                Text(
+                    detailOf(item, waitingForNetwork).text(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (item.state == DownloadState.FAILED) colors.error else colors.onSurfaceVariant,
+                )
+            }
             if (row.running) {
                 val total = item.pageCount?.toInt() ?: 0
                 val bar = Modifier.fillMaxWidth().padding(top = 8.dp)

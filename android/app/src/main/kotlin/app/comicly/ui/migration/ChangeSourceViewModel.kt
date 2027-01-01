@@ -94,11 +94,13 @@ class ChangeSourceViewModel(private val core: CoreGateway, private val titleId: 
         } else {
             sourceId = title.sourceId
             val source = core.installedSources().firstOrNull { it.id == title.sourceId }
+            // An imported title's id says nothing; the backup named the source.
+            val from = if (source == null) core.call { titlesWithoutSource() }.firstOrNull { it.titleId == titleId }?.from.orEmpty() else ""
             val chapters = runCatching { core.call { storedChapters(title.sourceId, title.key) }.size }.getOrNull()
             val downloads = runCatching { core.call { downloadedChapters(title.sourceId, title.key) }.isNotEmpty() }.getOrDefault(false)
             _state.update {
                 it.copy(
-                    currentName = source?.name ?: title.sourceId,
+                    currentName = source?.name ?: from.ifEmpty { title.sourceId },
                     currentLanguage = source?.languages?.singleOrNull(),
                     currentChapters = chapters?.takeIf { n -> n > 0 },
                     hasDownloads = downloads,

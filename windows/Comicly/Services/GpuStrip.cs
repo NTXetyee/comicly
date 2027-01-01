@@ -109,6 +109,9 @@ internal sealed class GpuStrip : IDisposable
 
     public void Jump(double x, double y, double zoom) => strip_jump(_strip, x, y, zoom);
 
+    /// <summary>The viewer has moved here (a trackpad, a finger, the scroll bar): the strip comes after it, evenly.</summary>
+    public void ComeAfter(double x, double y, double zoom) => strip_follow(_strip, x, y, zoom);
+
     /// <summary>Eases by this much more; a call mid-motion extends the same motion.</summary>
     public void ScrollBy(double by) => strip_scroll_by(_strip, by);
 
@@ -169,6 +172,7 @@ internal sealed class GpuStrip : IDisposable
     [DllImport(Dll)] private static extern void strip_background(nint strip, float red, float green, float blue);
     [DllImport(Dll)] private static extern void strip_pages(nint strip, [In] Page[] pages, int count, double width, double height, double shift);
     [DllImport(Dll)] private static extern void strip_jump(nint strip, double x, double y, double zoom);
+    [DllImport(Dll)] private static extern void strip_follow(nint strip, double x, double y, double zoom);
     [DllImport(Dll)] private static extern void strip_scroll_by(nint strip, double by);
     [DllImport(Dll)] private static extern void strip_speed(nint strip, double x, double y);
     [DllImport(Dll)] private static extern void strip_glide(nint strip, double x, double y);

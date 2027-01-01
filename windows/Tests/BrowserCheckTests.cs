@@ -28,6 +28,26 @@ public sealed class BrowserCheckTests
         Assert.Equal([Url], stored);
     }
 
+    [Theory]
+    [InlineData(200, "Read manga online", false, CheckPage.Passed)]
+    [InlineData(200, "Just a moment...", false, CheckPage.Check)]
+    [InlineData(403, "Bir dakika lütfen...", true, CheckPage.Check)] // Cloudflare speaks the browser's language
+    [InlineData(403, "Bir dakika lütfen...", false, CheckPage.Check)]
+    [InlineData(503, "", false, CheckPage.Check)]
+    [InlineData(200, "", true, CheckPage.Check)]
+    [InlineData(405, "example.org/api/rpc/browse", false, CheckPage.NotAPage)] // a POST opened as a page (28 Dec)
+    [InlineData(400, "example.org/wp-admin/admin-ajax.php", false, CheckPage.NotAPage)] // shows only "0"
+    public void The_browser_knows_a_check_from_the_site_and_from_a_data_address(int status, string title, bool mitigated, CheckPage page) =>
+        Assert.Equal(page, CheckPages.Judge(status, title, mitigated));
+
+    [Fact]
+    public void A_data_address_leads_to_the_front_page_once()
+    {
+        Assert.Equal("https://www.example.org/", CheckPages.FrontPage("https://www.example.org/wp-admin/admin-ajax.php?x=1"));
+        Assert.Null(CheckPages.FrontPage("https://www.example.org/"));
+        Assert.Null(CheckPages.FrontPage("nonsense"));
+    }
+
     [Fact]
     public async Task Closing_the_browser_fails_the_call_with_the_url()
     {

@@ -44,6 +44,7 @@ fun ReaderSettingsPage(onBack: (() -> Unit)?) {
             }
             LayoutRow(s, change)
             ScalingRow(s, change)
+            CropRow(s, change)
             BackgroundRow(s, change)
             GapsRow(s, change)
         }
@@ -125,6 +126,14 @@ internal fun BackgroundRow(s: AppSettings, change: Change) = Choice(
         }
     },
 ) { value -> change { it.copy(readerBackground = value) } }
+
+@Composable
+internal fun CropRow(s: AppSettings, change: Change) = SwitchRow(
+    stringResource(R.string.reader_crop),
+    subtitle = stringResource(R.string.reader_crop_sub),
+    checked = s.readerCropBorders,
+    onCheckedChange = { on -> change { it.copy(readerCropBorders = on) } },
+)
 
 @Composable
 internal fun GapsRow(s: AppSettings, change: Change) =

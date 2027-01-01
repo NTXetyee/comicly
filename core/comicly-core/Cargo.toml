@@ -28,9 +28,23 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 anyhow = "1"
 getrandom = "0.2"
 sha2 = "0.10"
+# Backups from other apps: Mihon gzips its file, Aidoku writes a property list.
+flate2 = "1"
+# Your own files: EPUB and ComicInfo.xml.
+quick-xml = "0.42"
+plist = { version = "1", default-features = false, features = ["serde"] }
 # Download upscaled (M4): the platform hands back PNG, the core saves WebP lossless (libwebp, C).
 png = "0.17"
 libwebp-sys = "0.9"
 
+# JavaScript for sources: QuickJS (C), an interpreter like wasmi, so it runs on iOS too.
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
+
+# The crate brings its bindings for desktop systems; for phones they are generated, which needs libclang.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }
+
 [dev-dependencies]
+# Tiny sources written as text, for tests.
+wat = "1"
 tempfile = "3"

@@ -25,7 +25,7 @@ namespace Comicly.Views;
 /// <summary>
 /// Reader (R1/R2/R5, chapter 10). The view model owns the position (spreads, end page, chapter
 /// boundaries); this page draws it and turns input into page turns: keys, the wheel, clicks on
-/// the left / right half (W16), Ctrl+wheel zoom (W14), right-drag pan (W15) and a right-click menu
+/// the left / right half (W16), a double click for full screen, Ctrl+wheel zoom (W14), right-drag pan (W15) and a right-click menu
 /// (R7) when the right button didn't drag.
 /// </summary>
 public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
@@ -81,6 +81,16 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 InputLog.Write($"prepared {e.Index} off={Strip.VerticalOffset:F0} extent={Strip.ExtentHeight:F0} h={((FrameworkElement)e.Element).ActualHeight:F0}");
             };
             PageList.ElementClearing += (_, e) => InputLog.Write($"clearing {PageList.GetElementIndex(e.Element)}");
+            Root.AddHandler(PointerMovedEvent, new PointerEventHandler((_, e) =>
+            {
+                if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || e.GetCurrentPoint(Root).Properties.IsRightButtonPressed)
+                {
+                    InputLog.Pointer("moved", e, Root);
+                }
+            }), handledEventsToo: true);
+            Strip.DirectManipulationStarted += (_, _) => InputLog.Write("viewer's own gesture starts");
+            Strip.DirectManipulationCompleted += (_, _) => InputLog.Write("viewer's own gesture ends");
+            var lastSeen = "";
             var lastFrame = System.Diagnostics.Stopwatch.StartNew();
             var second = System.Diagnostics.Stopwatch.StartNew();
             var (frames, worst) = (0, 0.0);
@@ -88,6 +98,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             {
                 var gap = lastFrame.Elapsed.TotalMilliseconds;
                 lastFrame.Restart();
+                var at = StripPosition();
+                var seen = $"FRAME viewer={Strip.VerticalOffset:F1},{Strip.HorizontalOffset:F1},{Strip.ZoomFactor:F4} strip={at.Y:F1},{at.X:F1},{at.Zoom:F4} moving={at.Moving} follow={_following}";
+                if (seen != lastSeen)
+                {
+                    InputLog.Write($"{seen} gap={gap:F1}");
+                    lastSeen = seen;
+                }
                 frames++;
                 worst = Math.Max(worst, gap);
                 if (second.ElapsedMilliseconds >= 1000)
@@ -184,17 +201,17 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var ask = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Mark as completed?",
+            Title = L.T("Mark as completed?"),
             Content = new TextBlock
             {
                 Text = tracker is null
-                    ? $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read and move it to Completed?"
-                    : $"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read, move it to Completed and update {tracker}?",
+                    ? L.F($"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read and move it to Completed?")
+                    : L.F($"That was the last page of {ViewModel.MangaTitle}. Mark every chapter read, move it to Completed and update {tracker}?"),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = "Yes",
-            SecondaryButtonText = "Don't ask again",
-            CloseButtonText = "No",
+            PrimaryButtonText = L.T("Yes"),
+            SecondaryButtonText = L.T("Don't ask again"),
+            CloseButtonText = L.T("No"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = theme,
         };
@@ -208,10 +225,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 await new ContentDialog
                 {
                     XamlRoot = XamlRoot,
-                    Title = "Won't ask again",
+                    Title = L.T("Won't ask again"),
                     Content = new TextBlock
                     {
-                        Text = "You can turn this back on in Settings › Reader › Ask to mark as completed.",
+                        Text = L.T("You can turn this back on in Settings › Reader › Ask to mark as completed."),
                         TextWrapping = TextWrapping.Wrap,
                     },
                     CloseButtonText = "OK",
@@ -287,6 +304,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private void AfterModeChanged()
     {
         ResetZoom();
+        ApplyCrop();
         StartOrStopStrip();
         if (ViewModel.IsPaged)
         {
@@ -313,6 +331,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         ColorStrip();
         StripLayout.Spacing = StripSpacing();
         PlaceStripPages(0);
+        ApplyCrop();
         if (!s.ReaderHideBars)
         {
             ShowBars();
@@ -323,6 +342,38 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     /// <summary>Vertical keeps gaps between pages; long strip only with Settings › Gaps.</summary>
     private double StripSpacing() =>
         ViewModel.Settings.ReaderStripGaps || ViewModel.Mode == ReadingMode.Vertical ? 12 : 0;
+
+    // Crop borders -------------------------------------------------------------------------------
+
+    private bool _cropped;
+
+    /// <summary>Not in the long strip: its pictures are one long drawing, cut into pages of one width.</summary>
+    private bool CropWanted => ViewModel is not null && ViewModel.Settings.ReaderCropBorders && ViewModel.Mode != ReadingMode.Webtoon;
+
+    /// <summary>A page's bytes as the reader shows them.</summary>
+    private async Task<byte[]?> ShownBytesAsync(string url, IReadOnlyDictionary<string, string> headers) =>
+        _cropped ? (await CroppedPages.GetAsync(url, headers))?.Bytes : await ImageLoader.GetPageBytesAsync(url, headers);
+
+    /// <summary>The setting or the mode changed: the pages on screen are loaded the other way, and the reader stays where it is.</summary>
+    private void ApplyCrop()
+    {
+        if (CropWanted == _cropped)
+        {
+            return;
+        }
+        _cropped = CropWanted;
+        _decoded.Clear();
+        _decodedOrder.Clear();
+        if (!ViewModel.IsPaged)
+        {
+            ReloadStrip();
+        }
+        OnUpscaleChanged();
+        if (ViewModel.IsPaged)
+        {
+            _ = ShowSpreadAsync();
+        }
+    }
 
     // Paged modes: one spread at a time ----------------------------------------------------------
 
@@ -340,12 +391,17 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return cached;
         }
-        var bytes = await ImageLoader.GetPageBytesAsync(url, row.Headers);
+        var cropped = _cropped;
+        var bytes = await ShownBytesAsync(url, row.Headers);
         if (bytes is null)
         {
             return null;
         }
         var bitmap = await ImageLoader.DecodeAsync(bytes, 0);
+        if (cropped != _cropped)
+        {
+            return await BitmapAsync(row); // Switched meanwhile.
+        }
         if (_decoded.TryAdd(url, bitmap))
         {
             _decodedOrder.Enqueue(url);
@@ -409,11 +465,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         // A page wider than tall is a double spread on its own: it stands alone.
         var wide = new List<int>();
-        if (left.PixelWidth > left.PixelHeight)
+        bool IsWide(ReaderPageRow row, BitmapImage page) =>
+            _cropped && CroppedPages.Known(row.ImageUrl) is { Width: > 0 } whole ? whole.IsWide : page.PixelWidth > page.PixelHeight;
+        if (IsWide(leftRow, left))
         {
             wide.Add(leftRow.Index);
         }
-        if (right is not null && right.PixelWidth > right.PixelHeight)
+        if (right is not null && IsWide(rightRow!, right))
         {
             wide.Add(rightRow!.Index);
         }
@@ -466,7 +524,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private UpscaleKey KeyFor(ReaderPageRow row) => new(
         ViewModel.Ref.SourceId, ViewModel.Ref.Key, ViewModel.Chapter.Key, (uint)row.Index,
-        ModelFor(row), (uint)ViewModel.UpscaleScale);
+        ModelFor(row), (uint)ViewModel.UpscaleScale, _cropped);
 
     private BitmapImage? UpscaledFor(ReaderPageRow row) =>
         row.ImageUrl is { } url && _upscaled.TryGetValue(url, out var bitmap) ? bitmap : null;
@@ -563,7 +621,15 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
         // Pages of a spread share one height; their widths follow their own aspect ratios.
         var ratios = images.Select(i => (double)((BitmapImage)i.Source).PixelWidth / ((BitmapImage)i.Source).PixelHeight).ToList();
-        var sum = ratios.Sum();
+        // Cut pages side by side keep one scale and stand as they stood: each has its part of the common height.
+        var parts = images.Select(_ => (Top: 0.0, Height: 1.0)).ToList();
+        if (_cropped && images.Count == 2 && CroppedPages.Known(_shownLeft?.ImageUrl) is { Height: > 0 } a && CroppedPages.Known(_shownRight?.ImageUrl) is { Height: > 0 } b)
+        {
+            var spans = new[] { a, b }.Select(p => (Top: (double)p.Shown.Top / p.Height, Bottom: (double)p.Shown.Bottom / p.Height)).ToList();
+            var (from, to) = (spans.Min(s => s.Top), spans.Max(s => s.Bottom));
+            parts = spans.Select(s => ((s.Top - from) / (to - from), (s.Bottom - s.Top) / (to - from))).ToList();
+        }
+        var sum = ratios.Zip(parts, (r, p) => r * p.Height).Sum();
         var scale = XamlRoot?.RasterizationScale ?? 1.0;
         var pageHeight = ViewModel.Settings.ReaderScaling switch
         {
@@ -574,8 +640,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         };
         for (var i = 0; i < images.Count; i++)
         {
-            images[i].Height = pageHeight;
-            images[i].Width = pageHeight * ratios[i];
+            images[i].Height = pageHeight * parts[i].Height;
+            images[i].Width = images[i].Height * ratios[i];
+            images[i].Margin = new Thickness(0, pageHeight * parts[i].Top, 0, 0);
+            images[i].VerticalAlignment = images.Count == 2 ? VerticalAlignment.Top : VerticalAlignment.Center;
         }
         SpreadHost.Width = Math.Max(width, pageHeight * sum);
         SpreadHost.Height = Math.Max(height, pageHeight);
@@ -780,17 +848,18 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             case VirtualKey.F11:
                 ToggleFullScreen();
                 break;
-            case VirtualKey.Left:
+            // The strip goes up and down only.
+            case VirtualKey.Left when paged:
                 await LeftAsync();
                 break;
-            case VirtualKey.Right:
+            case VirtualKey.Right when paged:
                 await RightAsync();
                 break;
-            case VirtualKey.Down when paged:
+            case VirtualKey.Down:
             case VirtualKey.PageDown:
                 await ForwardAsync();
                 break;
-            case VirtualKey.Up when paged:
+            case VirtualKey.Up:
             case VirtualKey.PageUp:
                 await BackAsync();
                 break;
@@ -960,6 +1029,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
+        ScreenRate.Hold();
         var t = _glideClock.Elapsed.TotalSeconds;
         var (dx, dy, seconds) = GpuStrip.GlidePath(_glideSpeed.X, _glideSpeed.Y, t);
         var (x, y) = (_glideFrom.X + dx, _glideFrom.Y + dy);
@@ -1079,6 +1149,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private void OnAutoScrollFrame(object? sender, object e)
     {
+        ScreenRate.Hold();
         var dt = Math.Min(_autoClock.Elapsed.TotalSeconds, 0.05);
         _autoClock.Restart();
         var viewer = ViewModel.IsPaged ? Paged : Strip;
@@ -1138,6 +1209,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             StartAutoScroll(point.Position, e.Pointer);
             e.Handled = true;
             return;
+        }
+        if (_lastPressLeft)
+        {
+            _clicks++;
         }
         if (point.Properties.IsLeftButtonPressed && !IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, SidePane, CompareView))
         {
@@ -1201,6 +1276,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             MoveStrip(_panOrigin.X - dx, _panOrigin.Y - dy);
             return;
         }
+        ScreenRate.Hold();
         _panAt = (Math.Clamp(_panOrigin.X - dx, 0, viewer.ScrollableWidth), Math.Clamp(_panOrigin.Y - dy, 0, viewer.ScrollableHeight));
         _zoom.Remove(viewer);
         viewer.ChangeView(_panAt.X, _panAt.Y, null, disableAnimation: true);
@@ -1270,14 +1346,30 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         }
     }
 
-    // W16: a click on the left / right half turns the page (Settings › Tap zones).
-    private async void OnRootTapped(object sender, TappedRoutedEventArgs e)
+    // Clicks. Pages: the left / right half turns the page (W16, Settings › Click zones), at once, however quickly the
+    // next click follows. The strip scrolls, so a click there does nothing; a tap shows or hides the bars, which a
+    // finger can't bring back by hovering. A double click toggles full screen wherever a click turns no page.
+    private int _clicks;
+    private int _clickTaken;
+    private bool _clickIdle;
+    private bool _barsBefore;
+
+    private async void OnRootTapped(object sender, TappedRoutedEventArgs e) =>
+        await OnClickAsync(e.OriginalSource, e.GetPosition(Root), e.PointerDeviceType == PointerDeviceType.Mouse, second: false);
+
+    // Windows reports the second of two quick clicks here, and not as a tap.
+    private async void OnRootDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) =>
+        await OnClickAsync(e.OriginalSource, e.GetPosition(Root), e.PointerDeviceType == PointerDeviceType.Mouse, second: true);
+
+    private async Task OnClickAsync(object source, Point at, bool mouse, bool second)
     {
-        if (IsInside(e.OriginalSource as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed, SidePane, CompareView))
+        var firstWasIdle = _clickIdle;
+        _clickIdle = false;
+        if (IsInside(source as DependencyObject, TopBar, BottomBar, EndPage, SpreadFailed, SidePane, CompareView))
         {
             return;
         }
-        InputLog.Write($"tapped left={_lastPressLeft} auto={_autoScroll} sinceMiddle={(DateTimeOffset.UtcNow - _lastMiddle).TotalMilliseconds:F0}ms");
+        InputLog.Write($"click {_clicks} second={second} taken={_clickTaken} mouse={mouse} left={_lastPressLeft} auto={_autoScroll} sinceMiddle={(DateTimeOffset.UtcNow - _lastMiddle).TotalMilliseconds:F0}ms");
         // Some mice report a middle click with an extra left click: ignore taps right after one.
         if (!_lastPressLeft || _autoScroll || DateTimeOffset.UtcNow - _lastMiddle < TimeSpan.FromMilliseconds(500))
         {
@@ -1296,7 +1388,38 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             ClosePane();
             return;
         }
-        var x = e.GetPosition(Root).X;
+        var zone = ViewModel.IsStrip ? 0 : ClickZone(at.X);
+        if (zone != 0)
+        {
+            if (_clickTaken != _clicks)
+            {
+                _clickTaken = _clicks;
+                await (zone < 0 ? LeftAsync() : RightAsync());
+                InputLog.Write($"click {_clickTaken} turned to spread {ViewModel.SpreadIndex} of {ViewModel.Spreads.Count}, page {ViewModel.CurrentPage} of {ViewModel.Pages.Count}, chapter {ViewModel.ChapterTitle}");
+            }
+            return;
+        }
+        if (second && firstWasIdle && mouse)
+        {
+            ToggleFullScreen();
+            if (_barsVisible != _barsBefore)
+            {
+                ToggleBars(); // The first click's doing.
+            }
+            return;
+        }
+        _clickTaken = _clicks;
+        _clickIdle = true;
+        _barsBefore = _barsVisible;
+        if (ViewModel.IsPaged || !mouse)
+        {
+            ToggleBars();
+        }
+    }
+
+    /// <summary>-1 for the page on the left, 1 for the one on the right, 0 where a click turns none.</summary>
+    private int ClickZone(double x)
+    {
         var width = Root.ActualWidth;
         var s = ViewModel.Settings;
         var zone = s.ReaderTapZones switch
@@ -1305,28 +1428,18 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             TapZones.Edges => x < width / 3 ? -1 : x > width * 2 / 3 ? 1 : 0,
             _ => 0,
         };
-        if (s.ReaderInvertTapZones)
+        return s.ReaderInvertTapZones ? -zone : zone;
+    }
+
+    private void ToggleBars()
+    {
+        if (_barsVisible)
         {
-            zone = -zone;
+            HideBars();
         }
-        switch (zone)
+        else
         {
-            case -1:
-                await LeftAsync();
-                break;
-            case 1:
-                await RightAsync();
-                break;
-            default:
-                if (_barsVisible)
-                {
-                    HideBars();
-                }
-                else
-                {
-                    ShowBars();
-                }
-                break;
+            ShowBars();
         }
     }
 
@@ -1433,10 +1546,10 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private static readonly (TitleReadingMode Mode, string Label, string Glyph)[] ModeTileSpecs =
     [
-        (TitleReadingMode.RightToLeft, "Right to left", "\uE736"),
-        (TitleReadingMode.LeftToRight, "Left to right", "\uE736"),
-        (TitleReadingMode.Vertical, "Vertical", "\uE8A9"),
-        (TitleReadingMode.Webtoon, "Long strip", "\uE7C3"),
+        (TitleReadingMode.RightToLeft, L.T("Right to left"), "\uE736"),
+        (TitleReadingMode.LeftToRight, L.T("Left to right"), "\uE736"),
+        (TitleReadingMode.Vertical, L.T("Vertical"), "\uE8A9"),
+        (TitleReadingMode.Webtoon, L.T("Long strip"), "\uE7C3"),
     ];
 
     private void BuildModeTiles()
@@ -1506,6 +1619,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         UpdateUpscaleStatus();
         HoldSwitch.IsOn = ViewModel.ShowOriginalWhileHeld;
         GapsSwitch.IsOn = s.ReaderStripGaps;
+        CropSwitch.IsOn = s.ReaderCropBorders;
+        CropRow.Visibility = ViewModel.Mode == ReadingMode.Webtoon ? Visibility.Collapsed : Visibility.Visible;
         InvertSwitch.IsOn = s.ReaderInvertTapZones;
         HideBarsSwitch.IsOn = s.ReaderHideBars;
         ScreenOnSwitch.IsOn = s.ReaderKeepScreenOn;
@@ -1536,6 +1651,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private async void OnGapsToggled(object sender, RoutedEventArgs e) =>
         await ChangeSettingAsync(s => s with { ReaderStripGaps = GapsSwitch.IsOn });
+
+    private async void OnCropToggled(object sender, RoutedEventArgs e) =>
+        await ChangeSettingAsync(s => s with { ReaderCropBorders = CropSwitch.IsOn });
 
     private async void OnInvertToggled(object sender, RoutedEventArgs e) =>
         await ChangeSettingAsync(s => s with { ReaderInvertTapZones = InvertSwitch.IsOn });
@@ -1585,7 +1703,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        var signature = $"{UpscaleActive}|{RunModel}|{ViewModel.UpscaleScale}";
+        var signature = $"{UpscaleActive}|{RunModel}|{ViewModel.UpscaleScale}|{_cropped}";
         if (signature != _upscaleSignature)
         {
             _upscaleSignature = signature;
@@ -1617,9 +1735,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         MiniUpscale.Visibility = show;
         var run = RunModel ?? ViewModel.UpscaleModelValue;
         var device = Upscaler.DeviceLabelFor(run);
-        UpscaleChipLabel.Text = baked > 0 ? $"Upscaled {baked}×" : stopped ? "Upscaling stopped" : $"{ViewModel.UpscaleScale}× · {device}";
+        UpscaleChipLabel.Text = baked > 0 ? L.F($"Upscaled {baked}×") : stopped ? L.T("Upscaling stopped") : $"{ViewModel.UpscaleScale}× · {device}";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpscaleChip,
-            baked > 0 ? $"Saved upscaled {baked}×" : stopped ? "Upscaling stopped" : $"Upscaling {ViewModel.UpscaleScale}× with {Upscaler.ModelName(run)} on the {device}");
+            baked > 0 ? L.F($"Saved upscaled {baked}×") : stopped ? L.T("Upscaling stopped") : L.F($"Upscaling {ViewModel.UpscaleScale}× with {Upscaler.ModelName(run)} on the {device}"));
         var available = Upscaler.Available;
         UpscaleSwitch.IsEnabled = available;
         ScaleBox.IsEnabled = available && ViewModel.UpscaleOn;
@@ -1628,7 +1746,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var slow = Upscaler.SlowWarningFor(run);
         UpscaleStatusText.Text = !available ? Upscaler.UnavailableReason
             : slow.Length > 0 ? slow
-            : $"{(ViewModel.UpscaleOn ? "Running" : "Runs")} on the {device} · {Upscaler.DeviceNameFor(run)}";
+            : ViewModel.UpscaleOn ? L.F($"Running on the {device} · {Upscaler.DeviceNameFor(run)}")
+            : L.F($"Runs on the {device} · {Upscaler.DeviceNameFor(run)}");
         ToolTipService.SetToolTip(UpscaleRow, available ? null : Upscaler.UnavailableReason);
         // A model this device can't run looks disabled and says why.
         foreach (var (item, model) in new[] { (ModelVideoItem, Comicly.Core.UpscaleModel.AnimeVideoV3), (ModelAnime4KItem, Comicly.Core.UpscaleModel.Anime4K) })
@@ -1668,7 +1787,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         {
             return;
         }
-        SidePane.Width = Math.Clamp(Root.ActualWidth * 0.2, 320, 420);
+        // Wider with larger text, so words stay whole; never more than most of a small window.
+        SidePane.Width = Math.Min(Math.Clamp(Root.ActualWidth * 0.2, 320, 420) * Math.Min(TextSize.Scale, 1.7), Math.Max(320, Root.ActualWidth * 0.8));
         SidePane.Margin = new Thickness(0, TopBar.ActualHeight, 0, BottomBar.ActualHeight);
     }
 
@@ -1706,7 +1826,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private async void OpenPane(bool chapters)
     {
-        PaneTitle.Text = chapters ? "Chapters" : "Reader settings";
+        PaneTitle.Text = chapters ? L.T("Chapters") : L.T("Reader settings");
         SettingsPane.Visibility = chapters ? Visibility.Collapsed : Visibility.Visible;
         ChapterPane.Visibility = chapters ? Visibility.Visible : Visibility.Collapsed;
         SidePane.Visibility = Visibility.Visible;
@@ -1763,13 +1883,13 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             return;
         }
         var menu = new MenuFlyout();
-        var save = new MenuFlyoutItem { Text = "Save image…", Icon = new FontIcon { Glyph = "" } };
+        var save = new MenuFlyoutItem { Text = L.T("Save image…"), Icon = new FontIcon { Glyph = "" } };
         save.Click += async (_, _) => await SavePageAsync(row);
-        var copy = new MenuFlyoutItem { Text = "Copy image", Icon = new FontIcon { Glyph = "" } };
+        var copy = new MenuFlyoutItem { Text = L.T("Copy image"), Icon = new FontIcon { Glyph = "" } };
         copy.Click += async (_, _) => await CopyPageAsync(row);
-        var reload = new MenuFlyoutItem { Text = "Reload page", Icon = new FontIcon { Glyph = "" } };
+        var reload = new MenuFlyoutItem { Text = L.T("Reload page"), Icon = new FontIcon { Glyph = "" } };
         reload.Click += (_, _) => ReloadPage(row, url);
-        var share = new MenuFlyoutItem { Text = "Share…", Icon = new FontIcon { Glyph = "\uE72D" } };
+        var share = new MenuFlyoutItem { Text = L.T("Share…"), Icon = new FontIcon { Glyph = "\uE72D" } };
         share.Click += async (_, _) => await SharePageAsync(row);
         menu.Items.Add(save);
         menu.Items.Add(share);
@@ -1777,14 +1897,14 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         menu.Items.Add(new MenuFlyoutSeparator());
         if (UpscaleActive)
         {
-            var compare = new MenuFlyoutItem { Text = "Compare with original", Icon = new FontIcon { Glyph = "\uE7B3" } };
+            var compare = new MenuFlyoutItem { Text = L.T("Compare with original"), Icon = new FontIcon { Glyph = "\uE7B3" } };
             compare.Click += async (_, _) => await OpenCompareAsync(row);
             menu.Items.Add(compare);
             // R7: this page with the other model, when that one can run here.
             var other = Upscaler.Other(ModelFor(row));
             if (Upscaler.IsAvailable(other))
             {
-                var again = new MenuFlyoutItem { Text = $"Upscale again with {Upscaler.ModelName(other)}", Icon = new FontIcon { Glyph = "\uE945" } };
+                var again = new MenuFlyoutItem { Text = L.F($"Upscale again with {Upscaler.ModelName(other)}"), Icon = new FontIcon { Glyph = "\uE945" } };
                 again.Click += (_, _) => UpscaleAgain(row, url, other);
                 menu.Items.Add(again);
             }
@@ -1856,11 +1976,18 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             SuggestedStartLocation = PickerLocationId.PicturesLibrary,
             SuggestedFileName = SafeFileName($"{ViewModel.Ref.MangaTitle} - {ViewModel.ChapterTitle} - {row.Index + 1:000}"),
         };
-        picker.FileTypeChoices.Add("Image", [extension]);
+        picker.FileTypeChoices.Add(L.T("Image"), [extension]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
-        if (await picker.PickSaveFileAsync() is { } file)
+        if (await picker.PickSaveFileAsync().OrExplainAsync() is { } file)
         {
-            await FileIO.WriteBytesAsync(file, bytes);
+            try
+            {
+                await FileIO.WriteBytesAsync(file, bytes);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                await Pickers.ExplainAsync(L.T("The page wasn't saved"), L.F($"Windows couldn't write {file.Name} there: {e.Message}"));
+            }
         }
     }
 
@@ -1899,7 +2026,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private async Task OpenCompareAsync(ReaderPageRow row)
     {
-        if (row.ImageUrl is not { } url || await PageBytesAsync(row) is not { } bytes)
+        if (row.ImageUrl is not { } url || await ShownBytesAsync(url, row.Headers) is not { } bytes)
         {
             return;
         }
@@ -1926,7 +2053,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var upscaled = await ImageLoader.DecodeFileAsync(path);
         CompareOriginal.Source = original;
         CompareUpscaled.Source = upscaled;
-        CompareLeftText.Text = $"Original · {original.PixelWidth} px";
+        CompareLeftText.Text = L.F($"Original · {original.PixelWidth} px");
         CompareRightText.Text = $"{Upscaler.ModelName(key.Model)} {ViewModel.UpscaleScale}× · {upscaled.PixelWidth} px";
         _compareSplit = 0.5;
         CompareView.Visibility = Visibility.Visible;

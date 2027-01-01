@@ -47,17 +47,21 @@ public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, strin
 {
     /// <summary>
     /// Tracker badge (M3): always for a title removed on the tracker (red flag, design 3.2); "not on your tracker"
-    /// for an untracked title while signed in and the tracker badge is on. Null hides it.
+    /// for an untracked title while signed in and the tracker badge is on. A title without an installed source says
+    /// that first: it can't be read. Null hides it.
     /// </summary>
-    public string? TrackerFlag => Entry.TrackerRemoved ? RemovedFlag
+    public string? TrackerFlag => Entry.NeedsSource ? NeedsSourceFlag
+        : Entry.TrackerRemoved ? RemovedFlag
         : SignedIn && Settings.BadgeTrackerStatus && !Entry.Tracked ? NotTrackedFlag : null;
 
-    public const string RemovedFlag = "Removed on your tracker";
-    public const string NotTrackedFlag = "Not on your tracker";
+    public static string NeedsSourceFlag => L.T("Needs a source");
+    public static string RemovedFlag => L.T("Removed on your tracker");
+    public static string NotTrackedFlag => L.T("Not on your tracker");
 
     public string Name => Entry.Name;
     public string? CoverUrl => Entry.CoverUrl;
     public string SourceId => Entry.SourceId;
+    public string Key => Entry.Key;
     public bool ShowUnread => Settings.BadgeUnread && Entry.UnreadCount > 0;
     public bool ShowDownloaded => Settings.BadgeDownloaded && Entry.DownloadedCount > 0;
     public string UnreadText => Entry.UnreadCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -74,14 +78,14 @@ public sealed record LibraryCard(LibraryEntry Entry, AppSettings Settings, strin
     {
         get
         {
-            var parts = new List<string> { Name };
+            var parts = new List<string> { LanguageLabels.Spoken(Name, SourceId, Key) };
             if (ShowUnread)
             {
-                parts.Add($"{Entry.UnreadCount} unread");
+                parts.Add(L.F($"{Entry.UnreadCount} unread"));
             }
             if (ShowDownloaded)
             {
-                parts.Add($"{Entry.DownloadedCount} downloaded");
+                parts.Add(L.F($"{Entry.DownloadedCount} downloaded"));
             }
             if (TrackerFlag is { } flag)
             {
@@ -158,7 +162,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Only where the title is: a folder without it would show a button for something not on the page (U8).</summary>
     public bool ShowResumeButton => _settings.ResumeButton && LastRead is { } h && !IsEmpty && _all.Any(t => t.TitleId == h.TitleId);
 
-    public string ResumeButtonText => LastRead is { } h ? $"Continue {h.Title}" : "";
+    public string ResumeButtonText => LastRead is { } h ? L.F($"Continue {h.Title}") : "";
 
     private async void OnHistoryChanged(object? sender, EventArgs e) => await LoadLastReadAsync();
 
@@ -250,10 +254,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public bool ShowGrid => !IsEmpty;
 
     /// <summary>Page subtitle: the folder being shown.</summary>
-    public string Subtitle => FolderId is null ? "All titles" : FolderName;
+    public string Subtitle => FolderId is null ? L.T("All titles") : FolderName;
 
     /// <summary>Page header, like Windows Settings: "Library" for All, "Library › On Hold" for a folder.</summary>
-    public IReadOnlyList<string> Crumbs => FolderId is null ? ["Library"] : ["Library", FolderName];
+    public IReadOnlyList<string> Crumbs => FolderId is null ? [L.T("Library")] : [L.T("Library"), FolderName];
 
     // Sort and filter (L3) -------------------------------------------------------------------
 
@@ -376,6 +380,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             {
                 // Names are cosmetic; fall back to ids.
             }
+            names[Comicly.Core.ComiclyCoreMethods.OwnFilesSource()] = L.T("Your files");
             _names = names;
             ApplyOptions();
             ErrorMessage = null;

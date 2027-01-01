@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Comicly.Views.DeviceSyncPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
+    xmlns:services="using:Comicly.Services"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:Comicly.ViewModels"
+    AutomationProperties.AutomationId="DeviceSyncPage">
+
+    <!-- Settings › Sync between devices: sign in to Google, or pick a folder; done. -->
+    <Grid services:ContentWidth.Max="{StaticResource SettingsMaxWidth}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <BreadcrumbBar
+            Margin="{StaticResource PageHeaderMargin}"
+            AutomationProperties.HeadingLevel="Level1"
+            ItemClicked="OnCrumbClicked"
+            ItemsSource="{x:Bind Crumbs}" />
+        <ScrollViewer Grid.Row="1">
+            <Grid Margin="{StaticResource PageContentMargin}">
+                <StackPanel MaxWidth="{StaticResource SettingsMaxWidth}" Spacing="{StaticResource SettingsCardSpacing}">
+                    <InfoBar
+                        AutomationProperties.AutomationId="DeviceSyncError"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+                    <!-- Off: the ways to do it. On: the one in use, further down. -->
+                    <toolkit:SettingsCard
+                        Description="{l:T Text='Sign in and it`s done, also on your other devices. Comicly sees only its own files there, nothing else in your Drive.'}"
+                        Header="Google Drive"
+                        Visibility="{x:Bind ViewModel.OffersGoogle, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE753;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Button
+                            AutomationProperties.AutomationId="SyncWithGoogle"
+                            Click="OnGoogleClick"
+                            Content="{l:T Text='Sign in with Google'}"
+                            Style="{StaticResource AccentButtonStyle}" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard
+                        Description="{l:T Text='One that an app such as OneDrive or Syncthing keeps the same on your devices.'}"
+                        Header="{l:T Text='A folder'}"
+                        Visibility="{x:Bind ViewModel.IsOff, Mode=OneWay}">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8B7;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Button
+                            AutomationProperties.AutomationId="SyncWithFolder"
+                            Click="OnChangeFolderClick"
+                            Content="{l:T Text='Choose a folder…'}" />
+                    </toolkit:SettingsCard>
+                    <TextBlock
+                        Margin="1,4,0,0"
+                        Style="{StaticResource TertiaryCaptionTextStyle}"
+                        Text="{x:Bind vm:DeviceSyncViewModel.WhatText}"
+                        TextWrapping="Wrap" />
+
+                    <StackPanel Spacing="{StaticResource SettingsCardSpacing}" Visibility="{x:Bind ViewModel.IsOn, Mode=OneWay}">
+                        <Border Height="12" />
+                        <toolkit:SettingsCard
+                            AutomationProperties.AutomationId="DeviceSyncStatus"
+                            Description="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                            Header="{l:T Text='Status'}">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE823;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <Button
+                                AutomationProperties.AutomationId="SyncDevicesNow"
+                                Click="OnSyncNowClick"
+                                Content="{l:T Text='Sync now'}"
+                                IsEnabled="{x:Bind ViewModel.CanSync, Mode=OneWay}" />
+                        </toolkit:SettingsCard>
+                        <InfoBar
+                            AutomationProperties.AutomationId="DeviceSyncProblem"
+                            IsClosable="False"
+                            IsOpen="{x:Bind ViewModel.HasProblem, Mode=OneWay}"
+                            Message="{x:Bind ViewModel.Problem, Mode=OneWay}"
+                            Severity="Warning">
+                            <InfoBar.ActionButton>
+                                <Button
+                                    AutomationProperties.AutomationId="GoogleSignInAgain"
+                                    Click="OnGoogleClick"
+                                    Content="{l:T Text='Sign in again'}"
+                                    Visibility="{x:Bind ViewModel.NeedsSignIn, Mode=OneWay}" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                        <toolkit:SettingsCard
+                            AutomationProperties.AutomationId="DeviceSyncPlace"
+                            Description="{x:Bind ViewModel.PlaceText, Mode=OneWay}"
+                            Header="{x:Bind ViewModel.PlaceTitle, Mode=OneWay}">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="{x:Bind PlaceGlyph(ViewModel.ThroughGoogle), Mode=OneWay}" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button
+                                    AutomationProperties.AutomationId="ChangeSyncFolder"
+                                    AutomationProperties.Name="{l:T Text='Change the sync folder'}"
+                                    Click="OnChangeFolderClick"
+                                    Content="{l:T Text='Change…'}"
+                                    Visibility="{x:Bind ViewModel.ThroughFolder, Mode=OneWay}" />
+                                <Button
+                                    AutomationProperties.AutomationId="StopDeviceSync"
+                                    Click="OnStopClick"
+                                    Content="{x:Bind StopText(ViewModel.ThroughGoogle), Mode=OneWay}"
+                                    ToolTipService.ToolTip="{l:T Text='Your library stays on this device and on the others'}" />
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard Description="{l:T Text='What your other devices call this one'}" Header="{l:T Text='This device'}">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7F8;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <TextBox
+                                x:Name="NameBox"
+                                MinWidth="200"
+                                MaxLength="40"
+                                AutomationProperties.AutomationId="DeviceSyncName"
+                                AutomationProperties.Name="{l:T Text='Name of this device'}"
+                                KeyDown="OnNameKeyDown"
+                                LostFocus="OnNameLostFocus"
+                                Text="{x:Bind ViewModel.DeviceName, Mode=OneWay}" />
+                        </toolkit:SettingsCard>
+
+                        <TextBlock
+                            AutomationProperties.HeadingLevel="Level2"
+                            Style="{StaticResource SettingsSectionHeaderTextStyle}"
+                            Text="{l:T Text='Other devices'}" />
+                        <TextBlock
+                            Margin="1,0,0,0"
+                            Style="{StaticResource SecondaryBodyTextStyle}"
+                            Text="{x:Bind ViewModel.OthersText, Mode=OneWay}"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind NoOthers(ViewModel.HasOthers), Mode=OneWay}" />
+                        <ItemsControl AutomationProperties.AutomationId="SyncedDevices" ItemsSource="{x:Bind ViewModel.Others}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SyncedDeviceRow">
+                                    <toolkit:SettingsCard
+                                        Margin="0,0,0,4"
+                                        AutomationProperties.Name="{x:Bind AutomationName}"
+                                        Description="{x:Bind When}"
+                                        Header="{x:Bind Name}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

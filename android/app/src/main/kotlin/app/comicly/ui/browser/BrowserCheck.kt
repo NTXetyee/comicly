@@ -40,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.R
 import app.comicly.data.ChallengeGate
+import app.comicly.data.CheckPage
+import app.comicly.data.CheckPages
 import app.comicly.data.CoreGateway
 import app.comicly.data.WebSessionData
 import app.comicly.ui.LocalCoreGateway
@@ -166,17 +168,10 @@ private fun BrowserCheckScreen(url: String, onDone: (WebSessionData?) -> Unit) {
     }
 }
 
-// Titles of challenge interstitials. Only decides when the browser closes by itself; whether the
-// session works is the core's call on the retry.
-private val ChallengeTitles = listOf("just a moment", "attention required", "checking your browser", "ddos-guard", "please wait")
-
-/** Whether a finished page is the site itself, not the check (or an error page). */
-@VisibleForTesting
-internal fun passedCheck(status: Int, title: String?): Boolean =
-    status < 400 && ChallengeTitles.none { title.orEmpty().contains(it, ignoreCase = true) }
-
+// Closes by itself once the site is there; whether the session works is the core's call on the retry.
 @SuppressLint("SetJavaScriptEnabled") // Browser checks are JavaScript; the page is the site the user is reading from.
-private fun WebView.open(url: String, onPassed: () -> Unit) {
+@VisibleForTesting
+internal fun WebView.open(url: String, onPassed: () -> Unit) {
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
@@ -185,28 +180,47 @@ private fun WebView.open(url: String, onPassed: () -> Unit) {
     settings.allowContentAccess = false
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
     webViewClient = object : WebViewClient() {
-        private var status = 200
+        /** The main page's error status and whether it is a check, by address: they come before the page starts. */
+        private var refusal: Triple<String, Int, Boolean>? = null
+        private var offline = false
+        private var frontPageTried = false
         private var done = false
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             request.url.scheme !in setOf("http", "https")
 
-        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-            status = 200
+        override fun onPageStarted(view: WebView, page: String, favicon: android.graphics.Bitmap?) {
+            offline = false
+            if (refusal?.first != page.substringBefore('#')) refusal = null
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-            if (request.isForMainFrame) status = response.statusCode
+            if (!request.isForMainFrame) return
+            val mitigated = response.responseHeaders.orEmpty().any { (name, value) ->
+                name.equals("cf-mitigated", ignoreCase = true) && value.contains("challenge", ignoreCase = true)
+            }
+            refusal = Triple(request.url.toString().substringBefore('#'), response.statusCode, mitigated)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
-            if (request.isForMainFrame) status = 599
+            if (request.isForMainFrame) offline = true
         }
 
-        override fun onPageFinished(view: WebView, url: String) {
-            if (!done && passedCheck(status, view.title)) {
-                done = true
-                onPassed()
+        override fun onPageFinished(view: WebView, page: String) {
+            if (done || offline) return
+            val (status, mitigated) = refusal?.let { it.second to it.third } ?: (200 to false)
+            // A passed check loads the same address again, and an ordinary answer isn't reported.
+            refusal = null
+            when (CheckPages.judge(status, view.title, mitigated)) {
+                CheckPage.CHECK -> Unit
+                CheckPage.PASSED -> {
+                    done = true
+                    onPassed()
+                }
+                CheckPage.NOT_A_PAGE -> if (!frontPageTried) {
+                    frontPageTried = true
+                    CheckPages.frontPage(url)?.let(view::loadUrl)
+                }
             }
         }
     }

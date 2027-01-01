@@ -12,20 +12,26 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Anime4K's 2× network (CNN, M) as OpenGL ES 3.1 compute shaders, GPU only. Pages run in 512 px tiles
- * with 8 px around them, more than the network looks at, so a long page needs no more graphics
- * memory than a short one. One run doubles a page: 4× runs twice and 3× is averaged down from 4×.
+ * Anime4K's mode A as OpenGL ES 3.1 compute shaders, GPU only: Restore (CNN, M), which mends lines and
+ * takes out compression noise, then Upscale (CNN x2, M), which alone would keep a page as it is. Pages
+ * run in 512 px tiles with 16 px around them, more than both networks look at, so a long page needs no
+ * more graphics memory than a short one. One run doubles a page: 4× upscales twice (and restores once),
+ * 3× is averaged down from 4×.
  * Belongs to the thread that opened it.
  */
 internal class Anime4K private constructor(assets: AssetManager) : PageEngine {
     private class Pass(val program: Int, val save: String, val bind: List<String>)
 
     private val egl = Egl()
+    override val holdsUpDrawing: Boolean get() = !egl.givesWay
 
     /** The GPU's name, like "Adreno (TM) 740". */
     val deviceName: String
 
     private val passes: List<Pass>
+
+    /** Upscale alone, for a page that was restored already. */
+    private val upscalePasses: List<Pass>
     private val textures = HashMap<String, Int>()
     private val enlarged: Int
     private val framebuffer = IntArray(1)
@@ -45,9 +51,10 @@ internal class Anime4K private constructor(assets: AssetManager) : PageEngine {
                 val (file, save, bind) = line.split('\t')
                 Pass(compile(file, text(file)), save, bind.split(' '))
             }
+            upscalePasses = passes.drop(passes.indexOfFirst { it.save == RESTORED } + 1)
             // The page's tile has 8 bits a channel, every convolution writes half floats.
             textures[PAGE] = texture(GLES31.GL_RGBA8, SIDE)
-            passes.filter { it.save != PAGE }.forEach { textures[it.save] = texture(GLES31.GL_RGBA16F, SIDE) }
+            passes.map { it.save }.distinct().filter { it != PAGE }.forEach { textures[it] = texture(GLES31.GL_RGBA16F, SIDE) }
             enlarged = texture(GLES31.GL_RGBA8, 2 * SIDE)
             GLES31.glGenFramebuffers(1, framebuffer, 0)
             GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, framebuffer[0])
@@ -61,22 +68,22 @@ internal class Anime4K private constructor(assets: AssetManager) : PageEngine {
     }
 
     override fun run(page: PixelSource, scale: Int, sink: RowSink, step: () -> Unit) {
-        if (scale == 2) return twice(page, sink, step)
+        if (scale == 2) return twice(page, restore = true, sink, step)
         val half = Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888)
         try {
             half.setHasAlpha(false)
             var y = 0
-            twice(page, { argb, rows -> half.setPixels(argb, 0, half.width, 0, y, half.width, rows); y += rows }, step)
+            twice(page, restore = true, { argb, rows -> half.setPixels(argb, 0, half.width, 0, y, half.width, rows); y += rows }, step)
             val whole = if (scale == 4) sink else RowSink { argb, rows ->
                 sink.add(FourToThree.shrink(argb, half.width * 2, rows), rows / 4 * 3)
             }
-            twice(BitmapPixels(half), whole, step)
+            twice(BitmapPixels(half), restore = false, whole, step)
         } finally {
             half.recycle()
         }
     }
 
-    private fun twice(page: PixelSource, sink: RowSink, step: () -> Unit) {
+    private fun twice(page: PixelSource, restore: Boolean, sink: RowSink, step: () -> Unit) {
         val w = page.width
         val h = page.height
         val window = IntArray(SIDE * SIDE)
@@ -94,7 +101,7 @@ internal class Anime4K private constructor(assets: AssetManager) : PageEngine {
                 val tileH = minOf(h, top + TILE + PAD) - y
                 page.read(window, x, y, tileW, tileH)
                 upload(window, tileW, tileH)
-                dispatch(tileW, tileH)
+                dispatch(tileW, tileH, restore)
                 val columns = minOf(TILE, w - left)
                 download(core, 2 * (left - x), 2 * (top - y), 2 * columns, 2 * rows)
                 for (r in 0 until 2 * rows) {
@@ -113,14 +120,14 @@ internal class Anime4K private constructor(assets: AssetManager) : PageEngine {
         GLES31.glTexSubImage2D(GLES31.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES31.GL_RGBA, GLES31.GL_UNSIGNED_BYTE, inPixels)
     }
 
-    private fun dispatch(width: Int, height: Int) {
-        for (pass in passes) {
+    private fun dispatch(width: Int, height: Int, restore: Boolean) {
+        for (pass in if (restore) passes else upscalePasses) {
             val last = pass.save == PAGE
             GLES31.glUseProgram(pass.program)
             GLES31.glUniform2i(0, width, height)
             pass.bind.forEachIndexed { unit, name ->
                 GLES31.glActiveTexture(GLES31.GL_TEXTURE0 + unit)
-                GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, textures.getValue(name))
+                GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, textures.getValue(if (name == RESTORED && !restore) PAGE else name))
             }
             GLES31.glActiveTexture(GLES31.GL_TEXTURE0)
             if (last) {
@@ -148,9 +155,10 @@ internal class Anime4K private constructor(assets: AssetManager) : PageEngine {
 
     companion object {
         const val TILE = 512
-        const val PAD = 8
+        const val PAD = 16
         private const val SIDE = TILE + 2 * PAD
         private const val PAGE = "MAIN"
+        private const val RESTORED = "RESTORED"
 
         /** Throws when this device has no GPU that can run compute shaders. */
         fun open(assets: AssetManager) = Anime4K(assets)
@@ -204,6 +212,10 @@ private class Egl : AutoCloseable {
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
 
+    /** The driver lets drawing go first. */
+    var givesWay = false
+        private set
+
     init {
         try {
             check(EGL14.eglInitialize(display, IntArray(1), 0, IntArray(1), 0)) { "No display" }
@@ -214,10 +226,20 @@ private class Egl : AutoCloseable {
                 EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_NONE,
             )
             check(EGL14.eglChooseConfig(display, wanted, 0, configs, 0, 1, count, 0) && count[0] > 0) { "No OpenGL ES 3" }
+            // Drawing goes first, where the driver knows priorities (nearly every phone's does).
+            val priority = if ("EGL_IMG_context_priority" in EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS).orEmpty().split(' ')) {
+                intArrayOf(EGL_CONTEXT_PRIORITY_LEVEL_IMG, EGL_CONTEXT_PRIORITY_LOW_IMG)
+            } else {
+                intArrayOf()
+            }
             context = EGL14.eglCreateContext(
-                display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0,
+                display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, *priority, EGL14.EGL_NONE), 0,
             )
             check(context != EGL14.EGL_NO_CONTEXT) { "No OpenGL ES 3 context" }
+            if (priority.isNotEmpty()) {
+                val level = IntArray(1)
+                givesWay = EGL14.eglQueryContext(display, context, EGL_CONTEXT_PRIORITY_LEVEL_IMG, level, 0) && level[0] == EGL_CONTEXT_PRIORITY_LOW_IMG
+            }
             surface = EGL14.eglCreatePbufferSurface(display, configs[0], intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
             check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "The OpenGL context can't be used" }
         } catch (e: Throwable) {
@@ -238,5 +260,7 @@ private class Egl : AutoCloseable {
 
     private companion object {
         const val EGL_OPENGL_ES3_BIT = 0x40
+        const val EGL_CONTEXT_PRIORITY_LEVEL_IMG = 0x3100
+        const val EGL_CONTEXT_PRIORITY_LOW_IMG = 0x3103
     }
 }

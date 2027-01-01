@@ -70,6 +70,7 @@ import app.comicly.core.TrackedTitle
 import app.comicly.ui.common.AccentTextButton
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.EmptyState
+import app.comicly.ui.common.LanguageLine
 import app.comicly.ui.common.MessageEffect
 import app.comicly.ui.common.displayName
 import app.comicly.ui.common.text
@@ -366,7 +367,9 @@ internal fun LinkSearchContent(
                     CoverImage(found.sourceId, found.coverUrl, Modifier.width(40.dp).height(56.dp).clip(RoundedCornerShape(6.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(found.title, style = MaterialTheme.typography.bodyLarge)
-                        Text(found.sourceName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        LanguageLine(found.sourceId, found.key) {
+                            Text(found.sourceName, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
                     }
                     if (selected) Icon(painterResource(R.drawable.ic_check_circle_fill), contentDescription = null, tint = accent)
                 }

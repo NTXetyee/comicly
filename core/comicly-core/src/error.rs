@@ -38,6 +38,12 @@ pub enum CoreError {
     /// tracker; the app asks the user to sign in again (design 3.2 "Queue and ask").
     #[error("Sign in to {0} again")]
     TrackerSignedOut(String),
+    /// A backup couldn't be written, read or imported (the message says why, for the user).
+    #[error("{0}")]
+    Backup(String),
+    /// One of the reader's own files can't be read (the message says why, for the user).
+    #[error("{0}")]
+    File(String),
 }
 
 impl From<rusqlite::Error> for CoreError {

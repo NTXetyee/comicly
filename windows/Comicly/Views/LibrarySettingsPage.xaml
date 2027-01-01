@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.LibrarySettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:Comicly.ViewModels"
@@ -37,23 +38,24 @@
                     Margin="1,0,0,6"
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
-                    Text="Folders" />
+                    Text="{l:T Text='Folders'}" />
                 <toolkit:SettingsExpander
                     AutomationProperties.AutomationId="EditFolders"
                     Description="{x:Bind ViewModel.Summary, Mode=OneWay}"
-                    Header="Edit folders"
+                    Header="{l:T Text='Edit folders'}"
                     IsExpanded="True"
                     ItemsSource="{x:Bind ViewModel.Folders}">
                     <toolkit:SettingsExpander.HeaderIcon>
                         <FontIcon Glyph="&#xE8B7;" />
                     </toolkit:SettingsExpander.HeaderIcon>
                     <Button
+                        AutomationProperties.Name="{l:T Text='New folder'}"
                         AutomationProperties.AutomationId="NewFolder"
                         Click="OnNewFolderClick"
                         Style="{StaticResource AccentButtonStyle}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon FontSize="14" Glyph="&#xE710;" />
-                            <TextBlock Text="New folder" />
+                            <TextBlock Text="{l:T Text='New folder'}" />
                         </StackPanel>
                     </Button>
                     <toolkit:SettingsExpander.ItemTemplate>
@@ -72,7 +74,7 @@
                                             Click="OnMoveUpClick"
                                             IsEnabled="{x:Bind CanMoveUp}"
                                             Tag="{x:Bind}"
-                                            ToolTipService.ToolTip="Move up">
+                                            ToolTipService.ToolTip="{l:T Text='Move up'}">
                                             <FontIcon FontSize="14" Glyph="&#xE70E;" />
                                         </Button>
                                         <Button
@@ -80,46 +82,48 @@
                                             Click="OnMoveDownClick"
                                             IsEnabled="{x:Bind CanMoveDown}"
                                             Tag="{x:Bind}"
-                                            ToolTipService.ToolTip="Move down">
+                                            ToolTipService.ToolTip="{l:T Text='Move down'}">
                                             <FontIcon FontSize="14" Glyph="&#xE70D;" />
                                         </Button>
                                         <Button
                                             AutomationProperties.Name="{x:Bind RenameLabel}"
                                             Click="OnRenameClick"
-                                            Content="Rename"
+                                            Content="{l:T Text='Rename'}"
                                             Tag="{x:Bind}" />
                                         <Button
                                             AutomationProperties.Name="{x:Bind DeleteLabel}"
                                             Click="OnDeleteClick"
-                                            Content="Delete"
+                                            Content="{l:T Text='Delete'}"
                                             Tag="{x:Bind}" />
                                     </StackPanel>
                                     <FontIcon
-                                        AutomationProperties.Name="Tracker folder, can't be changed"
+                                        AutomationProperties.Name="{l:T Text='Tracker folder, can`t be changed'}"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Glyph="&#xE72E;"
-                                        ToolTipService.ToolTip="Tracker folders follow your preferred tracker"
+                                        ToolTipService.ToolTip="{l:T Text='Tracker folders follow your preferred tracker'}"
                                         Visibility="{x:Bind IsTracker}" />
                                 </Grid>
                             </toolkit:SettingsCard>
                         </DataTemplate>
                     </toolkit:SettingsExpander.ItemTemplate>
                 </toolkit:SettingsExpander>
-                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Tracker folders mirror your preferred tracker’s statuses. Deleting a custom folder keeps its titles in your library." />
+                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="{l:T Text='Tracker folders mirror your preferred tracker’s statuses. Deleting a custom folder keeps its titles in your library.'}" />
 
                 <Border Height="16" />
-                <toolkit:SettingsCard Header="Default folder for new titles">
+                <toolkit:SettingsCard Header="{l:T Text='Default folder for new titles'}">
                     <ComboBox
                         MinWidth="200"
-                        AutomationProperties.Name="Default folder for new titles"
+                        AutomationProperties.Name="{l:T Text='Default folder for new titles'}"
                         ItemsSource="{x:Bind ViewModel.DefaultFolderOptions}"
                         Style="{StaticResource LongComboBoxStyle}"
                         SelectedIndex="{x:Bind ViewModel.DefaultFolderIndex, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Header="Show “All” folder">
+                    Header="{l:T Text='Show “All” folder'}">
                     <ToggleSwitch
-                        AutomationProperties.Name="Show “All” folder"
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
+                        AutomationProperties.Name="{l:T Text='Show “All” folder'}"
                         AutomationProperties.AutomationId="ShowAllToggle"
                         IsOn="{x:Bind ViewModel.ShowAllFolder, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
@@ -127,80 +131,90 @@
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                    Text="Badges" />
+                    Text="{l:T Text='Badges'}" />
                 <toolkit:SettingsCard
-                    Header="Unread chapters">
+                    Header="{l:T Text='Unread chapters'}">
                     <ToggleSwitch
-                        AutomationProperties.Name="Unread chapters"
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
+                        AutomationProperties.Name="{l:T Text='Unread chapters'}"
                         IsOn="{x:Bind ViewModel.BadgeUnread, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Header="Downloaded chapters">
+                    Header="{l:T Text='Downloaded chapters'}">
                     <ToggleSwitch
-                        AutomationProperties.Name="Downloaded chapters"
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
+                        AutomationProperties.Name="{l:T Text='Downloaded chapters'}"
                         IsOn="{x:Bind ViewModel.BadgeDownloaded, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Header="Tracker status">
+                    Header="{l:T Text='Tracker status'}">
                     <ToggleSwitch
-                        AutomationProperties.Name="Tracker status"
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
+                        AutomationProperties.Name="{l:T Text='Tracker status'}"
                         IsOn="{x:Bind ViewModel.BadgeTrackerStatus, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Header="Upscaled downloads">
+                    Header="{l:T Text='Upscaled downloads'}">
                     <ToggleSwitch
-                        AutomationProperties.Name="Upscaled downloads"
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
+                        AutomationProperties.Name="{l:T Text='Upscaled downloads'}"
                         IsOn="{x:Bind ViewModel.BadgeUpscaled, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
 
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                    Text="Opening titles" />
-                <toolkit:SettingsCard Header="Click on cover">
+                    Text="{l:T Text='Opening titles'}" />
+                <toolkit:SettingsCard Header="{l:T Text='Click on cover'}">
                     <ComboBox
                         MinWidth="200"
-                        AutomationProperties.Name="Click on cover"
+                        AutomationProperties.Name="{l:T Text='Click on cover'}"
                         SelectedIndex="{x:Bind ViewModel.TapOnCoverIndex, Mode=TwoWay}">
-                        <x:String>Open details</x:String>
-                        <x:String>Resume reading</x:String>
+                        <ComboBoxItem Content="{l:T Text='Open details'}" />
+                        <ComboBoxItem Content="{l:T Text='Resume reading'}" />
                     </ComboBox>
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Description="Floating button continues your last read title"
-                    Header="Resume button">
+                    Description="{l:T Text='Floating button continues your last read title'}"
+                    Header="{l:T Text='Resume button'}">
                     <ToggleSwitch
-                        AutomationProperties.Name="Resume button"
+                        OffContent="{l:T Text='Off'}"
+                        OnContent="{l:T Text='On'}"
+                        AutomationProperties.Name="{l:T Text='Resume button'}"
                         IsOn="{x:Bind ViewModel.ResumeButton, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
 
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                    Text="Library refresh" />
+                    Text="{l:T Text='Library refresh'}" />
                 <toolkit:SettingsCard
-                    Description="Your tracker is always pulled on open; this also checks sources for new chapters"
-                    Header="Refresh when the app opens">
-                    <ToggleSwitch AutomationProperties.Name="Refresh when the app opens" IsOn="{x:Bind ViewModel.RefreshOnAppOpen, Mode=TwoWay}" />
+                    Description="{l:T Text='Your tracker is always pulled on open; this also checks sources for new chapters'}"
+                    Header="{l:T Text='Refresh when the app opens'}">
+                    <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Refresh when the app opens'}" IsOn="{x:Bind ViewModel.RefreshOnAppOpen, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Header="New chapter notifications">
-                    <ToggleSwitch AutomationProperties.Name="New chapter notifications" IsOn="{x:Bind ViewModel.NotifyNewChapters, Mode=TwoWay}" />
+                    Header="{l:T Text='New chapter notifications'}">
+                    <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='New chapter notifications'}" IsOn="{x:Bind ViewModel.NotifyNewChapters, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Header="Only on unmetered networks">
-                    <ToggleSwitch AutomationProperties.Name="Only on unmetered networks" IsOn="{x:Bind ViewModel.RefreshWifiOnly, Mode=TwoWay}" />
+                    Header="{l:T Text='Only on unmetered networks'}">
+                    <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Only on unmetered networks'}" IsOn="{x:Bind ViewModel.RefreshWifiOnly, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Description="Only refresh titles that are still ongoing"
-                    Header="Skip completed titles">
-                    <ToggleSwitch AutomationProperties.Name="Skip completed titles" IsOn="{x:Bind ViewModel.RefreshOngoingOnly, Mode=TwoWay}" />
+                    Description="{l:T Text='Only refresh titles that are still ongoing'}"
+                    Header="{l:T Text='Skip completed titles'}">
+                    <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Skip completed titles'}" IsOn="{x:Bind ViewModel.RefreshOngoingOnly, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
                 <toolkit:SettingsCard
-                    Header="Skip titles not started">
-                    <ToggleSwitch AutomationProperties.Name="Skip titles not started" IsOn="{x:Bind ViewModel.RefreshSkipUnstarted, Mode=TwoWay}" />
+                    Header="{l:T Text='Skip titles not started'}">
+                    <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.Name="{l:T Text='Skip titles not started'}" IsOn="{x:Bind ViewModel.RefreshSkipUnstarted, Mode=TwoWay}" />
                 </toolkit:SettingsCard>
-                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="Refresh (F5) on Library or Updates checks your sources for new chapters and pulls changes from your preferred tracker." />
+                <TextBlock Style="{StaticResource SettingsFooterTextStyle}" Text="{l:T Text='Refresh (F5) on Library or Updates checks your sources for new chapters and pulls changes from your preferred tracker.'}" />
             </StackPanel>
             </Grid>
         </ScrollViewer>

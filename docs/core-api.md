@@ -17,8 +17,8 @@ below, add their paths to your platform's `.gitignore`, never commit them.
 ## Build scripts
 | Platform | Script | Runner needs |
 |---|---|---|
-| iOS | `core/scripts/build-apple.sh` | macOS, Xcode, rustup |
-| Android | `core/scripts/build-android.sh` | `ANDROID_NDK_HOME`, `cargo install cargo-ndk`, rustup |
+| iOS | `core/scripts/build-apple.sh` | macOS, Xcode (its libclang), rustup |
+| Android | `core/scripts/build-android.sh` | `ANDROID_NDK_HOME`, `cargo install cargo-ndk`, libclang (`apt install libclang-dev`), rustup |
 | Windows | `core/scripts/build-windows.ps1` | Windows, MSVC (VS Build Tools with ARM64), rustup |
 
 `PROFILE=debug` builds faster for PR checks; release is the default. Cache `core/target` and
@@ -76,6 +76,65 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.31.1** (joins the iOS branch, 0.24.0 below; no API change). `Core::new` corrects stored file paths when the data folder moved.
+- **0.31.0** (joins two branches that were both called 0.30.0: Google Drive and crop borders from Windows, app updates from Android). New:
+  `app_update_checked_at() -> time?`, for "Checked today". On a PC or phone under test, `COMICLY_UPDATE_FEED=http://127.0.0.1:<port>/…` stands in for
+  GitHub; any other address is ignored.
+- **0.31.0** (v2.1, sync through Google Drive without its app; `google_drive.rs`). `google_drive_available()` (false in a build without
+  `COMICLY_GOOGLE_CLIENT_ID`: show nothing about it), `google_drive_sign_in_url(redirect_uri)`, `google_drive_finish_sign_in(callback_url, device_name)
+  -> token` (turns syncing on; keep the token in Keychain / Keystore / Credential Manager), `google_drive_use_token(token?)` at every start. Then
+  `sync_devices()` as before, but nothing tells when another device wrote: ask every few minutes and when the app comes back. `DeviceSyncState` has
+  `google_account` (syncing is on when this or `folder` is set) and `needs_sign_in`. `set_device_sync(None, …)` signs out; delete the stored token then.
+  `rename_sync_device(name)` renames without a folder. Scope `drive.appdata`: a hidden folder of our own, nothing else in the Drive.
+- **0.31.0** (v2.1, also). `reader_crop_borders` is **on** by default, also for libraries from 0.28 and 0.29, whose stored "off" is ignored.
+  `backup_before_update()`: call it before the app installs a new version of itself.
+- **0.30.0** (Comicly updates itself; `app_update.rs`). `check_app_update(platform, running, file_name, now) -> AppUpdate?` 🌐 looks at this repo's published releases
+  (`android-v…`, `windows-v…`; drafts and pre-releases don't count). `now = false` for the check by itself: at most once a day, None while
+  `AppSettings.check_for_updates` (new, on; not in backups) is off. `file_name` may hold `{version}`: `Comicly-Setup-v{version}-x64.exe`.
+  `download_app_update(update, folder) -> path` 🌐 keeps the file only if size and SHA-256 are the ones GitHub gives. Installing is each platform's own part.
+- **0.29.1** (no API change; 0.26.1 on the Android branch). `read_backup` also counts titles on a source that the file doesn't list (it was uninstalled before the backup, or
+  Aidoku gave no name for it): `titles_to_match` and `sources_missing` left them out, so the preview promised less than the import then said.
+- **0.29.0** (v2, also). Opening a library that a newer Comicly made fails with `CoreError.Database` ("it was made by a newer version…") instead of
+  working on it. Show the message; don't write an automatic backup then.
+- **0.29.0** (v2, the language on every title; `languages.rs`). `title_languages() -> TitleLanguages`: a language code ("tr") or "multi" by source id, and
+  the titles of multi-language sources whose chapters are all in one language. Ask again after `SourcesChanged` and `LibraryChanged`, and keep it
+  in memory: covers look it up while scrolling. Additive.
+- **0.29.0** (v2, MangaBaka as the preferred tracker). `preferred_tracker_choices()` has `MangaBaka` too: platforms that build the list from it only
+  need its texts, and a score out of 100. Its list comes in and changes go back like for the other four. Saving to MangaBaka sends only what
+  differs, so "considering" and a half chapter stay as they are there; a "busy" answer is waited out. No new calls.
+- **0.28.0** (v2, sync between devices; `device_sync.rs`, migration 16). `set_device_sync(folder?, device_name)`, `device_sync_state()`, `sync_devices() ->
+  DeviceSyncResult` (blocks; call it after the start, some seconds after a change, when a `*.comiclysync` file in the folder changes, and when the app goes to
+  the background). Each device writes `Comicly Sync/<id>.comiclysync` and reads the others'.
+- **0.28.0** (v2, your own files; `own_files.rs`, `source/files.rs`). `add_files(paths, folder_ids) -> AddFilesResult` (files and folders; blocks),
+  `own_files_source()` (the source id; it isn't among the installed sources), `own_page(url) -> bytes` for `comicly-file:` page and cover URLs. Pages of PDFs
+  are `comicly-pdf:///<path>?page=n`: the platform draws them, and tells the core how many there are (`set_pdf_reader`, call it at start).
+  `CoreError.File` says why a file can't be read. Titles of this source have nothing to download, no web page and no other source.
+- **0.28.0** (v2, also). Setting `accent_color` (0xRRGGBB, none = lime) and `accent_palette(color) -> AccentPalette`: the shades to draw with in dark and
+  light themes, readable whatever was picked. Never use the raw color for text.
+- **0.28.0** (v2: crop borders). `page_crop(gray, width, height) -> PageCrop?`: the part of a decoded page without its empty margins (one byte of
+  brightness per pixel). Setting `reader_crop_borders` (off); platforms leave the long strip alone. `UpscaleKey.cropped` (default false) keeps upscaled
+  pages with and without margins apart. Additive.
+- **0.27.0** (the Windows installer). `remove_all_downloads(data_dir)`, a function without a `Core`: deletes every downloaded chapter of
+  that library in whichever folder it is, for uninstalling. Additive.
+- **0.26.0** (M5: backups and imports; `backup.rs`, `backup_formats.rs`, migration 14).
+  - `create_backup(path)`, `backup_file_name()`; `backup_settings()` / `set_backup_settings()`, `automatic_backup(default_folder)`: call it after
+    start and hourly, the core decides whether one is due (once a day, when something changed; the last 7 are kept).
+  - `read_backup(path) -> BackupSummary` (changes nothing), `import_backup(path, use_settings) -> ImportResult` (blocks, network),
+    `cancel_import()`, event `Importing { done, total, found }`. Reads Comicly, Mihon/Tachiyomi, Aidoku and Paperback, told apart by content.
+    An import only adds; a backup goes to `<data>/backups/` first. Titles of Mihon and Paperback get source ids `mihon:<id>` and
+    `paperback:<name>` until they are matched to an installed source.
+  - `titles_without_source()`, `find_missing_sources()`; `LibraryItem.needs_source`.
+  - A match needs more than the name: the author must fit when both sides give one, and the source must go as far as was read.
+  - The tracker gets nothing from an import: `imported_titles_to_send()` lists them, `send_imported_titles()` sends the sure ones (the rest stay listed). Reading past the imported chapter sends as usual.
+  - Backups never hold sign-ins, site cookies, downloads, or source settings whose key looks like a sign-in.
+  - `CoreError::Backup`. Moving a title to another source no longer leaves its old History row behind.
+- **0.25.1** (no API change). Cached pages of Anime4K get a new key: on Windows it now restores a page before upscaling it, and pages
+  cached without that are upscaled again. A platform whose Anime4K only upscales should add the Restore shader too.
+- **0.25.0** (JavaScript for sources; no API change). The `js::context_*` imports run on QuickJS (`rquickjs`): a bare engine
+  without page, network or timers, one thread per context, stopped after 30 s a call, at most 256 MB. A source's contexts now live on
+  between its calls (the newest four). `js::webview_*` stays a stub ("a hidden web page is not supported yet"), and so does
+  `canvas`. **Building for Android and iOS now needs libclang** (the bindings are generated there). 0.24.0 is on
+  the iOS branch (`006a5d3`) and not part of this one.
 - **0.24.0** (iOS). `Core::new` corrects the file paths kept in the database (downloads, upscaled pages, tracker
   backups) when `data_dir` isn't the folder it was last time. iOS gives the app's folder a new path with every update,
   so without this an update would lose every download. The last folder is kept in the setting `data_dir`; only paths
@@ -685,7 +744,7 @@ sources: `comicly.demo` (English, installed at v1 so an update to v2 shows) and 
 Aidoku sources (`.aix`, current aidoku-rs API) run in **wasmi**, a pure-Rust interpreter (no JIT; iOS-safe).
 Networking is reqwest (blocking) + rustls with ring and the Mozilla roots, a cookie store, per-source rate
 limits and a Safari-like User-Agent. HTTP/1.1 only, gzip/deflate. Extra root certificates are read from `SSL_CERT_FILE` if set.
-`js` (JavaScript, WebView) and `canvas` imports return errors for now; sources that need them fail with
+`js`'s web views and `canvas` imports return errors for now (plain JavaScript works since 0.25.0); sources that need them fail with
 `Source(...)` on the affected call. HTML mutation imports (`set_text`, `remove`, `add_class`, …) also
 return errors, as in the upstream test runner. A source's `println!` output is kept in memory (64 KB) and
 the last line is appended to `Source(...)` errors. Source settings ("defaults") are seeded from the

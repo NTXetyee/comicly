@@ -37,9 +37,13 @@ import org.robolectric.annotation.Config
  * A core on disk, so a test can make chapters "new" for the next refresh. Change the file once per
  * core: Robolectric's SQLite and the core's own don't see each other's locks.
  */
-class DiskCore(dispatcher: CoroutineDispatcher) {
+class DiskCore(private val dispatcher: CoroutineDispatcher) {
     private val dir: File = Files.createTempDirectory("comicly-updates").toFile()
-    val gateway = CoreGateway(Core(CoreConfig(dataDir = dir.absolutePath, demoSources = true)).also { claimCoreCallbacks() }, dispatcher, autoRefreshLists = false)
+    private var core = Core(CoreConfig(dataDir = dir.absolutePath, demoSources = true)).also { claimCoreCallbacks() }
+
+    /** Another one after [addWithUnreleased]. */
+    var gateway = CoreGateway(core, dispatcher, autoRefreshLists = false)
+        private set
 
     /** Adds an ongoing demo title and forgets its [fresh] newest chapters, as if they weren't out yet. */
     suspend fun addWithUnreleased(key: String, fresh: Int): Long {
@@ -47,9 +51,13 @@ class DiskCore(dispatcher: CoroutineDispatcher) {
         // The first refresh stores the chapters without calling them new.
         gateway.call { refreshLibrary() }
         val newest = gateway.call { storedChapters(DEMO, key) }.take(fresh)
+        // Closed meanwhile: two SQLite libraries in one process break each other's locks on the file.
+        core.close()
         SQLiteDatabase.openDatabase(File(dir, "comicly.db").path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             newest.forEach { db.execSQL("DELETE FROM chapter WHERE title_id = ? AND key = ?", arrayOf<Any>(id, it.key)) }
         }
+        core = Core(CoreConfig(dataDir = dir.absolutePath, demoSources = true)).also { claimCoreCallbacks() }
+        gateway = CoreGateway(core, dispatcher, autoRefreshLists = false)
         return id
     }
 }
@@ -140,9 +148,9 @@ class LibraryRefresherTest {
     /** How many notifications one refresh that finds new chapters posts. */
     private suspend fun notifications(inFront: Boolean, automatic: Boolean, enabled: Boolean = true): Int {
         val disk = DiskCore(main.dispatcher)
+        disk.addWithUnreleased("demo-4", 2)
         val core = disk.gateway
         core.setSettings(core.settings().copy(notifyNewChapters = enabled))
-        disk.addWithUnreleased("demo-4", 2)
         val refresher = LibraryRefresher(core)
         var notified = 0
         refresher.notify = { notified++ }
@@ -163,8 +171,8 @@ class LibraryRefresherTest {
     @Test
     fun `updates list, pages, marks and downloads`() = runTest {
         val disk = DiskCore(main.dispatcher)
-        val core = disk.gateway
         disk.addWithUnreleased("demo-4", 3)
+        val core = disk.gateway
         val vm = UpdatesViewModel(core, pageSize = 2)
         assertTrue(vm.state.value.items.isEmpty())
         core.call { refreshLibrary() }

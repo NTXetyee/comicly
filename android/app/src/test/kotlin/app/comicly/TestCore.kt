@@ -22,7 +22,7 @@ fun testCore(io: CoroutineDispatcher = Dispatchers.Unconfined): CoreGateway {
  */
 fun claimCoreCallbacks() {
     val lib = Class.forName("app.comicly.core.UniffiLib").getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
-    listOf("EventListener", "ExportProgress", "PageUpscaler", "SearchListener").forEach { name ->
+    listOf("EventListener", "ExportProgress", "PageUpscaler", "PdfReader", "SearchListener").forEach { name ->
         val callbacks = Class.forName("app.comicly.core.uniffiCallbackInterface$name")
         val register = callbacks.declaredMethods.first { it.name.startsWith("register") }.apply { isAccessible = true }
         register.invoke(callbacks.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null), lib)

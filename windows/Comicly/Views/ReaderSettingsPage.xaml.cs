@@ -13,7 +13,7 @@ public sealed partial class ReaderSettingsPage : Page
 
     public ReaderSettingsViewModel ViewModel { get; } = new(App.Core);
 
-    public string[] Crumbs { get; } = ["Settings", "Reader"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Reader")];
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {

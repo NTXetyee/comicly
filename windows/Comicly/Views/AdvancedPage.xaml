@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.AdvancedPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     AutomationProperties.AutomationId="AdvancedPage">
@@ -28,12 +29,12 @@
                     Margin="1,0,0,6"
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
-                    Text="Browser checks" />
+                    Text="{l:T Text='Browser checks'}" />
                 <toolkit:SettingsCard
                     x:Name="SessionsCard"
                     AutomationProperties.AutomationId="WebSessions"
-                    Description="No site has asked for a browser check yet."
-                    Header="Sites you passed a browser check on">
+                    Description="{l:T Text='No site has asked for a browser check yet.'}"
+                    Header="{l:T Text='Sites you passed a browser check on'}">
                     <toolkit:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE774;" />
                     </toolkit:SettingsCard.HeaderIcon>
@@ -41,14 +42,14 @@
                         x:Name="ClearSessionsButton"
                         AutomationProperties.AutomationId="ClearWebSessions"
                         Click="OnClearSessionsClick"
-                        Content="Clear cookies"
+                        Content="{l:T Text='Clear cookies'}"
                         IsEnabled="False" />
                 </toolkit:SettingsCard>
                 <TextBlock
                     Margin="1,0,0,0"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="Their cookies and the browser's user agent let Comicly load those sites. Clearing them means the next visit asks for a check again."
+                    Text="{l:T Text='Their cookies and the browser`s user agent let Comicly load those sites. Clearing them means the next visit asks for a check again.'}"
                     TextWrapping="Wrap" />
 
 
@@ -56,33 +57,37 @@
                     <TextBlock
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource SettingsSectionHeaderTextStyle}"
-                        Text="Developer" />
+                        Text="{l:T Text='Developer'}" />
                     <toolkit:SettingsCard
-                        Description="Adds the built-in “Comicly Demo” list and source for testing without the network. Takes effect after restarting Comicly."
-                        Header="Demo sources">
+                        Description="{l:T Text='Adds the built-in “Comicly Demo” list and source for testing without the network. Takes effect after restarting Comicly.'}"
+                        Header="{l:T Text='Demo sources'}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xEC7A;" />
                         </toolkit:SettingsCard.HeaderIcon>
                         <ToggleSwitch
+                            OffContent="{l:T Text='Off'}"
+                            OnContent="{l:T Text='On'}"
                             x:Name="DemoToggle"
                             AutomationProperties.AutomationId="DemoSourcesToggle"
-                            AutomationProperties.Name="Demo sources"
+                            AutomationProperties.Name="{l:T Text='Demo sources'}"
                             Toggled="OnDemoToggled" />
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard
-                        Description="Upscales on the CPU even when this device has a GPU or NPU, and lets Anime4K run without a GPU. For testing only."
-                        Header="Upscale on the CPU">
+                        Description="{l:T Text='Upscales on the CPU even when this device has a GPU or NPU, and lets Anime4K run without a GPU. For testing only.'}"
+                        Header="{l:T Text='Upscale on the CPU'}">
                         <toolkit:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE945;" />
                         </toolkit:SettingsCard.HeaderIcon>
                         <ToggleSwitch
+                            OffContent="{l:T Text='Off'}"
+                            OnContent="{l:T Text='On'}"
                             x:Name="CpuUpscaleToggle"
                             AutomationProperties.AutomationId="CpuUpscaleToggle"
-                            AutomationProperties.Name="Upscale on the CPU"
+                            AutomationProperties.Name="{l:T Text='Upscale on the CPU'}"
                             Toggled="OnCpuUpscaleToggled" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="Hide developer options">
-                        <Button Click="OnHideDeveloperClick" Content="Hide" />
+                    <toolkit:SettingsCard Header="{l:T Text='Hide developer options'}">
+                        <Button Click="OnHideDeveloperClick" Content="{l:T Text='Hide'}" />
                     </toolkit:SettingsCard>
                 </StackPanel>
             </StackPanel>

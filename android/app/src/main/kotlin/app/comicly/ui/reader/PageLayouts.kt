@@ -38,22 +38,41 @@ fun PageLayout.isDouble(roomForTwo: Boolean): Boolean = when (this) {
 }
 
 /** Height a page of a spread is drawn at. Pages of a spread share it; widths follow their own proportions. */
-fun spreadHeight(pages: List<IntSize>, viewport: Size, scaling: PageScaling): Float {
-    val aspect = pages.sumOf { it.width.toDouble() / it.height }.toFloat()
+fun spreadHeight(pages: List<IntSize>, viewport: Size, scaling: PageScaling, bands: List<Band> = pages.map { Band.Full }): Float {
+    val aspect = pages.indices.sumOf { pages[it].width.toDouble() / pages[it].height * bands[it].height }.toFloat()
     return when (scaling) {
         PageScaling.FIT_WIDTH -> viewport.width / aspect
         PageScaling.FIT_HEIGHT -> viewport.height
-        PageScaling.ORIGINAL -> pages.maxOf { it.height }.toFloat()
+        PageScaling.ORIGINAL -> pages.indices.maxOf { pages[it].height / bands[it].height }
         PageScaling.FIT_SCREEN -> min(viewport.height, viewport.width / aspect)
     }
 }
 
+/** What a page takes of its spread's height, both from 0 to 1. */
+data class Band(val top: Float, val height: Float) {
+    companion object {
+        val Full = Band(0f, 1f)
+    }
+}
+
+/** Two pages without their margins keep one scale and stand as they stood on the paper. */
+fun spreadBands(sizes: List<IntSize>, parts: List<IntRect>): List<Band> {
+    if (parts.size < 2) return parts.map { Band.Full }
+    val tops = parts.indices.map { parts[it].top.toFloat() / sizes[it].height }
+    val bottoms = parts.indices.map { parts[it].bottom.toFloat() / sizes[it].height }
+    val from = tops.min()
+    val all = bottoms.max() - from
+    return parts.indices.map { Band((tops[it] - from) / all, (bottoms[it] - tops[it]) / all) }
+}
+
 /** Where each page of a spread goes, left to right, in a box that starts at 0,0. */
-fun spreadRects(pages: List<IntSize>, height: Float, rightToLeft: Boolean): List<Rect> {
+fun spreadRects(pages: List<IntSize>, height: Float, rightToLeft: Boolean, bands: List<Band> = pages.map { Band.Full }): List<Rect> {
     var x = 0f
-    val placed = (if (rightToLeft) pages.reversed() else pages).map { size ->
-        val width = height * size.width / size.height
-        Rect(x, 0f, x + width, height).also { x += width }
+    val placed = (if (rightToLeft) pages.indices.reversed() else pages.indices).map { i ->
+        val top = height * bands[i].top
+        val tall = height * bands[i].height
+        val width = tall * pages[i].width / pages[i].height
+        Rect(x, top, x + width, top + tall).also { x += width }
     }
     return if (rightToLeft) placed.reversed() else placed
 }

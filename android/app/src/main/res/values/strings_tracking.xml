@@ -129,8 +129,9 @@
     <string name="ob_tracker_anilist">Signs in on AniList’s page.</string>
     <string name="ob_tracker_mal">Signs in on MyAnimeList’s page.</string>
     <string name="ob_tracker_kitsu">Signs in with your Kitsu email and password.</string>
-    <string name="ob_tracker_mu">Signs in with your MangaUpdates username and password. Its lists have no covers.</string>
-    <string name="ob_tracker_others">The trackers you don’t pick, and MangaBaka, are edited by hand from a title’s tracking sheet. Connect them in Settings › Tracking.</string>
+    <string name="ob_tracker_mu">Signs in with a password. Its lists have no covers.</string>
+    <string name="ob_tracker_mangabaka">Signs in on MangaBaka’s page.</string>
+    <string name="ob_tracker_others">The trackers you don’t pick are edited by hand from a title’s tracking sheet. Connect them in Settings › Tracking.</string>
     <string name="ob_tracker_continue">Continue with %1$s</string>
     <string name="tracking_card">Preferred tracker · %1$s</string>
 </resources>

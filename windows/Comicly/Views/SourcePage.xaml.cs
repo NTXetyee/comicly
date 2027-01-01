@@ -41,7 +41,7 @@ public sealed partial class SourcePage : Page
         QueryBox.Text = "";
         ViewModel = new SourceBrowseViewModel(App.Core, sourceId);
         Bindings.Update();
-        Crumbs.ItemsSource = new[] { "Browse", "…" };
+        Crumbs.ItemsSource = new[] { L.T("Browse"), "…" };
         await ViewModel.LoadAsync();
         if (query.Length > 0)
         {
@@ -49,7 +49,7 @@ public sealed partial class SourcePage : Page
             ViewModel.Query = query;
             await ViewModel.SearchAsync();
         }
-        Crumbs.ItemsSource = new[] { "Browse", ViewModel.SourceName };
+        Crumbs.ItemsSource = new[] { L.T("Browse"), ViewModel.SourceName };
         BuildListingButtons();
         BuildFilters();
         UpdateFiltersLabel();
@@ -121,8 +121,8 @@ public sealed partial class SourcePage : Page
     private void UpdateFiltersLabel()
     {
         var active = ViewModel.CurrentFilterValues().Count;
-        FiltersLabel.Text = active == 0 ? "Filters" : $"Filters ({active})";
-        AutomationProperties.SetName(FiltersButton, active == 0 ? "Filters" : $"Filters, {active} active");
+        FiltersLabel.Text = active == 0 ? L.T("Filters") : L.F($"Filters ({active})");
+        AutomationProperties.SetName(FiltersButton, active == 0 ? L.T("Filters") : L.F($"Filters, {active} active"));
     }
 
     private void OnResetFiltersClick(object sender, RoutedEventArgs e)
@@ -166,12 +166,12 @@ public sealed partial class SourcePage : Page
     private static StackPanel SortControl(SortFilterViewModel f)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var combo = new ComboBox { Header = f.Title.Length > 0 ? f.Title : "Sort by", ItemsSource = f.Options, SelectedIndex = f.Index, MinWidth = 200 };
+        var combo = new ComboBox { Header = f.Title.Length > 0 ? f.Title : L.T("Sort by"), ItemsSource = f.Options, SelectedIndex = f.Index, MinWidth = 200 };
         combo.SelectionChanged += (_, _) => f.Index = combo.SelectedIndex;
         panel.Children.Add(combo);
         if (f.CanAscend)
         {
-            var asc = new ToggleButton { Content = "Ascending", IsChecked = f.Ascending, VerticalAlignment = VerticalAlignment.Bottom };
+            var asc = new ToggleButton { Content = L.T("Ascending"), IsChecked = f.Ascending, VerticalAlignment = VerticalAlignment.Bottom };
             asc.Click += (_, _) => f.Ascending = asc.IsChecked == true;
             panel.Children.Add(asc);
         }
@@ -199,7 +199,7 @@ public sealed partial class SourcePage : Page
         panel.Children.Add(new TextBlock { Text = f.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
         if (f.Options.Any(o => o.CanExclude))
         {
-            panel.Children.Add(new TextBlock { Text = "Click again to exclude.", Style = (Style)Application.Current.Resources["TertiaryCaptionTextStyle"] });
+            panel.Children.Add(new TextBlock { Text = L.T("Click again to exclude."), Style = (Style)Application.Current.Resources["TertiaryCaptionTextStyle"] });
         }
         foreach (var option in f.Options)
         {
@@ -220,8 +220,8 @@ public sealed partial class SourcePage : Page
     private static StackPanel RangeControl(RangeFilterViewModel f)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var from = new NumberBox { Header = $"{f.Title} from", Minimum = f.Minimum, Maximum = f.Maximum, Value = f.From, Width = 150 };
-        var to = new NumberBox { Header = "to", Minimum = f.Minimum, Maximum = f.Maximum, Value = f.To, Width = 150 };
+        var from = new NumberBox { Header = L.F($"{f.Title} from"), Minimum = f.Minimum, Maximum = f.Maximum, Value = f.From, Width = 150 };
+        var to = new NumberBox { Header = L.T("to"), Minimum = f.Minimum, Maximum = f.Maximum, Value = f.To, Width = 150 };
         from.ValueChanged += (_, a) => f.From = a.NewValue;
         to.ValueChanged += (_, a) => f.To = a.NewValue;
         panel.Children.Add(from);
@@ -260,7 +260,7 @@ public sealed partial class SourcePage : Page
         {
             var width = CoverGrid.CellWidth(ResultsGrid.ActualWidth - ResultsGrid.Padding.Left - ResultsGrid.Padding.Right);
             panel.ItemWidth = width;
-            panel.ItemHeight = width * 1.5 + 64;
+            panel.ItemHeight = width * 1.5 + Services.TextSize.TitleBelowCover;
         }
     }
 

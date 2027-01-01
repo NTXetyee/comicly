@@ -32,6 +32,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import app.comicly.upscale.ScreenMotion
+import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -95,17 +97,19 @@ internal sealed interface StripItem {
     }
 }
 
-internal fun stripItems(state: ReaderState, sizeOf: (Int) -> IntSize?, known: List<IntSize>, width: Int, gap: Int, top: Int = 0): List<StripItem> = buildList {
+/** [partOf]: what of a loaded page is shown, in its own pixels. */
+internal fun stripItems(state: ReaderState, partOf: (Int) -> IntRect?, known: List<IntSize>, width: Int, gap: Int, top: Int = 0): List<StripItem> = buildList {
     val estimate = estimatedHeight(known, width)
     if (top > 0 && state.pages.isNotEmpty()) add(StripItem.Top(top))
     state.pages.forEachIndexed { index, page ->
-        val size = sizeOf(index)
+        val part = partOf(index)
+        val size = part?.size
         val space = if (index < state.pages.lastIndex) gap else 0
         when {
             page.url == null -> add(StripItem.Text(index, page.text.orEmpty()))
             size == null -> add(StripItem.Waiting(index, estimate, space))
             else -> {
-                val rows = tileRows(size)
+                val rows = tileRows(part, 1)
                 val edges = rowEdges(rows, width.toFloat() * size.height / size.width)
                 rows.indices.forEach { r ->
                     add(StripItem.Piece(index, r, rows, size, (edges[r + 1] - edges[r]).coerceAtLeast(1), if (r == rows.lastIndex) space else 0))
@@ -165,7 +169,7 @@ fun StripReader(
     val top = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout).getTop(density) + with(density) { 64.dp.roundToPx() }
 
     val items by remember(state.pages, state.generation, width, gap, top) {
-        derivedStateOf { stripItems(current, store::size, store.sizes, width, gap, top) }
+        derivedStateOf { stripItems(current, store::part, store.sizes, width, gap, top) }
     }
     val list = remember(state.generation) {
         LazyListState(
@@ -211,6 +215,10 @@ fun StripReader(
                 turned()
             }
         }
+    }
+
+    LaunchedEffect(list) {
+        snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.drop(1).collect { ScreenMotion.moved() }
     }
 
     DisposableEffect(list) {

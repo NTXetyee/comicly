@@ -1,10 +1,12 @@
 package app.comicly
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
@@ -24,8 +26,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.comicly.core.Theme
+import app.comicly.data.AppLanguage
 import app.comicly.downloads.DownloadNotificationPermission
 import app.comicly.downloads.DownloadsLink
+import app.comicly.files.OwnFiles
 import app.comicly.ui.ComiclyApp
 import app.comicly.ui.KeyHost
 import app.comicly.ui.LocalAppearance
@@ -37,14 +41,22 @@ import app.comicly.ui.onboarding.OnboardingViewModel
 import app.comicly.ui.settings.AppearanceViewModel
 import app.comicly.ui.theme.ComiclyTheme
 import app.comicly.ui.theme.isDark
+import app.comicly.upscale.ScreenMotion
 import app.comicly.upscale.Upscaler
 
 class MainActivity : ComponentActivity(), KeyHost {
     override var keyHandler: ((KeyEvent) -> Boolean)? = null
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
+
     // Public in Activity; AndroidX only marks its own override as internal.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = keyHandler?.invoke(event) == true || super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        ScreenMotion.touched()
+        return super.dispatchTouchEvent(event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -52,7 +64,10 @@ class MainActivity : ComponentActivity(), KeyHost {
         val app = application as ComiclyApplication
         val core = app.core
         if (core != null) Upscaler.of(this).probeSoon()
-        if (savedInstanceState == null) DownloadsLink.handle(intent)
+        if (savedInstanceState == null) {
+            DownloadsLink.handle(intent)
+            core?.let { OwnFiles.handle(this, it, intent) }
+        }
         // A tracker's sign-in page returns here (comicly://auth/…), also after Android ended the app.
         app.tracking?.handle(intent)
         setContent {
@@ -67,6 +82,7 @@ class MainActivity : ComponentActivity(), KeyHost {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         DownloadsLink.handle(intent)
+        (application as ComiclyApplication).core?.let { OwnFiles.handle(this, it, intent) }
         (application as ComiclyApplication).tracking?.handle(intent)
     }
 }
@@ -91,7 +107,7 @@ fun ComiclyRoot() {
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
-    ComiclyTheme(theme = theme, trueBlack = settings?.trueBlack ?: false) {
+    ComiclyTheme(theme = theme, trueBlack = settings?.trueBlack ?: false, accent = settings?.accentColor) {
         CompositionLocalProvider(LocalAppearance provides appearance) {
             val onboarding: OnboardingViewModel = viewModel { OnboardingViewModel(core) }
             val steps by onboarding.state.collectAsStateWithLifecycle()

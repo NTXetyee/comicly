@@ -53,7 +53,7 @@ public sealed partial class SettingsPage : Page
         catch (Comicly.ViewModels.Models.CoreFailure)
         {
         }
-        var (title, description, action) = SettingsCatalog.TrackerCard(account, App.Sync.StatusText, App.Core.PreferredName);
+        var (title, description, action) = SettingsCatalog.TrackerCard(account, App.Sync.StatusText, App.Core.PreferredName, App.Sync.SignInNeeded is not null);
         card.Header = title;
         card.Description = description;
         card.Content = action is null ? null : new TextBlock
@@ -110,7 +110,7 @@ public sealed partial class SettingsPage : Page
             card.MinHeight = 76;
             card.Content = new TextBlock
             {
-                Text = "Connect",
+                Text = L.T("Connect"),
                 Style = (Style)Application.Current.Resources["AccentBodyTextStyle"],
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -120,12 +120,12 @@ public sealed partial class SettingsPage : Page
             // U4: rows that open a "Coming in M…" page say so before they are clicked.
             card.Content = new TextBlock
             {
-                Text = "Soon",
+                Text = L.T("Soon"),
                 Style = (Style)Application.Current.Resources["TertiaryCaptionTextStyle"],
                 VerticalAlignment = VerticalAlignment.Center,
             };
         }
-        AutomationProperties.SetName(card, row.Milestone is not null && row.Key != "tracker" ? row.AutomationName + ", coming soon" : row.AutomationName);
+        AutomationProperties.SetName(card, row.Milestone is not null && row.Key != "tracker" ? row.AutomationName + ", " + L.T("coming soon") : row.AutomationName);
         AutomationProperties.SetAutomationId(card, "Settings_" + row.Key);
         card.Click += OnRowClick;
         return card;
@@ -162,7 +162,13 @@ public sealed partial class SettingsPage : Page
                 window.NavigateSub(typeof(AboutPage));
                 break;
             case SettingsTarget.SourceLists:
-                window.NavigateSub(typeof(SourceListsPage), "Settings");
+                window.NavigateSub(typeof(SourceListsPage), L.T("Settings"));
+                break;
+            case SettingsTarget.Backups:
+                window.NavigateSub(typeof(BackupsPage));
+                break;
+            case SettingsTarget.DeviceSync:
+                window.NavigateSub(typeof(DeviceSyncPage));
                 break;
             case SettingsTarget.Advanced:
                 window.NavigateSub(typeof(AdvancedPage));

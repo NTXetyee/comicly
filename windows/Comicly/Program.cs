@@ -1,4 +1,5 @@
 using Comicly.Services;
+using Comicly.ViewModels.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -30,6 +31,17 @@ public static class Program
             WinRT.ComWrappersSupport.InitializeComWrappers();
             return Upscaler.RunBenchmarkAsync(benchOut, images).GetAwaiter().GetResult();
         }
+        // The browser sends a tracker's answer back (Services/SignInLink.cs), no UI.
+        if (args is [SignInReply.Argument, var pipe, var link])
+        {
+            return SignInReply.Send(pipe, link) ? 0 : 1;
+        }
+        // For the setup program (Services/Uninstall.cs), no UI.
+        if (args is ["--close"] or ["--clean-up", ..])
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return Uninstall.Run(args);
+        }
         CrashLog.StartSession();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
@@ -43,6 +55,8 @@ public static class Program
         try
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
+            // Before XAML starts: Windows' own controls read their language then.
+            AppLanguage.Apply(App.Prefs.Language);
             Application.Start(_p =>
             {
                 try

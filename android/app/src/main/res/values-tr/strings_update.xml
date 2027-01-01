@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_to">v%1$s sürümüne güncelle</string>
+    <string name="update_ready">Kuruluma hazır. Kitaplığın olduğu gibi kalır.</string>
+    <string name="update_allow">Önce Comicly’nin uygulama yüklemesine izin ver, sonra geri dön</string>
+    <string name="update_size">Önce %1$d MB indirilir</string>
+    <string name="update_downloading">İndiriliyor…</string>
+    <string name="update_no_download">İndirilemedi. Tekrar denemek için dokun.</string>
+    <string name="update_wont_fit">Bu sürüm sendekinin üzerine kurulamıyor</string>
+    <string name="update_no_installer">Android yükleyicisi açılamadı</string>
+    <string name="update_check">Güncellemelere bak</string>
+    <string name="update_where">GitHub’da</string>
+    <string name="update_looking">Bakılıyor…</string>
+    <string name="update_none">En yeni sürüm sende</string>
+    <string name="update_no_answer">GitHub yanıt vermedi. Bağlantını kontrol et.</string>
+    <string name="update_auto">Kendiliğinden bak</string>
+    <string name="update_auto_sub">Günde bir kez. Senin hakkında hiçbir şey gönderilmez.</string>
+    <string name="update_news">Yenilikler</string>
+    <string name="update_news_sub">Tüm sürümler GitHub’da</string>
+    <string name="update_badge_cd">Güncelleme var</string>
+</resources>

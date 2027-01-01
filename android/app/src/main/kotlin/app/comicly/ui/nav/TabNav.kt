@@ -54,6 +54,7 @@ private const val ROUTE_DOWNLOADS = "downloads"
 @Composable
 fun TabNavHost(
     destination: Destination,
+    returnTo: MutableSharedFlow<Pair<String, String>>,
     openRequests: MutableSharedFlow<Pair<String, String>>? = null,
     root: @Composable (TabNavigator) -> Unit,
 ) {
@@ -62,10 +63,10 @@ fun TabNavHost(
     OnTabReselected(destination) {
         if (nav.previousBackStackEntry != null) nav.popBackStack(ROUTE_ROOT, inclusive = false)
     }
-    if (openRequests != null) {
-        LaunchedEffect(openRequests) {
-            openRequests.collect { (sourceId, key) ->
-                openRequests.resetReplayCache()
+    for (requests in listOfNotNull(returnTo, openRequests)) {
+        LaunchedEffect(requests) {
+            requests.collect { (sourceId, key) ->
+                requests.resetReplayCache()
                 navigator.openTitle(sourceId, key)
             }
         }

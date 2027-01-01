@@ -17,13 +17,13 @@ public sealed class SyncLogRow(SyncLogItem item, DateTime now)
 
     public string Title => Item.Kind switch
     {
-        SyncLogKind.ProgressSent or SyncLogKind.ProgressPulled => $"{Name} → Ch. {Item.Value}",
+        SyncLogKind.ProgressSent or SyncLogKind.ProgressPulled => L.F($"{Name} → Ch. {Item.Value}"),
         SyncLogKind.StatusSent or SyncLogKind.StatusPulled => $"{Name} → {StatusName(Item.Value)}",
-        SyncLogKind.ScoreSent => $"{Name} → score {Item.Value}",
-        SyncLogKind.Created => $"{Name} added to {TrackerLabel}",
-        SyncLogKind.Removed => $"{Name} removed from {TrackerLabel}",
-        SyncLogKind.Added => $"{Name} added",
-        SyncLogKind.RemovedOnTracker => $"{Name} removed on {TrackerLabel}",
+        SyncLogKind.ScoreSent => L.F($"{Name} → score {Item.Value}"),
+        SyncLogKind.Created => L.F($"{Name} added to {TrackerLabel}"),
+        SyncLogKind.Removed => L.F($"{Name} removed from {TrackerLabel}"),
+        SyncLogKind.Added => L.F($"{Name} added"),
+        SyncLogKind.RemovedOnTracker => L.F($"{Name} removed on {TrackerLabel}"),
         _ => Name,
     };
 
@@ -34,20 +34,20 @@ public sealed class SyncLogRow(SyncLogItem item, DateTime now)
             var what = Item.Kind switch
             {
                 SyncLogKind.ProgressSent when Item.Previous is { } p && uint.TryParse(p, out var had) && uint.TryParse(Item.Value, out var now) && had > now
-                    => $"Sent to {TrackerLabel} · lowered from {p}",
-                SyncLogKind.ProgressSent when Item.Previous is { } p => $"Sent to {TrackerLabel} · {TrackerLabel} had {p}",
+                    => L.F($"Sent to {TrackerLabel} · lowered from {p}"),
+                SyncLogKind.ProgressSent when Item.Previous is { } p => L.F($"Sent to {TrackerLabel} · {TrackerLabel} had {p}"),
                 SyncLogKind.ProgressSent or SyncLogKind.StatusSent or SyncLogKind.ScoreSent or SyncLogKind.Created or SyncLogKind.Removed
-                    => $"Sent to {TrackerLabel}",
-                SyncLogKind.ProgressPulled when Item.Previous is { } p => $"Changed on {TrackerLabel} · you were at Ch. {p}",
-                SyncLogKind.StatusPulled when Item.Previous is { } p => $"Changed on {TrackerLabel} · was {StatusName(p)}",
-                SyncLogKind.Added => $"From {TrackerLabel} · {FolderName(Item.Value)}",
-                SyncLogKind.RemovedOnTracker => "Kept in your library and flagged",
-                _ => $"Changed on {TrackerLabel}",
+                    => L.F($"Sent to {TrackerLabel}"),
+                SyncLogKind.ProgressPulled when Item.Previous is { } p => L.F($"Changed on {TrackerLabel} · you were at Ch. {p}"),
+                SyncLogKind.StatusPulled when Item.Previous is { } p => L.F($"Changed on {TrackerLabel} · was {StatusName(p)}"),
+                SyncLogKind.Added => L.F($"From {TrackerLabel} · {FolderName(Item.Value)}"),
+                SyncLogKind.RemovedOnTracker => L.T("Kept in your library and flagged"),
+                _ => L.F($"Changed on {TrackerLabel}"),
             };
             var parts = new List<string> { what, Ago(DateTimeOffset.FromUnixTimeSeconds(Item.At).LocalDateTime, now) };
             if (Item.Undone)
             {
-                parts.Add("undone");
+                parts.Add(L.T("undone"));
             }
             return string.Join(" · ", parts);
         }
@@ -63,40 +63,40 @@ public sealed class SyncLogRow(SyncLogItem item, DateTime now)
 
     public bool CanUndo => Item.CanUndo;
 
-    public string UndoName => $"Undo: {Title}";
+    public string UndoName => L.F($"Undo: {Title}");
 
     public string AutomationName => $"{Title}, {Detail}";
 
-    private string Name => Item.Title.Length > 0 ? Item.Title : "A title";
+    private string Name => Item.Title.Length > 0 ? Item.Title : L.T("A title");
 
     public static string StatusName(string anilist) => anilist switch
     {
-        "CURRENT" => "Reading",
-        "PLANNING" => "Plan to Read",
-        "COMPLETED" => "Completed",
-        "PAUSED" => "On Hold",
-        "DROPPED" => "Dropped",
-        "REPEATING" => "Rereading",
+        "CURRENT" => L.T("Reading"),
+        "PLANNING" => L.T("Plan to Read"),
+        "COMPLETED" => L.T("Completed"),
+        "PAUSED" => L.T("On Hold"),
+        "DROPPED" => L.T("Dropped"),
+        "REPEATING" => L.T("Rereading"),
         _ => anilist,
     };
 
     public static string FolderName(string key) => key switch
     {
-        "reading" => "Reading",
-        "planning" => "Plan to Read",
-        "completed" => "Completed",
-        "on_hold" => "On Hold",
-        "dropped" => "Dropped",
-        "rereading" => "Rereading",
+        "reading" => L.T("Reading"),
+        "planning" => L.T("Plan to Read"),
+        "completed" => L.T("Completed"),
+        "on_hold" => L.T("On Hold"),
+        "dropped" => L.T("Dropped"),
+        "rereading" => L.T("Rereading"),
         _ => key,
     };
 
     public static string Ago(DateTime at, DateTime now)
     {
         var d = now - at;
-        if (d.TotalMinutes < 1) return "just now";
-        if (d.TotalMinutes < 60) return $"{(int)d.TotalMinutes} min ago";
-        if (d.TotalHours < 24) return $"{(int)d.TotalHours} h ago";
+        if (d.TotalMinutes < 1) return L.T("just now");
+        if (d.TotalMinutes < 60) return L.F($"{(int)d.TotalMinutes} min ago");
+        if (d.TotalHours < 24) return L.F($"{(int)d.TotalHours} h ago");
         return at.ToString("d MMM", CultureInfo.CurrentCulture);
     }
 }
@@ -131,9 +131,9 @@ public sealed partial class SyncCenterViewModel(CoreHost core) : CoreViewModel(c
 
     public bool HasAttention => UnlinkedCount > 0 || RemovedCount > 0;
 
-    public string UnlinkedText => UnlinkedCount == 1 ? $"1 {Core.PreferredName} title has no source yet" : $"{UnlinkedCount} {Core.PreferredName} titles have no source yet";
+    public string UnlinkedText => UnlinkedCount == 1 ? L.F($"1 {Core.PreferredName} title has no source yet") : L.F($"{UnlinkedCount} {Core.PreferredName} titles have no source yet");
 
-    public string RemovedText => RemovedCount == 1 ? $"1 title was removed on {Core.PreferredName}" : $"{RemovedCount} titles were removed on {Core.PreferredName}";
+    public string RemovedText => RemovedCount == 1 ? L.F($"1 title was removed on {Core.PreferredName}") : L.F($"{RemovedCount} titles were removed on {Core.PreferredName}");
 
     public async Task LoadAsync(TrackerSync sync)
     {
@@ -158,28 +158,28 @@ public sealed partial class SyncCenterViewModel(CoreHost core) : CoreViewModel(c
             HasActivity = Activity.Count > 0;
 
             var name = Core.PreferredName;
-            Headline = account is null ? $"{name} · not connected"
-                : sync.SignInNeeded is not null ? $"{name} · sign in again"
-                : queue.Any(q => q.Error is not null) ? $"{name} · changes waiting"
-                : $"{name} · in sync";
+            Headline = account is null ? L.F($"{name} · not connected")
+                : sync.SignInNeeded is not null ? L.F($"{name} · sign in again")
+                : queue.Any(q => q.Error is not null) ? L.F($"{name} · changes waiting")
+                : L.F($"{name} · in sync");
             var parts = new List<string>();
             if (account is not null)
             {
-                parts.Add(sync.SignInNeeded is not null ? $"{account.Name} · the sign-in stopped working" : $"Signed in as {account.Name}");
+                parts.Add(sync.SignInNeeded is not null ? L.F($"{account.Name} · the sign-in stopped working") : L.F($"Signed in as {account.Name}"));
             }
             if (sync.LastSync is { } last)
             {
-                parts.Add($"pulled {SyncLogRow.Ago(last, now)}");
+                parts.Add(L.F($"pulled {SyncLogRow.Ago(last, now)}"));
             }
             if (log.FirstOrDefault(l => l.Kind is SyncLogKind.ProgressSent or SyncLogKind.StatusSent or SyncLogKind.ScoreSent or SyncLogKind.Created or SyncLogKind.Removed) is { } pushed)
             {
-                parts.Add($"pushed {SyncLogRow.Ago(DateTimeOffset.FromUnixTimeSeconds(pushed.At).LocalDateTime, now)}");
+                parts.Add(L.F($"pushed {SyncLogRow.Ago(DateTimeOffset.FromUnixTimeSeconds(pushed.At).LocalDateTime, now)}"));
             }
-            parts.Add(queue.Length == 1 ? "1 waiting" : $"{queue.Length} waiting");
+            parts.Add(queue.Length == 1 ? L.T("1 waiting") : L.F($"{queue.Length} waiting"));
             Summary = string.Join(" · ", parts);
             if (queue.FirstOrDefault(q => q.Error is not null)?.Error is { } why)
             {
-                Summary += $"\n{why}";
+                Summary += $"\n{L.Core(why)}";
             }
         }, busy: false);
     }

@@ -105,7 +105,7 @@ impl Db {
         for row in rows {
             let (c, status, started) = row?;
             let completed = matches!(status, Some(2) | Some(3));
-            let local = c.source_id.is_empty();
+            let local = c.source_id.is_empty() || c.source_id == crate::source::files::ID;
             if local || (skip_completed && completed) || (skip_unstarted && !started) {
                 skipped += 1;
             } else {

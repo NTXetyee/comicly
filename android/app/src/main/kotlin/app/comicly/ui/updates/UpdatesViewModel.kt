@@ -7,6 +7,7 @@ import app.comicly.core.ChapterUpdate
 import app.comicly.core.CoreEvent
 import app.comicly.core.CoreException
 import app.comicly.data.CoreGateway
+import app.comicly.files.OWN_FILES
 import app.comicly.ui.common.UiText
 import app.comicly.ui.common.uiText
 import kotlinx.coroutines.channels.Channel
@@ -31,7 +32,7 @@ data class UpdatesUiState(
     val selecting: Boolean get() = selected.isNotEmpty()
     val selectedItems: List<ChapterUpdate> get() = items.filter { it.id in selected }
 
-    fun canDownload(item: ChapterUpdate): Boolean = !item.downloaded && !item.chapter.locked && item.id !in queued
+    fun canDownload(item: ChapterUpdate): Boolean = !item.downloaded && item.sourceId != OWN_FILES && !item.chapter.locked && item.id !in queued
 }
 
 /** L10: the core's update feed, a page at a time. */

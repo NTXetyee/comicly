@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › Sync between devices -->
+<resources>
+    <string name="settings_device_sync">Sync between devices</string>
+    <string name="devsync_switch">Keep your devices in sync</string>
+    <string name="devsync_switch_sub">Through a folder that Google Drive or Syncthing keeps the same on them. No account with Comicly, no server.</string>
+    <string name="devsync_what">Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files. OneDrive’s app doesn’t let Comicly use its folders on Android.</string>
+    <string name="devsync_status">Status</string>
+    <string name="devsync_never">Not synced yet</string>
+    <string name="devsync_last">Last synced %1$s%2$s</string>
+    <string name="devsync_again">%1$s. Comicly tries again by itself.</string>
+    <string name="devsync_folder">Folder</string>
+    <string name="devsync_name">This device</string>
+    <string name="devsync_name_label">Name of this device</string>
+    <string name="devsync_others">Other devices</string>
+    <string name="devsync_no_others">No other device yet. Turn this on in Comicly there and pick the same folder.</string>
+    <string name="devsync_unnamed">Unnamed device</string>
+    <string name="devsync_heard">Last heard from %1$s</string>
+    <string name="devsync_today">today, %1$s</string>
+    <string name="devsync_yesterday">yesterday, %1$s</string>
+    <string name="devsync_came">%1$s came in</string>
+    <string name="devsync_removed">%1$s removed</string>
+    <string name="devsync_read">reading updated in %1$s</string>
+    <string name="devsync_added">%1$s added</string>
+    <string name="devsync_folder_gone">Comicly can’t open the sync folder any more. Pick it again</string>
+    <string name="devsync_folder_away">The sync folder can’t be reached right now</string>
+</resources>

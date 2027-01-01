@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Comicly</string>
+    <string name="app_name" translatable="false">Comicly</string>
 
     <!-- Destinations -->
     <string name="nav_library">Library</string>
@@ -74,6 +74,22 @@
     <string name="theme_dark">Dark</string>
     <string name="appearance_true_black">True black</string>
     <string name="appearance_true_black_sub">Pure black backgrounds for OLED screens</string>
+    <string name="appearance_accent">Accent color</string>
+    <string name="accent_lime">Lime</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_yellow">Yellow</string>
+    <string name="accent_own">Your own color</string>
+    <string name="accent_hue">Color</string>
+    <string name="accent_saturation">Strength</string>
+    <string name="accent_brightness">Brightness</string>
+    <string name="accent_use">Use</string>
+    <string name="appearance_language">Language</string>
+    <string name="language_system">System</string>
     <string name="appearance_grid">Library grid</string>
     <string name="appearance_columns_portrait">Covers per row (portrait)</string>
     <string name="appearance_columns_landscape">Covers per row (landscape)</string>
@@ -143,8 +159,6 @@
     <string name="about_license">Free and open source · GPL-3.0</string>
     <string name="about_logo_cd">Comicly app icon</string>
     <string name="about_source">Source code on GitHub</string>
-    <string name="about_updates">Check for updates</string>
-    <string name="about_updates_sub">From GitHub Releases</string>
     <string name="about_built_on">Built on</string>
     <string name="about_aidoku_sub">Source format and layout inspiration</string>
     <string name="about_esrgan_sub">BSD-3-Clause</string>
@@ -173,6 +187,7 @@
     <string name="retry">Try again</string>
     <string name="resume_cd">Resume %1$s</string>
     <string name="lang_multi">Multiple languages</string>
+    <string name="lang_multi_short">Multi</string>
     <string name="lang_unknown">Other</string>
     <string name="badge_in_library">In library</string>
     <plurals name="badge_unread">
@@ -263,8 +278,11 @@
     <string name="error_title_not_found">This title couldn’t be found.</string>
     <string name="error_challenge">This site asks for a quick browser check. Try again to open it.</string>
     <string name="error_challenge_host">%1$s asks for a quick browser check. Try again to open it.</string>
+    <string name="error_challenge_refused">%1$s still turns Comicly away after the browser check, so this source can’t load right now.</string>
     <string name="error_tracker">The tracker ran into a problem.</string>
     <string name="error_tracker_signed_out">Sign in to your tracker again.</string>
+    <string name="error_file">The file couldn’t be read.</string>
+    <string name="error_backup">The backup couldn’t be read or written.</string>
 
     <!-- Browser check (B6) -->
     <string name="browser_done">Done</string>

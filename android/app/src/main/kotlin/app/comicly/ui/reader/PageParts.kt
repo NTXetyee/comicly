@@ -72,8 +72,9 @@ data class Pieces(val rows: List<IntRect>, val bitmaps: List<ImageBitmap?>) {
 @Composable
 fun rememberPieces(store: PageStore, page: Int, area: IntRect, drawnWidth: Float, onFailed: () -> Unit): State<Pieces> {
     val image = store.image(page)
-    val sample = image?.let { sampleFor(it.size, drawnWidth) } ?: 1
-    val scale = image?.let { (it.size.width / (store.size(page)?.width ?: it.size.width)).coerceAtLeast(1) } ?: 1
+    val whole = store.size(page)?.width ?: area.width
+    val sample = image?.let { sampleFor(it.size, drawnWidth * whole / area.width) } ?: 1
+    val scale = image?.let { (it.size.width / whole).coerceAtLeast(1) } ?: 1
     val rows = remember(area, scale) { tileRows(area, scale) }
     fun IntRect.inImage() = IntRect(left * scale, top * scale, right * scale, bottom * scale)
     val first = remember(page) { Pieces(rows, rows.map { row -> image?.let { store.cached(page, it, row.inImage(), sample) } }) }

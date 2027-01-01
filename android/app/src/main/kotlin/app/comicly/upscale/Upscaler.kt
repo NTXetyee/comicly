@@ -59,7 +59,9 @@ class Upscaler internal constructor(
 
     // OpenGL and LiteRT objects stay on the thread that made them.
     private val thread: ExecutorCoroutineDispatcher =
-        Executors.newSingleThreadExecutor { Thread(it, "upscaler").apply { isDaemon = true } }.asCoroutineDispatcher()
+        Executors.newSingleThreadExecutor { work ->
+            Thread({ Workers.yieldToDrawing(); work.run() }, "upscaler").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val probeGate = Mutex()
     private val gate = Mutex()
@@ -112,7 +114,13 @@ class Upscaler internal constructor(
             try {
                 withContext(thread) {
                     val job = coroutineContext
-                    Outcome.Done(PageImage.enlarge(image, engineFor(resolved), scale) { job.ensureActive() })
+                    val engine = engineFor(resolved)
+                    Outcome.Done(
+                        PageImage.enlarge(image, engine, scale) {
+                            job.ensureActive()
+                            if (engine.holdsUpDrawing) ScreenMotion.waitUntilStill { job.ensureActive() }
+                        },
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -189,6 +197,6 @@ class Upscaler internal constructor(
 }
 
 private class DeviceEngines(private val context: Context) : Engines {
-    override fun animeVideo(device: UpscaleDevice) = AnimeVideo { LiteRtModel.open(context, it, device) }
+    override fun animeVideo(device: UpscaleDevice) = AnimeVideo(holdsUpDrawing = device == UpscaleDevice.GPU) { LiteRtModel.open(context, it, device) }
     override fun anime4k() = Anime4K.open(context.assets)
 }

@@ -139,6 +139,7 @@ private val Tracker.how: Int
         Tracker.ANI_LIST -> R.string.ob_tracker_anilist
         Tracker.MY_ANIME_LIST -> R.string.ob_tracker_mal
         Tracker.KITSU -> R.string.ob_tracker_kitsu
+        Tracker.MANGA_BAKA -> R.string.ob_tracker_mangabaka
         else -> R.string.ob_tracker_mu
     }
 

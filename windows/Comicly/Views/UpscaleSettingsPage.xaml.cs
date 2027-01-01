@@ -20,7 +20,7 @@ public sealed partial class UpscaleSettingsPage : Page
 
     public UpscaleSettingsViewModel ViewModel { get; } = new(App.Core);
 
-    public string[] Crumbs { get; } = ["Settings", "Upscaling"];
+    public string[] Crumbs { get; } = [L.T("Settings"), L.T("Upscaling")];
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -64,29 +64,29 @@ public sealed partial class UpscaleSettingsPage : Page
         {
             probe = null;
         }
-        DeviceCard.Header = Upscaler.IsProbing ? "Checking…" : Upscaler.Available ? "Ready" : "Unavailable";
-        DeviceCard.Description = Upscaler.IsProbing ? "Measuring how fast this PC upscales."
+        DeviceCard.Header = Upscaler.IsProbing ? L.T("Checking…") : Upscaler.Available ? L.T("Ready") : L.T("Unavailable");
+        DeviceCard.Description = Upscaler.IsProbing ? L.T("Measuring how fast this PC upscales.")
             : Upscaler.Available ? string.Join(" ", new[] { Comicly.Core.UpscaleModel.AnimeVideoV3, Comicly.Core.UpscaleModel.Anime4K }
                 .Where(Upscaler.IsAvailable)
-                .Select(m => $"{Upscaler.ModelName(m)} runs on the {Upscaler.DeviceLabelFor(m)} ({Upscaler.DeviceNameFor(m)})."))
+                .Select(m => L.F($"{Upscaler.ModelName(m)} runs on the {Upscaler.DeviceLabelFor(m)} ({Upscaler.DeviceNameFor(m)}).")))
             : Upscaler.UnavailableReason;
-        Describe(GpuCard, GpuRole, probe?.Gpu, probe?.Device == UpscaleDevice.Gpu, "Used first");
-        Describe(NpuCard, NpuRole, probe?.Npu, probe?.Device == UpscaleDevice.Npu, "Fallback");
+        Describe(GpuCard, GpuRole, probe?.Gpu, probe?.Device == UpscaleDevice.Gpu, L.T("Used first"));
+        Describe(NpuCard, NpuRole, probe?.Npu, probe?.Device == UpscaleDevice.Npu, L.T("Fallback"));
         if (!Upscaler.IsProbing) // Rows don't jump while it measures.
         {
             CpuCard.Visibility = probe?.Cpu is null ? Visibility.Collapsed : Visibility.Visible;
         }
-        Describe(CpuCard, CpuRole, probe?.Cpu, probe?.Device == UpscaleDevice.Cpu, "Last resort", cpu: true);
+        Describe(CpuCard, CpuRole, probe?.Cpu, probe?.Device == UpscaleDevice.Cpu, L.T("Last resort"), cpu: true);
         Describe(Anime4KCard, Anime4KRole, probe?.Anime4K, Upscaler.IsAvailable(Comicly.Core.UpscaleModel.Anime4K), "", anime4k: true);
 
         // The model that runs, and what each one is; one this device can't run is disabled and says why.
         var run = Upscaler.Resolve(ViewModel.Model) ?? ViewModel.Model;
         ModelCard.Description = run == Comicly.Core.UpscaleModel.Anime4K
-            ? "Shader upscaler · GPU only · fastest, lighter cleanup"
-            : "Real-ESRGAN AnimeVideo v3 · GPU, NPU or CPU · cleaner lines";
+            ? L.T("Shader upscaler · GPU only · fastest, lighter cleanup")
+            : L.T("Real-ESRGAN AnimeVideo v3 · GPU, NPU or CPU · cleaner lines");
         if (run != ViewModel.Model)
         {
-            ModelCard.Description += $" · used because {Upscaler.ModelName(ViewModel.Model)} can't run here";
+            ModelCard.Description += L.F($" · used because {Upscaler.ModelName(ViewModel.Model)} can't run here");
         }
         foreach (var (item, model) in new[] { (ModelVideoItem, Comicly.Core.UpscaleModel.AnimeVideoV3), (ModelAnime4KItem, Comicly.Core.UpscaleModel.Anime4K) })
         {
@@ -96,9 +96,9 @@ public sealed partial class UpscaleSettingsPage : Page
 
         // The processor is slow: say so where upscaling is turned on, with this PC's time a page.
         var slow = Upscaler.SlowWarningFor(ViewModel.Model);
-        WhileReadingCard.Description = slow.Length > 0 ? slow : "Titles you set in the reader keep their own choice.";
+        WhileReadingCard.Description = slow.Length > 0 ? slow : L.T("Titles you set in the reader keep their own choice.");
         FormatCard.Description = (slow.Length > 0 ? slow + " " : "")
-            + "Chapters are upscaled at the scale above after they download. WebP keeps every pixel in about a third less space than PNG.";
+            + L.T("Chapters are upscaled at the scale above after they download. WebP keeps every pixel in about a third less space than PNG.");
 
         // Disabled looks disabled and says why on hover.
         var reason = Upscaler.Available ? null : Upscaler.UnavailableReason;
@@ -117,14 +117,14 @@ public sealed partial class UpscaleSettingsPage : Page
         // A picked card that isn't there now stays in the list, so the choice can be seen and changed.
         var missing = picked is not null && gpus.Count > 0 && !gpus.Contains(picked);
         GpuPickCard.Visibility = gpus.Count > 1 || missing ? Visibility.Visible : Visibility.Collapsed;
-        GpuPickCard.Description = missing ? "Your card isn't available right now, so Comicly uses Automatic until it's back."
-            : "Automatic uses the fastest one.";
+        GpuPickCard.Description = missing ? L.T("Your card isn't available right now, so Comicly uses Automatic until it's back.")
+            : L.T("Automatic uses the fastest one.");
         List<string?> names = [null, .. gpus];
-        List<string> lines = [$"Automatic ({gpus.FirstOrDefault()})", .. gpus];
+        List<string> lines = [L.F($"Automatic ({gpus.FirstOrDefault()})"), .. gpus];
         if (missing)
         {
             names.Add(picked);
-            lines.Add($"{picked} (not available)");
+            lines.Add(L.F($"{picked} (not available)"));
         }
         // Filled again only when the cards changed: an open list would close.
         if (!lines.SequenceEqual(GpuBox.Items.Cast<string>()))
@@ -160,21 +160,21 @@ public sealed partial class UpscaleSettingsPage : Page
     {
         if (r is null)
         {
-            card.Description = Upscaler.IsProbing ? "Checking…" : "";
+            card.Description = Upscaler.IsProbing ? L.T("Checking…") : "";
             role.Text = "";
             return;
         }
         if (r.TileMs is { } ms)
         {
             var page = anime4k ? Upscaler.Anime4KPageMs(ms) : Upscaler.PageMs(ms);
-            card.Description = $"{r.Name} · about {Upscaler.FormatMs(page)} a page";
-            role.Text = anime4k ? used ? "Ready" : "Too slow"
-                : used ? "In use" : !cpu && page > Upscaler.PageBudgetMs ? "Too slow" : fallbackRole;
+            card.Description = L.F($"{r.Name} · about {Upscaler.FormatMs(page)} a page");
+            role.Text = anime4k ? used ? L.T("Ready") : L.T("Too slow")
+                : used ? L.T("In use") : !cpu && page > Upscaler.PageBudgetMs ? L.T("Too slow") : fallbackRole;
         }
         else
         {
-            card.Description = r.Problem ?? "";
-            role.Text = "Not available";
+            card.Description = L.Core(r.Problem ?? "");
+            role.Text = L.T("Not available");
         }
     }
 

@@ -74,7 +74,7 @@ public sealed partial class MainWindow : Window
             if (e.PropertyName == nameof(ShellViewModel.LastError) && _shell.LastError is { } error)
             {
                 CrashLog.Note("Shell: " + error);
-                StartupInfoBar.Title = "Something went wrong";
+                StartupInfoBar.Title = L.T("Something went wrong");
                 StartupInfoBar.Message = error;
                 StartupInfoBar.IsOpen = true;
             }
@@ -90,22 +90,91 @@ public sealed partial class MainWindow : Window
 
         if (_shell.StartupError is { } error)
         {
-            StartupInfoBar.Message = $"Comicly is running without saving changes this time. {error}";
+            StartupInfoBar.Message = L.F($"Comicly is running without saving changes this time. {error}");
             StartupInfoBar.IsOpen = true;
         }
 
         CrashInfoBar.IsOpen = Services.CrashLog.LastRunCrashed && _shell.StartupError is null;
-        Closed += (_, _) => Services.CrashLog.EndSession();
+        Closed += (_, _) =>
+        {
+            Services.DeviceSync.Finish();
+            Services.CrashLog.EndSession();
+        };
         Services.SessionEnd.Watch(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
         Navigate("library");
+        ReturnAfterUpdate();
+        ShowUpdate();
+        Services.AppUpdate.Updater.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(ShowUpdate);
         await StartOnboardingAsync();
+    }
+
+    // Updates of Comicly itself ----------------------------------------------------------------
+
+    private void ShowUpdate()
+    {
+        var u = Services.AppUpdate.Updater;
+        UpdateNavItem.Visibility = u.HasUpdate ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNavItem.Content = u.Label;
+        UpdateNavItem.IsEnabled = u.CanStart;
+        UpdateBadge.Visibility = u.CanStart ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(UpdateNavItem, u.Label);
+        ToolTipService.SetToolTip(UpdateNavItem, u.Hint);
+    }
+
+    /// <summary>Where the reader is, for the start after an update.</summary>
+    public Services.Whereabouts Whereabouts()
+    {
+        var (tag, folder) = CurrentDestination();
+        var title = (ContentFrame.Content as TitlePage)?.ViewModel.Ref;
+        return new(tag, folder, title?.SourceId, title?.Key, title?.Title);
+    }
+
+    private void ReturnAfterUpdate()
+    {
+        if (App.Prefs.Reopen is not { } at)
+        {
+            return;
+        }
+        App.Prefs.Reopen = null;
+        App.Prefs.Save();
+        Navigate(at.Tag, at.Tag == "library" ? at.Folder : null);
+        if (at is { SourceId: { } source, Key: { } key })
+        {
+            NavigateSub(typeof(TitlePage), new TitleRef(source, key, at.Title));
+        }
     }
 
     private void OnOpenCrashFolderClick(object sender, RoutedEventArgs e)
     {
         Services.CrashLog.OpenFolder();
         CrashInfoBar.IsOpen = false;
+    }
+
+    /// <summary>The page on screen.</summary>
+    public object? CurrentPage => ContentFrame.Content;
+
+    // Your own comics dropped anywhere on the window go to the library (a page with a use of its own for files handles them first).
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Handled && OnboardingHost.Visibility != Visibility.Visible && !OwnFiles.Busy
+            && e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Link;
+            e.DragUIOverride.Caption = L.T("Add to library");
+        }
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Handled || !e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+        e.Handled = true;
+        var folder = (ContentFrame.Content as LibraryPage)?.FolderId;
+        var items = await e.DataView.GetStorageItemsAsync();
+        await OwnFiles.AddAsync(items.Select(i => i.Path), folder);
     }
 
     private IncognitoViewModel? _incognito;
@@ -115,9 +184,9 @@ public sealed partial class MainWindow : Window
         var on = _incognito?.Incognito ?? _shell.Settings.Incognito;
         IncognitoBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         IncognitoSwitch.IsOn = on;
-        var state = on ? "on" : "off";
-        AutomationProperties.SetName(IncognitoNavItem, $"Incognito mode, {state}");
-        ToolTipService.SetToolTip(IncognitoNavItem, on ? "Incognito mode: on. History and tracker sync are paused" : "Incognito mode: off");
+        var state = on ? L.T("on") : L.T("off");
+        AutomationProperties.SetName(IncognitoNavItem, L.F($"Incognito mode, {state}"));
+        ToolTipService.SetToolTip(IncognitoNavItem, on ? L.T("Incognito mode: on. History and tracker sync are paused") : L.T("Incognito mode: off"));
     }
 
     private async Task LoadIncognitoAsync()
@@ -216,7 +285,7 @@ public sealed partial class MainWindow : Window
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add(".aix");
-        var files = await picker.PickMultipleFilesAsync();
+        var files = await picker.PickMultipleFilesAsync().OrExplainAsync() ?? [];
         var result = new List<BrowseViewModel.SourceFile>();
         foreach (var file in files)
         {
@@ -425,6 +494,11 @@ public sealed partial class MainWindow : Window
     {
         if (_syncingSelection)
         {
+            return;
+        }
+        if (ReferenceEquals(args.InvokedItemContainer, UpdateNavItem))
+        {
+            _ = Services.AppUpdate.InstallAsync();
             return;
         }
         if (ReferenceEquals(args.InvokedItemContainer, IncognitoNavItem))

@@ -2,8 +2,8 @@
 
 | Platform | State | Get it |
 |---|---|---|
-| Windows | beta v0.5.1 (M1–M4) | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `windows-beta-…` |
-| Android | alpha v0.1 (M1–M4) | [Releases](https://github.com/NTXetyee/comicly/releases/tag/android-alpha-v0.1) → `comicly-arm64-v8a.apk` |
+| Windows | v2.0 | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `windows-v…` |
+| Android | v1.9 | [Releases](https://github.com/NTXetyee/comicly/releases) → newest `android-v…` |
 | iOS / iPadOS | alpha v0.1 (M1–M4) | [Releases](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1), or the AltStore source below |
 
 Builds between releases are artifacts of the workflows
@@ -51,7 +51,7 @@ Comicly ships with no sources (decision 21), so you bring your own.
 6. Settings › Upscaling: see what the device can do, switch it on, long-press a page → **Compare**.
 7. Check dark, light and true black, large text, and the screen reader.
 
-Not there yet: backups and import (M5).
+iOS has M1 to M4; what Windows and Android got since is being added on `ios/v1`.
 
 ## Feedback
 Send it in chat, one item per message is fine. Open decisions live in [`docs/QUESTIONS.md`](../QUESTIONS.md).

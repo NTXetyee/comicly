@@ -8,6 +8,7 @@
 pub mod decode;
 pub mod glide;
 pub mod gpu;
+mod pace;
 pub mod shrink;
 pub mod strip;
 pub mod view;
@@ -137,6 +138,12 @@ pub extern "C" fn strip_speed(strip: &Strip, x: f64, y: f64) {
 #[no_mangle]
 pub extern "C" fn strip_stop(strip: &Strip) {
     guard((), || strip.view(|v| v.stop()));
+}
+
+/// The viewer above has moved here (a trackpad, a finger, the scroll bar): the strip comes after it, evenly.
+#[no_mangle]
+pub extern "C" fn strip_follow(strip: &Strip, x: f64, y: f64, zoom: f64) {
+    guard((), || strip.view(|v| v.follow(x, y, zoom)));
 }
 
 /// Slides on at this speed after a drag, ever slower.

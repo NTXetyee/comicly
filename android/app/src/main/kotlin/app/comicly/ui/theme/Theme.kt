@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import app.comicly.core.Theme
@@ -19,7 +20,7 @@ import app.comicly.core.Theme
  *
  * Lime #9FC131 is a fill in every theme (primary), with dark text on it. Lime is never text on
  * light backgrounds: accent text uses [ComiclyColors.accentText] (#4C6700 on light).
- * Dynamic colour is deliberately off so the app stays lime.
+ * Dynamic colour is deliberately off: the accent is lime, or what was picked in Settings (Accent.kt).
  */
 private object Palette {
     val Lime500 = Color(0xFF9FC131)
@@ -181,12 +182,18 @@ internal fun colorSchemeFor(dark: Boolean, trueBlack: Boolean): ColorScheme = wh
 fun ComiclyTheme(
     theme: Theme = Theme.SYSTEM,
     trueBlack: Boolean = false,
+    /** 0xRRGGBB; null is lime. */
+    accent: UInt? = null,
     content: @Composable () -> Unit,
 ) {
     val dark = theme.isDark()
-    CompositionLocalProvider(LocalComiclyColors provides if (dark) DarkExtras else LightExtras) {
+    val own = remember(accent, dark) { Accent.of(accent, dark) }
+    val extras = if (dark) DarkExtras else LightExtras
+    val base = colorSchemeFor(dark, trueBlack)
+    val scheme = remember(own, base) { own?.scheme(base) ?: base }
+    CompositionLocalProvider(LocalComiclyColors provides remember(own, extras) { own?.extras(extras) ?: extras }) {
         MaterialTheme(
-            colorScheme = colorSchemeFor(dark, trueBlack),
+            colorScheme = scheme,
             typography = ComiclyTypography,
             content = content,
         )

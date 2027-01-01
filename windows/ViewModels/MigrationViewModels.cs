@@ -13,6 +13,7 @@ public sealed class MigrationRow(MigrationCandidate candidate, string sourceName
     public string Title => Candidate.Title;
     public string? CoverUrl => Candidate.CoverUrl;
     public string SourceId => Candidate.SourceId;
+    public string Key => Candidate.Key;
     public string SourceName { get; } = sourceName;
     public bool IsConfident => Candidate.Score >= 0.9;
 
@@ -21,12 +22,12 @@ public sealed class MigrationRow(MigrationCandidate candidate, string sourceName
     {
         get
         {
-            var text = $"{SourceName} · {Math.Round(Candidate.Score * 100)}% match";
-            return Candidate.InLibrary is null ? text : text + " · in library";
+            var text = L.F($"{SourceName} · {Math.Round(Candidate.Score * 100)}% match");
+            return Candidate.InLibrary is null ? text : text + L.T(" · in library");
         }
     }
 
-    public string AutomationName => $"{Title}, {Detail}";
+    public string AutomationName => $"{LanguageLabels.Spoken(Title, SourceId, Key)}, {Detail}";
 }
 
 /// <summary>A source in the "move to" picker.</summary>
@@ -79,14 +80,14 @@ public sealed partial class ChangeSourceViewModel(CoreHost core, long titleId, s
         Results.Clear();
         Selected = null;
         IsSearching = true;
-        StatusText = "Searching your other sources…";
+        StatusText = L.T("Searching your other sources…");
         SourceInfo[] sources = [];
         await Attempt(async () => sources = await Core.GetInstalledSourcesAsync(), busy: false);
         var others = sources.Where(s => s.Id != CurrentSourceId).ToList();
         if (others.Count == 0)
         {
             IsSearching = false;
-            StatusText = "Install another source first: this title can only move to a source you have.";
+            StatusText = L.T("Install another source first: this title can only move to a source you have.");
             return;
         }
         var failed = new List<string>();
@@ -116,11 +117,11 @@ public sealed partial class ChangeSourceViewModel(CoreHost core, long titleId, s
         }
         IsSearching = false;
         StatusText = Results.Count == 0
-            ? "None of your other sources found it. Try another name."
-            : Results[0].IsConfident ? "Best matches first." : "No clear match: check the name before you switch.";
+            ? L.T("None of your other sources found it. Try another name.")
+            : Results[0].IsConfident ? L.T("Best matches first.") : L.T("No clear match: check the name before you switch.");
         if (failed.Count > 0)
         {
-            StatusText += $" Couldn't search {string.Join(", ", failed)}.";
+            StatusText += L.F($" Couldn't search {string.Join(", ", failed)}.");
         }
         Selected ??= Results.FirstOrDefault(r => r.IsConfident);
     }
@@ -185,7 +186,7 @@ public sealed partial class MoveTitlesViewModel(CoreHost core, IReadOnlyList<lon
 
     public bool CanMove => Target is not null && !IsMoving;
 
-    public string Heading => TitleIds.Count == 1 ? "Move 1 title to another source" : $"Move {TitleIds.Count} titles to another source";
+    public string Heading => TitleIds.Count == 1 ? L.T("Move 1 title to another source") : L.F($"Move {TitleIds.Count} titles to another source");
 
     public async Task LoadAsync()
     {
@@ -206,7 +207,7 @@ public sealed partial class MoveTitlesViewModel(CoreHost core, IReadOnlyList<lon
             return null;
         }
         IsMoving = true;
-        ProgressText = "Searching…";
+        ProgressText = L.T("Searching…");
         Progress = 0;
         // One search first, so a browser check opens now (the batch can't show it) and a source
         // that's down says so at once.
@@ -219,7 +220,7 @@ public sealed partial class MoveTitlesViewModel(CoreHost core, IReadOnlyList<lon
         void OnProgress(object? sender, CoreEvent.Migrating m)
         {
             Progress = m.Total == 0 ? 0 : 100.0 * m.Done / m.Total;
-            ProgressText = $"{m.Done} of {m.Total} checked, {m.Moved} moved";
+            ProgressText = L.F($"{m.Done} of {m.Total} checked, {m.Moved} moved");
         }
         Core.Migrating += OnProgress;
         MigrateBatchResult? result = null;
@@ -241,19 +242,19 @@ public sealed partial class MoveTitlesViewModel(CoreHost core, IReadOnlyList<lon
     {
         var lines = new List<string>
         {
-            r.Moved == 1 ? $"1 title moved to {sourceName}." : $"{r.Moved} titles moved to {sourceName}.",
+            r.Moved == 1 ? L.F($"1 title moved to {sourceName}.") : L.F($"{r.Moved} titles moved to {sourceName}."),
         };
         if (r.Skipped > 0)
         {
-            lines.Add(r.Skipped == 1 ? "1 was already there." : $"{r.Skipped} were already there.");
+            lines.Add(r.Skipped == 1 ? L.T("1 was already there.") : L.F($"{r.Skipped} were already there."));
         }
         if (r.NotFound.Length > 0)
         {
-            lines.Add($"No clear match, so they stayed (use Change source… on each): {string.Join(", ", r.NotFound)}.");
+            lines.Add(L.F($"No clear match, so they stayed (use Change source… on each): {string.Join(", ", r.NotFound)}."));
         }
         if (r.Failed.Length > 0)
         {
-            lines.Add($"Couldn't move: {string.Join("; ", r.Failed)}.");
+            lines.Add(L.F($"Couldn't move: {string.Join("; ", r.Failed)}."));
         }
         return string.Join("\n\n", lines);
     }

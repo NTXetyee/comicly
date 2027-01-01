@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish. Same words as windows/Strings/tr.json. -->
+<resources>
+    <string name="settings_backups">Yedekler ve içe aktarma</string>
+    <string name="backup_section">Yedekle</string>
+    <string name="backup_now">Şimdi yedekle</string>
+    <string name="backup_now_sub">Kitaplık, okuma, klasörler, kaynaklar ve ayarlar tek dosyada. İndirilenler ve oturumlar hariç.</string>
+    <string name="backup_saving">Kaydediliyor…</string>
+    <string name="backup_saved_to">%1$s konumuna kaydedildi</string>
+    <string name="backup_cant_save">Yedek oraya kaydedilemedi. Başka bir yer dene.</string>
+    <string name="backup_no_picker">Bu cihazda dosya seçmek için bir uygulama yok.</string>
+    <string name="backup_automatic">Otomatik yedekler</string>
+    <string name="backup_automatic_sub">Bir şey değiştiyse günde bir kez. Son 7 tanesi saklanır.</string>
+    <string name="backup_automatic_last">Bir şey değiştiyse günde bir kez. Son 7 tanesi saklanır. Sonuncusu: %1$s, %2$s.</string>
+    <string name="backup_today">bugün</string>
+    <string name="backup_yesterday">dün</string>
+    <string name="backup_folder">Otomatik yedeklerin klasörü</string>
+    <string name="backup_folder_none">Şimdilik Comicly’nin içinde; uygulamayı kaldırırsan kaybolurlar. Saklamak için bir klasör seç.</string>
+    <string name="backup_folder_failed">Comicly artık “%1$s” klasörüne kaydedemiyor. Klasörü yeniden ya da başka birini seç.</string>
+    <string name="import_section">İçe aktar</string>
+    <string name="import_open">Yedek aç</string>
+    <string name="import_open_sub">Comicly, Mihon, Tachiyomi, Aidoku veya Paperback yedeği. Bir şey eklenmeden önce içinde ne olduğunu görürsün.</string>
+    <string name="import_reading">Dosya okunuyor…</string>
+    <string name="backup_cant_open">Dosya açılamadı.</string>
+    <string name="import_app_mihon">Mihon veya Tachiyomi</string>
+    <string name="import_title">%1$s yedeği</string>
+    <string name="import_title_date">%1$s yedeği, %2$s</string>
+    <string name="import_no_titles">İçinde kitaplık serisi yok.</string>
+    <string name="import_all_known">Hepsi zaten kitaplığında: yalnızca okuma durumları eklenir.</string>
+    <string name="import_sentence">%1$s.</string>
+    <string name="import_adds_list">%1$s kaynak listesini ekler</string>
+    <string name="import_adds_lists">Şu kaynak listelerini ekler: %1$s</string>
+    <string name="import_installs">Şunları kurar: %1$s.</string>
+    <string name="import_and_more">%1$s ve %2$s tane daha</string>
+    <string name="import_use_settings">Bu yedekteki ayarları da kullan</string>
+    <string name="import_note">İçe aktarma yalnızca ekler: kitaplığından hiçbir şey çıkmaz, en ileri okuma geçerli olur. Sen istemeden takip servisine bir şey gönderilmez.</string>
+    <string name="import_button">İçe aktar</string>
+    <string name="import_adding">Seriler ekleniyor…</string>
+    <string name="import_searching">Seriler kaynaklarında aranıyor: %1$s / %2$s, %3$s bulundu</string>
+    <string name="import_stop">Durdur</string>
+    <string name="import_stopping">Durduruluyor…</string>
+    <string name="import_done">İçe aktarıldı</string>
+    <string name="import_done_stopped">İçe aktarıldı; kaynak araması durduruldu</string>
+    <string name="import_nothing">Eklenecek seri yoktu.</string>
+    <string name="import_none_new">Kitaplığında yeni seri yok</string>
+    <string name="import_added">Eklenen: %1$s.</string>
+    <string name="import_installed">Kurulan: %1$s.</string>
+    <string name="import_close">Kapat</string>
+    <plurals name="count_titles">
+        <item quantity="one">%1$s seri</item>
+        <item quantity="other">%1$s seri</item>
+    </plurals>
+    <plurals name="count_folders">
+        <item quantity="one">%1$s klasör</item>
+        <item quantity="other">%1$s klasör</item>
+    </plurals>
+    <plurals name="count_read">
+        <item quantity="one">%1$s okunmuş bölüm</item>
+        <item quantity="other">%1$s okunmuş bölüm</item>
+    </plurals>
+    <plurals name="import_known">
+        <item quantity="one">%1$s tanesi zaten kitaplığında.</item>
+        <item quantity="other">%1$s tanesi zaten kitaplığında.</item>
+    </plurals>
+    <plurals name="import_to_match">
+        <item quantity="one">%1$s seri burada olmayan kaynaklardan: %2$s. Comicly onları sahip olduğun kaynaklarda arar; bulunamayanlar “Kaynak gerekiyor” işaretiyle gelir.</item>
+        <item quantity="other">%1$s seri burada olmayan kaynaklardan: %2$s. Comicly onları sahip olduğun kaynaklarda arar; bulunamayanlar “Kaynak gerekiyor” işaretiyle gelir.</item>
+    </plurals>
+    <plurals name="import_to_match_no_sources">
+        <item quantity="one">%1$s seri burada olmayan kaynaklardan: %2$s. Henüz kaynağın yok, bu yüzden “Kaynak gerekiyor” işaretiyle gelirler. Önce kaynak eklersen Comicly orada arar.</item>
+        <item quantity="other">%1$s seri burada olmayan kaynaklardan: %2$s. Henüz kaynağın yok, bu yüzden “Kaynak gerekiyor” işaretiyle gelirler. Önce kaynak eklersen Comicly orada arar.</item>
+    </plurals>
+    <plurals name="import_new">
+        <item quantity="one">Kitaplığında %1$s yeni seri</item>
+        <item quantity="other">Kitaplığında %1$s yeni seri</item>
+    </plurals>
+    <plurals name="import_there">
+        <item quantity="one">%1$s, %2$s tanesi zaten vardı.</item>
+        <item quantity="other">%1$s, %2$s tanesi zaten vardı.</item>
+    </plurals>
+    <plurals name="import_matched">
+        <item quantity="one">%1$s seri kaynaklarında bulundu.</item>
+        <item quantity="other">%1$s seri kaynaklarında bulundu.</item>
+    </plurals>
+    <plurals name="import_need">
+        <item quantity="one">%1$s seriye hâlâ kaynak gerekiyor.</item>
+        <item quantity="other">%1$s seriye hâlâ kaynak gerekiyor.</item>
+    </plurals>
+    <string name="badge_needs_source">Kaynak gerekiyor</string>
+    <string name="unsourced_hint">Comicly aynı adı sahip olduğun kaynaklarda arar. Ya da bir seriyi açıp Kaynağı değiştir’i kullan.</string>
+    <string name="unsourced_find">Kaynak bul</string>
+    <string name="unsourced_finding">Aranıyor…</string>
+    <string name="unsourced_none_found">Hiçbiri kaynaklarında bulunamadı.</string>
+    <string name="unsourced_from">Kaynak: %1$s</string>
+    <string name="unsourced_show_all">Tümünü göster (%1$s)</string>
+    <string name="title_other_app">Bu seri başka bir uygulamadan geldi ve bir kaynağa ihtiyacı var. Kaynağı değiştir ile birini seç; okuman da onunla taşınır.</string>
+    <string name="chapter_other_app_why">Okuyabilmen için bu seriye kaynak gerekiyor. Kaynağı değiştir ile birini seç.</string>
+    <plurals name="unsourced_header">
+        <item quantity="one">%1$s seriye kaynak gerekiyor</item>
+        <item quantity="other">%1$s seriye kaynak gerekiyor</item>
+    </plurals>
+    <plurals name="unsourced_found">
+        <item quantity="one">%1$s seri bulundu.</item>
+        <item quantity="other">%1$s seri bulundu.</item>
+    </plurals>
+    <string name="send_hint">%1$s bunlardan henüz haberdar değil. Göndermek, orada olmayan serileri ekler ve ilerlemeyi artırır; asla düşürmez.</string>
+    <string name="send_button">Gönder</string>
+    <string name="send_sending">Gönderiliyor…</string>
+    <plurals name="send_header">
+        <item quantity="one">İçe aktarılan %1$s seri %2$s üzerinde güncel değil</item>
+        <item quantity="other">İçe aktarılan %1$s seri %2$s üzerinde güncel değil</item>
+    </plurals>
+    <plurals name="send_sent">
+        <item quantity="one">%1$s seri gönderildi.</item>
+        <item quantity="other">%1$s seri gönderildi.</item>
+    </plurals>
+    <plurals name="send_unsure">
+        <item quantity="one">Comicly bunların %1$s üzerinde hangi seriler olduğundan emin değil: aynı adda birkaç tane olabilir ya da hiç olmayabilir. Aç ve Takip bölümünden seç.</item>
+        <item quantity="other">Comicly bunların %1$s üzerinde hangi seriler olduğundan emin değil: aynı adda birkaç tane olabilir ya da hiç olmayabilir. Aç ve Takip bölümünden seç.</item>
+    </plurals>
+    <string name="ob_import">Başka bir uygulamadan ya da telefondan mı geliyorsun?</string>
+    <string name="library_open_backup">Yedek aç</string>
+</resources>

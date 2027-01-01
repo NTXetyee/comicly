@@ -15,9 +15,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 import app.comicly.R
 import app.comicly.core.Folder
 import app.comicly.ui.common.AccentTextButton
+import app.comicly.ui.common.shownName
 import app.comicly.ui.common.text
 import app.comicly.ui.migration.NewFolderField
 import app.comicly.ui.theme.ComiclyTheme
@@ -85,7 +86,7 @@ internal fun FolderPicker(
                             colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary, checkmarkColor = MaterialTheme.colorScheme.onPrimary),
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(folder.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(folder.shownName(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
@@ -100,11 +101,11 @@ internal fun FolderPicker(
 }
 
 @Composable
-internal fun RemoveDialog(title: String, onRemove: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemoveDialog(title: String, ownFiles: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.title_remove_heading, title)) },
-        text = { Text(stringResource(R.string.title_remove_text)) },
+        text = { Text(stringResource(if (ownFiles) R.string.own_files_remove_text else R.string.title_remove_text)) },
         confirmButton = {
             TextButton(onClick = onRemove) { Text(stringResource(R.string.title_remove_confirm), color = MaterialTheme.colorScheme.error) }
         },

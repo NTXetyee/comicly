@@ -52,10 +52,10 @@ public sealed partial class HistoryPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Clear history?",
-            Content = "This removes every entry. Your library isn't changed.",
-            PrimaryButtonText = "Clear",
-            CloseButtonText = "Cancel",
+            Title = L.T("Clear history?"),
+            Content = L.T("This removes every entry. Your library isn't changed."),
+            PrimaryButtonText = L.T("Clear"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };

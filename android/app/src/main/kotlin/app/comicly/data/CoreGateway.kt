@@ -17,10 +17,12 @@ import app.comicly.core.Listing
 import app.comicly.core.MangaPage
 import app.comicly.core.MangaWithChapters
 import app.comicly.core.OnboardingStep
+import app.comicly.core.PdfReader
 import app.comicly.core.SearchListener
 import app.comicly.core.SourceInfo
 import app.comicly.core.SourceList
 import app.comicly.core.SourceResults
+import app.comicly.files.OWN_FILES
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -87,13 +89,18 @@ class CoreGateway(
 
     /**
      * Like [call], for calls that load from a source: when the site asks for a browser check, it is
-     * shown and the call runs once more. Closing the browser fails the call with the original error.
+     * shown and the call runs once more. Closing the browser fails the call with the original error; a
+     * site that asks again right after the check has refused ([refusedAfterCheck]).
      */
     suspend fun <T> sourceCall(block: Core.() -> T): T = try {
         call(block)
     } catch (e: CoreException.Challenge) {
         challenges.pass(e.message.orEmpty()) ?: throw e
-        call(block)
+        try {
+            call(block)
+        } catch (again: CoreException.Challenge) {
+            throw again.apply { addSuppressed(e) }
+        }
     }
 
     // Folders & library
@@ -150,9 +157,30 @@ class CoreGateway(
     suspend fun removeHistory(entryId: Long) = call { removeHistory(entryId) }
     suspend fun clearHistory() = call { clearHistory() }
 
-    /** Synchronous and local: URL plus the source's headers for covers. */
+    /**
+     * URL plus the source's headers for covers. Never on the main thread: it waits while the source loads
+     * something ([SourceImages]).
+     */
     fun imageRequest(sourceId: String, url: String): ImageRequest = core.imageRequest(sourceId, url)
+
+    /** Tells the core how to look into PDFs. */
+    fun setPdfReader(reader: PdfReader) = core.setPdfReader(reader)
+
+    /** "Comicly backup 2026-12-29.comicly". Only looks at the clock. */
+    fun backupFileName(): String = core.backupFileName()
+
+    /**
+     * Whether Resume can open the title: its source is here, or the chapter it goes on with is downloaded.
+     * Imported titles without a source have nothing to load.
+     */
+    suspend fun canResume(sourceId: String, key: String): Boolean = sourceId == OWN_FILES || call {
+        installedSources().any { it.id == sourceId } ||
+            resumePoint(sourceId, key)?.chapter?.key?.let { it in downloadedChapters(sourceId, key) } == true
+    }
 }
+
+/** The user passed the site's check and it still says no: "try again" would only go round in circles. */
+val CoreException.Challenge.refusedAfterCheck: Boolean get() = suppressed.any { it is CoreException.Challenge }
 
 /** User-facing message for a core error. */
 @StringRes
@@ -173,6 +201,8 @@ fun CoreException.messageRes(): Int = when (this) {
     is CoreException.Challenge -> R.string.error_challenge
     is CoreException.Tracker -> R.string.error_tracker
     is CoreException.TrackerSignedOut -> R.string.error_tracker_signed_out
+    is CoreException.Backup -> R.string.error_backup
+    is CoreException.File -> R.string.error_file
 }
 
 /** Message for any failure in a core call (core errors, or anything unexpected). */

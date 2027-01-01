@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish. Same words as windows/Strings/tr.json. -->
+<resources>
+    <plurals name="titles_count">
+        <item quantity="one">%1$d seri</item>
+        <item quantity="other">%1$d seri</item>
+    </plurals>
+    <plurals name="new_chapters_count">
+        <item quantity="one">%1$d yeni bölüm</item>
+        <item quantity="other">%1$d yeni bölüm</item>
+    </plurals>
+    <string name="refresh">Yenile</string>
+    <string name="refresh_checked">%2$s, %1$s kontrol edildi: %3$s.</string>
+    <string name="refresh_nothing_new">yeni bölüm yok</string>
+    <plurals name="refresh_titles_failed">
+        <item quantity="one">%1$d seri kontrol edilemedi.</item>
+        <item quantity="other">%1$d seri kontrol edilemedi.</item>
+    </plurals>
+    <string name="refresh_all_skipped">%1$s: hiçbirine bakılmadı, Ayarlar › Kitaplık her seriyi atlıyor.</string>
+    <string name="refresh_metered">Yeni bölümlere bakılmadı: bu ağ sınırlı.</string>
+    <string name="refresh_failed">Yeni bölümlere bakılamadı. %1$s</string>
+    <string name="notification_channel">Yeni bölümler</string>
+    <string name="notification_new">%1$s.</string>
+    <string name="notification_new_of">%2$s: %1$s.</string>
+    <string name="notification_new_of_two">%2$s ve %3$s: %1$s.</string>
+    <string name="notification_new_of_more">%2$s ve %3$d seri daha: %1$s.</string>
+    <string name="notifications_blocked">Android ayarlarından Comicly bildirimlerine izin ver.</string>
+    <plurals name="library_folder_titles">
+        <item quantity="one">%1$s, %2$d seri</item>
+        <item quantity="other">%1$s, %2$d seri</item>
+    </plurals>
+    <string name="library_display_title">Görünüm</string>
+    <string name="library_layout">Düzen</string>
+    <string name="library_sort">Sıralama</string>
+    <string name="library_sort_last_read">Son okunan</string>
+    <string name="library_sort_title">Başlık</string>
+    <string name="library_sort_unread">Okunmamış sayısı</string>
+    <string name="library_sort_reverse">Ters sıra</string>
+    <string name="library_filter">Filtre</string>
+    <string name="library_filter_unread">Okunmamış</string>
+    <string name="library_filter_downloaded">İndirildi</string>
+    <plurals name="library_display_filtered">
+        <item quantity="one">Görünüm seçenekleri, %1$d filtre açık</item>
+        <item quantity="other">Görünüm seçenekleri, %1$d filtre açık</item>
+    </plurals>
+    <string name="library_no_matches_title">Eşleşen yok</string>
+    <string name="library_no_matches_text">Buradaki hiçbir seri filtrelere uymuyor.</string>
+    <string name="library_clear_filters">Filtreleri temizle</string>
+    <string name="badge_tracker_removed">Takip servisinde kaldırıldı</string>
+    <string name="badge_not_tracked">Takip servisinde yok</string>
+    <plurals name="badge_downloaded_count">
+        <item quantity="one">%1$d indirildi</item>
+        <item quantity="other">%1$d indirildi</item>
+    </plurals>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d seçili</item>
+        <item quantity="other">%1$d seçili</item>
+    </plurals>
+    <string name="select_close">Seçimi bitir</string>
+    <string name="select_all">Tümünü seç</string>
+    <string name="select">Seç</string>
+    <string name="action_folders">Klasörler</string>
+    <string name="action_mark_read">Okundu yap</string>
+    <string name="action_mark_unread">Okunmadı yap</string>
+    <string name="action_download">İndir</string>
+    <string name="action_download_unread">Okunmamışları indir</string>
+    <string name="action_remove">Kaldır</string>
+    <string name="action_change_source">Kaynağı değiştir</string>
+    <string name="action_open_details">Ayrıntıları aç</string>
+    <string name="action_resume_reading">Okumaya devam et</string>
+    <string name="action_open_title">Seriyi aç</string>
+    <string name="remove_one_title">“%1$s” kitaplığından kaldırılsın mı?</string>
+    <plurals name="remove_many_title">
+        <item quantity="one">%1$d seri kitaplığından kaldırılsın mı?</item>
+        <item quantity="other">%1$d seri kitaplığından kaldırılsın mı?</item>
+    </plurals>
+    <string name="remove_one_text">Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkar. Geçmiş kalır.</string>
+    <string name="remove_many_text">Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkarlar. Geçmiş kalır.</string>
+    <plurals name="result_removed">
+        <item quantity="one">%1$d seri kaldırıldı</item>
+        <item quantity="other">%1$d seri kaldırıldı</item>
+    </plurals>
+    <plurals name="result_marked_read">
+        <item quantity="one">%1$d seri okundu yapıldı</item>
+        <item quantity="other">%1$d seri okundu yapıldı</item>
+    </plurals>
+    <plurals name="result_marked_unread">
+        <item quantity="one">%1$d seri okunmadı yapıldı</item>
+        <item quantity="other">%1$d seri okunmadı yapıldı</item>
+    </plurals>
+    <plurals name="result_chapters_read">
+        <item quantity="one">%1$d bölüm okundu yapıldı</item>
+        <item quantity="other">%1$d bölüm okundu yapıldı</item>
+    </plurals>
+    <plurals name="result_chapters_unread">
+        <item quantity="one">%1$d bölüm okunmadı yapıldı</item>
+        <item quantity="other">%1$d bölüm okunmadı yapıldı</item>
+    </plurals>
+    <plurals name="result_queued">
+        <item quantity="one">%1$d bölüm İndirilenler’e eklendi</item>
+        <item quantity="other">%1$d bölüm İndirilenler’e eklendi</item>
+    </plurals>
+    <string name="result_nothing_to_download">İndirilecek bir şey yok</string>
+    <plurals name="result_folders">
+        <item quantity="one">%1$d serinin klasörleri güncellendi</item>
+        <item quantity="other">%1$d serinin klasörleri güncellendi</item>
+    </plurals>
+    <plurals name="result_failed">
+        <item quantity="one">%1$s. %2$d seri başarısız: %3$s</item>
+        <item quantity="other">%1$s. %2$d seri başarısız: %3$s</item>
+    </plurals>
+    <string name="folders_mixed">Seçilen serilerin bazıları</string>
+    <string name="updates_none_text">Kitaplığındaki serilerin yeni bölümleri burada görünür. Kaynaklarına bakmak için aşağı çek.</string>
+    <string name="updates_download_cd">%1$s %2$s indir</string>
+    <string name="updates_downloaded">İndirildi</string>
+    <string name="updates_queued">İndirilenler’de</string>
+    <string name="updates_read">Okundu</string>
+    <string name="browse_find">Kaynak bul</string>
+    <string name="browse_available">Kaynak listelerinden kurulabilenler</string>
+    <string name="browse_all_languages">Tüm diller</string>
+    <string name="browse_language_cd">Dil: %1$s</string>
+    <string name="browse_show_nsfw">18+</string>
+    <string name="browse_show_nsfw_cd">18+ içerikli kaynakları göster</string>
+    <string name="browse_some_nsfw">Kısmen 18+</string>
+    <plurals name="sources_count">
+        <item quantity="one">%1$d kaynak</item>
+        <item quantity="other">%1$d kaynak</item>
+    </plurals>
+    <string name="browse_count_filtered">%1$d / %2$s</string>
+    <string name="browse_none_match">Eşleşen kaynak yok.</string>
+    <plurals name="install_installed">
+        <item quantity="one">%1$d kaynak kuruldu</item>
+        <item quantity="other">%1$d kaynak kuruldu</item>
+    </plurals>
+    <plurals name="install_reinstalled">
+        <item quantity="one">%1$d kaynak yeniden kuruldu</item>
+        <item quantity="other">%1$d kaynak yeniden kuruldu</item>
+    </plurals>
+    <plurals name="install_failed">
+        <item quantity="one">%1$d tanesi okunamadı</item>
+        <item quantity="other">%1$d tanesi okunamadı</item>
+    </plurals>
+    <string name="install_failed_file">%1$s: %2$s</string>
+    <string name="install_dismiss">Kapat</string>
+    <string name="lists_updating">Yenileniyor…</string>
+    <plurals name="lists_updated">
+        <item quantity="one">%1$d liste güncellendi.</item>
+        <item quantity="other">%1$d liste güncellendi.</item>
+    </plurals>
+    <plurals name="lists_updated_failed">
+        <item quantity="one">Güncellendi; %1$d liste okunamadı.</item>
+        <item quantity="other">Güncellendi; %1$d liste okunamadı.</item>
+    </plurals>
+    <string name="list_unreachable">Bu listeye ulaşılamadı.</string>
+    <string name="list_unreadable">Bu liste okunamadı.</string>
+    <string name="source_nothing_found_title">Bir şey bulunamadı</string>
+    <string name="source_nothing_found_text">Başka sözcükler veya daha az filtre dene.</string>
+    <string name="search_start_title">Kitaplığında ve kaynaklarında ara</string>
+    <string name="search_start_text">Arama, kitaplığına ve kurulu tüm kaynaklara aynı anda bakar; önce tercih ettiğin kaynağa.</string>
+    <string name="search_scope_all">Tümü</string>
+    <string name="search_scope_library">Kitaplık</string>
+    <string name="search_in_library">Kitaplığında</string>
+    <string name="search_searching">Aranıyor…</string>
+    <plurals name="search_results">
+        <item quantity="one">%1$d sonuç</item>
+        <item quantity="other">%1$d sonuç</item>
+    </plurals>
+    <string name="search_see_all">Tümünü gör</string>
+    <string name="search_see_all_cd">%1$s kaynağındaki tüm sonuçları gör</string>
+    <string name="search_nothing_from">Sonuç çıkmayanlar: %1$s</string>
+    <string name="search_no_sources">Kitaplığının dışında da aramak için Keşfet’ten bir kaynak kur.</string>
+    <string name="search_source_check">Kısa bir tarayıcı kontrolü istiyor. Yapmak için bu kaynağı aç.</string>
+    <string name="search_source_unreachable">Bu kaynağa ulaşılamadı.</string>
+    <string name="search_source_open_cd">%1$s kaynağını aç</string>
+    <string name="libset_unmetered">Yalnızca sınırsız ağlarda</string>
+    <string name="libset_refresh_open_sub">Takip servisin her açılışta zaten okunur; bu, kaynaklarda yeni bölüm de arar</string>
+    <string name="libset_skip_completed_sub">Yalnızca süren serileri yenile</string>
+    <string name="libset_refresh_pull_footer">Kaynaklarında yeni bölüm aramak ve tercih ettiğin takip servisindeki değişiklikleri almak için Kitaplık’ta ya da Güncellemeler’de aşağı çek.</string>
+    <string name="lists_paste_first">Önce bir kaynak listesinin adresini yapıştır.</string>
+    <string name="lists_remove_title">“%1$s” kaldırılsın mı?</string>
+    <string name="lists_remove_text">Ondan kurduğun kaynaklar kurulu kalır.</string>
+    <plurals name="source_filters_on">
+        <item quantity="one">Filtreler, %1$d değiştirildi</item>
+        <item quantity="other">Filtreler, %1$d değiştirildi</item>
+    </plurals>
+    <string name="own_files">Dosyaların</string>
+    <string name="own_files_add">Dosya ekle…</string>
+    <string name="own_files_adding">Dosyalar ekleniyor…</string>
+    <string name="own_files_failed">Dosyalar eklenemedi</string>
+    <plurals name="own_files_problems">
+        <item quantity="one">%1$d dosya eklenemedi</item>
+        <item quantity="other">%1$d dosya eklenemedi</item>
+    </plurals>
+    <string name="own_files_remove_text">Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkar. Comicly’deki kopyalar silinir; kendi dosyaların yerinde kalır.</string>
+    <string name="own_files_remove_copies">Kendi dosyalarının Comicly’deki kopyaları silinir; dosyaların yerinde kalır.</string>
+</resources>

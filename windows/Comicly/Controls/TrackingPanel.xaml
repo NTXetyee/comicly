@@ -3,6 +3,7 @@
     x:Class="Comicly.Controls.TrackingPanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:vm="using:Comicly.ViewModels">
 
@@ -45,7 +46,7 @@
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.PreferredName}" />
-                    <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="Preferred · syncs automatically" />
+                    <TextBlock Style="{StaticResource TertiaryCaptionTextStyle}" Text="{l:T Text='Preferred · syncs automatically'}" />
                 </StackPanel>
                 <TextBlock
                     Grid.Column="2"
@@ -64,7 +65,7 @@
                 <ComboBox
                     HorizontalAlignment="Stretch"
                     AutomationProperties.AutomationId="TrackingStatus"
-                    Header="Status"
+                    Header="{l:T Text='Status'}"
                     IsEnabled="{x:Bind ViewModel.IsTracked, Mode=OneWay}"
                     ItemsSource="{x:Bind ViewModel.Statuses}"
                     SelectedItem="{x:Bind ViewModel.Status, Mode=TwoWay}" />
@@ -72,7 +73,7 @@
                     Grid.Column="1"
                     AutomationProperties.AutomationId="TrackingChapters"
                     Description="{x:Bind ViewModel.ChaptersText, Mode=OneWay}"
-                    Header="Chapters read"
+                    Header="{l:T Text='Chapters read'}"
                     Minimum="0"
                     SmallChange="1"
                     SpinButtonPlacementMode="Compact"
@@ -81,7 +82,7 @@
                     Grid.Column="2"
                     AutomationProperties.AutomationId="TrackingScore"
                     Description="{x:Bind ViewModel.AsOnTracker}"
-                    Header="Score"
+                    Header="{l:T Text='Score'}"
                     Maximum="{x:Bind ViewModel.ScoreMax}"
                     Minimum="0"
                     SmallChange="1"
@@ -151,7 +152,7 @@
             Margin="0,8,0,0"
             AutomationProperties.HeadingLevel="Level3"
             Style="{StaticResource BodyStrongTextBlockStyle}"
-            Text="Other trackers · edited by hand" />
+            Text="{l:T Text='Other trackers · edited by hand'}" />
         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Others}">
             <ItemsRepeater.Layout>
                 <StackLayout Spacing="4" />

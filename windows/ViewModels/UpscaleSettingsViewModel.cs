@@ -100,6 +100,6 @@ public sealed partial class UpscaleSettingsViewModel(CoreHost core) : CoreViewMo
     {
         var bytes = await Core.UpscaleCacheSizeAsync();
         CacheEmpty = bytes == 0;
-        CacheUsedText = bytes == 0 ? "Empty" : $"{DownloadsViewModel.FormatBytes(bytes)} used";
+        CacheUsedText = bytes == 0 ? L.T("Empty") : L.F($"{DownloadsViewModel.FormatBytes(bytes)} used");
     }
 }

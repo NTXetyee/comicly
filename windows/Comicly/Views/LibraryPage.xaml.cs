@@ -1,3 +1,4 @@
+using Comicly.Controls;
 using Comicly.ViewModels;
 using Comicly.ViewModels.Models;
 using Comicly.Services;
@@ -37,6 +38,8 @@ public sealed partial class LibraryPage : Page
         base.OnNavigatedTo(e);
         App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
         App.MainWindow.PointerPressedAnywhere += OnWindowPointerPressed;
+        OwnFiles.BusyChanged += ShowAdding;
+        ShowAdding();
         ShowSortOptions();
         await ViewModel.LoadAsync(e.Parameter as long?);
     }
@@ -45,7 +48,16 @@ public sealed partial class LibraryPage : Page
     {
         base.OnNavigatedFrom(e);
         App.MainWindow.PointerPressedAnywhere -= OnWindowPointerPressed;
+        OwnFiles.BusyChanged -= ShowAdding;
         ViewModel.Dispose();
+    }
+
+    private async void OnAddFilesClick(object sender, RoutedEventArgs e) => await OwnFiles.PickAsync(FolderId);
+
+    private void ShowAdding()
+    {
+        AddingFiles.Visibility = OwnFiles.Busy ? Visibility.Visible : Visibility.Collapsed;
+        AddFilesButton.IsEnabled = !OwnFiles.Busy;
     }
 
     // As many covers per row as fit (CoverGrid). The row is split evenly, covers keep 2:3.
@@ -60,7 +72,7 @@ public sealed partial class LibraryPage : Page
         var room = Grid.ActualWidth - Grid.Padding.Left - Grid.Padding.Right;
         var width = CoverGrid.CellWidth(room);
         panel.ItemWidth = width;
-        panel.ItemHeight = width * 1.5 + (ViewModel.TitleBelowCover ? 64 : 16); // cover (+ two title lines)
+        panel.ItemHeight = width * 1.5 + (ViewModel.TitleBelowCover ? Services.TextSize.TitleBelowCover : 16); // cover (+ two title lines)
         panel.MaximumRowsOrColumns = CoverGrid.Columns(room);
     }
 
@@ -149,6 +161,9 @@ public sealed partial class LibraryPage : Page
         }
     }
 
+    private void OnImportBackupClick(object sender, RoutedEventArgs e) =>
+        App.MainWindow.NavigateSub(typeof(BackupsPage), BackupsPage.OpenFile);
+
     private void OnOpenItemClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: LibraryCard card })
@@ -162,14 +177,20 @@ public sealed partial class LibraryPage : Page
     private void OnDownloadUnreadUpscaledItemClick(object sender, RoutedEventArgs e) => DownloadUnread(sender, upscaled: true);
 
     // M4: "Download unread upscaled" only when this device can upscale (design 5).
+    // Your own files have nothing to download and no other source.
     private void OnCardMenuOpening(object sender, object e)
     {
+        var own = ((MenuFlyout)sender).Target is CoverCard { SourceId: var id } ? id == OwnFiles.SourceId
+            : ((MenuFlyout)sender).Items.FirstOrDefault() is { Tag: LibraryCard card } && card.SourceId == OwnFiles.SourceId;
         foreach (var item in ((MenuFlyout)sender).Items)
         {
-            if (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item) == "MenuDownloadUnreadUpscaled")
+            var show = Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item) switch
             {
-                item.Visibility = Upscaler.Available ? Visibility.Visible : Visibility.Collapsed;
-            }
+                "MenuDownloadUnread" or "MenuChangeSource" => !own,
+                "MenuDownloadUnreadUpscaled" => !own && Upscaler.Available,
+                _ => true,
+            };
+            item.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -185,16 +206,16 @@ public sealed partial class LibraryPage : Page
         {
             var tip = new TeachingTip
             {
-                Title = n == 0 ? "Nothing to download" : n == 1 ? "1 chapter added to Downloads" : $"{n} chapters added to Downloads",
+                Title = n == 0 ? L.T("Nothing to download") : n == 1 ? L.T("1 chapter added to Downloads") : L.F($"{n} chapters added to Downloads"),
                 Subtitle = n == 0
-                    ? upscaled ? $"Every unread chapter of {card.Name} is already upscaled or queued." : $"Every unread chapter of {card.Name} is already downloaded or queued."
+                    ? upscaled ? L.F($"Every unread chapter of {card.Name} is already upscaled or queued.") : L.F($"Every unread chapter of {card.Name} is already downloaded or queued.")
                     : card.Name,
                 IsLightDismissEnabled = true,
                 PreferredPlacement = TeachingTipPlacementMode.Bottom,
             };
             if (n > 0)
             {
-                tip.ActionButtonContent = "Show downloads";
+                tip.ActionButtonContent = L.T("Show downloads");
                 tip.ActionButtonClick += (t, _) => { t.IsOpen = false; App.MainWindow.Navigate("downloads", keepBack: true); };
             }
             tip.XamlRoot = XamlRoot;
@@ -220,6 +241,7 @@ public sealed partial class LibraryPage : Page
         }
         var v = on ? Visibility.Visible : Visibility.Collapsed;
         MoveSelectedButton.Visibility = v;
+        AddFilesButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         SelectAllButton.Visibility = v;
         UpdateSelectionLabel();
     }
@@ -299,19 +321,23 @@ public sealed partial class LibraryPage : Page
     private void UpdateSelectionLabel()
     {
         var n = IsSelecting ? Shown.SelectedItems.Count : 0;
-        MoveSelectedButton.IsEnabled = n > 0;
-        MoveSelectedButton.Label = n == 0 ? "Change source…" : n == 1 ? "Change source of 1…" : $"Change source of {n}…";
-        SelectButton.Label = IsSelecting ? (n == 0 ? "Done" : $"{n} selected") : "Select";
+        var movable = IsSelecting ? Movable.Count : 0;
+        MoveSelectedButton.IsEnabled = movable > 0;
+        MoveSelectedButton.Label = movable == 0 ? L.T("Change source…") : movable == 1 ? L.T("Change source of 1…") : L.F($"Change source of {movable}…");
+        SelectButton.Label = IsSelecting ? (n == 0 ? L.T("Done") : L.F($"{n} selected")) : L.T("Select");
     }
+
+    /// <summary>The selected titles that can have another source: not your own files.</summary>
+    private List<LibraryCard> Movable => Shown.SelectedItems.OfType<LibraryCard>().Where(c => c.SourceId != OwnFiles.SourceId).ToList();
 
     private async void OnMoveSelectedClick(object sender, RoutedEventArgs e)
     {
-        var ids = Shown.SelectedItems.OfType<LibraryCard>().Select(c => c.Entry.TitleId).ToList();
+        var ids = Movable.Select(c => c.Entry.TitleId).ToList();
         if (ids.Count == 0)
         {
             return;
         }
-        if (ids.Count == 1 && Shown.SelectedItems[0] is LibraryCard one)
+        if (ids.Count == 1 && Movable[0] is { } one)
         {
             await Services.MigrationDialogs.ChangeSourceAsync(this, one.Entry.TitleId, one.SourceId, one.Name);
         }
@@ -339,10 +365,12 @@ public sealed partial class LibraryPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Remove “{card.Name}” from your library?",
-            Content = "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.",
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
+            Title = L.F($"Remove “{card.Name}” from your library?"),
+            Content = card.SourceId == OwnFiles.SourceId
+                ? L.T("It leaves every folder and, once a tracker is connected, your tracker list too. Your files stay where they are.")
+                : L.T("It leaves every folder and, once a tracker is connected, your tracker list too. History stays."),
+            PrimaryButtonText = L.T("Remove"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };

@@ -200,4 +200,15 @@
         <item quantity="one">Filters, %1$d changed</item>
         <item quantity="other">Filters, %1$d changed</item>
     </plurals>
+    <!-- Your own files (CBZ, ZIP, EPUB, PDF) -->
+    <string name="own_files">Your files</string>
+    <string name="own_files_add">Add files…</string>
+    <string name="own_files_adding">Adding files…</string>
+    <string name="own_files_failed">The files weren’t added</string>
+    <plurals name="own_files_problems">
+        <item quantity="one">%1$d file wasn’t added</item>
+        <item quantity="other">%1$d files weren’t added</item>
+    </plurals>
+    <string name="own_files_remove_text">It leaves every folder and, once a tracker is connected, your tracker list too. Comicly’s copy of the files is deleted; your own files stay where they are.</string>
+    <string name="own_files_remove_copies">Comicly’s copies of your own files are deleted; the files themselves stay where they are.</string>
 </resources>

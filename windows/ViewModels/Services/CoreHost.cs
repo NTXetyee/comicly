@@ -90,6 +90,33 @@ public sealed class CoreHost : IDisposable
     /// <summary>Called once at start; the core calls it from its bake thread.</summary>
     public void SetPageUpscaler(PageUpscaler upscaler) => _core.SetPageUpscaler(upscaler);
 
+    /// <summary>For the language on every title (v2, core 0.29.0); see <see cref="LanguageLabels"/>.</summary>
+    public Task<TitleLanguages> GetTitleLanguagesAsync() => Run(() => _core.TitleLanguages());
+
+    // Sync between devices (v2, core 0.28.0).
+    public Task<DeviceSyncState> GetDeviceSyncAsync() => Run(() => _core.DeviceSyncState());
+
+    public Task SetDeviceSyncAsync(string? folder, string deviceName) => Run(() => { _core.SetDeviceSync(folder, deviceName); return true; });
+
+    public Task RenameSyncDeviceAsync(string name) => Run(() => { _core.RenameSyncDevice(name); return true; });
+
+    /// <summary>Sync through Google Drive without its app. False: this build has no Google client, so nothing about it shows.</summary>
+    public static bool HasGoogleDrive => ComiclyCoreMethods.GoogleDriveAvailable();
+
+    public Task<string> GoogleSignInUrlAsync(string redirect) => Run(() => _core.GoogleDriveSignInUrl(redirect));
+
+    /// <summary>Signs in and turns syncing on; returns what Credential Manager keeps.</summary>
+    public Task<string> FinishGoogleSignInAsync(string answer, string deviceName) => Run(() => _core.GoogleDriveFinishSignIn(answer, deviceName));
+
+    public void UseGoogleToken(string? token) => _core.GoogleDriveUseToken(token);
+
+    public Task<DeviceSyncResult> SyncDevicesAsync() => Run(() => _core.SyncDevices());
+
+    // Your own files (v2, core 0.28.0).
+    public void SetPdfReader(PdfReader reader) => _core.SetPdfReader(reader);
+
+    public Task<AddFilesResult> AddFilesAsync(string[] paths, long[] folderIds) => Run(() => _core.AddFiles(paths, folderIds));
+
     public void SetPowerState(bool onBattery, bool batterySaver) => _core.SetPowerState(onBattery, batterySaver);
 
     public Task PauseDownloadsAsync() => Run(() => { _core.PauseDownloads(); return true; });
@@ -110,6 +137,47 @@ public sealed class CoreHost : IDisposable
 
     /// <summary>Moving library titles to another source.</summary>
     public event EventHandler<CoreEvent.Migrating>? Migrating;
+
+    // Backups and imports (M5, core 0.26.0). -----------------------------------------------------
+
+    /// <summary>Searching sources for titles without one, during an import or on request.</summary>
+    public event EventHandler<CoreEvent.Importing>? Importing;
+
+    public string BackupFileName() => _core.BackupFileName();
+
+    public Task CreateBackupAsync(string path) => Run(() => { _core.CreateBackup(path); return true; });
+
+    // New versions of Comicly itself (core 0.31.0, app_update.rs). --------------------------------
+
+    public Task<AppUpdate?> CheckAppUpdateAsync(string running, string fileName, bool now) =>
+        Run(() => _core.CheckAppUpdate(AppPlatform.Windows, running, fileName, now));
+
+    public Task<string> DownloadAppUpdateAsync(AppUpdate update, string folder) => Run(() => _core.DownloadAppUpdate(update, folder));
+
+    public Task<long?> AppUpdateCheckedAtAsync() => Run(() => _core.AppUpdateCheckedAt());
+
+    public Task BackupBeforeUpdateAsync() => Run(() => { _core.BackupBeforeUpdate(); return true; });
+
+    public Task<BackupSummary> ReadBackupAsync(string path) => Run(() => _core.ReadBackup(path));
+
+    public Task<ImportResult> ImportBackupAsync(string path, bool useSettings) => Run(() => _core.ImportBackup(path, useSettings));
+
+    public void CancelImport() => _core.CancelImport();
+
+    public Task<BackupSettings> GetBackupSettingsAsync() => Run(() => _core.BackupSettings());
+
+    public Task SetBackupSettingsAsync(BackupSettings settings) => Run(() => { _core.SetBackupSettings(settings); return true; });
+
+    /// <summary>Writes today's backup when one is due; the file, or null.</summary>
+    public Task<string?> AutomaticBackupAsync(string defaultFolder) => Run(() => _core.AutomaticBackup(defaultFolder));
+
+    public Task<UnsourcedTitle[]> GetTitlesWithoutSourceAsync() => Run(() => _core.TitlesWithoutSource());
+
+    public Task<uint> FindMissingSourcesAsync() => Run(() => _core.FindMissingSources());
+
+    public Task<UnsourcedTitle[]> GetImportedTitlesToSendAsync() => Run(() => _core.ImportedTitlesToSend());
+
+    public Task<uint> SendImportedTitlesAsync() => Run(() => _core.SendImportedTitles());
 
     public string TrackerSignInUrl(Tracker tracker) => _core.TrackerSignInUrl(tracker);
 
@@ -156,7 +224,7 @@ public sealed class CoreHost : IDisposable
 
     public Task<string> TrackerExportAsync(Tracker tracker) => Run(() => _core.TrackerExport(tracker));
 
-    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates. ----
+    // Preferred tracker (core 0.14.0, T7/T13): any of AniList, MyAnimeList, Kitsu, MangaUpdates, MangaBaka.
 
     /// <summary>The tracker that syncs both ways. A quick database read, safe on the UI thread.</summary>
     public Tracker Preferred => _core.PreferredTracker();
@@ -285,7 +353,7 @@ public sealed class CoreHost : IDisposable
 
     public Task<IReadOnlyList<LibraryEntry>> GetLibraryAsync(long? folderId) =>
         Run<IReadOnlyList<LibraryEntry>>(() => _core.Library(folderId)
-            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount, i.Tracked, i.TrackerRemoved))
+            .Select(i => new LibraryEntry(i.TitleId, i.Name, i.CoverUrl, i.SourceId, i.Key, i.UnreadCount, i.DownloadedCount, i.Tracked, i.TrackerRemoved, i.NeedsSource))
             .ToList());
 
     public Task<FolderInfo> CreateFolderAsync(string name) => Run(() => ToFolder(_core.CreateFolder(name)));
@@ -438,7 +506,7 @@ public sealed class CoreHost : IDisposable
     public void Dispose() => _core.Dispose();
 
     private static FolderInfo ToFolder(Folder f) =>
-        new(f.Id, f.Name, f.Kind == FolderKind.TrackerStatus, f.StatusKey, f.TitleCount);
+        new(f.Id, f.Kind == FolderKind.TrackerStatus ? L.T(f.Name) : f.Name, f.Kind == FolderKind.TrackerStatus, f.StatusKey, f.TitleCount);
 
     // B6 browser check ---------------------------------------------------------------------
 
@@ -485,8 +553,20 @@ public sealed class CoreHost : IDisposable
         {
             throw Translate(e);
         }
-        // The core judges the new session: a second check fails the call with the message.
-        return await Run(work).ConfigureAwait(false);
+        // The core judges the new session. "Try again to open it" would only go round in circles then.
+        try
+        {
+            return await Task.Run(work).ConfigureAwait(false);
+        }
+        catch (CoreException.Challenge c)
+        {
+            throw new CoreFailure(CoreFailureKind.ChallengeRequired,
+                L.F($"{ChallengeGate.HostOf(c.Message)} still turns Comicly away after the browser check, so this source can't load right now."), c) { Url = c.Message };
+        }
+        catch (CoreException e)
+        {
+            throw Translate(e);
+        }
     }
 
     private static async Task<T> Run<T>(Func<T> work)
@@ -503,29 +583,29 @@ public sealed class CoreHost : IDisposable
 
     internal static CoreFailure Translate(CoreException e) => e switch
     {
-        CoreException.InvalidName => new(CoreFailureKind.InvalidName, "Folder names can't be empty.", e),
-        CoreException.DuplicateName => new(CoreFailureKind.DuplicateName, "A folder with this name already exists.", e),
-        CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, "Tracker folders follow your preferred tracker, so they can't be renamed or deleted.", e),
-        CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, "This folder doesn't exist any more.", e),
-        CoreException.Database => new(CoreFailureKind.Database, $"Comicly couldn't read or write its database ({e.Message}).", e),
+        CoreException.InvalidName => new(CoreFailureKind.InvalidName, L.T("Folder names can't be empty."), e),
+        CoreException.DuplicateName => new(CoreFailureKind.DuplicateName, L.T("A folder with this name already exists."), e),
+        CoreException.FolderLocked => new(CoreFailureKind.FolderLocked, L.T("Tracker folders follow your preferred tracker, so they can't be renamed or deleted."), e),
+        CoreException.FolderNotFound => new(CoreFailureKind.FolderNotFound, L.T("This folder doesn't exist any more."), e),
+        CoreException.Database => new(CoreFailureKind.Database, L.F($"Comicly couldn't read or write its database ({Detail(e)})."), e),
         CoreException.Network when HttpStatus(e) is >= 400 and < 500 and var status =>
-            new(CoreFailureKind.Network, $"The server answered, but there's nothing Comicly can use at this address (HTTP {status}). Check the address.", e),
-        CoreException.Network => new(CoreFailureKind.Network, $"Couldn't reach the server. Check your connection and try again. ({Detail(e)})", e),
+            new(CoreFailureKind.Network, L.F($"The server answered, but there's nothing Comicly can use at this address (HTTP {status}). Check the address."), e),
+        CoreException.Network => new(CoreFailureKind.Network, L.F($"Couldn't reach the server. Check your connection and try again. ({Detail(e)})"), e),
         CoreException.Source when e.Message.Contains("WASM runtime", StringComparison.OrdinalIgnoreCase) =>
-            new(CoreFailureKind.SourceRuntimeMissing, "This source needs the source runtime, which arrives in a later update. The demo source works already.", e),
-        CoreException.Source => new(CoreFailureKind.Source, $"The source reported a problem: {Detail(e)}", e),
-        CoreException.SourceNotFound => new(CoreFailureKind.Source, "This source isn't in any of your source lists.", e),
-        CoreException.SourceNotInstalled => new(CoreFailureKind.Source, "This source isn't installed any more.", e),
+            new(CoreFailureKind.SourceRuntimeMissing, L.T("This source needs the source runtime, which arrives in a later update. The demo source works already."), e),
+        CoreException.Source => new(CoreFailureKind.Source, L.F($"The source reported a problem: {Detail(e)}"), e),
+        CoreException.SourceNotFound => new(CoreFailureKind.Source, L.T("This source isn't in any of your source lists."), e),
+        CoreException.SourceNotInstalled => new(CoreFailureKind.Source, L.T("This source isn't installed any more."), e),
         // B21: parser details ("expected value at line 1 column 1") mean nothing to people.
         CoreException.InvalidSourceList when Detail(e).Contains("line ", StringComparison.Ordinal) =>
-            new(CoreFailureKind.InvalidSourceList, "That address isn't a source list Comicly can read. Use the link to the list's index file (it usually ends in .json).", e),
-        CoreException.InvalidSourceList => new(CoreFailureKind.InvalidSourceList, $"That address isn't a source list Comicly can read. ({Detail(e)})", e),
-        CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, "This source list is already added.", e),
-        CoreException.InvalidPackage => new(CoreFailureKind.Source, $"This source package can't be installed. ({Detail(e)})", e),
-        CoreException.TitleNotFound => new(CoreFailureKind.Unknown, "This title isn't available any more.", e),
+            new(CoreFailureKind.InvalidSourceList, L.T("That address isn't a source list Comicly can read. Use the link to the list's index file (it usually ends in .json)."), e),
+        CoreException.InvalidSourceList => new(CoreFailureKind.InvalidSourceList, L.F($"That address isn't a source list Comicly can read. ({Detail(e)})"), e),
+        CoreException.DuplicateSourceList => new(CoreFailureKind.DuplicateSourceList, L.T("This source list is already added."), e),
+        CoreException.InvalidPackage => new(CoreFailureKind.Source, L.F($"This source package can't be installed. ({Detail(e)})"), e),
+        CoreException.TitleNotFound => new(CoreFailureKind.Unknown, L.T("This title isn't available any more."), e),
         CoreException.Challenge => new(CoreFailureKind.ChallengeRequired,
-            $"{ChallengeGate.HostOf(e.Message)} asks for a quick browser check. Try again to open it.", e) { Url = e.Message },
-        _ => new(CoreFailureKind.Unknown, e.Message, e),
+            L.F($"{ChallengeGate.HostOf(e.Message)} asks for a quick browser check. Try again to open it."), e) { Url = e.Message },
+        _ => new(CoreFailureKind.Unknown, L.Core(e.Message), e) { SignInAgain = e.Message.Contains("Sign in to ", StringComparison.Ordinal) },
     };
 
     // The core reports non-2xx answers as "network error: HTTP 404 for <url>".
@@ -539,7 +619,7 @@ public sealed class CoreHost : IDisposable
     private static string Detail(CoreException e)
     {
         var i = e.Message.IndexOf(": ", StringComparison.Ordinal);
-        return i >= 0 ? e.Message[(i + 2)..] : e.Message;
+        return L.Core(i >= 0 ? e.Message[(i + 2)..] : e.Message);
     }
 
     private void Raise(CoreEvent e)
@@ -573,6 +653,9 @@ public sealed class CoreHost : IDisposable
                 break;
             case CoreEvent.Migrating migrating:
                 _dispatcher.Post(() => Migrating?.Invoke(this, migrating));
+                break;
+            case CoreEvent.Importing importing:
+                _dispatcher.Post(() => Importing?.Invoke(this, importing));
                 break;
             case CoreEvent.DownloadProgress progress:
                 _dispatcher.Post(() => DownloadProgress?.Invoke(this, progress));

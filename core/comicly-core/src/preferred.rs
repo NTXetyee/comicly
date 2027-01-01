@@ -1,5 +1,5 @@
-//! M3: the preferred tracker can be any of AniList, MyAnimeList, Kitsu or MangaUpdates (design T7,
-//! T13). The preferred one syncs both ways (`sync.rs`); every other connected tracker is edited by
+//! M3: the preferred tracker can be any of AniList, MyAnimeList, Kitsu, MangaUpdates or MangaBaka
+//! (design T7, T13). The preferred one syncs both ways (`sync.rs`); every other connected tracker is edited by
 //! hand (`manual.rs`), AniList included when it isn't the preferred one.
 //!
 //! `tracker_entry.remote_status` keeps AniList's words (CURRENT, PLANNING…) for every tracker, so
@@ -27,6 +27,7 @@ pub(crate) const CHOICES: &[Tracker] = &[
     Tracker::MyAnimeList,
     Tracker::Kitsu,
     Tracker::MangaUpdates,
+    Tracker::MangaBaka,
 ];
 
 /// Every tracker the app offers, in the order the tracking sheet lists the ones edited by hand.
@@ -130,7 +131,8 @@ impl Core {
             Tracker::MyAnimeList => self.mal_list_raw(),
             Tracker::Kitsu => self.kitsu_list_raw(),
             Tracker::MangaUpdates => self.mu_list_raw(),
-            t @ (Tracker::MangaDex | Tracker::MangaBaka) => Err(CoreError::Tracker(format!(
+            Tracker::MangaBaka => self.mb_list_raw(),
+            t @ Tracker::MangaDex => Err(CoreError::Tracker(format!(
                 "{} can't be the preferred tracker",
                 t.name()
             ))),
@@ -317,7 +319,8 @@ impl Core {
                 .kitsu_entry(&media_id.to_string())?
                 .map(|(_, state, _)| state)),
             Tracker::MangaUpdates => self.mu_entry(&media_id.to_string()),
-            t @ (Tracker::MangaDex | Tracker::MangaBaka) => Err(CoreError::Tracker(format!(
+            Tracker::MangaBaka => self.mb_state(&media_id.to_string()),
+            t @ Tracker::MangaDex => Err(CoreError::Tracker(format!(
                 "{} can't be the preferred tracker",
                 t.name()
             ))),
@@ -739,5 +742,155 @@ mod tests {
         *fake_mal().lock().unwrap() = None;
         tracker::set_token(Tracker::AniList, None);
         tracker::set_token(Tracker::MyAnimeList, None);
+    }
+
+    /// MangaBaka as the preferred tracker: the list comes in over several pages (waiting out a
+    /// "busy"), a list that ends early changes nothing, and only what differs goes back, so
+    /// "considering" and a half chapter stay as they are there.
+    #[test]
+    fn syncs_with_mangabaka() {
+        let _turn = crate::sync::tests::TRACKER_TESTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let core = Core::in_memory().unwrap();
+        let main = || crate::source::demo::MAIN_ID.to_string();
+        core.manga_with_chapters(main(), "demo-1".into()).unwrap();
+        let title_id = core
+            .add_to_library(main(), "demo-1".into(), vec![])
+            .unwrap();
+        core.mark_read(
+            main(),
+            "demo-1".into(),
+            vec!["demo-1-1".into(), "demo-1-2".into()],
+            true,
+        )
+        .unwrap();
+        let blob = OAuthToken {
+            access: "b".into(),
+            refresh: "r".into(),
+            expires_at: chrono::Utc::now().timestamp() + 86_400 * 30,
+        }
+        .blob();
+        sign_in(&core, Tracker::MangaBaka, 4242, blob);
+
+        // Two entries, one a page: 77 is read here too, 78 is "considering" at chapter 12.5.
+        let list: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(vec![
+            json!({ "id": 1, "series_id": 77, "state": "reading", "progress_chapter": 1, "rating": 85,
+                "updated_at": "2026-12-01T10:00:00.000Z" }),
+            json!({ "id": 2, "series_id": 78, "state": "considering", "progress_chapter": 12.5,
+                "rating": null, "updated_at": "2026-12-01T10:00:00.000Z" }),
+        ]));
+        let sent: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
+        let (busy, broken) = (Arc::new(Mutex::new(1)), Arc::new(Mutex::new(false)));
+        {
+            let (list, sent, busy, broken) =
+                (list.clone(), sent.clone(), busy.clone(), broken.clone());
+            *crate::mangabaka::fake_mangabaka().lock().unwrap() = Some(Box::new(
+                move |method, url, body| {
+                    let mut list = list.lock().unwrap();
+                    if url.contains("/v2/my/library") {
+                        let second = url.contains("page=2");
+                        if second && *busy.lock().unwrap() > 0 {
+                            *busy.lock().unwrap() -= 1;
+                            return (429, json!({ "status": 429 }));
+                        }
+                        if second && *broken.lock().unwrap() {
+                            return (200, Value::Null);
+                        }
+                        let e = list[second as usize].clone();
+                        let next = (!second).then(|| format!("{url}&page=2"));
+                        return (
+                            200,
+                            json!({ "status": 200, "pagination": { "next": next }, "data": [{
+                                "series": { "id": e["series_id"], "state": "active", "type": "manga",
+                                    "total_chapters": "30",
+                                    "titles": [{ "language": "en", "title": format!("Title {}", e["series_id"]) }] },
+                                "entry": e, "lists": [] }] }),
+                        );
+                    }
+                    let id: i64 = url.rsplit('/').next().unwrap().parse().unwrap();
+                    let e = list.iter_mut().find(|e| e["series_id"] == id).unwrap();
+                    if method == "GET" {
+                        return (200, json!({ "status": 200, "data": e.clone() }));
+                    }
+                    assert_eq!(method, "PATCH");
+                    sent.lock().unwrap().push((id.to_string(), body.clone()));
+                    for (k, v) in body.as_object().unwrap() {
+                        e[k] = v.clone();
+                    }
+                    (200, json!({ "status": 200, "data": true }))
+                },
+            ));
+        }
+
+        assert!(core
+            .preferred_tracker_choices()
+            .contains(&Tracker::MangaBaka));
+        core.set_preferred_tracker(Tracker::MangaBaka).unwrap();
+        let r = core
+            .tracker_sync(Tracker::MangaBaka, true)
+            .unwrap()
+            .unwrap();
+        assert_eq!((r.added, r.unlinked), (2, 2));
+        assert!(r.backup_path.unwrap().contains("mangabaka-"));
+        let titles = core.tracker_titles(Tracker::MangaBaka).unwrap();
+        let of = |id: i64| titles.iter().find(|t| t.media_id == id).unwrap();
+        assert_eq!(
+            (of(77).title.as_str(), of(77).status, of(77).progress),
+            ("Title 77", TrackerStatus::Reading, 1)
+        );
+        assert_eq!(
+            (of(78).status, of(78).progress),
+            (TrackerStatus::Planning, 12)
+        );
+
+        // A list that ends early is an error, and nothing counts as removed.
+        *broken.lock().unwrap() = true;
+        assert!(core.tracker_sync(Tracker::MangaBaka, true).is_err());
+        assert_eq!(core.tracker_overview(Tracker::MangaBaka).unwrap().total, 2);
+        *broken.lock().unwrap() = false;
+
+        // Linked, and ahead here (2 read, 1 there): only the chapter goes out.
+        let link = |media: i64| {
+            let db = core.db.lock().unwrap();
+            db.conn
+                .execute(
+                    "UPDATE tracker_entry SET title_id = CASE media_id WHEN ?1 THEN ?2 END
+                     WHERE tracker = 'mangabaka'",
+                    [media, title_id],
+                )
+                .unwrap();
+        };
+        link(77);
+        core.tracker_sync(Tracker::MangaBaka, true).unwrap();
+        assert_eq!(
+            sent.lock().unwrap().clone(),
+            vec![("77".to_string(), json!({ "progress_chapter": 2 }))]
+        );
+
+        // A score on the "considering" title: neither its state nor chapter 12.5 is sent.
+        sent.lock().unwrap().clear();
+        link(78);
+        core.tracker_update(title_id, None, None, Some(90.0))
+            .unwrap();
+        core.tracker_send_now(Tracker::MangaBaka).unwrap();
+        assert_eq!(
+            sent.lock().unwrap().clone(),
+            vec![("78".to_string(), json!({ "rating": 90 }))]
+        );
+        assert_eq!(list.lock().unwrap()[1]["state"], "considering");
+        assert_eq!(
+            core.preferred_state(Tracker::MangaBaka, 78).unwrap(),
+            Some((TrackerStatus::Planning, 12, 90.0))
+        );
+
+        // A folder move is the user's own change: it does go out.
+        core.tracker_update(title_id, Some(TrackerStatus::Reading), None, None)
+            .unwrap();
+        core.tracker_send_now(Tracker::MangaBaka).unwrap();
+        assert_eq!(list.lock().unwrap()[1]["state"], "reading");
+
+        *crate::mangabaka::fake_mangabaka().lock().unwrap() = None;
+        tracker::set_token(Tracker::MangaBaka, None);
     }
 }

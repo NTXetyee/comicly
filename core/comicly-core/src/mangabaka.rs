@@ -1,4 +1,4 @@
-//! M3: MangaBaka, a tracker edited by hand (design 3.3, M6–M8). The last tracker of M3.
+//! MangaBaka: edited by hand (design 3.3, M6–M8) or, since 0.29.0, the preferred tracker.
 //!
 //! Sign-in: OAuth2 authorization code with PKCE (S256) on a public "Native App" client that the
 //! owner registered for Comicly (QUESTIONS #28). There is no secret. The redirect is
@@ -11,10 +11,11 @@
 //!
 //! The list: one entry per series, `state` (reading, plan_to_read, considering, completed,
 //! paused, dropped, rereading), `progress_chapter` and `rating` 0–100. Series search and series
-//! records are public.
+//! records are public. `considering` counts as Plan to Read here and is never overwritten by it,
+//! and a half chapter ("12.5") stays when Comicly's whole number says the same.
 
 use crate::manual::{ManualSearchResult, OAuthToken};
-use crate::tracker::{self, Tracker, TrackerAccount, TrackerSignIn, TrackerStatus};
+use crate::tracker::{self, Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
 use crate::{http, Core, CoreError, CoreEvent};
 use serde_json::{json, Value};
 use std::sync::{Mutex, OnceLock};
@@ -43,8 +44,30 @@ pub(crate) fn fake_mangabaka() -> &'static Mutex<Option<FakeMangaBaka>> {
     F.get_or_init(|| Mutex::new(None))
 }
 
-/// One MangaBaka call. The token endpoint takes a form; the API takes JSON.
+/// MangaBaka lets a short burst through and then asks to wait 10 seconds. A long list or a row of
+/// changes can run into that, so a call waits it out twice before it gives up.
+const BUSY_WAIT: std::time::Duration =
+    std::time::Duration::from_secs(if cfg!(test) { 0 } else { 10 });
+
+/// One MangaBaka call, waiting when MangaBaka is busy.
 fn call(
+    method: &str,
+    url: &str,
+    bearer: Option<&str>,
+    body: Option<&Value>,
+) -> Result<(u16, Value), CoreError> {
+    for _ in 0..2 {
+        let answer = call_once(method, url, bearer, body)?;
+        if answer.0 != 429 {
+            return Ok(answer);
+        }
+        std::thread::sleep(BUSY_WAIT);
+    }
+    call_once(method, url, bearer, body)
+}
+
+/// One MangaBaka call. The token endpoint takes a form; the API takes JSON.
+fn call_once(
     method: &str,
     url: &str,
     bearer: Option<&str>,
@@ -130,7 +153,7 @@ fn pending() -> &'static Mutex<Option<(String, String)>> {
     P.get_or_init(|| Mutex::new(None))
 }
 
-fn random_code(len: usize) -> Result<String, CoreError> {
+pub(crate) fn random_code(len: usize) -> Result<String, CoreError> {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
     let mut bytes = vec![0u8; len];
     getrandom::getrandom(&mut bytes)
@@ -313,6 +336,27 @@ fn parse_entry(e: &Value) -> Option<(TrackerStatus, u32, f64)> {
         count(&e["progress_chapter"]),
         e["rating"].as_f64().unwrap_or(0.0),
     ))
+}
+
+/// A library item (`entry` with its `series`) as the preferred tracker's sync keeps it. The id
+/// is the entry's own, also when MangaBaka has merged that series into another one: the library
+/// calls take it, and a changed id would look like a title removed from the list.
+fn parse_list_item(item: &Value) -> Option<TrackerEntry> {
+    let e = &item["entry"];
+    let id = e["series_id"].as_i64()?;
+    let (status, progress, score) = parse_entry(e)?;
+    let mut series = parse_series(&item["series"]).unwrap_or_else(|| ManualSearchResult {
+        title: format!("MangaBaka {id}"),
+        ..parse_series(&json!({ "id": id })).expect("has an id")
+    });
+    series.remote_id = id.to_string();
+    let updated = e["updated_at"]
+        .as_str()
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .map(|t| t.timestamp())
+        .unwrap_or(0);
+    let entry_id = e["id"].as_i64().unwrap_or(0);
+    crate::manual::list_entry(series, entry_id, status, progress, score, updated)
 }
 
 pub(crate) fn parse_series(s: &Value) -> Option<ManualSearchResult> {
@@ -534,12 +578,21 @@ impl Core {
         &self,
         series_id: &str,
     ) -> Result<Option<((TrackerStatus, u32, f64), u32)>, CoreError> {
-        let v = self.mb("GET", &format!("{API}/v1/my/library/{series_id}"), None)?;
-        let Some(state) = parse_entry(&v["data"]) else {
+        let Some(state) = self.mb_state(series_id)? else {
             return Ok(None);
         };
         let chapters = self.mb_series(series_id).map(|s| s.chapters).unwrap_or(0);
         Ok(Some((state, chapters)))
+    }
+
+    /// The user's (status, chapters, rating) for a series, None when it isn't on the list. 🌐
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn mb_state(
+        &self,
+        series_id: &str,
+    ) -> Result<Option<(TrackerStatus, u32, f64)>, CoreError> {
+        let v = self.mb("GET", &format!("{API}/v1/my/library/{series_id}"), None)?;
+        Ok(parse_entry(&v["data"]))
     }
 
     /// Decision 25: the whole list is saved before the first change of the day is sent.
@@ -549,22 +602,42 @@ impl Core {
         if crate::sync::backed_up_today(Tracker::MangaBaka, account.user_id) {
             return Ok(());
         }
-        let mut entries = Vec::new();
-        let mut url = format!("{API}/v2/my/library");
-        for _ in 0..200 {
+        let (_, raw) = self.mb_list_raw()?;
+        crate::sync::write_backup(self, &account, &raw)?;
+        crate::sync::note_backup(Tracker::MangaBaka, account.user_id);
+        Ok(())
+    }
+
+    /// The user's whole library, parsed, and the raw answer (for backups). Oldest first, so an
+    /// entry added or changed meanwhile doesn't push another one off a page. An answer that
+    /// ends early is an error: the missing titles would look removed. 🌐
+    pub(crate) fn mb_list_raw(&self) -> Result<(Vec<TrackerEntry>, Value), CoreError> {
+        let mut items: Vec<Value> = Vec::new();
+        let mut url = format!("{API}/v2/my/library?limit=100&sort_by=created_at_asc");
+        for _ in 0..1000 {
             let v = self.mb("GET", &url, None)?;
-            entries.extend(v["data"].as_array().cloned().unwrap_or_default());
+            let Some(page) = v["data"].as_array() else {
+                return Err(CoreError::Tracker(
+                    "MangaBaka didn't send the whole list. Try again in a minute.".into(),
+                ));
+            };
+            items.extend(page.iter().cloned());
             match v["pagination"]["next"].as_str() {
                 Some(next) if !next.is_empty() && next != url => url = next.to_string(),
                 _ => break,
             }
         }
-        crate::sync::write_backup(self, &account, &json!({ "data": entries }))?;
-        crate::sync::note_backup(Tracker::MangaBaka, account.user_id);
-        Ok(())
+        let mut seen = std::collections::HashSet::new();
+        let parsed = items
+            .iter()
+            .filter_map(parse_list_item)
+            .filter(|e| seen.insert(e.media_id))
+            .collect();
+        Ok((parsed, json!({ "data": items })))
     }
 
-    /// Sets status, chapters and rating (0–100), adding the series when it isn't listed. 🌐
+    /// Sets status, chapters and rating (0–100), adding the series when it isn't listed. Only
+    /// what differs is sent. 🌐
     pub(crate) fn mb_save(
         &self,
         series_id: &str,
@@ -575,13 +648,33 @@ impl Core {
         self.mb_backup()?;
         let url = format!("{API}/v1/my/library/{series_id}");
         let rating = score.round().clamp(0.0, 100.0) as u32;
-        let body = json!({
+        let mut body = json!({
             "state": to_mb(status),
             "progress_chapter": progress.min(10_000),
             "rating": rating,
         });
-        let listed = !self.mb("GET", &url, None)?["data"].is_null();
-        self.mb(if listed { "PATCH" } else { "POST" }, &url, Some(&body))?;
+        let listed = self.mb("GET", &url, None)?;
+        match parse_entry(&listed["data"]) {
+            Some((s, p, r)) => {
+                let fields = body.as_object_mut().expect("an object");
+                if s == status {
+                    fields.remove("state");
+                }
+                if p == progress {
+                    fields.remove("progress_chapter");
+                }
+                if r.round() as u32 == rating {
+                    fields.remove("rating");
+                }
+                if !fields.is_empty() {
+                    self.mb("PATCH", &url, Some(&body))?;
+                }
+            }
+            None => {
+                let listed = !listed["data"].is_null();
+                self.mb(if listed { "PATCH" } else { "POST" }, &url, Some(&body))?;
+            }
+        }
         Ok((status, progress, rating as f64))
     }
 

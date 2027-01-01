@@ -13,5 +13,7 @@
 -keep class kotlin.** { *; }
 # UpscaleOutputTest runs the engines directly.
 -keep class app.comicly.upscale.** { *; }
+# BrowserCheckDeviceTest opens a WebView of its own.
+-keep class app.comicly.ui.browser.BrowserCheckKt { *; }
 -keep class app.comicly.tracking.TokenStore { *; }
 -keep class app.comicly.tracking.KeystoreCipher { *; }

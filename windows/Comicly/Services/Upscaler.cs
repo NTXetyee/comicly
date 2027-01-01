@@ -136,8 +136,8 @@ public static class Upscaler
     /// <summary>Why a model can't run, in the user's words; empty when it can.</summary>
     public static string UnavailableReasonFor(Comicly.Core.UpscaleModel model) =>
         model != Comicly.Core.UpscaleModel.Anime4K || IsAvailable(model) || Stopped || Probe is null ? UnavailableReason
-        : Probe.Anime4K?.TileMs is not null ? "This device's GPU is too slow for Anime4K."
-        : "Anime4K needs a GPU, and this device has none it can use.";
+        : Probe.Anime4K?.TileMs is not null ? L.T("This device's GPU is too slow for Anime4K.")
+        : L.T("Anime4K needs a GPU, and this device has none it can use.");
 
     public static double Anime4KPageMs(double tileMs) => tileMs * Anime4KTilesPerPage;
 
@@ -161,11 +161,11 @@ public static class Upscaler
     };
 
     public static string UnavailableReason =>
-        Stopped ? "Upscaling stopped after repeated errors. It starts again when Comicly restarts."
-        : IsProbing && Probe is null ? "Checking this device…"
-        : Probe is null ? "Not checked yet."
-        : Probe.Device is null && !Anime4KReady ? "Upscaling can't run on this device."
-        : Probe.Device is null ? "animevideov3 can't run on this device. Anime4K runs here."
+        Stopped ? L.T("Upscaling stopped after repeated errors. It starts again when Comicly restarts.")
+        : IsProbing && Probe is null ? L.T("Checking this device…")
+        : Probe is null ? L.T("Not checked yet.")
+        : Probe.Device is null && !Anime4KReady ? L.T("Upscaling can't run on this device.")
+        : Probe.Device is null ? L.T("animevideov3 can't run on this device. Anime4K runs here.")
         : "";
 
     /// <summary>animevideov3 runs on the processor here: far slower than a GPU or NPU.</summary>
@@ -427,7 +427,10 @@ public static class Upscaler
         {
             options.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2);
         }
-        options.AppendExecutionProvider(OrtEnv.Instance(), devices, new Dictionary<string, string>());
+        if (device != UpscaleDevice.Gpu || !ComputeQueue.TryAppend(options, NameOf(devices[0])))
+        {
+            options.AppendExecutionProvider(OrtEnv.Instance(), devices, new Dictionary<string, string>());
+        }
         return new InferenceSession(ModelPath, options);
     }
 

@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 
 private fun item(id: Long, name: String, unread: Int = 0, downloaded: Int = 0) =
-    LibraryItem(id, name, null, DEMO, "k$id", unread.toUInt(), downloaded.toUInt(), tracked = false, trackerRemoved = false)
+    LibraryItem(id, name, null, DEMO, "k$id", unread.toUInt(), downloaded.toUInt(), tracked = false, trackerRemoved = false, needsSource = false)
 
 class LibraryViewOptionsTest {
     private val items = listOf(item(1, "beta", unread = 2), item(2, "Alpha", unread = 5, downloaded = 1), item(3, "Gamma"))

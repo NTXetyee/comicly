@@ -33,7 +33,7 @@ public sealed partial class SourceListsPage : Page, INotifyPropertyChanged
     {
         base.OnNavigatedTo(e);
         // Opened from Settings or from Browse; the breadcrumb says which.
-        Crumbs.ItemsSource = new[] { e.Parameter as string ?? "Settings", "Source Lists" };
+        Crumbs.ItemsSource = new[] { e.Parameter as string ?? L.T("Settings"), L.T("Source Lists") };
         await ViewModel.LoadAsync();
     }
 
@@ -65,10 +65,10 @@ public sealed partial class SourceListsPage : Page, INotifyPropertyChanged
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Remove “{row.Name}”?",
-            Content = "Sources you installed from it stay installed.",
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
+            Title = L.F($"Remove “{row.Name}”?"),
+            Content = L.T("Sources you installed from it stay installed."),
+            PrimaryButtonText = L.T("Remove"),
+            CloseButtonText = L.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };

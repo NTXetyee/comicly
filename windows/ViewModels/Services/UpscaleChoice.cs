@@ -85,8 +85,8 @@ public static class UpscaleChoice
     public static string SlowWarning(UpscaleDevice? device, double? pageMs, bool gpuOrNpuWorks) =>
         device is null || pageMs is not { } ms || ms <= PageBudgetMs ? ""
         : device == UpscaleDevice.Cpu && !gpuOrNpuWorks
-            ? $"Slow on this PC: about {FormatMs(ms)} a page. There's no GPU or NPU that can upscale, so the CPU does it."
-            : $"Slow on this PC: about {FormatMs(ms)} a page.";
+            ? L.F($"Slow on this PC: about {FormatMs(ms)} a page. There's no GPU or NPU that can upscale, so the CPU does it.")
+            : L.F($"Slow on this PC: about {FormatMs(ms)} a page.");
 
-    public static string FormatMs(double ms) => ms >= 1000 ? $"{ms / 1000:0.#} s" : $"{ms:0} ms";
+    public static string FormatMs(double ms) => ms >= 1000 ? L.F($"{ms / 1000:0.#} s") : $"{ms:0} ms";
 }

@@ -9,6 +9,37 @@ public interface IBrowserCheck
     Task<WebSessionData?> RunAsync(string url);
 }
 
+/// <summary>What the in-app browser has in front of it (B6).</summary>
+public enum CheckPage
+{
+    /// <summary>The check, or a page that turns visitors away: the user's turn.</summary>
+    Check,
+    /// <summary>The site itself: the check is over.</summary>
+    Passed,
+    /// <summary>
+    /// An address made for the source's own requests, not for people (a POST opened as a page answers "Method not
+    /// allowed"). There is nothing to pass here: the site's front page has the check, if there is one.
+    /// </summary>
+    NotAPage,
+}
+
+public static class CheckPages
+{
+    // Titles of challenge interstitials that come with an ordinary status.
+    private static readonly string[] Titles = ["just a moment", "attention required", "checking your browser", "ddos-guard", "please wait"];
+
+    /// <param name="mitigated">Cloudflare's own word for it: the answer had <c>cf-mitigated: challenge</c>.</param>
+    public static CheckPage Judge(int status, string title, bool mitigated) =>
+        // Checks come with 403, 429 or 503; their titles are in the browser's language.
+        mitigated || status is 403 or 429 or 503 || Titles.Any(t => title.Contains(t, StringComparison.OrdinalIgnoreCase)) ? CheckPage.Check
+        : status >= 400 ? CheckPage.NotAPage
+        : CheckPage.Passed;
+
+    /// <summary>The site's front page; null when <paramref name="url"/> is it already.</summary>
+    public static string? FrontPage(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.PathAndQuery != "/" ? u.GetLeftPart(UriPartial.Authority) + "/" : null;
+}
+
 /// <summary>
 /// One browser check at a time (B6). Calls that hit a check while another call's check for the same
 /// host is open wait for it and reuse its answer, so several challenged calls show the browser once.

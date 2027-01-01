@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import app.comicly.R
 import java.io.IOException
 import java.io.OutputStream
 
@@ -34,7 +35,10 @@ class ExportDestination(
 fun Context.exportDestination(uri: Uri): ExportDestination {
     val resolver: ContentResolver = contentResolver
     return ExportDestination(
-        name = runCatching { resolver.placeOf(uri) }.getOrNull() ?: uri.lastPathSegment.orEmpty(),
+        name = runCatching { resolver.placeOf(uri) }.getOrNull()?.let {
+            // Saved from the picker's Downloads list, only the file's name is known.
+            if (uri.authority == "com.android.providers.downloads.documents") "${getString(R.string.nav_downloads)}/$it" else it
+        } ?: uri.lastPathSegment.orEmpty(),
         openStream = { resolver.openOutputStream(uri, "wt") ?: throw IOException() },
         delete = { DocumentsContract.deleteDocument(resolver, uri) },
         // When nobody can tell, an empty file left behind is better than a lost one.

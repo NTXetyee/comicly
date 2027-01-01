@@ -38,6 +38,9 @@ class AppearanceViewModel(private val core: CoreGateway) : ViewModel() {
     fun setTheme(theme: Theme) = update { it.copy(theme = theme) }
     fun setTrueBlack(enabled: Boolean) = update { it.copy(trueBlack = enabled) }
 
+    /** 0xRRGGBB, or null for lime. */
+    fun setAccent(color: UInt?) = update { it.copy(accentColor = color) }
+
     /** Portrait columns on phones; the core accepts 2–5. */
     fun setGridColumns(columns: Int) = update { it.copy(gridColumnsPortrait = columns.coerceIn(2, 5).toUByte()) }
 

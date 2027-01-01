@@ -39,6 +39,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="Comicly.Localization" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- Plain copies of the XAML for Services/XamlDiagnostics.cs. -->
     <None Include="MainWindow.xaml" Link="xamlsrc\MainWindow.xaml.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

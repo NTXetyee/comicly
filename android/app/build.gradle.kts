@@ -5,6 +5,7 @@ plugins {
 
 val coreHostLibDir: String = rootProject.file("../core/target/release").absolutePath
 val liveTests = providers.gradleProperty("comicly.live").orNull == "true"
+val testForks = providers.gradleProperty("comicly.forks").orNull?.toInt() ?: 2
 val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
 
 // Release signing (owner decision #4): android/release.p12 (PKCS12, alias "comicly", key password =
@@ -27,7 +28,7 @@ android {
         targetSdk = 37
         // CI builds count up so a newer artifact installs over an older one.
         versionCode = ciRunNumber ?: 1
-        versionName = "0.1.0"
+        versionName = "1.9.1"
         testInstrumentationRunner = "app.comicly.ComiclyTestRunner"
     }
 
@@ -64,6 +65,8 @@ android {
             matchingFallbacks += listOf("release")
             proguardFile("proguard-minified-rules.pro")
             testProguardFiles("proguard-test-rules.pro")
+            // Beside the real app on someone's phone: -Pcomicly.suffix=.test
+            applicationIdSuffix = providers.gradleProperty("comicly.suffix").orNull
         }
     }
     testBuildType = "minified"
@@ -90,7 +93,8 @@ android {
         unitTests.all {
             // Host build of the core from core/scripts/build-android.sh (target/release).
             it.systemProperty("jna.library.path", coreHostLibDir)
-            it.maxParallelForks = 2
+            // More on a machine with the memory for it: -Pcomicly.forks=5
+            it.maxParallelForks = testForks
             // Live network test only on request (-Pcomicly.live=true).
             if (!liveTests) {
                 it.exclude("**/LiveSourceTest*")

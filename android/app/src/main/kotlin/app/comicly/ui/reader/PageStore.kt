@@ -14,8 +14,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import app.comicly.core.Page
+import app.comicly.core.pageCrop
 import app.comicly.data.PageFiles
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +29,8 @@ import kotlinx.coroutines.withContext
 /** How far a page of the open chapter is. */
 sealed interface PageLoad {
     data object Loading : PageLoad
-    data class Ready(val file: File, val size: IntSize) : PageLoad
+    /** [size] is the whole image's. [part] is what of it is shown: all, or without its empty margins ("Crop borders"). */
+    data class Ready(val file: File, val size: IntSize, val part: IntRect = IntRect(0, 0, size.width, size.height)) : PageLoad
     data object Failed : PageLoad
 }
 
@@ -53,6 +56,22 @@ class PageStore(
         override fun sizeOf(key: Key, value: ImageBitmap) = value.width * value.height * 4
     }
 
+    /** "Crop borders": pages are shown without their empty margins. The files stay whole. */
+    var crop = false
+        set(value) {
+            if (field == value) return
+            field = value
+            // What is on screen changes in place; pages still loading are measured the new way.
+            jobs[-2]?.cancel()
+            jobs[-2] = scope.launch {
+                loads.keys.sorted().forEach { index ->
+                    val load = loads[index] as? PageLoad.Ready ?: return@forEach
+                    val again = withContext(decoding) { load.copy(part = partOf(load.file, load.size, value)) }
+                    if (loads[index] == load) loads[index] = again
+                }
+            }
+        }
+
     /** Called on the main thread when a page's size becomes known. */
     var onSize: (page: Int, size: IntSize) -> Unit = { _, _ -> }
 
@@ -70,8 +89,9 @@ class PageStore(
         jobs[-1] = scope.launch {
             chapterPages.forEachIndexed { index, page ->
                 if (index !in jobs) {
-                    val ready = withContext(decoding) { files.existing(page)?.let(::ready) }
-                    if (ready != null && index !in loads) set(index, ready)
+                    val cut = crop
+                    val ready = withContext(decoding) { files.existing(page)?.let { ready(it, cut) } }
+                    if (ready != null && index !in loads) set(index, ready, cut)
                 }
             }
         }
@@ -82,6 +102,9 @@ class PageStore(
 
     fun size(index: Int): IntSize? = (loads[index] as? PageLoad.Ready)?.size
 
+    /** The part of a page that is shown, in its own pixels. */
+    fun part(index: Int): IntRect? = (loads[index] as? PageLoad.Ready)?.part
+
     /** What is drawn for a loaded page: its upscaled version, or its own file. */
     fun image(index: Int): PageLoad.Ready? = (loads[index] as? PageLoad.Ready)?.let { upscaled[index] ?: it }
 
@@ -90,7 +113,7 @@ class PageStore(
     /** Shows [file], page [index] enlarged, in the page's place. */
     suspend fun setUpscaled(index: Int, file: File) {
         val page = pages.getOrNull(index) ?: return
-        val ready = withContext(decoding) { ready(file) } ?: return
+        val ready = withContext(decoding) { ready(file, false) } ?: return
         if (pages.getOrNull(index) === page) upscaled[index] = ready
     }
 
@@ -99,12 +122,13 @@ class PageStore(
 
     /** The upscaled file is gone or broken (the cache has a limit). False when [image] is the page's own file. */
     fun dropUpscaled(index: Int, image: PageLoad.Ready): Boolean {
-        if (image == loads[index]) return false
+        if (image.file == (loads[index] as? PageLoad.Ready)?.file) return false
         if (upscaled[index] == image) upscaled.remove(index)
         return true
     }
 
-    val sizes: List<IntSize> get() = loads.values.mapNotNull { (it as? PageLoad.Ready)?.size }
+    /** As they are shown. */
+    val sizes: List<IntSize> get() = loads.values.mapNotNull { (it as? PageLoad.Ready)?.part?.size }
 
     /** The page is on screen: load it before anything else. */
     fun want(index: Int) {
@@ -112,8 +136,9 @@ class PageStore(
         if (loads[index] is PageLoad.Ready || jobs[index]?.isActive == true) return
         loads[index] = PageLoad.Loading
         jobs[index] = scope.launch {
+            val cut = crop
             val load = try {
-                withContext(decoding) { ready(files.get(page)) } ?: PageLoad.Failed
+                withContext(decoding) { ready(files.get(page), cut) } ?: PageLoad.Failed
             } catch (e: CancellationException) {
                 // Dropped with its chapter, or the load it shared was dropped.
                 if (pages.getOrNull(index) !== page) throw e
@@ -121,7 +146,7 @@ class PageStore(
             } catch (_: Exception) {
                 PageLoad.Failed
             }
-            if (pages.getOrNull(index) === page) set(index, load)
+            if (pages.getOrNull(index) === page) set(index, load, cut)
         }
     }
 
@@ -140,16 +165,28 @@ class PageStore(
         onReload(index)
     }
 
-    private fun set(index: Int, load: PageLoad) {
-        if (load is PageLoad.Ready) onSize(index, load.size)
-        loads[index] = load
+    private suspend fun set(index: Int, load: PageLoad, cut: Boolean) {
+        var shown = load
+        // Switched while the page was loading.
+        if (load is PageLoad.Ready && cut != crop) shown = withContext(decoding) { load.copy(part = partOf(load.file, load.size, crop)) }
+        if (shown is PageLoad.Ready) onSize(index, shown.size)
+        loads[index] = shown
     }
 
-    private fun ready(file: File): PageLoad.Ready? {
+    private fun ready(file: File, cut: Boolean): PageLoad.Ready? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        return PageLoad.Ready(file, IntSize(bounds.outWidth, bounds.outHeight))
+        val size = IntSize(bounds.outWidth, bounds.outHeight)
+        return PageLoad.Ready(file, size, partOf(file, size, cut))
+    }
+
+    /** Known margins by file, so going back and forth measures each page once. */
+    private val parts = ConcurrentHashMap<String, IntRect>()
+
+    private fun partOf(file: File, size: IntSize, cut: Boolean): IntRect {
+        val whole = IntRect(0, 0, size.width, size.height)
+        return if (cut) parts.getOrPut("${file.path} ${file.lastModified()}") { shownPart(file, size) ?: whole } else whole
     }
 
     /** A decoded piece that is still in memory; [area] is in [image]'s own pixels. */
@@ -173,7 +210,7 @@ class PageStore(
         }
 
         private fun decodeRow(file: File, size: IntSize, row: IntRect, sample: Int): Bitmap? {
-            val whole = row.top == 0 && row.height == size.height
+            val whole = row == IntRect(0, 0, size.width, size.height)
             // Bitmaps in graphics memory draw without an upload; older versions had bugs with them.
             val configs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 listOf(Bitmap.Config.HARDWARE, Bitmap.Config.ARGB_8888)
@@ -202,13 +239,44 @@ class PageStore(
             }
         }
 
+        /** More than this isn't needed to find the margins, and takes longer. */
+        private const val MEASURED_PIXELS = 3_000_000
+
+        /** The page without its empty margins, where the core says they end; null when there is nothing to cut. */
+        private fun shownPart(file: File, size: IntSize): IntRect? = runCatching {
+            var sample = 1
+            while (size.width.toLong() * size.height / (sample * sample) > MEASURED_PIXELS) sample *= 2
+            val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+            val (width, height) = bitmap.width to bitmap.height
+            val gray = ByteArray(width * height)
+            val row = IntArray(width)
+            for (y in 0 until height) {
+                bitmap.getPixels(row, 0, width, 0, y, width, 1)
+                for (x in 0 until width) {
+                    val p = row[x]
+                    gray[y * width + x] = (((p shr 16 and 0xFF) * 77 + (p shr 8 and 0xFF) * 150 + (p and 0xFF) * 29) shr 8).toByte()
+                }
+            }
+            bitmap.recycle()
+            val cut = pageCrop(gray, width.toUInt(), height.toUInt()) ?: return null
+            // Even numbers: tall pages are decoded in strips, and smaller, and those must meet exactly.
+            IntRect(
+                cut.left.toInt() * sample / 16 * 16,
+                cut.top.toInt() * sample / 16 * 16,
+                (cut.right.toInt() * sample).coerceAtMost(size.width),
+                (cut.bottom.toInt() * sample).coerceAtMost(size.height),
+            )
+        }.getOrNull()
+
         /** For formats without region decoding (GIF, AVIF on some versions). */
         private fun cutRow(file: File, size: IntSize, row: IntRect, sample: Int): Bitmap? {
             val all = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
             val scale = all.height.toFloat() / size.height
             val top = (row.top * scale).toInt()
             val bottom = (row.bottom * scale).toInt().coerceAtMost(all.height)
-            return Bitmap.createBitmap(all, 0, top, all.width, bottom - top)
+            val left = (row.left * scale).toInt()
+            val right = (row.right * scale).toInt().coerceAtMost(all.width)
+            return Bitmap.createBitmap(all, left, top, right - left, bottom - top)
         }
     }
 }

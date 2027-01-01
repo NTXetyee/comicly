@@ -1,6 +1,195 @@
 # Windows — status
 
-Merged to main through `windows/m1-b` (M1 complete) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
+Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
+
+## v2.1, not released (branch `windows/v2.1`, core 0.31.0, 2026-12-31)
+The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up libraries, English and Turkish, dark and light.
+- **Mark as completed** only when no more chapters are to come, and plain behind Continue. **Checked:** everything read in a completed and in an ongoing series.
+- **Crop borders on by default**, for v2.0's libraries too. **Checked:** the switch in a new library; an "off" from v2.0 by core test.
+- **Comicly updates itself** (`ViewModels/Services/AppUpdater.cs`, `Services/AppUpdate.cs`, `Comicly.iss` `/UPDATE`). **Checked:** the line in the sidebar,
+  Settings > About, the switch; by test (core and Windows): which release counts, checksum, a damaged or swapped file, offline, metered, once a day. The click itself, from an
+  installed copy to the next and back to the same page, passes in `installer/test.ps1` on GitHub's runner (run 53148270268). **Not checked:** Windows' permission question and saying no to it (the
+  runner has none), the zip copy opening the download page, a real release. Finding, downloading and checking is the core's since 0.31.0
+  (`app_update.rs`, from Android), so both apps share it; `AppUpdater.cs` only says what Windows does with it.
+- **Sync through Google Drive** (`google_drive.rs`, `LoopbackReply.cs`). **Checked** with the real Google on 2027-01-02: the owner's sign-in in the browser;
+  two made-up libraries on this PC, a title each way (4 s after the start, 1.5 s after "Sync now"); signing out takes the device's file along and keeps
+  the titles. The second copy was given the first one's sign-in. By core test against a made-up Drive: no needless traffic, a sign-in that ran out or was
+  withdrawn, no permission, a full Drive, names that aren't ours. **Not checked:** two PCs, a phone, signing in again after Google ended it.
+  - Google Cloud project `comicly-519520` (the owner's account), in production since 2027-01-02; no verification needed for `drive.appdata`. Support address
+    comicly-app@googlegroups.com. Until the branding is verified there, Google's page doesn't show Comicly's name.
+  - The client secret never goes into the repo: `~/.comicly/google-client.json` here, the repository secret `COMICLY_GOOGLE_CLIENT_SECRET` on GitHub. **A
+    release built without it has no Google button**: check the card before publishing.
+  - Android needs a client of its own in the same project. Whether both see the same hidden folder is still to be tried.
+  - The privacy policy (`site/content/privacy.md` on `main`) describes this; change both together.
+
+## v2.0 (core 0.29.0, 2026-12-31)
+Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the app with made-up libraries (`C:\comicly-test`).
+- **Crop borders** (reader), **accent colors** (eight and an own one), **your own files** (CBZ, ZIP, picture EPUB, PDF), **sync between devices** through a
+  folder, **Turkish** (System, English, Türkçe).
+- **Checked:** each feature's main path, cancel, Esc and errors; sync between two running copies (joining, reading then closing at once, removing, the
+  folder gone and back); every page in Turkish, dark; most pages in both languages, light and maximized.
+- **Fixed on the way:** in the strip modes, changing a reader setting or resizing left later pages black (`26321c2`; also in v1.2).
+- **Not checked:** sync through a real cloud folder or with two PCs (the owner: after v2, in v2.x); Turkish on the pages behind a tracker sign-in and in
+  notifications (texts are complete by test, not looked at); PDF in the strip modes; very large files; a screen reader.
+- **MangaBaka can be the preferred tracker.** Checked in the app with a made-up account: picking it in setup, Settings, the change dialog, the tracking
+  sheet (score out of 100), "sign in again". Checked by test against a made-up MangaBaka: a list over several pages, busy, a broken answer, sending
+  chapters, scores and status. The first sync with the owner's real account: every title with the status, chapters and score MangaBaka sent.
+  Reading a chapter reaches the real account too (seen by the owner).
+- **Tracker sign-in in the browser** (AniList, MyAnimeList, MangaBaka). **Checked:** real sign-ins to MangaBaka, AniList and MyAnimeList by the owner; a refusal, another tracker's
+  answer, "Open the page again", Cancel, nothing left in Windows. **Not checked:** a PC without a default browser.
+- **The language on every title.** **Checked:** library (covers and list), title page, updates, history, a source's page; English light and Turkish dark.
+  Search results, downloads and change source: seen by the owner. **Not checked** (built only): link titles, the name on hover. Also fixed: the list view called own files "comicly.files".
+- **Dynamic refresh rate** (Windows' setting; the owner saw stutters of 0.3 to 0.5 s). Comicly never asked for the high rate, so the strip got every second
+  refresh and Windows changed the rate in the middle of a scroll. Now it asks while something scrolls and 2 s after (`StripRenderer/src/pace.rs`,
+  `Services/ScreenRate.cs`). In the reader with the real wheel, 60 Hz at rest: before 60 frames a second and hitches of 33 to 42 ms, now 120 and 9 to 16 ms.
+  Measured with `StripRenderer/examples/refresh.rs`. A fixed rate takes the same path as in v1.2. The owner scrolled with it and calls it smooth.
+- **Updating a v1.2 library:** checked with the owner's own (core database 15 to 16): no title, folder or read chapter went missing.
+- **A library from a newer version stays closed**, with a message. The owner opened v1.2 on a v2 library: it didn't know MangaBaka as the preferred tracker,
+  fell back to AniList and added 58 titles again. v1.2 can't be changed; the v2 setup replaces it. No automatic backup is written when the library didn't open.
+- **Turkish:** read in the app and approved by the owner (2026-12-30). The setup program and its uninstaller follow the language of Windows too: Turkish, else English.
+
+## v1.2: a setup program (core 0.27.0, 2026-12-29)
+`Comicly-Setup-v1.2-x64.exe` (Inno Setup 6, `windows/installer/Comicly.iss`, about 66 MB), and one for ARM64 (built in CI, not released).
+Released as v1.2.
+- **Install and update:** one page with "Install"; Program Files, a desktop shortcut (first install only) and the Start menu. An update closes Comicly
+  first and keeps the library; the same version again repairs.
+- **Uninstall** (Windows' "Installed apps"): one question, unticked, whether library, tracker sign-ins and downloads go too. Backups always stay.
+- **Comicly does what only it knows** (`Services/Uninstall.cs`): `--close`, and `--clean-up [--data]` for its notification entries, temp files, sign-ins,
+  library and every downloaded chapter, also in folders picked earlier (core: `remove_all_downloads`). It works as the user whose desktop it is, also
+  when another administrator uninstalls. **Never run `--clean-up --data` on a PC in use:** it deletes the real sign-ins, whatever `COMICLY_DATA_DIR` says.
+- **Checked** on GitHub's clean Windows, in every CI run (`installer/test.ps1`, job `installer`): installing and uninstalling by window, updating while
+  Comicly is open, repairing, both answers of the uninstaller, Cancel, another administrator, and what is left on the PC afterwards.
+- **Left behind on purpose:** three entries Windows keeps by itself for programs it has seen (JumplistData, UFH\SHC, MuiCache).
+- **Not checked:** the ARM64 setup (built only), Windows 10, SmartScreen's warning, a PC with several users' libraries (only the desktop's user is cleaned up).
+- **Only the setup program changed?** Run the workflow by hand with `app_run` = the id of an earlier run: it skips building the app.
+
+## v1.1: scrolling beside upscaling (2026-12-29)
+animevideov3 now runs on the graphics card's queue for calculations (`Services/ComputeQueue.cs`). ONNX Runtime's DirectML takes the queue that
+draws, where a tile (29 ms on built-in graphics) held up every frame. If a card refuses, the runtime's own way is used as before.
+
+Measured with `StripRenderer/examples/window.rs`, scrolling 10 s at 165 Hz while pages are upscaled without a break, three times each. Strip and
+upscaler both on the Radeon 780M; its picture is shown through the other card:
+
+| | Missed refreshes | Longest frame |
+|---|---|---|
+| animevideov3 before | 978 (4117 frames drawn) | 30 ms |
+| animevideov3 now | 0 (5092 drawn) | 10 ms |
+| Anime4K (unchanged) | 68 (5089 drawn) | 12 ms |
+| No upscaling | 0 to 35 a scroll | 18 ms |
+
+- **Checked:** the same pixels and speed as before on the Radeon and an RTX 5060; the speed test on both; 134 app and 20 renderer tests.
+- **Checked by the owner** in the real reader, with their own library: smooth at any speed. Released as v1.1.
+- **Not checked:** the Radeon driving the screen itself; 60 Hz; Intel graphics; ARM64.
+- **Tried without a gain, not kept:** a lower graphics priority for the upscaling process with a higher one for the strip; Anime4K handed over pass by
+  pass; fewer threads, idle priority or efficiency mode for the upscaling process.
+- **Careful when measuring:** without upscaling the count differs a lot between scrolls, so measure "no upscaling" in every round.
+- **Left:** Anime4K uses Direct3D 11, which has no queue for calculations. Moving it there means Direct3D 12.
+
+## M5: polish round for v1.0 (2026-12-29)
+Released in v1.0. Every screen was walked in dark, light and true black (21 screens, demo data).
+- **Names for a screen reader:** 13 icon-and-text buttons had none (Continue, Refresh, New folder, the selection bar of a title). None left on the walked screens.
+- **Speed:** a usable window after 1.1 to 1.7 s, the main pages in under 0.1 s, about 420 MB.
+- **Light theme:** the tracker and "Needs a source" signs on covers were white on white; also the browser check's address and a sign-in error took the wrong
+  theme's color. **Dates** in History and Updates follow Windows' order and say the year when it's another one. "1 sources" is "1 source".
+
+- **200 % text:** 21 screens walked. Titles under covers lost their second line, and the reader's pane broke words; both sizes follow the text now (`TextSize`).
+- **One graphics card** (Radeon 780M draws and upscales, plugged in, 60 Hz, pages of real size, real wheel): scrolling without a stop, no upscaling 0 missed
+  refreshes of 532, Anime4K 1 of 563 (16 pages upscaled), animevideov3 4 of 560 (none got ready in time); scrolling with pauses, animevideov3 20 of 881 with
+  9 pages upscaled, one refresh at a time.
+
+**Checked** in the running app: all of the above. **Not checked:** listening with a screen reader; one graphics card at 165 Hz.
+
+## M5: backups and import (T10, core 0.26.0, 2026-12-29)
+Released in v1.0. The owner approved the flow before it was built.
+- **Settings › Backups & import:** back up now, automatic backups (on; daily when something changed; `Documents\Comicly\Backups`, the last 7), and one
+  "Choose file…" for a backup of any app (the design had a row per app); dropping a file on the page does the same. Preview, Import, Stop, a result that stays.
+- **Welcome screen and empty library** have the same way in.
+- **Titles without a source** come in marked "Needs a source"; the page lists them with "Find sources", and the title page points to Change source.
+- **The tracker** hears nothing until "Send" is pressed there.
+
+**Checked** in the app (UI Automation, simulated taps; dark and light): files built in all four formats by a separate script, a wrong file, Cancel, Stop, the same file
+twice, 6,000 titles in under 2 s, creating and restoring a backup, the switch, the welcome screen, the needs-a-source page. Through the core with seven real sources:
+backup, restore on empty data, the restored source loads pages. 99 core tests, 133 app tests.
+**Fixed on the way (every version so far):** an error from one of Windows' file or folder dialogs closed the app. All eight places now say so instead
+(`Pickers.OrExplainAsync`), and folders (backups, downloads) use the standard in-app dialog (`FolderDialog`). Checked: choosing the backup folder, Cancel, the error.
+**Checked later the same day:** a backup made by Mihon 0.21.3 itself (in the emulator; now a core test): read chapter, half-read page, category and
+history all match; dropping a file; 200 % text (the preview now scrolls into view); every button has a name for a screen reader.
+**Owner's first real try (Citrus, 2026-12-29), all fixed:** "Citrus" and "Citrus+" counted as one name; another author's Citrus was linked (now the author and
+the chapters read must fit); the right one wasn't found where a source puts the author in the title, "Citrus (Saburo Uta)" (now it is); Send did nothing without a word, since AniList has two titles called Citrus (now they stay listed, to pick under Tracking).
+**Checked by the owner with their AniList:** Send wasn't sure (two titles called Citrus) and said to pick it on its page; picked under Tracking, it reached AniList.
+**Not checked:** Send adding a title by itself on a real account; real backup files from Aidoku or Paperback; matching against real sources in bulk;
+true black, listening with a screen reader; ARM64.
+**Not done:** tracker entries of an imported Mihon or Aidoku title are linked on the preferred tracker only.
+
+## W16: owner feedback: Anime4K looks like no upscaling (2026-12-28)
+Three screenshots of one page: animevideov3 clearly redraws it, Anime4K looks like "off". Released in v1.0.
+- **Cause:** it ran, and right (the original shaders give the same picture), but we shipped only Anime4K's Upscale shader, which keeps a page as
+  it is. Every mode Anime4K recommends has a Restore or denoise step first, and that one mends lines and takes out compression noise.
+- **Now** its mode A: Restore CNN (M), then Upscale CNN x2 (M); 4× runs Upscale a second time. Pages cached without Restore are upscaled again
+  (core 0.25.1: new cache key).
+
+**Checked** outside the app's window, with the app's own code on the Radeon 780M: at 2× at most 1 of 255 levels from the original shaders, also at
+the tile borders; 3× and 4× fit the 2×. A 1200×1600 page: 95 ms at 2×, 489 at 3×, 427 at 4× (without decoding and saving). 130 app tests, 89 core tests.
+**Not checked:** in the reader; the NVIDIA card. **Known:** faint halos around thin text; still lighter than animevideov3.
+
+## W15: owner feedback: clicks, arrow keys and full screen in the reader (2026-12-28)
+Released in beta v0.5.4.
+- **Long strip and vertical:** a left click no longer scrolls; it does nothing. A finger's tap shows or hides the bars (it can't hover). The two
+  "Click zones" rows of the reader's pane are hidden there, and Settings › Reader says which modes they are for.
+- **Arrow keys** there are Up and Down, a step each as Left and Right were; Left and Right do nothing. The page modes keep all four.
+- **A double click** (mouse, left) toggles full screen wherever one click turns no page: anywhere in the strip modes, the middle with click zones
+  on Edges, everywhere on Off. With Halves every spot turns a page, so two quick clicks stay two turns: waiting to see whether a second click
+  comes would make every turn slow.
+- **Found on the way:** Windows reports the second of two quick clicks only as a double tap, which the reader ignored, so fast clicking lost page
+  turns. Each click counts once now.
+
+**Checked** with mouse and keys in all four modes: click, double click in and out of full screen, the four arrow keys, two and three quick clicks,
+catching a slide with a double click (no full screen), Edges' middle, Esc. With simulated fingers: 40 of 40 quick taps turned one step each,
+single and double pages, both directions; a tap in the strip toggles the bars. 130 app tests.
+**Not checked:** clicking and swapping zones on Off; a pen.
+**W14's trackpad fix:** the owner tried it on their own trackpad: "it feels right".
+
+## W14: owner feedback: a trackpad is glitchy in the long strip (2026-12-28)
+Reported as the right-drag's slide getting in the way of two-finger scroll and zoom. Fixed in beta v0.5.4. **It wasn't:** a recording of the owner's trackpad (ELAN
+precision, 165 Hz, 125 % scaling) has no pointer, wheel or button event at all. Windows gives a trackpad's gestures straight to the
+ScrollViewer over the strip, and the strip follows that. Two faults there, both since W9.2 (v0.5.2):
+- **Pinch:** the viewer changes the zoom and the place in two steps, with a ViewChanged for each, and the strip drew the first: every third frame
+  (31 %) had the new zoom in the old place, about 140 px off and up to 490. The strip now asks once per screen refresh (`OnLedFrame`).
+- **Scrolling:** a trackpad gives 139–151 places a second, whatever the screen's rate, so some refreshes repeated one and others skipped one: steps
+  uneven by 48 % on the recording. The strip now comes after the viewer on a light spring in the renderer (`View::follow`), 14 ms behind.
+
+| Simulated fingers (`fingers.ps1`), 165 Hz | before | now |
+|---|---|---|
+| Pinch: frames in the wrong place | 90 of 393 | 0 of 523 |
+| Scroll and fling: uneven steps | 17–19 % | 8–13 % |
+
+**Checked** with simulated fingers, which go the same way as a trackpad: slow and steady scroll, fling, pinch out and in, scrolling while zoomed, scrolling
+up through pages of very different heights that load above the view (no jump). 20 renderer tests, 130 app tests.
+With the mouse: right-drag's slide and catching it, the wheel taking over, zoom, the paged modes: as before (no missed refresh after the
+first second, on battery at 165 Hz).
+**Not checked:** dragging the scroll bar; other refresh rates. **Known:** a busy moment on the app's own thread (30 ms while pages are built) still holds up a trackpad's scroll, unlike the wheel's.
+
+## W13: sources that need JavaScript (core 0.25.0, 2026-12-28)
+Sources that run plain JavaScript work (QuickJS in the core; no change in the app but the licence line in Settings › About). Released in beta v0.5.4.
+**Checked** with the app's own steps through the core: four such sources from search to pictures; two of them in the app's window
+(open, search, title, chapter). 89 core tests, 130 app tests. The app's folder grows by 1.4 MB.
+**Found in the app:** loading a cover threw a source's engine out, so the next search failed. Fixed, with a test.
+**Not checked:** ARM64, and memory with many such sources open for long.
+**Open:** a handful of sources need a hidden web page (`js::webview_*`): on Windows a WebView2 that is never shown, behind a core callback.
+
+## W12: the browser check on real sites (2026-12-28)
+First use of the in-app browser (B6) against real checks, passed by the owner by hand. Per-site results are in the private lab repo. Released in beta v0.5.4.
+- **Works:** the check opens, closes by itself once passed, and the source call goes on; the pass is kept for later calls and the reader's pages.
+- **Bug, fixed:** a check met by a source's data request (a POST) opened that address as a page: "0" or "Method not allowed", nothing to
+  pass, and Reload fetched it again. The browser now goes on to the site's front page (`CheckPages.Judge` / `FrontPage`).
+  A check is recognized by its `cf-mitigated` header and status, not only by an English title.
+- **Reload** lay on top of the site's name. It is left of the address now, and the check has the keyboard when the browser opens.
+- **Refused after the check:** the message says so, instead of "Try again to open it", which went round in circles.
+
+**Checked** in the app: the check, passing it, Cancel, the front page (two sites that failed before load now), the new layout in dark.
+**Not checked:** a click on Reload in its new place, light theme, a small window, a screen reader.
+**Open:** some sites check only the data request and show a browser no check at all, so there is no pass to get. To try: open the same
+request (method, headers, body) in the browser; the core would have to hand it over with `Challenge`.
 
 ## W11: a right-drag slides on (owner's request, 2026-12-24)
 "Give that movement a momentum ... just like on Android." Released in beta v0.5.3.

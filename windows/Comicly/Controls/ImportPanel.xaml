@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Comicly.Controls.ImportPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
+    AutomationProperties.AutomationId="ImportPanel">
+
+    <!-- T10: a backup that was opened: what's in it, importing it, what happened. On Backups & import and on the welcome screen. -->
+    <StackPanel Spacing="4">
+        <InfoBar
+            AutomationProperties.AutomationId="ImportError"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Error" />
+        <ProgressBar
+            AutomationProperties.Name="{l:T Text='Reading the backup'}"
+            IsIndeterminate="True"
+            Visibility="{x:Bind ViewModel.IsReading, Mode=OneWay}" />
+
+        <Border
+            Padding="16"
+            AutomationProperties.AutomationId="ImportPreview"
+            Style="{StaticResource OptionCardStyle}"
+            Visibility="{x:Bind ViewModel.IsPreview, Mode=OneWay}">
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" TextWrapping="Wrap" />
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Margin="0,0,0,6" Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <CheckBox
+                    AutomationProperties.AutomationId="ImportUseSettings"
+                    Content="{l:T Text='Use the settings in this backup too'}"
+                    IsChecked="{x:Bind Settings, Mode=TwoWay}"
+                    Visibility="{x:Bind ViewModel.OffersSettings, Mode=OneWay}" />
+                <TextBlock
+                    Style="{StaticResource TertiaryCaptionTextStyle}"
+                    Text="{l:T Text='Importing only adds: nothing leaves your library, and the furthest reading wins. Your tracker isn`t told until you say so.'}"
+                    TextWrapping="Wrap" />
+                <StackPanel Margin="0,4,0,0" Orientation="Horizontal" Spacing="8">
+                    <Button
+                        x:Name="ImportButton"
+                        AutomationProperties.AutomationId="ImportStart"
+                        Click="OnImportClick"
+                        Content="{l:T Text='Import'}"
+                        Style="{StaticResource AccentButtonStyle}" />
+                    <Button AutomationProperties.AutomationId="ImportCancel" Click="OnClearClick" Content="{l:T Text='Cancel'}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border
+            Padding="16"
+            AutomationProperties.AutomationId="ImportRunning"
+            Style="{StaticResource OptionCardStyle}"
+            Visibility="{x:Bind ViewModel.IsImporting, Mode=OneWay}">
+            <Grid ColumnSpacing="16" RowSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="10">
+                    <TextBlock
+                        AutomationProperties.AutomationId="ImportProgress"
+                        AutomationProperties.LiveSetting="Polite"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                    <ProgressBar
+                        AutomationProperties.Name="{l:T Text='Import progress'}"
+                        IsIndeterminate="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}"
+                        Value="{x:Bind ViewModel.Progress, Mode=OneWay}" />
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ImportStop"
+                    Click="OnStopClick"
+                    Content="{l:T Text='Stop'}"
+                    IsEnabled="{x:Bind ViewModel.CanStop, Mode=OneWay}"
+                    ToolTipService.ToolTip="{l:T Text='Stops looking for sources. Everything added so far stays.'}" />
+            </Grid>
+        </Border>
+
+        <Border
+            Padding="16"
+            AutomationProperties.AutomationId="ImportResult"
+            Style="{StaticResource OptionCardStyle}"
+            Visibility="{x:Bind ViewModel.IsDone, Mode=OneWay}">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel AutomationProperties.LiveSetting="Polite" Spacing="8">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" TextWrapping="Wrap" />
+                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Lines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Margin="0,0,0,6" Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Problems}" Visibility="{x:Bind ViewModel.HasProblems, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Margin="0,0,0,6" Style="{StaticResource DangerBodyTextStyle}" Text="{x:Bind}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    VerticalAlignment="Top"
+                    AutomationProperties.AutomationId="ImportClose"
+                    Click="OnClearClick"
+                    Content="{l:T Text='Close'}" />
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

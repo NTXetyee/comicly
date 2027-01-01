@@ -87,9 +87,9 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
             browse = { app.openTab(Destination.Browse) },
             library = vm::onLibraryButton,
             openWeb = { url -> runCatching { uriHandler.openUri(url) }.onFailure { showMessage(noBrowser) } },
-            resume = { app.openReader(ReaderRequest(sourceId, key)) },
+            resume = { app.openReader(ReaderRequest(sourceId, key, fromTitle = true)) },
             markCompleted = vm::markCompleted,
-            open = { row -> app.openReader(ReaderRequest(sourceId, key, row.key)) },
+            open = { row -> app.openReader(ReaderRequest(sourceId, key, row.key, fromTitle = true)) },
             toggle = vm::toggle,
             selectAll = vm::selectAll,
             clearSelection = vm::clearSelection,
@@ -120,6 +120,7 @@ fun TitleScreen(sourceId: String, key: String, navigator: TabNavigator) {
     if (confirmRemove) {
         RemoveDialog(
             title = state.title,
+            ownFiles = state.ownFiles,
             onRemove = {
                 confirmRemove = false
                 vm.removeFromLibrary()

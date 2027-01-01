@@ -34,7 +34,7 @@ public partial class App : Application
     /// <summary>Library refresh (L10): tracker pull plus new chapters from sources.</summary>
     public static LibraryRefresher Refresher { get; private set; } = null!;
 
-    public static UiPrefs Prefs { get; private set; } = new();
+    public static UiPrefs Prefs { get; } = UiPrefs.Load();
 
     /// <summary>Demo list and source (Advanced › Developer, or COMICLY_DEMO_SOURCES=1 for UI tests).</summary>
     public static bool DemoSources => Prefs.DemoSources || Environment.GetEnvironmentVariable("COMICLY_DEMO_SOURCES") == "1";
@@ -57,10 +57,10 @@ public partial class App : Application
         try
         {
             var dispatcher = new DispatcherQueueUiDispatcher(DispatcherQueue.GetForCurrentThread());
-            Prefs = UiPrefs.Load();
             ViewModels.LibraryViewModel.Options = Prefs.LibraryView ?? new();
             Services.BrowserCheck.UseProfileFolder();
             Core = CoreHost.Open(DataDirectory, dispatcher, DemoSources);
+            Core.SetPdfReader(new Services.PdfPages());
             Core.BrowserCheck = new Services.BrowserCheck(DispatcherQueue.GetForCurrentThread());
             // M3: the tracker token lives in Credential Manager; the core only keeps it in memory.
             foreach (var tracker in new[] { Comicly.Core.Tracker.AniList, Comicly.Core.Tracker.MyAnimeList, Comicly.Core.Tracker.Kitsu, Comicly.Core.Tracker.MangaUpdates, Comicly.Core.Tracker.MangaBaka })
@@ -75,10 +75,12 @@ public partial class App : Application
             // MyAnimeList, Kitsu and MangaBaka tokens are refreshed by the core; keep the new
             // one (MangaBaka's old refresh token stops working the moment it is used).
             Core.TrackerTokenChanged += (_, e) => Services.TokenStore.Save(Services.TokenStore.KeyFor(e.Tracker), e.Token);
+            Core.UseGoogleToken(Services.TokenStore.Load(Services.TokenStore.GoogleDrive));
             Sync = new TrackerSync(Core);
             Refresher = new LibraryRefresher(Core, Sync) { NetworkAllowed = Services.MeteredNetwork.IsUnmetered };
             OnboardingStore = new CoreOnboardingStore(Core);
             Shell = new ShellViewModel(Core);
+            _ = ViewModels.Services.LanguageLabels.StartAsync(Core);
 
             MainWindow = new MainWindow(Shell);
             Notifier = new Services.DownloadNotifier(Core, page => MainWindow.DispatcherQueue.TryEnqueue(() =>
@@ -92,6 +94,9 @@ public partial class App : Application
             _ = Upscaler.EnsureProbedAsync(Prefs.UpscaleOnCpu);
             // Design 5.2: "Download upscaled" bakes in the core with this device's upscaler.
             BakeUpscaler.Register(Core);
+            Services.AutomaticBackups.Start(Core);
+            Services.DeviceSync.Start(Core);
+            Services.AppUpdate.Start();
             // Design 3.1: pull on app open and when the window comes back (the core waits 5 minutes
             // between pulls); there is no background timer.
             // "Refresh when the app opens" adds the source check to that pull.

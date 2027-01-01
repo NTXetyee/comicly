@@ -24,11 +24,17 @@ public sealed class UiPrefs
     /// <summary>The graphics card that upscales, by its driver's name; null picks the fastest (Settings › Upscaling).</summary>
     public string? UpscaleGpu { get; set; }
 
+    /// <summary>"en" or "tr"; null follows Windows (Settings › Appearance). Applies on restart.</summary>
+    public string? Language { get; set; }
+
     /// <summary>UI zoom of the pages (1 = 100%), like a browser's; this device only.</summary>
     public double UiZoom { get; set; } = 1;
 
     /// <summary>Library sort and filter (L3). STUB until the core keeps them (CORE_REQUESTS #19).</summary>
     public Comicly.ViewModels.LibraryViewOptions? LibraryView { get; set; }
+
+    /// <summary>Set while an update closes Comicly.</summary>
+    public Whereabouts? Reopen { get; set; }
 
     private static string FilePath => Path.Combine(App.DataDirectory, "windows-ui.json");
 

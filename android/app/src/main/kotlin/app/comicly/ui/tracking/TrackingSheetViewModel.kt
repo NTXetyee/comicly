@@ -111,8 +111,8 @@ data class TrackingSheetState(
     val searching: Boolean get() = signedIn && entry == null
     val changed: Boolean get() = entry?.let { !it.removed && form.differs(it.status, it.progress.toInt(), it.score) } == true
 
-    /** AniList takes the score in the user's own format; the others out of 10. */
-    val scoreMax: Int get() = if (preferred == Tracker.ANI_LIST) 100 else 10
+    /** AniList takes the score in the user's own format, MangaBaka out of 100, the others out of 10. */
+    val scoreMax: Int get() = if (preferred == Tracker.ANI_LIST || preferred == Tracker.MANGA_BAKA) 100 else 10
 }
 
 /** M6 tracking sheet of one library title. */

@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -48,7 +49,9 @@ import app.comicly.core.PageScaling
 import app.comicly.core.ReadingMode
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import app.comicly.upscale.ScreenMotion
 import kotlinx.coroutines.launch
 
 /** What taps, keys and the slider do to the pages, whichever mode shows them. */
@@ -89,6 +92,9 @@ fun PagedReader(
     val zooms = remember(pager) { HashMap<Int, ZoomState>() }
     val scope = rememberCoroutineScope()
     val turned by rememberUpdatedState(onTurn)
+    // Turns started by a tap or key that are still sliding. The pager would take a touch on it as a catch,
+    // and a second quick tap would be lost.
+    var turning by remember(pager) { mutableIntStateOf(0) }
 
     // Pages paired differently (the window turned, a wide page showed up): stay on the same page.
     val shown = remember(pager) { arrayOf(spreads) }
@@ -105,6 +111,9 @@ fun PagedReader(
         snapshotFlow { latest.value.getOrNull(pager.currentPage)?.last }.filterNotNull().distinctUntilChanged().collect(vm::report)
     }
     LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage to pager.currentPageOffsetFraction }.drop(1).collect { ScreenMotion.moved() }
+    }
+    LaunchedEffect(pager) {
         pager.interactionSource.interactions.collect { if (it is DragInteraction.Start) turned() }
     }
 
@@ -116,7 +125,14 @@ fun PagedReader(
             when {
                 target < 0 -> vm.previousChapterEnd()
                 target > latest.value.size -> vm.nextChapter()
-                else -> scope.launch { pager.animateScrollToPage(target, animationSpec = tween(TURN_MS)) }
+                else -> scope.launch {
+                    turning++
+                    try {
+                        pager.animateScrollToPage(target, animationSpec = tween(TURN_MS))
+                    } finally {
+                        turning--
+                    }
+                }
             }
         }
         val mine = object : PageControls {
@@ -156,6 +172,7 @@ fun PagedReader(
             state = pager,
             reverseLayout = rightToLeft,
             beyondViewportPageCount = 1,
+            userScrollEnabled = turning == 0,
             key = { index -> spreads.getOrNull(index)?.first ?: "end" },
             modifier = Modifier
                 .fillMaxSize()
@@ -196,7 +213,7 @@ private fun SpreadView(spread: Spread, state: ReaderState, store: PageStore, zoo
     when {
         failed.isNotEmpty() -> PageFailed(surround, onRetry = { failed.forEach(store::reload) }, Modifier.fillMaxSize())
         loads.any { it !is PageLoad.Ready } -> PageWaiting(spread.first, surround, Modifier.fillMaxSize())
-        else -> LoadedSpread(pages, loads.map { (it as PageLoad.Ready).size }, state, store, zoom, surround)
+        else -> LoadedSpread(pages, loads.map { it as PageLoad.Ready }, state, store, zoom, surround)
     }
 }
 
@@ -204,11 +221,13 @@ private fun SpreadView(spread: Spread, state: ReaderState, store: PageStore, zoo
 private const val SHARP_ZOOM = 1.4f
 
 @Composable
-private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderState, store: PageStore, zoom: ZoomState, surround: Surround) {
+private fun LoadedSpread(pages: List<Int>, loads: List<PageLoad.Ready>, state: ReaderState, store: PageStore, zoom: ZoomState, surround: Surround) {
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val height = spreadHeight(sizes, viewport, state.settings?.readerScaling ?: PageScaling.FIT_SCREEN)
-        val rects = remember(sizes, height, state.mode) { spreadRects(sizes, height, state.mode == ReadingMode.RIGHT_TO_LEFT) }
+        val sizes = loads.map { it.part.size }
+        val bands = spreadBands(loads.map { it.size }, loads.map { it.part })
+        val height = spreadHeight(sizes, viewport, state.settings?.readerScaling ?: PageScaling.FIT_SCREEN, bands)
+        val rects = remember(sizes, bands, height, state.mode) { spreadRects(sizes, height, state.mode == ReadingMode.RIGHT_TO_LEFT, bands) }
         val content = Size(rects.maxOf { it.right }, height)
         SideEffect { zoom.layout(content, viewport) }
         val sharp by remember(zoom) { derivedStateOf { zoom.scale > SHARP_ZOOM } }
@@ -220,8 +239,7 @@ private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderSt
 
         val pieces = pages.mapIndexed { i, page ->
             key(page) {
-                val whole = IntRect(0, 0, sizes[i].width, sizes[i].height)
-                rememberPieces(store, page, whole, rects[i].width * if (sharp) ZoomState.MAX_ZOOM else 1f) { broken = true }
+                rememberPieces(store, page, loads[i].part, rects[i].width * if (sharp) ZoomState.MAX_ZOOM else 1f) { broken = true }
             }
         }
         val scope = rememberCoroutineScope()
@@ -246,7 +264,7 @@ private fun LoadedSpread(pages: List<Int>, sizes: List<IntSize>, state: ReaderSt
                                     drawImage(
                                         bitmap,
                                         srcSize = IntSize(bitmap.width, bitmap.height),
-                                        dstOffset = IntOffset(rect.left.roundToInt(), edges[r]),
+                                        dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt() + edges[r]),
                                         dstSize = IntSize(rect.width.roundToInt(), edges[r + 1] - edges[r]),
                                         filterQuality = FilterQuality.High,
                                     )

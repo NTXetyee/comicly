@@ -1,6 +1,9 @@
 package app.comicly.upscale
 
 import android.graphics.Bitmap
+import android.os.Process
+import java.util.concurrent.ForkJoinPool
+import java.util.concurrent.ForkJoinWorkerThread
 import java.util.stream.IntStream
 
 /** A page's pixels, read piece by piece as opaque ARGB. */
@@ -38,6 +41,9 @@ internal fun interface RowSink {
 
 /** Turns a page into an enlarged one. Not thread-safe; an engine stays on the thread that opened it. */
 internal interface PageEngine : AutoCloseable {
+    /** The screen can't be drawn while a tile runs, so tiles wait until nothing moves ([ScreenMotion]). */
+    val holdsUpDrawing: Boolean get() = false
+
     /**
      * Enlarges [page] [scale] times (2, 3 or 4). [step] runs before each tile and may throw to stop.
      */
@@ -49,8 +55,39 @@ internal fun argb(r: Int, g: Int, b: Int): Int = (255 shl 24) or (r shl 16) or (
 /** A 0–1 value as a byte; anything outside (or NaN) ends at the nearest end. */
 internal fun toByte(unit: Float): Int = (unit * 255f + 0.5f).toInt().coerceIn(0, 255)
 
-/** Runs [body] for 0 until [count] on all cores and waits. */
-internal inline fun parallel(count: Int, crossinline body: (Int) -> Unit) = IntStream.range(0, count).parallel().forEach { body(it) }
+/** Runs [body] for 0 until [count] on [Workers] and waits. */
+internal inline fun parallel(count: Int, crossinline body: (Int) -> Unit) {
+    // A parallel stream started inside a pool stays on that pool's threads.
+    Workers.pool.submit { IntStream.range(0, count).parallel().forEach { body(it) } }.get()
+}
+
+/**
+ * A few threads that give way to everything that draws. The usual pool has one on every core, as important as
+ * the screen's own: turning a page then waits for the packing of another one.
+ */
+internal object Workers {
+    /** Just above what Android counts as background, which would leave them the slowest cores only. */
+    const val PRIORITY = Process.THREAD_PRIORITY_BACKGROUND - 1
+
+    val pool = ForkJoinPool(
+        (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4),
+        { pool ->
+            object : ForkJoinWorkerThread(pool) {
+                override fun onStart() {
+                    super.onStart()
+                    yieldToDrawing()
+                }
+            }
+        },
+        null,
+        false,
+    )
+
+    /** For the thread that calls it. */
+    fun yieldToDrawing() {
+        runCatching { Process.setThreadPriority(PRIORITY) }
+    }
+}
 
 /** Averages rows that are 4/3 too large in both directions down to 3× (whole blocks of 4×4 to 3×3). */
 internal object FourToThree {

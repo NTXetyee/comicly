@@ -3,6 +3,7 @@
     x:Class="Comicly.Views.UpdatesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Comicly.Services"
     xmlns:services="using:Comicly.Services"
     xmlns:controls="using:Comicly.Controls"
     xmlns:vm="using:Comicly.ViewModels"
@@ -28,7 +29,7 @@
                 <TextBlock
                     AutomationProperties.HeadingLevel="Level1"
                     Style="{StaticResource PageTitleTextStyle}"
-                    Text="Updates" />
+                    Text="{l:T Text='Updates'}" />
                 <TextBlock
                     AutomationProperties.AutomationId="UpdatesStatus"
                     AutomationProperties.LiveSetting="Polite"
@@ -41,13 +42,14 @@
                     Height="18"
                     IsActive="{x:Bind ViewModel.Refresher.IsRefreshing, Mode=OneWay}" />
                 <Button
+                    AutomationProperties.Name="{l:T Text='Refresh'}"
                     AutomationProperties.AutomationId="UpdatesRefresh"
                     Click="OnRefreshClick"
                     IsEnabled="{x:Bind ViewModel.Refresher.CanRefresh, Mode=OneWay}"
-                    ToolTipService.ToolTip="Check your sources for new chapters and pull your tracker (F5)">
+                    ToolTipService.ToolTip="{l:T Text='Check your sources for new chapters and pull your tracker (F5)'}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xE72C;" />
-                        <TextBlock Text="Refresh" />
+                        <TextBlock Text="{l:T Text='Refresh'}" />
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -63,15 +65,15 @@
             Grid.Row="2"
             AutomationProperties.AutomationId="UpdatesEmptyState"
             Glyph="&#xEA8F;"
-            Title="No new chapters"
-            Text="New chapters of titles in your library show up here. Refresh checks your sources."
+            Title="{l:T Text='No new chapters'}"
+            Text="{l:T Text='New chapters of titles in your library show up here. Refresh checks your sources.'}"
             Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
         <ListView
             x:Name="List"
             Grid.Row="2"
             Padding="36,0,36,36"
             AutomationProperties.AutomationId="UpdatesList"
-            AutomationProperties.Name="New chapters"
+            AutomationProperties.Name="{l:T Text='New chapters'}"
             IsItemClickEnabled="True"
             ItemClick="OnItemClick"
             ItemsSource="{x:Bind Grouped.View}"
@@ -106,17 +108,24 @@
                             TitleHidden="True" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Opacity="{x:Bind RowOpacity}">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ChapterText}" TextTrimming="CharacterEllipsis" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:LanguageLabel Margin="0,0,6,0" MangaKey="{x:Bind Key}" SourceId="{x:Bind SourceId}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource SecondaryBodyTextStyle}" Text="{x:Bind ChapterText}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
                         </StackPanel>
                         <FontIcon
                             Grid.Column="2"
                             Margin="0,0,10,0"
                             VerticalAlignment="Center"
-                            AutomationProperties.Name="Downloaded"
+                            AutomationProperties.Name="{l:T Text='Downloaded'}"
                             FontSize="16"
                             Foreground="{ThemeResource ComiclyAccentTextBrush}"
                             Glyph="&#xE73E;"
-                            ToolTipService.ToolTip="Downloaded"
+                            ToolTipService.ToolTip="{l:T Text='Downloaded'}"
                             Visibility="{x:Bind Downloaded}" />
                         <Button
                             Grid.Column="2"
@@ -126,7 +135,7 @@
                             BorderThickness="0"
                             Click="OnDownloadClick"
                             Tag="{x:Bind}"
-                            ToolTipService.ToolTip="Download"
+                            ToolTipService.ToolTip="{l:T Text='Download'}"
                             Visibility="{x:Bind CanDownload}">
                             <FontIcon FontSize="14" Glyph="&#xE896;" />
                         </Button>

@@ -299,6 +299,41 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     ALTER TABLE download_new RENAME TO download;
     ALTER TABLE downloaded ADD COLUMN upscaled INTEGER NOT NULL DEFAULT 0;
     "#,
+    // 14: backups and imports (M5). `import_hold`: imported titles the tracker hears nothing about
+    // until the user sends them, with the highest chapter imported. `import_link`: tracker ids from
+    // a backup, linked once that entry is on the pulled list. `import_source`: names of sources a
+    // backup's titles came from.
+    r#"
+    CREATE TABLE import_hold (
+        title_id INTEGER PRIMARY KEY REFERENCES title (id) ON DELETE CASCADE,
+        progress INTEGER NOT NULL
+    );
+    CREATE TABLE import_link (
+        tracker TEXT NOT NULL,
+        remote_id TEXT NOT NULL,
+        title_id INTEGER NOT NULL REFERENCES title (id) ON DELETE CASCADE,
+        PRIMARY KEY (tracker, title_id)
+    );
+    CREATE TABLE import_source (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    "#,
+    // 15: authors of an imported title without a source, one a line: two series can share a name.
+    r#"
+    CREATE TABLE import_author (
+        title_id INTEGER PRIMARY KEY REFERENCES title (id) ON DELETE CASCADE,
+        names TEXT NOT NULL
+    );
+    "#,
+    // 16: sync between devices (`device_sync.rs`): every shared item with its value (NULL = gone), when
+    // that was decided and by which device, and what this library had for it after the last round.
+    r#"
+    CREATE TABLE device_sync (
+        key TEXT PRIMARY KEY,
+        value TEXT,
+        at INTEGER NOT NULL,
+        by_ TEXT NOT NULL,
+        seen TEXT
+    ) WITHOUT ROWID;
+    "#,
 ];
 
 pub struct Db {
@@ -368,6 +403,13 @@ impl Db {
     fn init(mut conn: Connection) -> Result<Self, CoreError> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         let version: usize = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        // An older Comicly doesn't know what a newer one keeps here. v1.2 took a v2 library's preferred tracker for
+        // AniList and added everything on that list once more.
+        if version > MIGRATIONS.len() {
+            return Err(CoreError::Database(
+                "it was made by a newer version of Comicly; update Comicly to open it".into(),
+            ));
+        }
         let tx = conn.transaction()?;
         for (i, m) in MIGRATIONS.iter().enumerate().skip(version) {
             tx.execute_batch(m)?;
@@ -471,7 +513,9 @@ impl Db {
                         (SELECT 1 FROM chapter_progress p WHERE p.title_id = t.id
                             AND p.chapter_key = c.key AND p.read = 1)),
                     (SELECT COUNT(*) FROM downloaded d WHERE d.title_id = t.id), t.source_key,
-                    (SELECT e.removed FROM tracker_entry e WHERE e.title_id = t.id)
+                    (SELECT e.removed FROM tracker_entry e WHERE e.title_id = t.id),
+                    t.source_id <> 'comicly.files'
+                        AND NOT EXISTS (SELECT 1 FROM installed_source s WHERE s.id = t.source_id)
              FROM library_entry l JOIN title t ON t.id = l.title_id
              WHERE ?1 IS NULL OR EXISTS (SELECT 1 FROM folder_entry e WHERE e.title_id = t.id AND e.folder_id = ?1)
              ORDER BY t.name COLLATE NOCASE",
@@ -487,6 +531,7 @@ impl Db {
                 key: r.get(6)?,
                 tracked: r.get::<_, Option<i64>>(7)?.is_some(),
                 tracker_removed: r.get::<_, Option<i64>>(7)? == Some(1),
+                needs_source: r.get(8)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -594,11 +639,18 @@ impl Db {
                 .get_parsed("reader_preload_pages", d.reader_preload_pages)?
                 .min(10),
             reader_strip_gaps: self.get_bool("reader_strip_gaps", d.reader_strip_gaps)?,
+            // Not under its first name: 0.28 and 0.29 wrote "off" there with any other setting, so an "off"
+            // from then says nothing about what the reader wants.
+            reader_crop_borders: self.get_bool("reader_crop", d.reader_crop_borders)?,
             reader_keep_screen_on: self
                 .get_bool("reader_keep_screen_on", d.reader_keep_screen_on)?,
             reader_hide_bars: self.get_bool("reader_hide_bars", d.reader_hide_bars)?,
             reader_ask_mark_completed: self
                 .get_bool("reader_ask_mark_completed", d.reader_ask_mark_completed)?,
+            accent_color: self
+                .get("accent_color")?
+                .and_then(|v| u32::from_str_radix(&v, 16).ok()),
+            check_for_updates: self.get_bool("check_for_updates", d.check_for_updates)?,
         })
     }
 
@@ -718,9 +770,17 @@ impl Db {
                 s.reader_preload_pages.min(10).to_string(),
             ),
             ("reader_strip_gaps", b(s.reader_strip_gaps)),
+            ("reader_crop", b(s.reader_crop_borders)),
             ("reader_keep_screen_on", b(s.reader_keep_screen_on)),
             ("reader_hide_bars", b(s.reader_hide_bars)),
             ("reader_ask_mark_completed", b(s.reader_ask_mark_completed)),
+            (
+                "accent_color",
+                s.accent_color
+                    .map(|c| format!("{:06X}", c & 0xFF_FFFF))
+                    .unwrap_or_default(),
+            ),
+            ("check_for_updates", b(s.check_for_updates)),
         ];
         for (k, v) in pairs {
             self.conn.execute(
@@ -777,5 +837,24 @@ impl Db {
         }
         tx.commit()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_library_from_a_newer_version_stays_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("comicly.db");
+        drop(Db::open(&path).unwrap());
+        assert!(Db::open(&path).is_ok());
+        Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", MIGRATIONS.len() + 1)
+            .unwrap();
+        let e = Db::open(&path).err().unwrap().to_string();
+        assert!(e.contains("newer version of Comicly"), "{e}");
     }
 }
