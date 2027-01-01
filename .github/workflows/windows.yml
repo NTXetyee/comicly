@@ -46,6 +46,8 @@ jobs:
 
       - name: Build core (x64 + ARM64) and generate C# bindings
         shell: pwsh
+        env:
+          COMICLY_GOOGLE_CLIENT_SECRET: ${{ secrets.COMICLY_GOOGLE_CLIENT_SECRET }}
         run: ./core/scripts/build-windows.ps1
 
       - name: Build the strip renderer (x64 + ARM64)

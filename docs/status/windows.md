@@ -11,9 +11,16 @@ The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up
   installed copy to the next and back to the same page, passes in `installer/test.ps1` on GitHub's runner (run 53148270268). **Not checked:** Windows' permission question and saying no to it (the
   runner has none), the zip copy opening the download page, a real release. Finding, downloading and checking is the core's since 0.31.0
   (`app_update.rs`, from Android), so both apps share it; `AppUpdater.cs` only says what Windows does with it.
-- **Sync through Google Drive** (`google_drive.rs`, `LoopbackReply.cs`). **Checked:** the page before and after, with a folder; by core test against a made-up
-  Drive: two devices, no needless traffic, a sign-in that ran out or was withdrawn, no permission, a full Drive, names that aren't ours. **Not checked:**
-  Google itself: it needs the owner's client ID. Until a build has `COMICLY_GOOGLE_CLIENT_ID` the card doesn't show.
+- **Sync through Google Drive** (`google_drive.rs`, `LoopbackReply.cs`). **Checked** with the real Google on 2027-01-02: the owner's sign-in in the browser;
+  two made-up libraries on this PC, a title each way (4 s after the start, 1.5 s after "Sync now"); signing out takes the device's file along and keeps
+  the titles. The second copy was given the first one's sign-in. By core test against a made-up Drive: no needless traffic, a sign-in that ran out or was
+  withdrawn, no permission, a full Drive, names that aren't ours. **Not checked:** two PCs, a phone, signing in again after Google ended it.
+  - Google Cloud project `comicly-519520` (the owner's account), in production since 2027-01-02; no verification needed for `drive.appdata`. Support address
+    comicly-app@googlegroups.com. Until the branding is verified there, Google's page doesn't show Comicly's name.
+  - The client secret never goes into the repo: `~/.comicly/google-client.json` here, the repository secret `COMICLY_GOOGLE_CLIENT_SECRET` on GitHub. **A
+    release built without it has no Google button**: check the card before publishing.
+  - Android needs a client of its own in the same project. Whether both see the same hidden folder is still to be tried.
+  - The privacy policy (`site/content/privacy.md` on `main`) describes this; change both together.
 
 ## v2.0 (core 0.29.0, 2026-12-31)
 Plan and the choices made on the way: `docs/tasks/v2-windows.md`. Driven in the app with made-up libraries (`C:\comicly-test`).
