@@ -56,6 +56,8 @@ struct LibraryEntry: Identifiable, Hashable, Sendable {
     let tracked: Bool
     /// Its entry is gone from the tracker's list (kept here and flagged, decision 24).
     let trackerRemoved: Bool
+    /// It came with a backup, and its source isn't here.
+    let needsSource: Bool
 
     init(_ item: LibraryItem) {
         id = item.titleId
@@ -67,6 +69,7 @@ struct LibraryEntry: Identifiable, Hashable, Sendable {
         downloadedCount = Int(item.downloadedCount)
         tracked = item.tracked
         trackerRemoved = item.trackerRemoved
+        needsSource = item.needsSource
     }
 }
 

@@ -101,6 +101,9 @@ final class ReaderModel {
     /// The source's word on whether the title is still running; asked for at its last chapter.
     @ObservationIgnored private var status: MangaStatus?
     @ObservationIgnored private var completionAsked = false
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    /// Changed settings that aren't written yet: what is stored is older than what is shown.
+    @ObservationIgnored private var unsaved = 0
     /// Progress is written in order, and outlives the screen: the last page is still written after closing.
     @ObservationIgnored private var recording: Task<Void, Never>?
     @ObservationIgnored private var recordedPage = -1
@@ -280,7 +283,7 @@ final class ReaderModel {
 
     private func reloadSettings() async {
         // On an error: keep reading with what we have.
-        if let value = try? await client.preferences() { settings = value }
+        if let value = try? await client.preferences(), unsaved == 0 { settings = value }
         if let value = try? await call({ try $0.titleReadingMode(sourceId: $1, mangaKey: $2) }) { titleMode = value }
         if let value = try? await call({ try $0.effectiveReadingMode(sourceId: $1, mangaKey: $2) }) { mode = value }
         cropFits = (try? await call { try $0.cropFits(sourceId: $1, mangaKey: $2) }) ?? cropFits
@@ -305,11 +308,16 @@ final class ReaderModel {
     func changeSettings(_ change: @escaping (inout Preferences) -> Void) {
         change(&settings)
         applyCrop()
-        Task {
+        // One after the other: of two quick changes the later one has to win.
+        let before = saving
+        unsaved += 1
+        saving = Task {
+            await before?.value
             if var stored = try? await client.preferences() {
                 change(&stored)
                 try? await client.setPreferences(stored)
             }
+            unsaved -= 1
             await reloadSettings()
         }
     }

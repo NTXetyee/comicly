@@ -135,7 +135,7 @@ final class TrackingSheetModel {
     var isFinding: Bool { signedIn && entry == nil }
     var isChanged: Bool { entry.map { !$0.removed && form.differs(from: $0.status, Int($0.progress), $0.score) } ?? false }
     /// AniList takes the score in the user's own format; the others out of 10.
-    var scoreMax: Int { preferred == .aniList ? 100 : 10 }
+    var scoreMax: Int { preferred == .aniList || preferred == .mangaBaka ? 100 : 10 }
 
     /// What the primary button does now: nil when it has nothing to do.
     var canConfirm: Bool {

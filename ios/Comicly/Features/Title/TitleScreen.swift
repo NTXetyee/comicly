@@ -70,9 +70,17 @@ struct TitleScreen: View {
             }
         }
         .confirmationDialog("Remove “\(model?.title ?? ref.title)” from your library?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) { Task { await model?.remove() } }
+            Button("Remove", role: .destructive) {
+                Task {
+                    await model?.remove()
+                    // Its files are gone, so there is nothing left to show.
+                    if model?.isOwnFiles == true, model?.isInLibrary == false, navigator.paths[navigator.tab]?.last == .title(ref) { navigator.paths[navigator.tab]?.removeLast() }
+                }
+            }
         } message: {
-            Text("It leaves every folder and, once a tracker is connected, your tracker list too. History stays.")
+            Text(model?.isOwnFiles == true
+                ? "It leaves every folder and, once a tracker is connected, your tracker list too. Comicly’s copy of the files is deleted; your own files stay where they are."
+                : "It leaves every folder and, once a tracker is connected, your tracker list too. History stays.")
         }
         .modifier(ExportPresenter(model: model))
         .errorAlert(Binding(get: { model?.errorMessage }, set: { model?.errorMessage = $0 }))
@@ -100,7 +108,7 @@ struct TitleScreen: View {
                         Link(destination: url) { Label("Open in browser", systemImage: "safari") }
                     }
                     if model.isInLibrary {
-                        Button("Change source", systemImage: "arrow.left.arrow.right") { showsChangeSource = true }
+                        if !model.isOwnFiles, !model.isFromOtherApp { Button("Change source", systemImage: "arrow.left.arrow.right") { showsChangeSource = true } }
                         Button("Remove from library", systemImage: "trash", role: .destructive) { confirmsRemove = true }
                     }
                 } label: {
@@ -125,12 +133,18 @@ struct TitleScreen: View {
                         .accessibilityAddTraits(.isHeader)
                     if let details = model.details {
                         let people = (details.authors + details.artists).uniqued { $0 }
-                        Text(people.isEmpty ? String(localized: "Unknown author") : people.joined(separator: ", ")).font(.subheadline).foregroundStyle(palette.secondaryLabel)
+                        if !people.isEmpty || !model.isOwnFiles {
+                            Text(people.isEmpty ? String(localized: "Unknown author") : people.joined(separator: ", ")).font(.subheadline).foregroundStyle(palette.secondaryLabel)
+                        }
                         LanguageLine(sourceID: ref.sourceID, key: ref.key) {
-                            Label("\(details.status.title) · \(model.sourceName)", systemImage: details.status.systemImage).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                            if model.isOwnFiles {
+                                Label(model.sourceName, systemImage: "folder").font(.footnote).foregroundStyle(palette.secondaryLabel)
+                            } else {
+                                Label("\(details.status.title) · \(model.sourceName)", systemImage: details.status.systemImage).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                            }
                         }
                     } else if !model.sourceName.isEmpty {
-                        Text(model.sourceMissing ? String(localized: "Source not installed") : model.sourceName).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                        Text(model.isFromOtherApp ? String(localized: "Needs a source") : model.sourceMissing ? String(localized: "Source not installed") : model.sourceName).font(.footnote).foregroundStyle(palette.secondaryLabel)
                     }
                     if let line = model.tracking.line {
                         Label(line, systemImage: "arrow.triangle.2.circlepath")
@@ -151,7 +165,7 @@ struct TitleScreen: View {
         VStack(spacing: 10) {
             if let resume = model.resumeTarget {
                 Button {
-                    navigator.reader = ReaderRequest(sourceID: ref.sourceID, mangaKey: ref.key, title: model.title, chapterKey: resume.chapter.key)
+                    navigator.read(ReaderRequest(sourceID: ref.sourceID, mangaKey: ref.key, title: model.title, chapterKey: resume.chapter.key))
                 } label: {
                     WideLabel(title: resume.label, systemImage: "play.fill", style: .primary)
                 }
@@ -197,6 +211,8 @@ struct TitleScreen: View {
                 EmptyStateView(systemImage: "exclamationmark.triangle", title: "Couldn’t open this title", message: LocalizedStringKey(error)) {
                     SecondaryButton("Try again") { Task { await model.load() } }
                 }
+            } else if model.isFromOtherApp {
+                Notice(text: "This title came from another app and needs a source. Pick one with Change source; your reading moves with it.", action: "Change source") { showsChangeSource = true }
             } else if model.sourceMissing {
                 Notice(text: "Install the source again to read new chapters. Downloaded chapters still open.", action: "Go to Browse") { navigator.tab = .browse }
             } else {
@@ -308,10 +324,11 @@ struct ChapterList: View {
         if model.isSelecting {
             model.toggle(row.id)
         } else if model.opens(row) {
-            navigator.reader = ReaderRequest(sourceID: model.ref.sourceID, mangaKey: model.ref.key, title: model.title, chapterKey: row.id)
+            navigator.read(ReaderRequest(sourceID: model.ref.sourceID, mangaKey: model.ref.key, title: model.title, chapterKey: row.id))
         } else {
             model.errorMessage = row.locked
                 ? String(localized: "This chapter is locked on the source’s site, so it can’t be opened here.")
+                : model.isFromOtherApp ? String(localized: "This title needs a source before you can read it. Pick one with Change source.")
                 : String(localized: "Install the source again to read this chapter. Downloaded chapters still open.")
         }
     }
@@ -397,9 +414,9 @@ struct ChapterItem: View {
         if model.rows.last?.id != row.id, model.hasUnread(from: row.id) {
             Button("Mark this and earlier read", systemImage: "checkmark.rectangle.stack") { Task { await model.markPreviousRead(from: row.id) } }
         }
-        if actions.download, !model.sourceMissing { Button("Download", systemImage: "arrow.down.circle") { Task { await model.download([row]) } } }
+        if model.canDownload([row]) { Button("Download", systemImage: "arrow.down.circle") { Task { await model.download([row]) } } }
         if actions.downloadUpscaled, model.canUpscale(row) { Button("Download upscaled", systemImage: "sparkles") { Task { await model.downloadUpscaled([row]) } } }
-        if model.opens(row) { Button("Export as CBZ", systemImage: "square.and.arrow.up") { exportRows([row]) } }
+        if model.canExport(row) { Button("Export as CBZ", systemImage: "square.and.arrow.up") { exportRows([row]) } }
         if actions.deleteDownload { Button("Delete download", systemImage: "trash", role: .destructive) { Task { await model.deleteDownloads([row]) } } }
     }
 }
@@ -437,9 +454,9 @@ struct ChapterSelectionBar: View {
             } else {
                 if actions.markRead { action("Mark read", "checkmark") { await model.mark(rows, read: true) } }
                 if actions.markUnread { action("Mark unread", "arrow.uturn.backward") { await model.mark(rows, read: false) } }
-                if actions.download, !model.sourceMissing { action("Download", "arrow.down.circle") { await model.download(rows) } }
+                if model.canDownload(rows) { action("Download", "arrow.down.circle") { await model.download(rows) } }
                 if actions.downloadUpscaled, rows.contains(where: model.canUpscale) { action("Download upscaled", "sparkles") { await model.downloadUpscaled(rows) } }
-                if rows.contains(where: model.opens) { BarAction("Export as CBZ", "square.and.arrow.up") { exportRows(rows.filter(model.opens)) } }
+                if rows.contains(where: model.canExport) { BarAction("Export as CBZ", "square.and.arrow.up") { exportRows(rows.filter(model.canExport)) } }
                 if actions.deleteDownload { action("Delete download", "trash", isDestructive: true) { await model.deleteDownloads(rows) } }
             }
         }

@@ -39,6 +39,29 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [app.comicly.downloads, app.comicly.*]
         UIBackgroundModes: [processing]
         CADisableMinimumFrameDurationOnPhone: true
+        # Comics and Comicly's own backups open from the Files app and other apps.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Comic
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [app.comicly.cbz, public.cbz-archive, com.pkware.zip-archive, public.zip-archive, org.idpf.epub-container, com.adobe.pdf]
+          - CFBundleTypeName: Comicly backup
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [app.comicly.backup]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: app.comicly.cbz
+            UTTypeDescription: Comic book archive
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [cbz]
+              public.mime-type: [application/vnd.comicbook+zip, application/x-cbz]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.comicly.backup
+            UTTypeDescription: Comicly backup
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [comicly]
         # Comicly's own folder in the Files app: automatic backups.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

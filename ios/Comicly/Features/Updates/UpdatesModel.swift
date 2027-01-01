@@ -52,7 +52,7 @@ final class UpdatesModel {
     }
 
     var selectedItems: [ChapterUpdate] { items.filter { selected.contains($0.id) } }
-    func canDownload(_ item: ChapterUpdate) -> Bool { !item.downloaded && !item.chapter.locked && !queued.contains(item.id) }
+    func canDownload(_ item: ChapterUpdate) -> Bool { !item.downloaded && item.sourceId != ownFilesID && !item.chapter.locked && !queued.contains(item.id) }
 
     func load() async { await reloader.reload() }
 

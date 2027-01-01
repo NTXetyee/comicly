@@ -27,6 +27,8 @@ final class AppModel {
     private(set) var trackersRevision = 0
     /// The language of every title, for its badge.
     private(set) var languages = LanguageLabels()
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var unsaved = 0
     /// Titles in the whole library (the "All" folder's count).
     private(set) var libraryCount = 0
     /// Error from the last settings write, shown as an alert by the settings screens.
@@ -118,7 +120,8 @@ final class AppModel {
         case .foldersChanged:
             if let value = try? await client.folders() { folders = value }
         case .settingsChanged:
-            if let value = try? await client.preferences() { preferences = value }
+            // While a change is being written, what is stored is older than what is shown.
+            if let value = try? await client.preferences(), unsaved == 0 { preferences = value }
         case .libraryChanged:
             libraryRevision &+= 1
             // Title counts live on folders, so they change with the library.
@@ -151,14 +154,7 @@ final class AppModel {
         var next = preferences
         change(&next)
         guard next != preferences, let client else { return }
-        let previous = preferences
-        preferences = next
-        do {
-            try await client.setPreferences(next)
-        } catch {
-            preferences = previous
-            settingsError = error.localizedDescription
-        }
+        await save(next, client).value
     }
 
     /// Synchronous variant for bindings: updates the UI now, writes through the core in a task.
@@ -166,16 +162,28 @@ final class AppModel {
         var next = preferences
         change(&next)
         guard next != preferences, let client else { return }
-        let previous = preferences
+        save(next, client)
+    }
+
+    /// One write after the other: of two quick changes the later one has to win.
+    @discardableResult
+    private func save(_ next: Preferences, _ client: CoreClient) -> Task<Void, Never> {
         preferences = next
-        Task {
+        unsaved += 1
+        let before = saving
+        let task = Task {
+            await before?.value
             do {
                 try await client.setPreferences(next)
+                unsaved -= 1
             } catch {
-                preferences = previous
+                unsaved -= 1
                 settingsError = error.localizedDescription
+                if unsaved == 0, let stored = try? await client.preferences() { preferences = stored }
             }
         }
+        saving = task
+        return task
     }
 
     func folder(id: Int64) -> FolderItem? { folders.first { $0.id == id } }

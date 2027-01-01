@@ -33,6 +33,13 @@ actor ImageLoader {
         }
         let session = session
         let task = Task<UIImage?, Never> {
+            if OwnPage.has(url) {
+                return await Task.detached {
+                    if let pdf = OwnPage.pdf(url) { return PDFPages.draw(pdf.path, page: pdf.page, width: 480).map { UIImage(cgImage: $0) } }
+                    guard let image = (try? ownPage(url: url)).flatMap(UIImage.init(data:)) else { return nil }
+                    return await image.byPreparingThumbnail(ofSize: fitting(image.size)) ?? image
+                }.value
+            }
             guard let request = try? await client.imageRequest(sourceID: sourceID, url: url),
                   let target = URL(string: request.url) else { return nil }
             var urlRequest = URLRequest(url: target)
@@ -41,7 +48,7 @@ actor ImageLoader {
             }
             guard let response = try? await session.data(for: urlRequest),
                   let image = UIImage(data: response.0) else { return nil }
-            return await image.byPreparingThumbnail(ofSize: CGSize(width: 480, height: 720)) ?? image
+            return await image.byPreparingThumbnail(ofSize: fitting(image.size)) ?? image
         }
         inFlight[cacheKey as String] = task
         let image = await task.value
@@ -51,6 +58,12 @@ actor ImageLoader {
         }
         return image
     }
+}
+
+/// A cover's size in memory: 480 pixels wide, in its own proportions.
+private func fitting(_ size: CGSize) -> CGSize {
+    let scale = min(1, 480 / max(size.width, 1))
+    return CGSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
 }
 
 /// A 2:3 cover. Shows a themed placeholder until (or unless) the image loads.

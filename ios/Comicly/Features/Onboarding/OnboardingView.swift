@@ -123,6 +123,8 @@ struct WideButtonLabel: View {
 
 struct WelcomeStep: View {
     @Environment(OnboardingModel.self) var model
+    @Environment(AppServices.self) var services
+    @State var imports = false
     @Environment(\.palette) var palette
 
     var body: some View {
@@ -152,6 +154,18 @@ struct WelcomeStep: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("onboarding.getStarted")
+            TextLinkButton("Import a backup") { imports = true }.accessibilityIdentifier("onboarding.import")
+        }
+        .sheet(isPresented: $imports) {
+            NavigationStack {
+                List { Section { ImportPanel(importer: services.importer) }.themedRow() }
+                    .themedList()
+                    .navigationTitle("Import a backup")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { imports = false }.disabled(services.importer.isWorking) } }
+            }
+            .interactiveDismissDisabled(services.importer.isWorking)
+            .onSheet()
         }
     }
 }
@@ -202,13 +216,13 @@ struct TrackerStep: View {
                 SyncProgressView()
             } else {
                 VStack(spacing: 10) {
-                    ForEach([Tracker.aniList, .myAnimeList, .kitsu, .mangaUpdates], id: \.self) { tracker in
+                    ForEach(Tracker.offered, id: \.self) { tracker in
                         Button { picked = tracker } label: {
                             SourceOption(systemImage: "arrow.triangle.2.circlepath", title: LocalizedStringKey(tracker.displayName), detail: note(tracker), selected: picked == tracker)
                         }
                         .buttonStyle(.plain)
                     }
-                    Text("The trackers you don’t pick, and MangaBaka, are edited by hand from a title’s tracking sheet. Connect them in Settings › Tracking.")
+                    Text("The trackers you don’t pick are edited by hand from a title’s tracking sheet. Connect them in Settings › Tracking.")
                         .font(.footnote)
                         .foregroundStyle(palette.secondaryLabel)
                         .frame(maxWidth: .infinity, alignment: .leading)

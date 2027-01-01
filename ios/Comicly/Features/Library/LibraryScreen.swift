@@ -63,9 +63,12 @@ struct LibraryRoot: View {
             ) {
                 Button("Remove", role: .destructive) { Task { await model?.remove() } }
             } message: {
+                let copies = removing.contains(where: \.isOwnFile)
                 Text(removing.count == 1
-                    ? "It leaves every folder and, once a tracker is connected, your tracker list too. History stays."
-                    : "They leave every folder and, once a tracker is connected, your tracker list too. History stays.")
+                    ? copies ? "It leaves every folder and, once a tracker is connected, your tracker list too. Comicly’s copy of the files is deleted; your own files stay where they are."
+                        : "It leaves every folder and, once a tracker is connected, your tracker list too. History stays."
+                    : copies ? "They leave every folder and, once a tracker is connected, your tracker list too. Comicly’s copies of your own files are deleted; the files themselves stay where they are."
+                        : "They leave every folder and, once a tracker is connected, your tracker list too. History stays.")
             }
             .errorAlert(Binding(get: { model?.message }, set: { model?.message = $0 }), title: "Library")
     }
@@ -77,6 +80,7 @@ struct LibraryRoot: View {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { model.endSelection() }.disabled(model.isWorking).accessibilityIdentifier("library.endSelection") }
         } else {
             if services.refresher.isRunning { ToolbarItem(placement: .topBarLeading) { ProgressView().accessibilityLabel("Checking for new chapters") } }
+            ToolbarItem(placement: .primaryAction) { AddFilesButton(files: services.ownFiles, folderIDs: model?.selectedFolderID.map { [$0] } ?? []) }
             if app.libraryCount > 0, let model {
                 ToolbarItem(placement: .primaryAction) {
                     Button { showsDisplay.toggle() } label: {
@@ -148,7 +152,7 @@ struct LibraryRoot: View {
         if isSelecting {
             model?.toggle(entry.id)
         } else if app.preferences.tapOnCover == .resumeReading {
-            navigator.reader = ReaderRequest(entry.ref)
+            navigator.read(ReaderRequest(entry.ref))
         } else {
             navigator.push(.title(entry.ref))
         }
@@ -160,11 +164,11 @@ struct LibraryRoot: View {
         if app.preferences.tapOnCover == .resumeReading {
             Button("Open details", systemImage: "info.circle") { navigator.push(.title(entry.ref)) }
         } else {
-            Button("Resume reading", systemImage: "play") { navigator.reader = ReaderRequest(entry.ref) }
+            Button("Resume reading", systemImage: "play") { navigator.read(ReaderRequest(entry.ref)) }
         }
         Button("Select", systemImage: "checkmark.circle") { model?.startSelecting(entry.id) }.accessibilityIdentifier("library.select")
         Button("Folders", systemImage: "folder") { act(on: entry) { showFolders() } }
-        Button("Change source", systemImage: "arrow.left.arrow.right") { changing = entry }
+        if !entry.isOwnFile { Button("Change source", systemImage: "arrow.left.arrow.right") { changing = entry } }
         Button("Remove from library", systemImage: "trash", role: .destructive) { act(on: entry) { removing = [entry] } }
     }
 
@@ -192,7 +196,8 @@ struct LibraryRoot: View {
                 if model.actions.downloadUpscaled, services.upscaler.status.canUpscaleDownloads {
                     BarAction("Download upscaled", "sparkles") { Task { await model.downloadUnread(upscaled: true) } }
                 }
-                BarAction("Change source", "arrow.left.arrow.right") { moving = MovingTitles(ids: model.selectedItems.map(\.id)) }
+                let movable = model.selectedItems.filter { !$0.isOwnFile }
+                if !movable.isEmpty { BarAction("Change source", "arrow.left.arrow.right") { moving = MovingTitles(ids: movable.map(\.id)) } }
                 BarAction("Remove", "trash", isDestructive: true) { removing = model.selectedItems }
             } else {
                 Text("Tap titles to select them.").font(.subheadline).foregroundStyle(palette.secondaryLabel).padding(.vertical, 14)
@@ -205,7 +210,7 @@ struct LibraryRoot: View {
     var resumeButton: some View {
         if app.preferences.resumeButton, let entry = model?.resume {
             Button {
-                navigator.reader = ReaderRequest(entry.ref, chapterKey: entry.chapterKey)
+                navigator.read(ReaderRequest(entry.ref, chapterKey: entry.chapterKey))
             } label: {
                 Label("Resume", systemImage: "play.fill")
                     .font(.headline)
@@ -231,6 +236,7 @@ struct LibraryRoot: View {
         ) {
             Button("Browse sources") { navigator.tab = .browse }.buttonStyle(PrimaryButtonStyle())
             SecondaryButton("Connect a tracker") { navigator.open(settings: .tracking) }
+            TextLinkButton("Import a backup") { navigator.open(settings: .backups) }
         }
         .padding(.top, 40)
     }
@@ -390,7 +396,7 @@ struct LibraryTitles<Menu: View>: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name).foregroundStyle(palette.label).lineLimit(2).multilineTextAlignment(.leading)
                             LanguageLine(sourceID: item.sourceID, key: item.key) {
-                                Text(model.sourceNames[item.sourceID] ?? item.sourceID).font(.footnote).foregroundStyle(palette.secondaryLabel)
+                                Text(source(item)).font(.footnote).foregroundStyle(palette.secondaryLabel)
                             }
                         }
                         Spacer()
@@ -436,11 +442,16 @@ struct LibraryTitles<Menu: View>: View {
     func badges(_ item: LibraryEntry) -> some View {
         let settings = app.preferences
         HStack(spacing: 4) {
-            if item.trackerRemoved, model.signedIn { symbol("exclamationmark.triangle.fill", palette.danger) }
+            if item.needsSource { symbol("puzzlepiece.extension.fill", palette.danger) }
+            else if item.trackerRemoved, model.signedIn { symbol("exclamationmark.triangle.fill", palette.danger) }
             else if settings.badgeTrackerStatus, model.signedIn, !item.tracked { symbol("link.badge.plus", palette.secondaryLabel) }
             if settings.badgeDownloaded, item.downloadedCount > 0 { badge(item.downloadedCount, palette.surface, palette.label) }
             if settings.badgeUnread, item.unreadCount > 0 { badge(item.unreadCount, palette.accent, palette.onAccent) }
         }
+    }
+
+    func source(_ item: LibraryEntry) -> String {
+        item.needsSource ? String(localized: "Needs a source") : item.isOwnFile ? String(localized: "Your files") : model.sourceNames[item.sourceID] ?? item.sourceID
     }
 
     func symbol(_ name: String, _ color: Color) -> some View {
@@ -462,6 +473,7 @@ struct LibraryTitles<Menu: View>: View {
             app.languages.name(sourceID: item.sourceID, key: item.key),
             item.unreadCount > 0 ? String(localized: "\(item.unreadCount) unread") : nil,
             item.downloadedCount > 0 ? String(localized: "\(item.downloadedCount) downloaded") : nil,
+            item.needsSource ? String(localized: "Needs a source") : nil,
             item.trackerRemoved && model.signedIn ? String(localized: "Removed on your tracker") : nil,
         ].compactMap { $0 }.joined(separator: ", ")
     }

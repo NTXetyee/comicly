@@ -23,6 +23,15 @@ struct AppModelTests {
         #expect(model.preferences == .default)
     }
 
+    @Test func ofManyQuickChangesTheLastOneIsKept() async throws {
+        let client = try CoreClient.inMemory()
+        let model = AppModel(client: client)
+        await model.load()
+        for columns in [2, 5, 3, 2, 4, 5, 3, 4] { model.edit { $0.gridColumnsPortrait = columns } }
+        await model.updatePreferences { $0.trueBlack = true }
+        #expect(try await client.preferences().gridColumnsPortrait == 4 && model.preferences.gridColumnsPortrait == 4)
+    }
+
     @Test func appearanceChangesPersistThroughCore() async throws {
         let client = try CoreClient.inMemory()
         let model = AppModel(client: client)

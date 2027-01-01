@@ -15,6 +15,7 @@ final class AppServices {
     let upscaler: Upscaler
     let importer: BackupImport
     let backups: AutomaticBackups
+    let ownFiles: OwnFiles
     let browser = BrowserCheck()
     let notifications = Notifications()
 
@@ -26,13 +27,14 @@ final class AppServices {
     /// `trackers`: a stand-in for the tracker, for tests.
     init(client: CoreClient, isTesting: Bool, trackers: (any TrackerService)? = nil) {
         self.client = client
-        let fetcher: any PageFetcher = isTesting ? DrawnPages() : HTTPPageFetcher(gate: client.challenges)
+        let fetcher = OwnPageFetcher(next: isTesting ? DrawnPages() : HTTPPageFetcher(gate: client.challenges)) { PDFPages.jpeg($0, page: $1) }
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         pages = PageFiles(directory: caches.appendingPathComponent(isTesting ? "test-pages" : "pages", isDirectory: true), fetcher: fetcher)
         tracking = Tracking(client: client, tokens: isTesting ? MemoryTokenStore() : KeychainTokenStore(), service: trackers)
         refresher = LibraryRefresher(client: client)
         upscaler = Upscaler(known: isTesting ? UITesting.probe : nil)
         importer = BackupImport(client: client)
+        ownFiles = OwnFiles(client: client, directory: (isTesting ? FileManager.default.temporaryDirectory : CoreClient.defaultDirectory).appendingPathComponent("own-files", isDirectory: true))
         let documents = isTesting ? FileManager.default.temporaryDirectory : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: SharedDefaults(value: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard))
         if !isTesting { startBackups() }
@@ -50,7 +52,10 @@ final class AppServices {
         refresher.notify = { [notifications] text in notifications.post(.newChapters, title: String(localized: "New chapters"), text: text) }
 
         let upscaler = DownloadUpscaler(upscaler: upscaler) { !front.isActive }
-        try? await client.run { $0.setPageUpscaler(upscaler: upscaler) }
+        try? await client.run {
+            $0.setPageUpscaler(upscaler: upscaler)
+            $0.setPdfReader(reader: PDFPages())
+        }
         watchPower()
         network.start { [downloads] online in Task { await downloads.networkChanged(online) } }
         await downloads.start()

@@ -31,12 +31,14 @@ final class CoreClient: Sendable {
     /// must not miss one (a refreshed tracker token); screens follow `events()`.
     func addListener(_ listener: @escaping @Sendable (CoreEvent) -> Void) { hub.add(listener) }
 
+    static var defaultDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Comicly", isDirectory: true)
+    }
+
     /// Opens `<Application Support>/Comicly/comicly.db`, creating the directory if needed.
     /// `demoSources` adds the built-in demo list and source (developer toggle in Advanced).
     static func openDefault(demoSources: Bool = false) throws -> CoreClient {
-        let dir = try FileManager.default
-            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Comicly", isDirectory: true)
+        let dir = defaultDirectory
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return try open(dataDirectory: dir, demoSources: demoSources)
     }

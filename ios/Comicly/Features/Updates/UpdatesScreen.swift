@@ -63,7 +63,7 @@ struct UpdatesPage: View {
     func row(_ item: ChapterUpdate, _ model: UpdatesModel) -> some View {
         let isSelected = model.selected.contains(item.id)
         return Button {
-            if model.isSelecting { model.toggle(item.id) } else { navigator.reader = ReaderRequest(item.ref, chapterKey: item.chapter.key) }
+            if model.isSelecting { model.toggle(item.id) } else { navigator.read(ReaderRequest(item.ref, chapterKey: item.chapter.key)) }
         } label: {
             HStack(spacing: 12) {
                 if model.isSelecting {

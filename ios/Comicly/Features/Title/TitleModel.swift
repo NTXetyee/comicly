@@ -86,17 +86,24 @@ final class TitleModel {
     }
 
     var isInLibrary: Bool { libraryID != nil }
+    /// Made of the reader's own files: nothing to download, and no other source.
+    var isOwnFiles: Bool { ref.sourceID == ownFilesID }
+    /// Came with a backup of an app whose sources can't be installed here.
+    var isFromOtherApp: Bool { sourceMissing && isFromAnotherApp(ref.sourceID) }
     var chapters: [Chapter] { rows.map(\.chapter) }
     /// There is something to show besides an error: details, or what was saved before.
     var hasContent: Bool { details != nil || isInLibrary || !rows.isEmpty }
     var selectedRows: [ChapterRow] { rows.filter { selected.contains($0.id) } }
-    var unreadToDownload: Int { sourceMissing ? 0 : rows.count { !$0.isRead && $0.canDownload } }
-    var allToDownload: Int { sourceMissing ? 0 : rows.count(where: \.canDownload) }
+    var unreadToDownload: Int { sourceMissing || isOwnFiles ? 0 : rows.count { !$0.isRead && $0.canDownload } }
+    var allToDownload: Int { sourceMissing || isOwnFiles ? 0 : rows.count(where: \.canDownload) }
     var unreadToUpscale: Int { rows.count { !$0.isRead && canUpscale($0) } }
-    var exportable: [ChapterRow] { rows.filter(opens) }
+    var exportable: [ChapterRow] { rows.filter(canExport) }
 
     /// Without the source only what is already downloaded can be upscaled.
-    func canUpscale(_ row: ChapterRow) -> Bool { row.canDownloadUpscaled && (row.downloaded || !sourceMissing) }
+    func canUpscale(_ row: ChapterRow) -> Bool { !isOwnFiles && row.canDownloadUpscaled && (row.downloaded || !sourceMissing) }
+    func canDownload(_ rows: [ChapterRow]) -> Bool { !sourceMissing && !isOwnFiles && rows.contains(where: \.canDownload) }
+    /// An own file is a file already.
+    func canExport(_ row: ChapterRow) -> Bool { !isOwnFiles && opens(row) }
     /// Without the source only downloaded chapters open.
     func opens(_ row: ChapterRow) -> Bool { row.downloaded || (!row.locked && !sourceMissing) }
 
@@ -151,7 +158,7 @@ final class TitleModel {
         self.details = details
         title = details.title
         coverURL = cover ?? coverURL
-        sourceName = name ?? source
+        sourceName = isOwnFiles ? String(localized: "Your files") : name ?? source
         sourceMissing = false
         isOffline = false
         rows = fresh
@@ -176,8 +183,8 @@ final class TitleModel {
         let fresh = await withState(chapters.uniqued(by: \.key).map { ChapterRow(chapter: $0) })
         if details == nil, let known { title = known.name }
         coverURL = coverURL ?? known?.coverURL
-        sourceName = installed?.first { $0.id == source }?.name ?? source
-        sourceMissing = installed.map { !$0.contains { $0.id == source } } ?? false
+        sourceName = isOwnFiles ? String(localized: "Your files") : installed?.first { $0.id == source }?.name ?? source
+        sourceMissing = !isOwnFiles && installed.map { !$0.contains { $0.id == source } } ?? false
         isOffline = !fresh.isEmpty
         rows = fresh
         libraryID = known?.libraryID

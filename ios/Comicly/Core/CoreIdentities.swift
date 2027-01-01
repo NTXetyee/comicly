@@ -28,6 +28,9 @@ extension SourceList: @retroactive Identifiable {
 extension HistoryEntry: @retroactive Identifiable {}
 
 extension LibraryEntry {
+    var isOwnFile: Bool { sourceID == ownFilesID }
+    /// Its chapters can be downloaded, and it can move to another source.
+    var hasSource: Bool { !needsSource && !isOwnFile }
     var ref: TitleRef { TitleRef(sourceID: sourceID, key: key, title: name, coverURL: coverURL) }
 }
 

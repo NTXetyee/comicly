@@ -179,7 +179,7 @@ final class LibraryModel {
                 let read = Set(try core.chapterProgress(sourceId: item.sourceID, mangaKey: item.key).filter(\.read).map(\.chapterKey))
                 actions.markRead = actions.markRead || item.unreadCount > 0
                 actions.markUnread = actions.markUnread || !read.isEmpty
-                if item.unreadCount > 0, !actions.download || !actions.downloadUpscaled {
+                if item.unreadCount > 0, item.hasSource, !actions.download || !actions.downloadUpscaled {
                     let chapters = try core.storedChapters(sourceId: item.sourceID, mangaKey: item.key).filter { !$0.locked && !read.contains($0.key) }
                     let have = try Self.saved(item, queue, core)
                     let upscaled = try Self.savedUpscaled(item, queue, core)
@@ -232,6 +232,7 @@ final class LibraryModel {
             chapters: { String(localized: "\(counted($0, "chapter", "chapters")) added to Downloads") },
             none: upscaled ? String(localized: "Every unread chapter is already upscaled or queued") : String(localized: "Nothing to download")
         ) { client, item in
+            guard item.hasSource else { return 0 }
             if let error = refused[item.sourceID] { throw error }
             let chapters: [Chapter]
             do {

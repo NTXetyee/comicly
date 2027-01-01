@@ -84,7 +84,7 @@ struct HistoryRoot: View {
 
     /// Goes on reading where the title was left; one that was only opened shows its page.
     func open(_ entry: HistoryEntry) {
-        if let chapter = entry.chapterKey { navigator.reader = ReaderRequest(entry.ref, chapterKey: chapter) } else { navigator.push(.title(entry.ref)) }
+        if let chapter = entry.chapterKey { navigator.read(ReaderRequest(entry.ref, chapterKey: chapter)) } else { navigator.push(.title(entry.ref)) }
     }
 
     func load() async {

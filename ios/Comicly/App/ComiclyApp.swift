@@ -84,6 +84,11 @@ struct ThemedRoot: View {
                     // A sheet shows on whatever is on top: the reader and onboarding have their own.
                     .modifier(BrowserCheckSheet(browser: services.browser, isActive: navigator.reader == nil && !onboarding.isPresented))
                     .environment(services)
+                    .modifier(OwnFilesProblems(files: services.ownFiles))
+                    .onOpenURL { url in open(url, services) }
+                    .task {
+                        services.ownFiles.onAdded = { [navigator] key in navigator.showInLibrary(key.map { TitleRef(sourceID: ownFilesID, key: $0, title: "", coverURL: nil) }) }
+                    }
                     .onChange(of: scenePhase) { _, phase in
                         switch phase {
                         case .active: Task { await services.becameActive() }
@@ -100,6 +105,18 @@ struct ThemedRoot: View {
             }
         }
         .preferredColorScheme(model.preferences.theme.colorScheme)
+    }
+
+    /// A file that another app opens with Comicly: a comic, or a backup of Comicly's.
+    func open(_ url: URL, _ services: AppServices) {
+        guard url.isFileURL else { return }
+        if url.pathExtension.lowercased() == "comicly" {
+            navigator.reader = nil
+            navigator.open(settings: .backups)
+            Task { await services.importer.open(url) }
+        } else {
+            Task { await services.ownFiles.add([url]) }
+        }
     }
 }
 

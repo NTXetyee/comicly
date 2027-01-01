@@ -45,6 +45,22 @@ final class Navigator {
     /// The reader, over everything.
     var reader: ReaderRequest?
 
+    /// Opens the reader. A title that came from another app has no source to read from yet: its page says what to do.
+    func read(_ request: ReaderRequest) {
+        if isFromAnotherApp(request.sourceID) {
+            push(.title(TitleRef(sourceID: request.sourceID, key: request.mangaKey, title: request.title ?? "", coverURL: nil)))
+        } else {
+            reader = request
+        }
+    }
+
+    /// Shows a title in the library, or the library itself, whatever is open.
+    func showInLibrary(_ title: TitleRef?) {
+        reader = nil
+        tab = .library
+        paths[.library] = title.map { [.title($0)] } ?? []
+    }
+
     /// Opens a page on the current tab.
     func push(_ route: AppRoute) { paths[tab, default: []].append(route) }
 
