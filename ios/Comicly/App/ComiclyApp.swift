@@ -93,6 +93,7 @@ struct ThemedRoot: View {
                     .onOpenURL { url in open(url, services) }
                     .task {
                         services.ownFiles.onAdded = { [navigator] key in navigator.showInLibrary(key.map { TitleRef(sourceID: ownFilesID, key: $0, title: "", coverURL: nil) }) }
+                        if UITesting.isOn, let file = await UITesting.fileToOpen(services.client) { open(file, services) }
                     }
                     .onChange(of: scenePhase) { _, phase in
                         switch phase {

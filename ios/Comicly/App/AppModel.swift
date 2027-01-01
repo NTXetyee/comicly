@@ -65,6 +65,12 @@ final class AppModel {
                     gridColumnsPortrait: 3
                 )
             }
+            // `-ui-accent 8B6CF0`
+            if let index = arguments.firstIndex(of: "-ui-accent"), index + 1 < arguments.count {
+                var preferences = model.initialPreferences ?? Preferences(theme: .dark, trueBlack: false, gridColumnsPortrait: 3)
+                preferences.accentColor = UInt32(arguments[index + 1], radix: 16)
+                model.initialPreferences = preferences
+            }
             if arguments.contains("-ui-sample-folders") {
                 model.initialFolders = ["Favorites", "Weekend binge"]
             }

@@ -80,6 +80,38 @@ enum UITesting {
     }
 }
 
+extension UITesting {
+    /// `-ui-open comic|backup`: a file as another app would hand it over, since a test can't use the system's file picker.
+    @MainActor
+    static func fileToOpen(_ client: CoreClient) async -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ui-open", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        switch value("-ui-open") {
+        case "comic":
+            let file = folder.appendingPathComponent("Harbor Lights v01.pdf")
+            let size = CGSize(width: 600, height: 900)
+            let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).pdfData { context in
+                for number in 1...6 {
+                    context.beginPage()
+                    page(number, CGSize(width: 800, height: 1200), 40).draw(in: CGRect(origin: .zero, size: size))
+                }
+            }
+            return (try? pdf.write(to: file)).map { file }
+        case "backup":
+            // Of another library, so that there is something to bring in.
+            let file = folder.appendingPathComponent("Library.comicly")
+            guard let other = try? CoreClient.inMemory(), let source = try? await other.installedSources().first,
+                  let found = try? await other.browse(sourceID: source.id, listingID: nil, query: "", filters: [], page: 1) else { return nil }
+            for item in found.items.prefix(4) {
+                _ = try? await other.title(sourceID: source.id, key: item.key)
+                _ = try? await other.addToLibrary(sourceID: source.id, key: item.key, folderIDs: [])
+            }
+            return (try? await other.run { try $0.createBackup(path: file.path) }).map { file }
+        default: return nil
+        }
+    }
+}
+
 /// Reader pages for UI tests. Page 4 is a double spread in one image; long strip titles get tall pages.
 struct DrawnPages: PageFetcher {
     func fetch(url: String, headers: [String: String], into file: URL) async throws {

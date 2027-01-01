@@ -4,6 +4,13 @@ import SwiftUI
 struct AppearanceSettingsView: View {
     @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
+    @Environment(\.openURL) var openURL
+
+    /// The language the app runs in, by its own name: "Türkçe".
+    static var language: String {
+        let code = Bundle.main.preferredLocalizations.first ?? "en"
+        return Locale(identifier: code).localizedString(forIdentifier: code)?.capitalized(with: Locale(identifier: code)) ?? code
+    }
 
     var body: some View {
         List {
@@ -61,6 +68,27 @@ struct AppearanceSettingsView: View {
             } header: {
                 Text("Library grid")
             }
+
+            // The system keeps each app's language, and restarts the app with it.
+            Section {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: {
+                    HStack {
+                        Text("Language").foregroundStyle(palette.label)
+                        Spacer()
+                        Text(Self.language).foregroundStyle(palette.secondaryLabel)
+                        Image(systemName: "arrow.up.forward").font(.footnote.weight(.semibold)).foregroundStyle(palette.tertiaryLabel).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Comicly’s page in the Settings app")
+                .accessibilityIdentifier("settings.language")
+            } footer: {
+                Text("English or Turkish. Change it in the Settings app, under Comicly › Language.")
+            }
+            .themedRow()
         }
         .themedList()
         .navigationTitle("Appearance")

@@ -20,9 +20,12 @@ struct LanguageLabels: Equatable, Sendable {
     func name(sourceID: String, key: String) -> String? { code(sourceID: sourceID, key: key).map(Self.name) }
 
     static func name(_ code: String) -> String {
-        code == "multi" ? String(localized: "Multiple languages") : Locale.current.localizedString(forIdentifier: code)?.capitalized ?? code.uppercased()
+        code == "multi" ? String(localized: "Multiple languages") : appLocale.localizedString(forIdentifier: code)?.capitalized(with: appLocale) ?? code.uppercased()
     }
 
     /// What the badge says: "TR".
     static func short(_ code: String) -> String { code == "multi" ? String(localized: "Multi") : code.uppercased() }
 }
+
+/// The language the app runs in, which need not be the device's.
+private let appLocale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")

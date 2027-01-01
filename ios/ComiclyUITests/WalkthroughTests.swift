@@ -327,6 +327,57 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(driver.has("settings.theme"))
     }
 
+    // MARK: Files
+
+    func testOwnFile() {
+        let driver = Driver("-ui-open", "comic")
+        // Added and shown by itself.
+        driver.see("title.read", 30)
+        driver.see("Harbor Lights")
+        driver.rest(1.5)
+        driver.shot("own-file-title")
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.rest(1.5)
+        driver.shot("own-file-reader")
+        driver.tap("reader.settings")
+        driver.rest()
+        driver.shot("own-file-reader-settings")
+        // Cut and whole.
+        driver.tap("reader.crop")
+        driver.rest(1)
+        driver.shot("own-file-whole-page")
+        driver.tap(x: 0.1, y: 0.95)
+        driver.rest(0.5)
+        driver.tap("reader.close")
+        driver.tab("Library")
+        driver.rest()
+        driver.shot("own-file-library")
+        // Its files go with it, and so does its page.
+        driver.item("library.tile").tap()
+        driver.tap("title.more")
+        driver.tap("Remove from library")
+        driver.button("Remove")
+        driver.see("Your library is empty")
+    }
+
+    func testBackup() {
+        let driver = Driver("-ui-open", "backup")
+        driver.see("import.start", 30)
+        driver.rest()
+        driver.shot("import-preview")
+        driver.tap("import.start")
+        driver.see("import.close", 30)
+        driver.rest()
+        driver.shot("import-done")
+        driver.tap("import.close")
+        driver.see("import.pick")
+        driver.tab("Library")
+        driver.item("library.tile", 3)
+        driver.rest()
+        driver.shot("import-library")
+    }
+
     // MARK: Other sizes
 
     func testWideWindow() {
@@ -399,7 +450,7 @@ final class LooksTests: XCTestCase {
         driver.tab("Settings")
         driver.rest()
         driver.shot("settings")
-        for page in ["appearance", "library", "reader", "downloads", "tracking", "sourceLists", "advanced", "about"] {
+        for page in ["appearance", "library", "reader", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about"] {
             driver.tap("settings.\(page)")
             driver.rest(0.7)
             driver.shot("settings-\(page)")
@@ -444,6 +495,48 @@ final class LooksTests: XCTestCase {
     }
 
     func testLight() { tour(Driver("-ui-theme", "light"), "light") }
+    func testAccent() { tour(Driver("-ui-accent", "8B6CF0"), "violet") }
+
+    /// Turkish, on an iPhone: all tabs are in its bar.
+    func testTurkish() {
+        let driver = Driver("-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR")
+        driver.see("Kitaplığın boş", 30)
+        driver.rest()
+        driver.shot("tr-library-empty")
+        driver.tab("Keşfet")
+        driver.rest()
+        driver.shot("tr-browse")
+        driver.app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch.tap()
+        driver.item("manga.tile", 5).tap()
+        driver.see("title.read")
+        driver.rest()
+        driver.shot("tr-title")
+        driver.tap("title.add")
+        driver.rest(0.6)
+        driver.shot("tr-folders")
+        driver.tap("folderPicker.done")
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.tap("reader.settings")
+        driver.rest()
+        driver.shot("tr-reader-settings")
+        driver.drag(from: CGVector(dx: 0.5, dy: 0.55), to: CGVector(dx: 0.5, dy: 0.98))
+        driver.rest()
+        driver.tap("reader.close")
+        for (tab, name) in [("Kitaplık", "library"), ("Geçmiş", "history"), ("Ayarlar", "settings")] {
+            driver.tab(tab)
+            driver.rest()
+            driver.shot("tr-\(name)")
+        }
+        for page in ["appearance", "library", "reader", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about", "upscaling"] {
+            driver.tap("settings.\(page)")
+            driver.rest(0.7)
+            driver.shot("tr-settings-\(page)")
+            driver.back()
+            driver.rest(0.4)
+        }
+    }
+
     func testTrueBlack() { tour(Driver("-ui-theme", "black"), "black") }
     func testLargeText() { tour(Driver("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"), "large-text") }
 }
