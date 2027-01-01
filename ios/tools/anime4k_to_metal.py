@@ -1,6 +1,6 @@
 """Turns the Windows app's Anime4K compute shaders (HLSL) into Metal ones.
 
-windows/tools/anime4k_to_hlsl.py made the HLSL from the upstream mpv shader. This rewrites that output
+windows/tools/anime4k_to_hlsl.py made the HLSL from the upstream mpv shaders (mode A: Restore, then Upscale). This rewrites that output
 line by line, so every app runs the same passes with the same weights: the numbers are copied, never
 retyped. An unknown line stops the script.
 
@@ -10,8 +10,9 @@ Usage:
 The output is ios/Comicly/Features/Upscale/Anime4K.metal and is committed; rerun only to change the model.
 
 Conventions of the generated kernels (Anime4KEngine.swift follows them):
-- `anime4k_0` … `anime4k_8` in order. Inputs are textures 0..N in the order of `passes`, then the output.
+- `anime4k_0` … `anime4k_16` in order. Inputs are textures 0..N in the order of `passes`, then the output.
 - Buffer 0 is `size`, the part of the tile in use. Reads outside it clamp to the edge.
+- Restore writes RESTORED, and Upscale reads it as its page. Without Restore the engine binds the page there.
 """
 
 import os
@@ -22,6 +23,9 @@ TEXTURE = re.compile(r"^Texture2D<float4> (\w+) : register\(t(\d+)\);$")
 DEFINE = re.compile(r"^#define (go_\d+\(x_off, y_off\)|g_\d+) \((.*)\)$")
 SUM = re.compile(r"^    (float4 result =|result \+=) mul\((go_\d+\([^()]*\)|g_\d+), float4x4\((.*)\)\);$")
 BIAS = re.compile(r"^    result \+= float4\((.*)\);$")
+
+# Restore's last pass: what it learned, added to the page.
+RESTORE = "    result = saturate(float4(result.rgb + at(MAIN, id).rgb, 1.0));"
 
 # Lines that only frame the HLSL; the Metal frame is written by hand.
 FRAME = {
@@ -70,6 +74,8 @@ def convolution(index, name, lines):
             code.append(f"    {start} float4x4({m.group(3)}) * {m.group(2)};")
         elif m := BIAS.match(line):
             code.append(f"    result += float4({m.group(1)});")
+        elif line == RESTORE:
+            code.append(line)
         else:
             raise SystemExit(f"Unknown line in {name}: {line}")
     undo = [f"#undef {d.split()[1].split('(')[0]}" for d in defines]
