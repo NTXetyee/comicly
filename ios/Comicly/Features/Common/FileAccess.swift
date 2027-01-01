@@ -64,3 +64,17 @@ struct PickedFolder: Sendable {
 struct SharedDefaults: @unchecked Sendable {
     let value: UserDefaults
 }
+
+/// Writes a file that somebody else may be reading, such as the app that keeps a folder in the cloud.
+func coordinatedWrite(_ url: URL, _ body: (URL) throws -> Void) throws {
+    #if canImport(ObjectiveC)
+    var failure: NSError?
+    var result: Result<Void, any Error>?
+    NSFileCoordinator().coordinate(writingItemAt: url, error: &failure) { url in result = Result { try body(url) } }
+    if let failure { throw failure }
+    guard let result else { throw CocoaError(.fileWriteUnknown) }
+    try result.get()
+    #else
+    try body(url)
+    #endif
+}

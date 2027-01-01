@@ -9,6 +9,7 @@ extension SettingsPage {
         case .upscaling: SettingsTint.upscale
         case .downloads: SettingsTint.downloads
         case .tracking: SettingsTint.tracking
+        case .deviceSync: SettingsTint.deviceSync
         case .sourceLists: SettingsTint.lists
         case .backups: SettingsTint.backups
         case .advanced: SettingsTint.advanced
@@ -56,6 +57,7 @@ struct SettingsDestination: View {
         case .upscaling: UpscalingSettingsView()
         case .downloads: DownloadSettingsView()
         case .tracking: TrackingSettingsView()
+        case .deviceSync: DeviceSyncView()
         case .sourceLists: SourceListsView()
         case .backups: BackupsView()
         case .advanced: AdvancedSettingsView()

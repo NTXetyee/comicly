@@ -171,6 +171,7 @@ enum SettingsTint {
     static let upscale = Color(hex: 0xB45AF2)
     static let downloads = Color(hex: 0x2FA9C4)
     static let tracking = Color(hex: 0x0A84FF)
+    static let deviceSync = Color(hex: 0x1FA187)
     static let lists = Color(hex: 0xE8577E)
     static let backups = Color(hex: 0x5AA9E6)
     static let advanced = Color(hex: 0x7C8274)

@@ -16,6 +16,7 @@ final class AppServices {
     let importer: BackupImport
     let backups: AutomaticBackups
     let ownFiles: OwnFiles
+    let deviceSync: DeviceSync
     let browser = BrowserCheck()
     let notifications = Notifications()
 
@@ -34,9 +35,13 @@ final class AppServices {
         refresher = LibraryRefresher(client: client)
         upscaler = Upscaler(known: isTesting ? UITesting.probe : nil)
         importer = BackupImport(client: client)
-        ownFiles = OwnFiles(client: client, directory: (isTesting ? FileManager.default.temporaryDirectory : CoreClient.defaultDirectory).appendingPathComponent("own-files", isDirectory: true))
+        let data = isTesting ? FileManager.default.temporaryDirectory : CoreClient.defaultDirectory
+        let defaults = SharedDefaults(value: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
+        ownFiles = OwnFiles(client: client, directory: data.appendingPathComponent("own-files", isDirectory: true))
+        // "iPad" or "iPhone": iOS only tells an app the kind of device.
+        deviceSync = DeviceSync(client: client, rounds: SyncRounds(client: client, mirror: data.appendingPathComponent("device-sync", isDirectory: true), defaults: defaults, defaultName: UIDevice.current.name))
         let documents = isTesting ? FileManager.default.temporaryDirectory : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: SharedDefaults(value: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard))
+        backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: defaults)
         if !isTesting { startBackups() }
         downloads = DownloadKeeper(client: client, notifications: notifications, defaults: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
     }
@@ -88,11 +93,18 @@ final class AppServices {
             // The core skips a pull within five minutes.
             tracking.startSync(force: false)
         }
+        deviceSync.opened()
     }
 
     func wentToBackground() {
         front.isActive = false
         downloads.leaving()
+        // The system gives a moment to finish: what was read goes out to the other devices.
+        let ending = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+        Task {
+            await deviceSync.left()
+            UIApplication.shared.endBackgroundTask(ending)
+        }
     }
 
     /// So "Only while charging" and "Pause in Low Power Mode" hold.
