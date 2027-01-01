@@ -2,9 +2,19 @@
 <!-- Settings › Sync between devices -->
 <resources>
     <string name="settings_device_sync">Sync between devices</string>
-    <string name="devsync_switch">Keep your devices in sync</string>
-    <string name="devsync_switch_sub">Through a folder that Google Drive or Syncthing keeps the same on them. No account with Comicly, no server.</string>
-    <string name="devsync_what">Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files. OneDrive’s app doesn’t let Comicly use its folders on Android.</string>
+    <string name="devsync_what">Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files.</string>
+    <string name="devsync_google">Sign in with Google</string>
+    <string name="devsync_google_sub">Sign in and it’s done, also on your other devices. Comicly sees only its own files there, nothing else in your Drive.</string>
+    <string name="devsync_google_waiting">Finish in your browser. Tap to open Google’s page again.</string>
+    <string name="devsync_google_done">Done. You can go back to Comicly.</string>
+    <string name="devsync_google_again">Google needs you to sign in again. Nothing is lost: syncing goes on where it stopped.</string>
+    <string name="devsync_no_sign_in">The browser couldn’t be opened</string>
+    <string name="devsync_pick">Choose a folder</string>
+    <string name="devsync_pick_sub">One that an app such as Syncthing or Google Drive keeps the same on your devices. OneDrive’s app doesn’t allow it on Android.</string>
+    <string name="devsync_no_others_google">No other device yet. Sign in to the same Google account in Comicly there.</string>
+    <string name="devsync_sign_out">Sign out</string>
+    <string name="devsync_stop">Stop syncing</string>
+    <string name="devsync_stop_sub">Your library stays on this device and on the others</string>
     <string name="devsync_status">Status</string>
     <string name="devsync_never">Not synced yet</string>
     <string name="devsync_last">Last synced %1$s%2$s</string>

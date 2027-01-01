@@ -2,11 +2,13 @@ package app.comicly.devicesync
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.res.Resources
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -41,15 +44,18 @@ import app.comicly.ui.common.CoreMessages
 import app.comicly.ui.common.PageScaffold
 import app.comicly.ui.common.SettingsGroup
 import app.comicly.ui.common.SettingsRow
-import app.comicly.ui.common.SwitchRow
 import app.comicly.ui.common.UiText
 import app.comicly.ui.common.text
 import app.comicly.ui.settings.NameDialog
 import java.util.Date
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class DeviceSyncViewModel(private val sync: DeviceSync) : ViewModel() {
     val state = sync.state
@@ -61,7 +67,22 @@ class DeviceSyncViewModel(private val sync: DeviceSync) : ViewModel() {
         viewModelScope.launch { sync.load() }
     }
 
+    private var signIn: Job? = null
+
+    /** Asked again while Google's page is open: starts over. */
+    fun signIn(done: String, open: (String) -> Unit, back: () -> Unit) {
+        val before = signIn
+        signIn = work.launch {
+            before?.cancelAndJoin()
+            // Nobody came back from the browser: then nothing may jump to the front either.
+            val on = withTimeoutOrNull(15.minutes) { sync.signIn(done, open) } ?: return@launch
+            back()
+            if (on) sync.sync()
+        }
+    }
+
     fun pick(uri: String, name: String) {
+        signIn?.cancel()
         work.launch { if (sync.turnOn(uri, name)) sync.sync() }
     }
 
@@ -82,13 +103,14 @@ class DeviceSyncViewModel(private val sync: DeviceSync) : ViewModel() {
 }
 
 class DeviceSyncActions(
-    val switch: (Boolean) -> Unit = {},
+    val google: () -> Unit = {},
+    val stop: () -> Unit = {},
     val folder: () -> Unit = {},
     val syncNow: () -> Unit = {},
     val rename: (String) -> Unit = {},
 )
 
-/** Settings › Sync between devices: pick a folder, done. */
+/** Settings › Sync between devices: sign in to Google or pick a folder, done. */
 @Composable
 fun DeviceSyncPage(onBack: (() -> Unit)?) {
     val core = LocalCoreGateway.current
@@ -97,6 +119,8 @@ fun DeviceSyncPage(onBack: (() -> Unit)?) {
     val state by vm.state.collectAsStateWithLifecycle()
     val show = LocalShowMessage.current
     val none = stringResource(R.string.backup_no_picker)
+    val done = stringResource(R.string.devsync_google_done)
+    val activity = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             context.keepBackupFolder(uri, null)
@@ -114,8 +138,8 @@ fun DeviceSyncPage(onBack: (() -> Unit)?) {
         state,
         onBack,
         DeviceSyncActions(
-            // On asks for the folder; without one the switch stays off.
-            switch = { on -> if (on) pick() else vm.turnOff() },
+            google = { vm.signIn(done, { url -> CustomTabsIntent.Builder().build().launchUrl(activity, url.toUri()) }, { activity.comeBack() }) },
+            stop = vm::turnOff,
             folder = pick,
             syncNow = vm::syncNow,
             rename = vm::rename,
@@ -129,17 +153,29 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
     val context = LocalContext.current
     val resources = LocalResources.current
     var naming by rememberSaveable { mutableStateOf(false) }
-    SettingsGroup(footer = stringResource(R.string.devsync_what)) {
-        SwitchRow(
-            title = stringResource(R.string.devsync_switch),
-            subtitle = stringResource(R.string.devsync_switch_sub),
-            checked = state.on,
-            onCheckedChange = actions.switch,
-            modifier = Modifier.testTag("devsync_switch"),
-        )
-        if (!state.on) state.error?.let { Problem(it.text()) }
+    if (!state.on) {
+        // The ways to do it. Once on, the page shows the one in use.
+        SettingsGroup(footer = stringResource(R.string.devsync_what)) {
+            if (state.googleOffered) {
+                SettingsRow(
+                    title = stringResource(R.string.devsync_google),
+                    subtitle = stringResource(if (state.signingIn) R.string.devsync_google_waiting else R.string.devsync_google_sub),
+                    icon = R.drawable.ic_sync,
+                    onClick = actions.google,
+                    modifier = Modifier.testTag("devsync_google"),
+                )
+            }
+            SettingsRow(
+                title = stringResource(R.string.devsync_pick),
+                subtitle = stringResource(R.string.devsync_pick_sub),
+                icon = R.drawable.ic_folder,
+                onClick = actions.folder,
+                modifier = Modifier.testTag("devsync_pick"),
+            )
+            state.error?.let { Problem(it.text()) }
+        }
+        return@PageScaffold
     }
-    if (!state.on) return@PageScaffold
     SettingsGroup {
         SettingsRow(
             title = stringResource(R.string.devsync_status),
@@ -151,7 +187,15 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
             trailing = { AccentTextButton(stringResource(R.string.tracking_sync_now), actions.syncNow, Modifier.testTag("devsync_now"), enabled = !state.syncing) },
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        if (!state.syncing) {
+        if (!state.syncing && state.google?.signInAgain == true) {
+            Problem(stringResource(R.string.devsync_google_again))
+            SettingsRow(
+                title = stringResource(R.string.devsync_google),
+                subtitle = if (state.signingIn) stringResource(R.string.devsync_google_waiting) else null,
+                onClick = actions.google,
+                modifier = Modifier.testTag("devsync_google"),
+            )
+        } else if (!state.syncing) {
             state.error?.let {
                 val text = it.text().trimEnd('.')
                 // A folder that is gone needs the user; everything else passes.
@@ -159,12 +203,16 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
             }
             state.result?.problems?.takeIf { it.isNotEmpty() }?.let { all -> Problem(all.joinToString("\n") { CoreMessages.translate(resources, it) + "." }) }
         }
-        SettingsRow(title = stringResource(R.string.devsync_folder), subtitle = state.folder, onClick = actions.folder, modifier = Modifier.testTag("devsync_folder"))
+        if (state.google != null) {
+            SettingsRow(title = "Google Drive", subtitle = state.google.name)
+        } else {
+            SettingsRow(title = stringResource(R.string.devsync_folder), subtitle = state.folder, onClick = actions.folder, modifier = Modifier.testTag("devsync_folder"))
+        }
         SettingsRow(title = stringResource(R.string.devsync_name), subtitle = state.deviceName, onClick = { naming = true }, modifier = Modifier.testTag("devsync_name"))
     }
     SettingsGroup(
         header = stringResource(R.string.devsync_others),
-        footer = if (state.others.isEmpty()) stringResource(R.string.devsync_no_others) else null,
+        footer = if (state.others.isEmpty()) stringResource(if (state.google != null) R.string.devsync_no_others_google else R.string.devsync_no_others) else null,
     ) {
         state.others.forEach {
             SettingsRow(
@@ -172,6 +220,14 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
                 subtitle = stringResource(R.string.devsync_heard, whenText(context, it.at)),
             )
         }
+    }
+    SettingsGroup {
+        SettingsRow(
+            title = stringResource(if (state.google != null) R.string.devsync_sign_out else R.string.devsync_stop),
+            subtitle = stringResource(R.string.devsync_stop_sub),
+            onClick = actions.stop,
+            modifier = Modifier.testTag("devsync_stop"),
+        )
     }
     if (naming) {
         NameDialog(
@@ -188,6 +244,12 @@ fun DeviceSyncContent(state: DeviceSyncState, onBack: (() -> Unit)?, actions: De
             onDismiss = { naming = false },
         )
     }
+}
+
+/** Out of the browser and back to this page. Android allows it: Google's page lies over Comicly's own screen. */
+private fun Context.comeBack() {
+    val open = packageManager.getLaunchIntentForPackage(packageName) ?: return
+    runCatching { startActivity(open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
 }
 
 @Composable

@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import app.comicly.ComiclyApplication
 import app.comicly.core.CoreEvent
 import app.comicly.data.CoreGateway
+import app.comicly.tracking.TokenStore
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -36,6 +37,9 @@ private class StoredSync(context: Context) : DeviceSyncStore {
     override var name: String?
         get() = prefs.getString("name", null)
         set(value) = put("name", value)
+    override var google: Boolean
+        get() = prefs.getBoolean("google", false)
+        set(value) = prefs.edit { putBoolean("google", value) }
     override var own: String?
         get() = prefs.getString("own", null)
         set(value) = put("own", value)
@@ -50,7 +54,7 @@ object DeviceSyncs {
 
     fun of(context: Context, core: CoreGateway): DeviceSync = instance ?: synchronized(this) {
         val app = context.applicationContext
-        instance ?: DeviceSync(core, File(app.filesDir, "device-sync"), StoredSync(app), { TreeFolder(app, Uri.parse(it)) }, deviceName(app)).also { instance = it }
+        instance ?: DeviceSync(core, File(app.filesDir, "device-sync"), StoredSync(app), { TreeFolder(app, Uri.parse(it)) }, deviceName(app), CoreGoogleDrive(core, TokenStore(app))).also { instance = it }
     }
 
     private fun deviceName(context: Context): String =
@@ -79,7 +83,7 @@ private class Schedule(private val app: Application, private val core: CoreGatew
                 when (it) {
                     CoreEvent.LibraryChanged, CoreEvent.HistoryChanged, CoreEvent.FoldersChanged, CoreEvent.SourcesChanged -> {
                         changed = true
-                        if (visible > 0) soon(AFTER_CHANGE)
+                        if (visible > 0) soon(if (sync.throughGoogle) AFTER_CHANGE_GOOGLE else AFTER_CHANGE)
                     }
                     else -> Unit
                 }
@@ -90,7 +94,7 @@ private class Schedule(private val app: Application, private val core: CoreGatew
                 if (visible++ > 0) return
                 // Back from the folder picker or another app: a round just now would find nothing and hide what the last one brought.
                 val ago = System.currentTimeMillis() / 1000 - (sync.state.value.lastAt ?: 0)
-                if (changed || ago > JUST_NOW.inWholeSeconds) soon(3.seconds) else soon(OFTEN)
+                if (changed || ago > JUST_NOW.inWholeSeconds) soon(3.seconds) else soon(often)
             }
 
             override fun onActivityStopped(activity: Activity) {
@@ -126,11 +130,16 @@ private class Schedule(private val app: Application, private val core: CoreGatew
             changed = false
             // Leaving the app must not cut a round short.
             scope.launch { sync.sync() }.join()
-            if (visible > 0) soon(OFTEN)
+            if (visible > 0) soon(often)
         }
     }
 
+    /** Google Drive doesn't say when another device wrote something, and asking it costs little. */
+    private val often get() = if (sync.throughGoogle) 3.minutes else OFTEN
+
     private companion object {
+        val AFTER_CHANGE_GOOGLE = 20.seconds
+
         /** Each time the whole file goes to the cloud app: less often than on a PC. */
         val AFTER_CHANGE = 1.minutes
         val OFTEN = 10.minutes

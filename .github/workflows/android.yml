@@ -31,7 +31,8 @@ jobs:
       - uses: actions/cache/restore@v4
         id: built
         with:
-          key: android-core-2-${{ hashFiles('core/**') }}
+          # The Google client is built into the core: another one is another core.
+          key: android-core-2-${{ hashFiles('core/**') }}-${{ vars.COMICLY_GOOGLE_CLIENT_ID || 'no-google' }}
           path: |
             android/core/src/main/jniLibs
             android/core/src/main/kotlin/app/comicly/core
@@ -56,7 +57,13 @@ jobs:
 
       - name: Build core (.so per ABI + Kotlin bindings)
         if: steps.built.outputs.cache-hit != 'true'
+        env:
+          # From the owner's Google Cloud project. Without it the app doesn't offer Google Drive.
+          COMICLY_GOOGLE_CLIENT_ID: ${{ vars.COMICLY_GOOGLE_CLIENT_ID }}
+          COMICLY_GOOGLE_CLIENT_SECRET: ${{ secrets.COMICLY_GOOGLE_CLIENT_SECRET }}
         run: |
+          # Not set here is an empty text, which would go to Google as an empty secret.
+          [ -n "$COMICLY_GOOGLE_CLIENT_SECRET" ] || unset COMICLY_GOOGLE_CLIENT_SECRET
           cargo install cargo-ndk --locked || cargo install cargo-ndk
           core/scripts/build-android.sh
 

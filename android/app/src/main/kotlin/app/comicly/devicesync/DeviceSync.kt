@@ -44,6 +44,9 @@ interface DeviceSyncStore {
     var uri: String?
     var name: String?
 
+    /** Through Google Drive without a folder. */
+    var google: Boolean
+
     /** The file this device writes. */
     var own: String?
 
@@ -53,6 +56,7 @@ interface DeviceSyncStore {
     fun clear() {
         uri = null
         name = null
+        google = false
         own = null
         pushed = null
     }
@@ -60,6 +64,7 @@ interface DeviceSyncStore {
     class InMemory : DeviceSyncStore {
         override var uri: String? = null
         override var name: String? = null
+        override var google = false
         override var own: String? = null
         override var pushed: String? = null
     }
@@ -67,8 +72,13 @@ interface DeviceSyncStore {
 
 data class DeviceSyncState(
     val loaded: Boolean = false,
-    /** Name of the picked folder; null while syncing is off. */
+    /** Name of the picked folder; null without one. */
     val folder: String? = null,
+    /** Google Drive without a folder. */
+    val google: GoogleAccount? = null,
+    val googleOffered: Boolean = false,
+    /** Google's page is open in the browser. */
+    val signingIn: Boolean = false,
     val deviceName: String = "",
     val syncing: Boolean = false,
     /** The last round that worked, seconds since 1970. */
@@ -78,13 +88,14 @@ data class DeviceSyncState(
     val error: UiText? = null,
     val others: List<SyncedDevice> = emptyList(),
 ) {
-    val on: Boolean get() = folder != null
+    val on: Boolean get() = folder != null || google != null
 }
 
 /**
  * Sync between devices (the core does it, device_sync.rs). The core works on a folder with a path, and
  * Android opens a picked folder only file by file: so the core gets a folder of its own ([mirror]), and a
- * round fetches the other devices' files into it before, and hands over this device's file after.
+ * round fetches the other devices' files into it before, and hands over this device's file after. Through
+ * Google Drive the core does all of that itself.
  */
 class DeviceSync(
     private val core: CoreGateway,
@@ -92,13 +103,16 @@ class DeviceSync(
     private val store: DeviceSyncStore,
     private val open: (uri: String) -> SharedFolder,
     private val defaultName: String,
+    private val drive: GoogleDrive,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val one = Mutex()
     private val dir = File(mirror, "Comicly Sync")
+    private var restored = false
     private val _state = MutableStateFlow(DeviceSyncState())
     val state: StateFlow<DeviceSyncState> = _state.asStateFlow()
-    val isOn: Boolean get() = store.uri != null
+    val isOn: Boolean get() = store.uri != null || store.google
+    val throughGoogle: Boolean get() = store.google
 
     suspend fun load() = show()
 
@@ -121,6 +135,47 @@ class DeviceSync(
         true
     }
 
+    /**
+     * Signs in to Google: [open] shows its page in the browser, [done] is what the browser says afterwards. True
+     * once syncing is on. Cancelling it, or asking again, leaves everything as it was.
+     */
+    suspend fun signIn(done: String, open: (url: String) -> Unit): Boolean {
+        _state.update { it.copy(signingIn = true, error = null) }
+        try {
+            val answer = LoopbackReply().use { reply ->
+                open(drive.signInUrl(reply.address))
+                reply.await(done)
+            }
+            return one.withLock { finish(answer) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("DeviceSync", "No sign-in", e)
+            _state.update { it.copy(error = if (e is CoreException) e.uiText() else UiText.res(R.string.devsync_no_sign_in)) }
+            return false
+        } finally {
+            _state.update { it.copy(signingIn = false) }
+        }
+    }
+
+    private suspend fun finish(answer: String): Boolean {
+        val (uri, own) = store.uri to store.own
+        drive.finish(answer, currentName())
+        // Only now: a sign-in that fails must not end syncing through a folder.
+        if (uri != null) {
+            withContext(io) {
+                if (own != null) runCatching { open(uri).delete(own) }
+                mirror.deleteRecursively()
+            }
+        }
+        store.clear()
+        store.google = true
+        restored = true
+        _state.update { it.copy(result = null, error = null) }
+        show()
+        return true
+    }
+
     /** The library stays as it is. This device's file leaves the folder, so the others stop listing it. */
     suspend fun turnOff() = one.withLock {
         leave(currentName())
@@ -130,8 +185,10 @@ class DeviceSync(
     private suspend fun leave(name: String) {
         val (uri, own) = store.uri to store.own
         if (uri != null && own != null) withContext(io) { runCatching { open(uri).delete(own) } }
-        store.clear()
+        restore()
         core.call { setDeviceSync(null, name) }
+        if (store.google) drive.forget()
+        store.clear()
         withContext(io) { mirror.deleteRecursively() }
         _state.update { it.copy(result = null, error = null) }
     }
@@ -141,7 +198,7 @@ class DeviceSync(
         if (wanted.isEmpty() || !isOn) return
         one.withLock {
             try {
-                core.call { setDeviceSync(mirror.path, wanted) }
+                core.call { renameSyncDevice(wanted) }
             } catch (e: CoreException) {
                 _state.update { it.copy(error = e.uiText()) }
             }
@@ -151,12 +208,13 @@ class DeviceSync(
 
     /** One round. Does nothing while syncing is off. */
     suspend fun sync() = one.withLock {
-        val uri = store.uri ?: return@withLock
+        if (!isOn) return@withLock
         _state.update { it.copy(syncing = true) }
         try {
-            val folder = withContext(io) { open(uri).also(::fetch) }
+            restore()
+            val folder = store.uri?.let { withContext(io) { open(it).also(::fetch) } }
             val result = core.call { syncDevices() }
-            withContext(io) { hand(folder) }
+            if (folder != null) withContext(io) { hand(folder) }
             _state.update { it.copy(result = result, error = null) }
         } catch (e: CancellationException) {
             throw e
@@ -167,6 +225,12 @@ class DeviceSync(
             _state.update { it.copy(syncing = false) }
         }
         show()
+    }
+
+    private suspend fun restore() {
+        if (restored || !store.google) return
+        drive.restore()
+        restored = true
     }
 
     private fun problem(e: Exception): UiText = when (e) {
@@ -227,10 +291,13 @@ class DeviceSync(
 
     private suspend fun show() {
         val s = runCatching { core.call { deviceSyncState() } }.getOrNull() ?: return
+        val google = if (store.google) runCatching { drive.account() }.getOrNull() else null
         _state.update {
             it.copy(
                 loaded = true,
-                folder = if (isOn) store.name.orEmpty() else null,
+                folder = if (store.uri != null) store.name.orEmpty() else null,
+                google = google,
+                googleOffered = drive.available,
                 deviceName = s.deviceName.ifBlank { defaultName },
                 lastAt = s.lastAt,
                 others = s.others,
