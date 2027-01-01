@@ -258,10 +258,15 @@ Receive-Job $server | ForEach-Object { "  asked for $_" }
 Check 'the sidebar offers it' ($update -and $update.Current.Name -eq 'Update to v99.0'); Shot '9-offered'
 if ($update) {
   Invoke-It $update
-  for ($i = 0; $i -lt 240 -and -not ($p.HasExited -and (Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle)); $i++) { Start-Sleep -Milliseconds 500 }
+  # The old one has a window until it has closed: wait for the new version and for another process.
+  $was = $p.Id; $now = $null
+  for ($i = 0; $i -lt 360 -and -not $now; $i++) {
+    Start-Sleep -Milliseconds 500
+    if ((Get-ItemProperty $key).DisplayVersion -eq '99.0.0') { $now = Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $was -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+  }
   Start-Sleep 6; Shot '9-updated'
   Check "from $old to 99.0.0" ((Get-ItemProperty $key).DisplayVersion -eq '99.0.0')
-  $p = Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object MainWindowHandle | Select-Object -First 1
+  $p = $now
   Check 'Comicly is open again' ([bool]$p)
   if ($p) { Check 'on the page it was on' ([bool](By-Id 'ClearHistory' 10)); [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000) }
 }
