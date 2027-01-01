@@ -19,13 +19,21 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// Comicly's client in the owner's Google Cloud project. Not a secret. Empty = the app doesn't offer it.
+/// Comicly's client for this system in the owner's Google Cloud project ("comicly-519520", made on 2027-01-02).
+/// Not a secret. Each system needs its own; empty = the app doesn't offer it.
 const CLIENT_ID: &str = match option_env!("COMICLY_GOOGLE_CLIENT_ID") {
     Some(id) => id,
+    None if cfg!(windows) => {
+        "729917013244-obt4ehm2nb3iclgl7og52bjffsfi4htp.apps.googleusercontent.com"
+    }
     None => "",
 };
-/// Google gives desktop clients one and says itself that it can't be kept secret; its docs call it optional.
-const CLIENT_SECRET: Option<&str> = option_env!("COMICLY_GOOGLE_CLIENT_SECRET");
+/// Desktop clients have one too. Google's docs call it optional and say that an app can't keep it secret, but
+/// its server refuses a sign-in without it. It is given at build time, only to keep it out of the public code.
+const CLIENT_SECRET: &str = match option_env!("COMICLY_GOOGLE_CLIENT_SECRET") {
+    Some(s) => s,
+    None => "",
+};
 const SCOPE: &str = "https://www.googleapis.com/auth/drive.appdata";
 const AUTH: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
@@ -137,7 +145,7 @@ fn name_of(path: &Path) -> String {
 /// Whether this build can sign in to Google Drive. Show nothing about it when not.
 #[uniffi::export]
 pub fn google_drive_available() -> bool {
-    !CLIENT_ID.is_empty()
+    !CLIENT_ID.is_empty() && (!cfg!(windows) || !CLIENT_SECRET.is_empty())
 }
 
 #[uniffi::export]
@@ -458,8 +466,8 @@ impl Core {
     fn token_request(&self, form: &[(&str, &str)]) -> Result<Value, CoreError> {
         let mut form = form.to_vec();
         form.push(("client_id", CLIENT_ID));
-        if let Some(s) = CLIENT_SECRET {
-            form.push(("client_secret", s));
+        if !CLIENT_SECRET.is_empty() {
+            form.push(("client_secret", CLIENT_SECRET));
         }
         let (status, answer) = self.google("POST", TOKEN, None, &Body::Form(&form))?;
         let v: Value = serde_json::from_slice(&answer).unwrap_or(Value::Null);
