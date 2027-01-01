@@ -53,7 +53,7 @@ pub struct Ctl {
 pub(crate) struct CtlState {
     pub(crate) paused: bool,
     /// (download id, pages done, page count) of the item being downloaded.
-    current: Option<(i64, u32, Option<u32>)>,
+    pub(crate) current: Option<(i64, u32, Option<u32>)>,
     /// Set by cancel_download for the current item.
     cancel: bool,
     pub(crate) stop: bool,
@@ -270,6 +270,15 @@ pub fn remove_all_downloads(data_dir: String) -> Result<(), CoreError> {
     match failed {
         Some(why) => Err(CoreError::Database(why)),
         None => Ok(()),
+    }
+}
+
+/// Deletes a half-written chapter, and its title's and source's folders when nothing else is in them.
+fn drop_partial(tmp: &Path) {
+    let _ = std::fs::remove_dir_all(tmp);
+    for up in tmp.ancestors().skip(1).take(2) {
+        // Fails for a folder that still holds something, which is meant to stay.
+        let _ = std::fs::remove_dir(up);
     }
 }
 
@@ -770,7 +779,7 @@ fn download_chapter(
     // Images 3 at a time.
     for chunk_start in (0..pages.len()).step_by(3) {
         if stopped(ctl) {
-            let _ = std::fs::remove_dir_all(&tmp);
+            drop_partial(&tmp);
             return Outcome::Stopped;
         }
         let chunk = &pages[chunk_start..(chunk_start + 3).min(pages.len())];
@@ -825,11 +834,11 @@ fn download_chapter(
             None => None,
             Some(Ok(name)) => Some(name),
             Some(Err(CoreError::Challenge(url))) => {
-                let _ = std::fs::remove_dir_all(&tmp);
+                drop_partial(&tmp);
                 return Outcome::Failed(url, true);
             }
             Some(Err(e)) => {
-                let _ = std::fs::remove_dir_all(&tmp);
+                drop_partial(&tmp);
                 return Outcome::Failed(format!("page {}: {e}", p.index + 1), false);
             }
         };
@@ -840,19 +849,19 @@ fn download_chapter(
         });
     }
     if stopped(ctl) {
-        let _ = std::fs::remove_dir_all(&tmp);
+        drop_partial(&tmp);
         return Outcome::Stopped;
     }
     if let Err(e) = std::fs::write(
         tmp.join("manifest.json"),
         serde_json::to_vec(&manifest).unwrap_or_default(),
     ) {
-        let _ = std::fs::remove_dir_all(&tmp);
+        drop_partial(&tmp);
         return Outcome::Failed(e.to_string(), false);
     }
     let _ = std::fs::remove_dir_all(&dir);
     if let Err(e) = std::fs::rename(&tmp, &dir) {
-        let _ = std::fs::remove_dir_all(&tmp);
+        drop_partial(&tmp);
         return Outcome::Failed(e.to_string(), false);
     }
     let bytes = dir_size(&dir);

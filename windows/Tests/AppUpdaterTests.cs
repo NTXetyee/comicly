@@ -130,6 +130,6 @@ public sealed class AppUpdaterTests : IDisposable
         s.CheckedAt -= 3600;
         await u.CheckAsync(now: true);
         Assert.Equal(["find", "now"], s.Asked);
-        Assert.StartsWith("Checked today", u.AboutText);
+        Assert.StartsWith("Checked ", u.AboutText); // Today, or yesterday just after midnight.
     }
 }

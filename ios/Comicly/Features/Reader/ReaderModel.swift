@@ -76,6 +76,8 @@ final class ReaderModel {
     private(set) var mode: ReadingMode = .rightToLeft
     private(set) var titleMode: TitleReadingMode = .default
     private(set) var settings = Preferences.default
+    /// "Crop borders" is for this title: not for a webtoon, whose pages are one drawing cut into pieces of one width.
+    private(set) var cropFits = false
     private(set) var roomForTwo = false
     /// Pages wider than tall (a double spread in one image): they stand alone.
     private(set) var wide: Set<Int> = []
@@ -281,6 +283,7 @@ final class ReaderModel {
         if let value = try? await client.preferences() { settings = value }
         if let value = try? await call({ try $0.titleReadingMode(sourceId: $1, mangaKey: $2) }) { titleMode = value }
         if let value = try? await call({ try $0.effectiveReadingMode(sourceId: $1, mangaKey: $2) }) { mode = value }
+        cropFits = (try? await call { try $0.cropFits(sourceId: $1, mangaKey: $2) }) ?? cropFits
         applyCrop()
         upscale.settings = (try? await client.run { try $0.upscaleSettings() }) ?? upscale.settings
         upscale.choice = (try? await call { try $0.titleUpscale(sourceId: $1, mangaKey: $2) }) ?? upscale.choice
@@ -288,8 +291,7 @@ final class ReaderModel {
         scheduleUpscaling()
     }
 
-    /// The long strip stays whole: its pages are one drawing cut into pieces of one width.
-    private func applyCrop() { store.setCrop(settings.cropBorders && mode != .webtoon) }
+    private func applyCrop() { store.setCrop(settings.cropBorders && cropFits) }
 
     /// The title's own reading mode. The page on screen stays.
     func setTitleMode(_ mode: TitleReadingMode) {

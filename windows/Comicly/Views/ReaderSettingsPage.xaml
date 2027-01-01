@@ -116,7 +116,7 @@
                             SpinButtonPlacementMode="Inline"
                             Value="{x:Bind ViewModel.PreloadPages, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Description="{l:T Text='Cuts empty white or black margins, so the page is larger. Not in the long strip.'}" Header="{l:T Text='Crop borders'}">
+                    <toolkit:SettingsCard Description="{l:T Text='Cuts empty white or black margins, so the page is larger. Not in webtoons.'}" Header="{l:T Text='Crop borders'}">
                         <ToggleSwitch OffContent="{l:T Text='Off'}" OnContent="{l:T Text='On'}" AutomationProperties.AutomationId="CropBorders" AutomationProperties.Name="{l:T Text='Crop borders'}" IsOn="{x:Bind ViewModel.CropBorders, Mode=TwoWay}" />
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard Header="{l:T Text='Gaps in long strip'}">

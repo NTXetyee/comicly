@@ -76,6 +76,10 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.32.1** (joins `ios/v1` with 0.32.0; no API change). A cancelled or failed download leaves no empty folders behind.
+- **0.32.0** (owner feedback, 2027-01-02). `crop_fits(source_id, manga_key) -> bool`: "Crop borders" now also works in the long strip, unless the title is a webtoon.
+  Ask it instead of comparing the mode, also for showing the switch. And no API change: a read oneshot that its source numbers 0, or not at all, counts as 1
+  chapter for every tracker (it was sent as 0), and the tracker's 1 marks it read.
 - **0.31.2** (own files on iOS; no API change). When the data folder moved (every iOS update does that), own files inside it are found again: their
   chapter keys, reading and covers follow. An app that keeps copies of own files must keep them under `data_dir`.
 - **0.31.1** (joins the iOS branch, 0.24.0 below; no API change). `Core::new` corrects stored file paths when the data folder moved.

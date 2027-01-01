@@ -343,7 +343,7 @@
     "Pages": "Sayfalar",
     "Loaded ahead of the page you're on": "Bulunduğun sayfanın ilerisinde yüklenir",
     "Pages to preload": "Önceden yüklenen sayfa",
-    "Cuts empty white or black margins, so the page is larger. Not in the long strip.": "Boş beyaz veya siyah kenarları keser, sayfa daha büyük görünür. Uzun şeritte geçerli değildir.",
+    "Cuts empty white or black margins, so the page is larger. Not in webtoons.": "Boş beyaz veya siyah kenarları keser, sayfa daha büyük görünür. Webtoon'larda geçerli değildir.",
     "Gaps in long strip": "Uzun şeritte boşluk",
     "Progress": "İlerleme",
     "While a chapter is open": "Bir bölüm açıkken",

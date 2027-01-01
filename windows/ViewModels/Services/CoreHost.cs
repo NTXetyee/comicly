@@ -453,6 +453,9 @@ public sealed class CoreHost : IDisposable
         Run(() => _core.StoredChapters(sourceId, key));
 
     /// <summary>The mode to read a title in (title choice → Settings › Reader → automatic).</summary>
+    /// <summary>Whether "Crop borders" can cut this title's pages the way it is read now: not a webtoon's strip.</summary>
+    public Task<bool> CropFitsAsync(string sourceId, string key) => RunSource(() => _core.CropFits(sourceId, key));
+
     public Task<ReadingMode> GetEffectiveReadingModeAsync(string sourceId, string key) =>
         RunSource(() => _core.EffectiveReadingMode(sourceId, key));
 

@@ -151,7 +151,7 @@ struct Preferences: Equatable, Sendable {
     var keepScreenOn = true
     var hideBars = true
     var askMarkCompleted = true
-    /// Pages are shown without their empty margins. Not in the long strip.
+    /// Pages are shown without their empty margins. Not in webtoons.
     var cropBorders = true
     /// 0xRRGGBB; nil = lime, which the app comes with.
     var accentColor: UInt32?

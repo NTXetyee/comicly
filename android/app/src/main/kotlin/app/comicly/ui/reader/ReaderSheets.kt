@@ -110,7 +110,7 @@ fun ReaderSettingsSheet(state: ReaderState, vm: ReaderViewModel, onDismiss: () -
                     LayoutRow(settings, vm::changeSettings)
                     ScalingRow(settings, vm::changeSettings)
                 }
-                if (state.mode != ReadingMode.WEBTOON) CropRow(settings, vm::changeSettings)
+                if (state.canCrop) CropRow(settings, vm::changeSettings)
                 BackgroundRow(settings, vm::changeSettings)
                 // Vertical always has gaps: that is what tells it from long strip.
                 if (state.mode == ReadingMode.WEBTOON) GapsRow(settings, vm::changeSettings)
