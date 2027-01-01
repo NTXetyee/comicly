@@ -3,19 +3,26 @@
 Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) (2026-12-25, core 0.24.0)  
 Branch: `ios/v1`, from alpha v0.1 with `windows/v2.1` merged in · Workflow: `.github/workflows/ios.yml` · Core 0.31.1
 
-## Catching up with Windows v2.1 and Android v1.9.1 (since 2027-01-02, branch `ios/v1`, not released)
-The features and choices are the ones approved for Windows and Android (`docs/tasks/v2-windows.md`), in iOS's own style.
-
-**Round 1, built:**
-- **Core 0.31.1:** JavaScript sources work by this alone; backups, own files and sync have no screens yet.
+## v1.9: what Windows v2.1 and Android v1.9 have (2027-01-02, branch `ios/v1`)
+The features and choices are the ones approved for Windows and Android (`docs/tasks/v2-windows.md`), in iOS's own style. **Nobody has used it on a real iPhone or iPad yet.**
 - **Anime4K looked like no upscaling** (Windows' W16, the same cause): only its Upscale shader was shipped. Now mode A, Restore then Upscale.
-- **Mark as completed** not on a series that is ongoing or paused.
-- **The language on every title:** a badge on covers (not while selecting) and before the second line in rows.
-- **Accent colors:** the eight ready ones, and one's own with the system's color picker. System alerts keep lime buttons for now.
-- **Crop borders** (on, not in the long strip): a page's file stays whole and the reader shows a part of it (`PageStore.parts`), the upscaled page the same part.
+- **Backups and import** (T10), titles without a source, the same way in on the welcome screen. Automatic backups are in Comicly's folder in the Files app until a folder is picked.
+- **Your own files:** "+" in the library, or "Open with" from another app. Comicly keeps a copy under its data folder (core 0.31.2 finds it again after an update moved that).
+- **Sync between devices** through a folder (`DeviceSync/`), like Android: the core works on a copy of its own, since a picked folder's path can change. Google sign-in isn't there:
+  iOS needs a client of its own in the owner's Google project.
+- **Crop borders**, **accent colors** (own one: the system's color picker), **the language on every title**, **MangaBaka** as preferred tracker, **swiping between folders**
+  (the page doesn't follow the finger), "Mark as completed" only at a series' end.
+- **Turkish:** `ios/tools/turkish/make.py` makes it from Windows' and Android's tables and `ios.json` (147 texts of iOS's own, **not read by the owner yet**). CI fails when a text
+  has none. The language is the system's own setting for the app; Settings › Appearance leads there.
+- **Found on the way:** two quick changes of a setting could save the older one; downloads and upscaled pages went into the device's iCloud backup; upscaling on the graphics chip
+  waits while a page moves, as on Android (not measured).
 
-**Next, in order:** 2. backups and import (T10), titles without a source; 3. own files (CBZ, PDF, EPUB); 4. Turkish; 5. sync between devices: a folder, and Google
-sign-in once it works on Windows; 6. what Android's round 1 fixed in covers, browser check and reader. Comicly can't update itself on iOS: AltStore does that.
+**Checked** on simulators (iPad mini 6, iPad Air, iPhone 17 Pro; iOS 26.5), used step by step: a PDF handed over by another app, its page, reading, crop on and off, removing it; a Comicly
+backup: preview, import, the library after it; every settings page; violet; large text; two pages side by side when cropped.
+**By test:** two devices syncing through a folder (titles, removals, renaming, the folder gone and back), CBZ files, backups in a picked folder, messages of the core in Turkish.
+A library made by alpha v0.1's core opens with everything in it.
+**Not checked:** anything on a real device; picking files and folders in the system's own dialogs; iCloud Drive; a backup of another app on iOS; what a real phone does with the
+background round of a sync; VoiceOver.
 
 What follows is the state of alpha v0.1.
 
