@@ -245,11 +245,27 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         {
             await Core.SetTitleReadingModeAsync(Ref.SourceId, Ref.Key, mode);
             TitleMode = mode;
-            Mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
+            await LoadModeAsync();
         }, busy: false);
         if (IsPaged || Mode != before)
         {
             PlaceAt(CurrentPage);
+        }
+    }
+
+    /// <summary>"Crop borders" works for this title, the way it is read now.</summary>
+    public bool CanCrop { get; private set; } = true;
+
+    private async Task LoadModeAsync()
+    {
+        var mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
+        var crop = await Core.CropFitsAsync(Ref.SourceId, Ref.Key);
+        var (sameMode, sameCrop) = (mode == Mode, crop == CanCrop);
+        CanCrop = crop; // Known before the page hears of the mode and loads its pictures for it.
+        Mode = mode;
+        if (sameMode && !sameCrop)
+        {
+            OnPropertyChanged(nameof(CanCrop));
         }
     }
 
@@ -349,7 +365,7 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         try
         {
             Settings = await Core.GetSettingsAsync();
-            Mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
+            await LoadModeAsync();
         }
         catch (CoreFailure)
         {
@@ -538,7 +554,7 @@ public sealed partial class ReaderViewModel(CoreHost core, ReaderRef reader) : C
         {
             Settings = await Core.GetSettingsAsync();
             TitleMode = await Core.GetTitleReadingModeAsync(Ref.SourceId, Ref.Key);
-            Mode = await Core.GetEffectiveReadingModeAsync(Ref.SourceId, Ref.Key);
+            await LoadModeAsync();
         }
         catch (CoreFailure)
         {

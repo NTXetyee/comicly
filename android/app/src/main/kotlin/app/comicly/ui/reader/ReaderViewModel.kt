@@ -59,6 +59,8 @@ data class ReaderState(
     val mode: ReadingMode = ReadingMode.RIGHT_TO_LEFT,
     val titleMode: TitleReadingMode = TitleReadingMode.DEFAULT,
     val settings: AppSettings? = null,
+    /** "Crop borders" works for this title, the way it is read now. */
+    val canCrop: Boolean = true,
     val roomForTwo: Boolean = false,
     /** Pages wider than tall (a double spread in one image): they stand alone. */
     val wide: Set<Int> = emptySet(),
@@ -292,9 +294,10 @@ class ReaderViewModel(
             val settings = core.settings()
             val titleMode = core.call { titleReadingMode(request.sourceId, request.mangaKey) }
             val mode = core.call { effectiveReadingMode(request.sourceId, request.mangaKey) }
-            // The long strip stays whole: its pages are one drawing cut into pieces of one width.
-            store.crop = settings.readerCropBorders && mode != ReadingMode.WEBTOON
-            _state.update { it.copy(settings = settings, titleMode = titleMode, mode = mode) }
+            // A webtoon's strip stays whole; a manga read as a strip has pages of its own.
+            val canCrop = core.call { cropFits(request.sourceId, request.mangaKey) }
+            store.crop = settings.readerCropBorders && canCrop
+            _state.update { it.copy(settings = settings, titleMode = titleMode, mode = mode, canCrop = canCrop) }
             val upscaleSettings = core.call { upscaleSettings() }
             val choice = core.call { titleUpscale(request.sourceId, request.mangaKey) }
             changeUpscale { it.copy(choice = choice, settings = upscaleSettings) }

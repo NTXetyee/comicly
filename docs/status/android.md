@@ -6,6 +6,17 @@ Branch: `claude/android-catch-up-0fab41` · Workflow: `.github/workflows/android
 Android has what Windows beta v0.5.1 has (M1–M4), plus the round below. Alpha v0.1 was built in a cloud session
 without a phone; since 2026-12-29 the work runs on a PC with an emulator and a real phone.
 
+## v1.9 released, v1.9.1 in work (2026-12-31, branch `android/v1.9.1`, core 0.30.0)
+**v1.9** is public (tag `android-v1.9`, from `android/v2`). Order set by the owner: v1.9.1 gets Google sign-in for sync once Windows and the core have it, v2.0 after the
+owner has tried sync between phone and PC.
+
+**Comicly updates itself** (in v1.9.1, `appupdate/`). The core looks at this repo's releases once a day and downloads the file for this phone, on Wi-Fi by itself, on mobile data
+after a tap. A dot on the Settings tab, one line at the top of Settings and in About; a tap makes a backup and opens Android's own question. Only release builds look: others
+carry another key. The switch is in About.
+**Checked** on an emulator (Android 17) with signed builds numbered 1.8.9: both found and installed the public v1.9, the first one with a comic in the library, which stayed;
+the permission for installing apps, refused and given. On the owner's phone: v1.9.1 over v1.9 keeps the library, "Check for updates" says it is the newest.
+**Not checked:** an update on a real phone, mobile data (by test only), Android 8 to 16. To try it again: a branch with `versionCode = 1` and an old `versionName`, built and signed by GitHub.
+
 ## Catching up with Windows v2.0 (2026-12-31, branch `android/v2`, core 0.29.1)
 The owner approved the plan: 2 to 7 of the list as they were approved for Windows (`docs/tasks/v2-windows.md`), in Android's style. The build that may become v1.0 stays on
 `claude/android-catch-up-0fab41`.

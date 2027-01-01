@@ -407,7 +407,9 @@ public sealed class SourcesTests
         await reader.SetTitleModeAsync(TitleReadingMode.Webtoon);
         Assert.True(reader.IsStrip);
         Assert.Equal("Long strip", reader.ModeLabel);
+        Assert.Equal(await core.CropFitsAsync(Demo, title.Ref.Key), reader.CanCrop);
         await reader.SetTitleModeAsync(TitleReadingMode.LeftToRight);
+        Assert.True(reader.CanCrop);
         Assert.True(reader.IsPaged && !reader.IsRightToLeft);
         await reader.SetTitleModeAsync(TitleReadingMode.Vertical);
         Assert.Equal(ReadingMode.Vertical, reader.Mode);

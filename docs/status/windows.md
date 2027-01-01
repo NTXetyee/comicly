@@ -2,10 +2,14 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
-## v2.1, not released (branch `windows/v2.1`, core 0.31.0, 2026-12-31)
+## v2.1, not released (branch `windows/v2.1`, core 0.32.0, 2026-12-31)
 The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up libraries, English and Turkish, dark and light.
 - **Mark as completed** only when no more chapters are to come, and plain behind Continue. **Checked:** everything read in a completed and in an ongoing series.
 - **Crop borders on by default**, for v2.0's libraries too. **Checked:** the switch in a new library; an "off" from v2.0 by core test.
+  Since core 0.32.0 also in the long strip, unless the title is a webtoon. **Checked** there with made-up pages: on, off and scrolling, in a plain chapter and
+  in one saved upscaled 2× (that one uses about 950 MB of memory, 1.1 GB with cropping off); hidden for a webtoon. Pages are cut before they are upscaled; a
+  chapter saved upscaled is cut afterwards, in memory. **Not checked:** the strip with live upscaling and cropping together, real manga.
+- **A read oneshot** that its source numbers 0 counts as one chapter for trackers (core 0.32.0). By core test; **not checked** with a real tracker.
 - **Comicly updates itself** (`ViewModels/Services/AppUpdater.cs`, `Services/AppUpdate.cs`, `Comicly.iss` `/UPDATE`). **Checked:** the line in the sidebar,
   Settings > About, the switch; by test (core and Windows): which release counts, checksum, a damaged or swapped file, offline, metered, once a day. The click itself, from an
   installed copy to the next and back to the same page, passes in `installer/test.ps1` on GitHub's runner (run 53148270268). **Not checked:** Windows' permission question and saying no to it (the

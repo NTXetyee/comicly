@@ -775,6 +775,21 @@ impl Core {
         })
     }
 
+    /// Can "Crop borders" cut this title's pages, the way it is read now? Not in the long strip of a webtoon: its
+    /// pictures are one drawing in pieces, which would jump. A manga read as a strip has pages of its own.
+    pub fn crop_fits(&self, source_id: String, manga_key: String) -> Result<bool, CoreError> {
+        let mode = self.effective_reading_mode(source_id.clone(), manga_key.clone())?;
+        if mode != ReadingMode::Webtoon {
+            return Ok(true);
+        }
+        let db = self.db.lock().unwrap();
+        let is = match db.title_id(&source_id, &manga_key)? {
+            Some(id) => db.reading_modes(id)?.1,
+            None => None,
+        };
+        Ok(is != Some(ReadingMode::Webtoon))
+    }
+
     // ---- in-app browser sessions (B6) -------------------------------------------------------
 
     /// Hands the core the in-app browser's cookies and User-Agent after the user solved a
@@ -2211,6 +2226,19 @@ mod tests {
             core.title_reading_mode(id.clone(), key.clone()).unwrap(),
             TitleReadingMode::LeftToRight
         );
+
+        // A webtoon is only cropped when it isn't read as one.
+        assert!(core.crop_fits(id.clone(), key.clone()).unwrap());
+        core.set_title_reading_mode(id.clone(), key.clone(), TitleReadingMode::Webtoon)
+            .unwrap();
+        assert!(!core.crop_fits(id.clone(), key.clone()).unwrap());
+        // No hint what it is, as for a manga: its pages are pages, also in a strip.
+        core.set_settings(AppSettings {
+            reader_default_mode: Some(ReadingMode::Webtoon),
+            ..core.settings().unwrap()
+        })
+        .unwrap();
+        assert!(core.crop_fits(id.clone(), "unknown".into()).unwrap());
 
         // Default follows Settings › Reader; Automatic ignores it and uses what the title is.
         core.set_settings(AppSettings {

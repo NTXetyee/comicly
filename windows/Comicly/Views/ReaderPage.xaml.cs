@@ -266,6 +266,9 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
                 SyncSlider();
                 DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, AfterModeChanged);
                 break;
+            case nameof(ReaderViewModel.CanCrop): // Without another mode; with one, AfterModeChanged does it.
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ApplyCrop);
+                break;
             case nameof(ReaderViewModel.CurrentSpread):
                 DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _ = ShowSpreadAsync());
                 SyncSlider();
@@ -347,8 +350,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
 
     private bool _cropped;
 
-    /// <summary>Not in the long strip: its pictures are one long drawing, cut into pages of one width.</summary>
-    private bool CropWanted => ViewModel is not null && ViewModel.Settings.ReaderCropBorders && ViewModel.Mode != ReadingMode.Webtoon;
+    /// <summary>Not in a webtoon's strip: its pictures are one long drawing, cut into pages of one width. A manga read as a strip has pages of its own.</summary>
+    private bool CropWanted => ViewModel is not null && ViewModel.Settings.ReaderCropBorders && ViewModel.CanCrop;
 
     /// <summary>A page's bytes as the reader shows them.</summary>
     private async Task<byte[]?> ShownBytesAsync(string url, IReadOnlyDictionary<string, string> headers) =>
@@ -1620,7 +1623,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         HoldSwitch.IsOn = ViewModel.ShowOriginalWhileHeld;
         GapsSwitch.IsOn = s.ReaderStripGaps;
         CropSwitch.IsOn = s.ReaderCropBorders;
-        CropRow.Visibility = ViewModel.Mode == ReadingMode.Webtoon ? Visibility.Collapsed : Visibility.Visible;
+        CropRow.Visibility = ViewModel.CanCrop ? Visibility.Visible : Visibility.Collapsed;
         InvertSwitch.IsOn = s.ReaderInvertTapZones;
         HideBarsSwitch.IsOn = s.ReaderHideBars;
         ScreenOnSwitch.IsOn = s.ReaderKeepScreenOn;

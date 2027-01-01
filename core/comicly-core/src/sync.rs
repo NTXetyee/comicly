@@ -365,7 +365,24 @@ pub(crate) fn rows_where(
     Ok(out)
 }
 
-/// Highest whole chapter read (3.2: decimals floor; chapters without a number don't count).
+/// A story in one chapter that its source numbers 0 or not at all; trackers count it as chapter 1. Not a
+/// series of which only the prologue is out: it has to be finished, be called a oneshot or be one on the tracker.
+fn is_oneshot(db: &Db, title_id: i64) -> Result<bool, CoreError> {
+    Ok(db.conn.query_row(
+        "SELECT COUNT(DISTINCT COALESCE(number, 0)) = 1 AND MAX(COALESCE(number, 0)) < 1 AND (
+            MAX(REPLACE(REPLACE(LOWER(COALESCE(name, '')), '-', ''), ' ', '') LIKE '%oneshot%')
+                OR (SELECT status FROM title WHERE id = ?1) = ?2
+                OR EXISTS (SELECT 1 FROM tracker_entry WHERE title_id = ?1 AND chapters = 1))
+         FROM chapter WHERE title_id = ?1",
+        params![
+            title_id,
+            crate::updates::status_to_i64(crate::MangaStatus::Completed)
+        ],
+        |r| Ok(r.get::<_, Option<bool>>(0)?.unwrap_or(false)),
+    )?)
+}
+
+/// Highest whole chapter read (3.2: decimals floor; chapters without a number don't count, a oneshot is 1).
 pub(crate) fn local_progress(db: &Db, title_id: i64) -> Result<Option<u32>, CoreError> {
     let max: Option<f64> = db.conn.query_row(
         "SELECT MAX(c.number) FROM chapter c JOIN chapter_progress p
@@ -374,7 +391,18 @@ pub(crate) fn local_progress(db: &Db, title_id: i64) -> Result<Option<u32>, Core
         [title_id],
         |r| r.get(0),
     )?;
-    Ok(max.map(|n| n.floor() as u32))
+    let max = max.map(|n| n.floor() as u32);
+    if max.unwrap_or(0) == 0 && is_oneshot(db, title_id)? {
+        let read: bool = db.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM chapter c JOIN chapter_progress p
+                ON p.title_id = c.title_id AND p.chapter_key = c.key
+             WHERE c.title_id = ?1 AND p.read = 1)",
+            [title_id],
+            |r| r.get(0),
+        )?;
+        return Ok(read.then_some(1));
+    }
+    Ok(max)
 }
 
 /// A `chapter_keys` condition: the chapter isn't marked read.
@@ -387,8 +415,14 @@ pub(crate) fn chapter_keys(
     condition: &str,
     n: u32,
 ) -> Result<Vec<String>, CoreError> {
+    let number = if is_oneshot(db, title_id)? {
+        "1.0"
+    } else {
+        "number"
+    };
     let mut st = db.conn.prepare(&format!(
-        "SELECT key FROM chapter WHERE title_id = ?1 AND number IS NOT NULL AND {condition}"
+        "SELECT key FROM (SELECT key, {number} AS number FROM chapter WHERE title_id = ?1)
+         WHERE number IS NOT NULL AND {condition}"
     ))?;
     let rows = st.query_map(params![title_id, n as f64 + 1.0], |r| r.get(0))?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -1563,6 +1597,54 @@ pub(crate) mod tests {
         assert_eq!(reconcile(Some(20), 3, Some(20)), Reconcile::ClearAbove(3));
         // Equal.
         assert_eq!(reconcile(Some(7), 7, Some(7)), Reconcile::Nothing);
+    }
+
+    #[test]
+    fn a_oneshot_numbered_0_or_not_at_all_counts_as_chapter_1() {
+        let core = Core::in_memory().unwrap();
+        let mut db = core.db.lock().unwrap();
+        let sql = |db: &Db, s: &str| db.conn.execute(s, []).unwrap();
+        sql(
+            &db,
+            "INSERT INTO title (id, source_id, source_key, name) VALUES (900, 's', 'one', 'One')",
+        );
+        sql(
+            &db,
+            "INSERT INTO chapter (title_id, key, sort, name, number) VALUES (900, 'a', 0, NULL, 0)",
+        );
+        assert_eq!(local_progress(&db, 900).unwrap(), None);
+        db.mark_read(900, &["a".into()], true).unwrap();
+        // So far only a prologue.
+        assert_eq!(local_progress(&db, 900).unwrap(), Some(0));
+        for how in [
+            "UPDATE chapter SET name = 'Oneshot' WHERE title_id = 900",
+            "UPDATE chapter SET name = 'The One-Shot', number = NULL WHERE title_id = 900",
+            "UPDATE chapter SET name = NULL WHERE title_id = 900",
+        ] {
+            sql(&db, how);
+            if how.contains("name = NULL") {
+                assert_eq!(local_progress(&db, 900).unwrap(), None);
+                sql(&db, "UPDATE title SET status = 2 WHERE id = 900");
+            }
+            assert_eq!(local_progress(&db, 900).unwrap(), Some(1), "{how}");
+        }
+        // The tracker's 1 reads it, its 0 makes it unread.
+        assert_eq!(chapter_keys(&db, 900, "number < ?2", 1).unwrap(), ["a"]);
+        assert_eq!(chapter_keys(&db, 900, "number >= ?2", 0).unwrap(), ["a"]);
+        // A second chapter: an ordinary series again.
+        sql(
+            &db,
+            "INSERT INTO chapter (title_id, key, sort, number) VALUES (900, 'b', 1, 1)",
+        );
+        sql(
+            &db,
+            "UPDATE chapter SET number = 0 WHERE key = 'a' AND title_id = 900",
+        );
+        assert_eq!(local_progress(&db, 900).unwrap(), Some(0));
+        assert_eq!(
+            chapter_keys(&db, 900, "number < ?2", 1).unwrap(),
+            ["a", "b"]
+        );
     }
 
     #[test]

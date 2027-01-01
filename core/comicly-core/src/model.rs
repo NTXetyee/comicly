@@ -132,7 +132,7 @@ pub struct AppSettings {
     /// Space between pages in the long strip.
     #[uniffi(default = false)]
     pub reader_strip_gaps: bool,
-    /// Cut a page's empty margins (`page_crop`), except in the long strip.
+    /// Cut a page's empty margins (`page_crop`) where `crop_fits`.
     #[uniffi(default = true)]
     pub reader_crop_borders: bool,
     #[uniffi(default = true)]
