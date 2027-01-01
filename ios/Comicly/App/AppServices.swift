@@ -42,8 +42,8 @@ final class AppServices {
         deviceSync = DeviceSync(client: client, rounds: SyncRounds(client: client, mirror: data.appendingPathComponent("device-sync", isDirectory: true), defaults: defaults, defaultName: UIDevice.current.name))
         let documents = isTesting ? FileManager.default.temporaryDirectory : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: defaults)
-        if !isTesting { startBackups() }
         downloads = DownloadKeeper(client: client, notifications: notifications, defaults: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
+        if !isTesting { startBackups() }
     }
 
     /// Connects everything. Once, when the app starts.

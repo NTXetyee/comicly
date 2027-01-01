@@ -69,7 +69,7 @@ struct DeviceSyncView: View {
         Section {
             ForEach(Array(sync.others.enumerated()), id: \.offset) { _, device in
                 RowText(
-                    title: device.name.isEmpty ? "Unnamed device" : LocalizedStringKey(stringLiteral: device.name),
+                    title: device.name.isEmpty ? "Unnamed device" : "\(device.name)",
                     note: String(localized: "Last heard from \(whenText(Date(timeIntervalSince1970: TimeInterval(device.at))))")
                 )
             }
