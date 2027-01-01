@@ -68,9 +68,6 @@ class AutomaticBackups(
     /** Failures are kept for the Backups page: the core's own in its settings, the folder's in [store]. */
     suspend fun run() = one.withLock { write(fresh = false) }
 
-    /** Before something big, such as an update: the library as it is now, unless the user turned these backups off. */
-    suspend fun runFresh() = one.withLock { write(fresh = true) }
-
     /** [fresh]: the newest one is written again, as the library is now, also when today's was made already. */
     private suspend fun write(fresh: Boolean) {
         try {

@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.32.0** (owner feedback, 2027-01-02). `crop_fits(source_id, manga_key) -> bool`: "Crop borders" now also works in the long strip, unless the title is a webtoon.
+  Ask it instead of comparing the mode, also for showing the switch. And no API change: a read oneshot that its source numbers 0, or not at all, counts as 1
+  chapter for every tracker (it was sent as 0), and the tracker's 1 marks it read.
 - **0.31.0** (joins two branches that were both called 0.30.0: Google Drive and crop borders from Windows, app updates from Android). New:
   `app_update_checked_at() -> time?`, for "Checked today". On a PC or phone under test, `COMICLY_UPDATE_FEED=http://127.0.0.1:<port>/…` stands in for
   GitHub; any other address is ignored.

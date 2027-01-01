@@ -63,7 +63,7 @@
     <string name="reader_background_gray">Gri</string>
     <string name="reader_background_white">Beyaz</string>
     <string name="reader_crop">Kenarları kırp</string>
-    <string name="reader_crop_sub">Boş beyaz ya da siyah kenarları keser, sayfa büyür. Uzun şeritte çalışmaz.</string>
+    <string name="reader_crop_sub">Boş beyaz ya da siyah kenarları keser, sayfa büyür. Webtoon’larda çalışmaz.</string>
     <string name="reader_gaps">Uzun şerit sayfaları arasında boşluk</string>
     <string name="reader_tap_edges">Sayfa çevirmek için kenarlara dokun</string>
     <string name="reader_tap_swap">Kenarların yerini değiştir</string>

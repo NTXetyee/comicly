@@ -12,7 +12,6 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import app.comicly.BuildConfig
 import app.comicly.R
-import app.comicly.backup.AutomaticBackups
 import app.comicly.core.AppPlatform
 import app.comicly.core.AppUpdate
 import app.comicly.core.CoreEvent
@@ -141,7 +140,7 @@ class AppUpdates(
                 supported = BuildConfig.BUILD_TYPE == "release",
                 metered = { app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered },
                 fits = { app.canUpdateTo(it) },
-                backup = { AutomaticBackups.of(app, core).runFresh() },
+                backup = { runCatching { core.call { backupBeforeUpdate() } }.onFailure { Log.w("AppUpdates", "No backup", it) } },
             ).also { instance = it }
         }
     }

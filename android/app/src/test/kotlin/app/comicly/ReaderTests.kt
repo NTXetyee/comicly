@@ -207,6 +207,7 @@ class ReaderViewModelTest {
         vm.setTitleMode(TitleReadingMode.WEBTOON)
         assertEquals(app.comicly.core.ReadingMode.WEBTOON, vm.state.value.mode)
         assertEquals(TitleReadingMode.WEBTOON, core.call { titleReadingMode(DEMO, key) })
+        assertEquals("only a webtoon keeps its margins", core.call { cropFits(DEMO, key) }, vm.state.value.canCrop)
         vm.changeSettings { it.copy(readerBackground = ReaderBackground.WHITE) }
         assertEquals(ReaderBackground.WHITE, vm.state.value.settings?.readerBackground)
         assertEquals(ReaderBackground.WHITE, core.settings().readerBackground)
