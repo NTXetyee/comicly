@@ -41,8 +41,8 @@ def main():
     source = {
         "name": "Comicly",
         "identifier": "app.comicly.source",
-        "subtitle": "Test versions of Comicly",
-        "description": "Test versions of Comicly, a manga, manhwa, manhua and webtoon reader. Free and open source.",
+        "subtitle": "Reader for manga and webtoons",
+        "description": "Comicly, a manga, manhwa, manhua and webtoon reader. Free and open source.",
         "iconURL": icon,
         "website": REPO,
         "tintColor": "#9FC131",

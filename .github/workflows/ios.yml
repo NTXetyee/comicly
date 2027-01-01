@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Publish Comicly.ipa as a pre-release with this tag, once every job passed (empty: just build)'
+        description: 'Make a draft release with this tag and Comicly.ipa, once every job passed (empty: just build)'
         default: ''
 
 permissions:
@@ -190,19 +190,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: Comicly-ipa }
-      - name: Publish the pre-release
+      # A draft: the README and the AltStore source name the new version in the same moment it is published
+      # (ios/scripts/publish.sh), so the pages never contradict each other.
+      - name: Make the draft
         run: |
-          [[ "$TAG" =~ ^ios-[a-z]+-v[0-9.]+$ ]] || { echo "::error::tag must look like ios-alpha-v0.1"; exit 1; }
+          [[ "$TAG" =~ ^ios-((alpha|beta)-)?v[0-9.]+$ ]] || { echo "::error::tag must look like ios-v1.9 or ios-alpha-v0.1"; exit 1; }
           notes="docs/releases/$TAG.md"
           [ -f "$notes" ] || { echo "::error::$notes is missing"; exit 1; }
           sha256sum Comicly.ipa | tee SHA256SUMS.txt
-          gh release create "$TAG" Comicly.ipa SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" \
-            --title "Comicly for iPhone and iPad — $(sed 's/^ios-//; s/-/ /' <<<"$TAG")" --notes-file "$notes"
-      # One address that stays the same: AltStore and SideStore look there for new versions.
-      - name: Update the AltStore source
-        run: |
-          gh release download altstore --pattern source.json || true
-          python3 ios/scripts/altstore-source.py source.json "$TAG" Comicly.ipa "docs/releases/$TAG.md"
-          gh release view altstore > /dev/null 2>&1 || gh release create altstore --prerelease --target "$GITHUB_SHA" \
-            --title "AltStore source" --notes-file docs/releases/altstore.md
-          gh release upload altstore source.json --clobber
+          gh release create "$TAG" Comicly.ipa SHA256SUMS.txt --draft --latest=false --target "$GITHUB_SHA" \
+            --title "Comicly for iPhone and iPad $(sed 's/^ios-//; s/-/ /' <<<"$TAG")" --notes-file "$notes"
