@@ -22,6 +22,23 @@ concurrency:
 # Intel Macs: GitHub is often out of Apple-silicon ones and then drops a job after 15 minutes. Both
 # have the same Xcode.
 jobs:
+  # The app's logic and its unit tests on Linux, against the real core: says within minutes what the Macs would say
+  # after an hour. Screens, Core ML and Metal need the jobs below.
+  logic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: ios-logic-${{ hashFiles('core/**/*.rs', 'core/**/*.toml', 'core/Cargo.lock') }}
+          restore-keys: ios-logic-
+      - run: sudo apt-get install -y --no-install-recommends libclang-dev
+      - run: ios/scripts/linux-check.sh
+
   # The Rust core as an XCFramework with its Swift bindings; kept while core/ stays the same.
   core:
     runs-on: macos-26-intel

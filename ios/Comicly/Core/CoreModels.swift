@@ -266,6 +266,8 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case challenge
         /// `detail` is the tracker's or the core's own words.
         case tracker, trackerSignedOut
+        /// A backup or one of the reader's own files; `detail` says why, for the user.
+        case backup, file
     }
 
     let kind: Kind
@@ -294,6 +296,8 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .Challenge(let message): self.init(kind: .challenge, detail: message)
         case .Tracker(let message): self.init(kind: .tracker, detail: message)
         case .TrackerSignedOut(let message): self.init(kind: .trackerSignedOut, detail: message)
+        case .Backup(let message): self.init(kind: .backup, detail: message)
+        case .File(let message): self.init(kind: .file, detail: message)
         }
     }
 
@@ -315,6 +319,8 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .challenge: String(localized: "\(ChallengeGate.host(of: detail)) asks for a quick browser check. Try again to open it.")
         case .tracker: Self.sentence(detail) ?? String(localized: "The tracker ran into a problem.")
         case .trackerSignedOut: Self.sentence(detail) ?? String(localized: "Sign in to your tracker again.")
+        case .backup: Self.sentence(detail) ?? String(localized: "The backup couldn’t be read or written.")
+        case .file: Self.sentence(detail) ?? String(localized: "This file couldn’t be read.")
         }
     }
 

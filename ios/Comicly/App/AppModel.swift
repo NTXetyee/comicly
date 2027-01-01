@@ -129,7 +129,7 @@ final class AppModel {
             downloadsRevision &+= 1
         case .trackersChanged:
             trackersRevision &+= 1
-        case .downloadProgress, .chapterDownloaded, .trackerTokenChanged, .trackerMatching, .migrating:
+        case .downloadProgress, .chapterDownloaded, .trackerTokenChanged, .trackerMatching, .migrating, .importing:
             // Followed where they are shown.
             break
         }
