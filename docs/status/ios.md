@@ -1,6 +1,23 @@
 # iPhone and iPad status
 
-Branch: `claude/eloquent-sagan-7k27er` · Workflow: `.github/workflows/ios.yml` · Core 0.24.0
+Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) (2026-12-25, core 0.24.0)  
+Branch: `ios/v1`, from alpha v0.1 with `windows/v2.1` merged in · Workflow: `.github/workflows/ios.yml` · Core 0.31.1
+
+## Catching up with Windows v2.1 and Android v1.9.1 (since 2027-01-02, branch `ios/v1`, not released)
+The features and choices are the ones approved for Windows and Android (`docs/tasks/v2-windows.md`), in iOS's own style.
+
+**Round 1, built:**
+- **Core 0.31.1:** JavaScript sources work by this alone; backups, own files and sync have no screens yet.
+- **Anime4K looked like no upscaling** (Windows' W16, the same cause): only its Upscale shader was shipped. Now mode A, Restore then Upscale.
+- **Mark as completed** not on a series that is ongoing or paused.
+- **The language on every title:** a badge on covers (not while selecting) and before the second line in rows.
+- **Accent colors:** the eight ready ones, and one's own with the system's color picker. System alerts keep lime buttons for now.
+- **Crop borders** (on, not in the long strip): a page's file stays whole and the reader shows a part of it (`PageStore.parts`), the upscaled page the same part.
+
+**Next, in order:** 2. backups and import (T10), titles without a source; 3. own files (CBZ, PDF, EPUB); 4. Turkish; 5. sync between devices: a folder, and Google
+sign-in once it works on Windows; 6. what Android's round 1 fixed in covers, browser check and reader. Comicly can't update itself on iOS: AltStore does that.
+
+What follows is the state of alpha v0.1.
 
 iPad and iPhone have what Android alpha v0.1 has (M1–M4). The size that comes first is an **iPad mini 6 held upright**, in
 manga direction, touch only, on iPadOS 26 (decision 40). It was built in a cloud session without an iPad, so "Checked"
@@ -69,6 +86,7 @@ Changed after alpha v0.1, so in the next version: texts that said "this iPad" on
 - UI tests start the app with `-ui-testing`: an in-memory core with the demo source, pages and covers drawn on the device.
 
 ## CI
+- **logic**: `linux-check.sh` on Linux, says within minutes whether the logic compiles and its tests pass.
 - All Mac jobs run on **Intel Macs** (`macos-26-intel`, the same Xcode and simulators). The Apple silicon runners had no free
   machines on 2026-12-25: jobs waited 15 minutes and were dropped. At most five Mac jobs run at once.
 - Xcode 26 ships without the Metal compiler. `.github/actions/ios-setup` downloads it once and keeps it in the cache.

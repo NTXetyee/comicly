@@ -1,5 +1,9 @@
 # Comicly handoff
 
+## Update 2027-01-02: iPhone and iPad catch up
+- **Branch `ios/v1`**: iOS alpha v0.1 with `windows/v2.1` merged in, **core 0.31.1**. Merge it before the next core change: it holds iOS's fix for
+  downloads after the app's folder moved (`Db::relocate`), which the other branches never had. State and order of work: `docs/status/ios.md`. Not released.
+
 ## Update 2026-12-31 (evening): Android has what Windows v2.0 has
 - **Branch `android/v2`** (core 0.29.1 = 0.29.0 plus the import preview fix): `docs/status/android.md`. Not merged, not released.
 - **Android v1.0:** the owner's phone has build 74 of `android/v2` now, and an older build can't open its library, so v1.0 comes from `android/v2`, with their OK.
