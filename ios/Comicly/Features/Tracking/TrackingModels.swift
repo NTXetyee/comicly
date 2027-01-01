@@ -89,7 +89,7 @@ final class TrackingModel {
         defer { isBackingUp = false }
         do {
             let text = try await tracking.service.export(preferred)
-            let day = Date().formatted(.iso8601.year().month().day())
+            let day = fileDay()
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(preferred.displayName) manga list \(day).json")
             try Data(text.utf8).write(to: file)
             backup = file

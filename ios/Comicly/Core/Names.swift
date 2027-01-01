@@ -5,6 +5,15 @@ func counted(_ count: Int, _ one: String, _ many: String) -> String {
     "\(count.formatted()) \(count == 1 ? one : many)"
 }
 
+/// The text for one, or the one for any other number.
+func plural(_ count: some BinaryInteger, _ one: String, _ many: String) -> String { count == 1 ? one : many }
+
+/// "2027-01-02", the day it is here, for file names.
+func fileDay(_ date: Date = Date()) -> String {
+    let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+}
+
 extension Chapter {
     /// "Vol. 3 Chapter 98.5 · The Third Gate", with the parts the source gives.
     var displayName: String {

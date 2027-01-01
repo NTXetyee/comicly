@@ -13,6 +13,8 @@ final class AppServices {
     let downloads: DownloadKeeper
     let refresher: LibraryRefresher
     let upscaler: Upscaler
+    let importer: BackupImport
+    let backups: AutomaticBackups
     let browser = BrowserCheck()
     let notifications = Notifications()
 
@@ -30,6 +32,10 @@ final class AppServices {
         tracking = Tracking(client: client, tokens: isTesting ? MemoryTokenStore() : KeychainTokenStore(), service: trackers)
         refresher = LibraryRefresher(client: client)
         upscaler = Upscaler(known: isTesting ? UITesting.probe : nil)
+        importer = BackupImport(client: client)
+        let documents = isTesting ? FileManager.default.temporaryDirectory : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: SharedDefaults(value: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard))
+        if !isTesting { startBackups() }
         downloads = DownloadKeeper(client: client, notifications: notifications, defaults: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
     }
 
@@ -52,6 +58,17 @@ final class AppServices {
         // The first screen comes first.
         try? await Task.sleep(for: .seconds(2))
         await self.upscaler.ensureProbed()
+    }
+
+    /// The daily backup: a little after the app opened, out of the way of its start, and every hour while it stays open.
+    private func startBackups() {
+        Task { [backups] in
+            try? await Task.sleep(for: .seconds(20))
+            while !Task.isCancelled {
+                await backups.run()
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
     }
 
     /// The app is in front (again).

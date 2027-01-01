@@ -63,6 +63,9 @@ final class CoreClient: Sendable {
         }
     }
 
+    /// A core call on the caller's own thread, which it holds up: only off the main thread. Throws `CoreFailure`.
+    func now<T>(_ body: (Core) throws -> T) throws -> T { try Self.mapped { try body(core) } }
+
     /// Like `run`, for calls that load from a source: when the site asks for a browser check, it is shown
     /// and the call runs once more. Closing the browser fails the call with the original error.
     func runSource<T: Sendable>(_ body: @escaping @Sendable (Core) throws -> T) async throws -> T {

@@ -5,3 +5,8 @@ extension String {
     /// The app's texts are English; on Linux they are used as written.
     init(localized text: String) { self = text }
 }
+
+extension URL {
+    func startAccessingSecurityScopedResource() -> Bool { false }
+    func stopAccessingSecurityScopedResource() {}
+}

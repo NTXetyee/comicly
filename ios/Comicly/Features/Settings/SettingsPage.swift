@@ -1,10 +1,10 @@
 import Foundation
 
-/// The pages of Settings (T1), in display order. Only what works is listed: backups and donating come
-/// once they do.
+/// The pages of Settings (T1), in display order. Only what works is listed: donating comes
+/// once it does.
 enum SettingsPage: String, Hashable, CaseIterable, Identifiable, Sendable {
     case appearance, library, reader, upscaling, downloads
-    case tracking, sourceLists
+    case tracking, sourceLists, backups
     case advanced, about
 
     var id: String { rawValue }
@@ -18,6 +18,7 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable, Sendable {
         case .downloads: String(localized: "Downloads")
         case .tracking: String(localized: "Tracking")
         case .sourceLists: String(localized: "Source lists")
+        case .backups: String(localized: "Backups & import")
         case .advanced: String(localized: "Advanced")
         case .about: String(localized: "About")
         }
@@ -32,6 +33,7 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable, Sendable {
         case .downloads: "arrow.down"
         case .tracking: "arrow.triangle.2.circlepath"
         case .sourceLists: "list.bullet.rectangle.fill"
+        case .backups: "externaldrive.fill"
         case .advanced: "wrench.and.screwdriver.fill"
         case .about: "info"
         }
@@ -45,7 +47,7 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable, Sendable {
 
     static let groups: [RowGroup] = [
         RowGroup(header: String(localized: "General"), pages: [.appearance, .library, .reader, .upscaling, .downloads]),
-        RowGroup(header: String(localized: "Sync & data"), pages: [.tracking, .sourceLists]),
+        RowGroup(header: String(localized: "Sync & data"), pages: [.tracking, .sourceLists, .backups]),
         RowGroup(header: String(localized: "Other"), pages: [.advanced, .about]),
     ]
 

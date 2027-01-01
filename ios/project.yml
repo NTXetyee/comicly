@@ -39,6 +39,9 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [app.comicly.downloads, app.comicly.*]
         UIBackgroundModes: [processing]
         CADisableMinimumFrameDurationOnPhone: true
+        # Comicly's own folder in the Files app: automatic backups.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: Comicly/Comicly-Bridging-Header.h
