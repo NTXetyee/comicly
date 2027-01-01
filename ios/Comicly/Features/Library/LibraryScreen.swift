@@ -26,6 +26,8 @@ struct LibraryRoot: View {
     @State var removing: [LibraryEntry] = []
     @State var moving: MovingTitles?
     @State var changing: LibraryEntry?
+    /// Where the folder pills end on screen.
+    @State var pillsBottom: CGFloat = 0
 
     struct FolderChoiceList: Identifiable { let id = UUID(); let choices: [FolderChoice] }
     struct MovingTitles: Identifiable { let id = UUID(); let ids: [Int64] }
@@ -108,6 +110,7 @@ struct LibraryRoot: View {
                             FolderPillRow(folders: app.folders, showsAll: app.preferences.showAllFolder, allCount: app.libraryCount, selection: model.selectedFolderID) { id in
                                 Task { await model.select(folderID: id) }
                             }
+                            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }) { pillsBottom = $0 }
                         }
                         if app.libraryCount > 0 {
                             VStack(alignment: .leading, spacing: 2) {
@@ -126,7 +129,21 @@ struct LibraryRoot: View {
             }
             .themedBackground()
             .refreshable { await services.refresher.refresh() }
+            .simultaneousGesture(folderSwipe)
             .onReselect(tab) { if !navigator.popToRoot(tab) { proxy.scrollToTop() } }
+        }
+    }
+
+    /// A swipe across the covers goes to the folder beside this one. Not while selecting: a selection belongs to one folder.
+    var folderSwipe: some Gesture {
+        DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { drag in
+            let (across, down) = (drag.translation.width, drag.translation.height)
+            guard let model, showsFolderRow, !isSelecting, abs(across) > 70, abs(across) > 2 * abs(down),
+                  // The pills have their own way sideways.
+                  drag.startLocation.y > pillsBottom,
+                  let folder = LibraryModel.neighbor(of: model.selectedFolderID, step: across < 0 ? 1 : -1, folders: app.folders, showsAll: app.preferences.showAllFolder)
+            else { return }
+            Task { await model.select(folderID: folder) }
         }
     }
 

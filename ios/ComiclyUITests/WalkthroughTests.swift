@@ -376,6 +376,13 @@ final class WalkthroughTests: XCTestCase {
         driver.item("library.tile", 3)
         driver.rest()
         driver.shot("import-library")
+        // Across the covers to the next folder, which is empty, and back.
+        driver.drag(from: CGVector(dx: 0.8, dy: 0.7), to: CGVector(dx: 0.15, dy: 0.7))
+        driver.see("Nothing in this folder")
+        driver.rest()
+        driver.shot("folder-swiped")
+        driver.drag(from: CGVector(dx: 0.2, dy: 0.7), to: CGVector(dx: 0.85, dy: 0.7))
+        driver.item("library.tile", 3)
     }
 
     // MARK: Other sizes

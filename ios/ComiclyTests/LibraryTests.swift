@@ -250,3 +250,13 @@ struct LanguageTests {
         #expect(app.languages.code(sourceID: demoSource, key: title.key) != nil)
     }
 }
+
+struct FolderSwipeTests {
+    @Test func aSwipeFollowsTheRowOfPills() {
+        let folders = [3, 7].map { FolderItem(id: $0, name: "F", isTrackerFolder: false, statusKey: nil, titleCount: 0) }
+        func next(_ id: Int64?, _ step: Int, all: Bool = true) -> Int64?? { LibraryModel.neighbor(of: id, step: step, folders: folders, showsAll: all) }
+        #expect(next(nil, 1) == .some(3) && next(3, 1) == .some(7) && next(3, -1) == .some(nil))
+        #expect(next(7, 1) == .none && next(nil, -1) == .none, "the row ends")
+        #expect(next(3, -1, all: false) == .none, "without All the row starts at the first folder")
+    }
+}

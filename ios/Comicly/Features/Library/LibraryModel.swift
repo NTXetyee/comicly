@@ -100,6 +100,13 @@ final class LibraryModel {
         await load()
     }
 
+    /// The folder a swipe leads to: the pills' order, `step` further. nil where the row ends.
+    nonisolated static func neighbor(of id: Int64?, step: Int, folders: [FolderItem], showsAll: Bool) -> Int64?? {
+        let row: [Int64?] = (showsAll ? [nil] : []) + folders.map(\.id)
+        guard let index = row.firstIndex(of: id), row.indices.contains(index + step) else { return nil }
+        return .some(row[index + step])
+    }
+
     /// The selected folder still exists; otherwise fall back to All.
     func validateSelection(against folders: [FolderItem]) async {
         if let id = selectedFolderID, !folders.contains(where: { $0.id == id }) { await select(folderID: nil) }
