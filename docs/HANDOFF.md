@@ -179,9 +179,10 @@ style of the earlier releases (how to run, New, Good to know). `publish/` is git
   then `dotnet build windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64`. Tests:
   `dotnet test --project windows/Tests/Comicly.Tests.csproj -c Release` (99), UI smoke with
   `COMICLY_EXE=C:\comicly-test\Comicly.exe`, core `cargo fmt/clippy -D warnings/test` (78).
-- **Disk:** each core rebuild leaves ~1.2 GB in `core/target/debug/build/comicly-core/<hash>`; they once
-  filled 31 GB of the 89 GB disk. Delete `core/target/debug` after core work; keep
-  `core/target/<triple>/release`, which the Windows build links.
+- **Disk:** every new core version leaves another copy in `core/target/debug`; on the owner's PC that came to 48 GB in two weeks (2027-01-01).
+  `core/scripts/clean-stale.ps1` deletes that folder (not while a Rust build runs), and `build-windows.ps1` calls it when it's over 5 GB. The
+  Windows app doesn't need `core/target`: the build copies the DLLs to `windows/Core/runtimes/`. Android's unit tests need `core/target/release`.
+  Debug builds carry only file and line since then (`[profile.dev]` in `core/Cargo.toml`): 1.8 GB instead of 3.6 GB for a first build.
 - Tracker test accounts exist for all five trackers. The owner signs in (over Remote Desktop, as pasting
   into the VM's remote view doesn't work); sessions never type tracker passwords and use test accounts only.
 - Computer-use quirks: a hidden Claude window can catch clicks on the right side of the screen (move

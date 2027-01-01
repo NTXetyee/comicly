@@ -24,4 +24,6 @@ New-Item -ItemType Directory -Force $gen | Out-Null
 uniffi-bindgen-cs --library "target/x86_64-pc-windows-msvc/$Profile/comicly_core.dll" --out-dir $gen
 if ($LASTEXITCODE -ne 0) { throw 'uniffi-bindgen-cs failed' }
 Pop-Location
+# Old debug copies fill the disk; small ones stay, so the next test run is fast.
+& "$PSScriptRoot/clean-stale.ps1" -OverGB 5
 Write-Host "Done: $Out"

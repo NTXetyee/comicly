@@ -16,3 +16,10 @@ uniffi = "=0.32.2"
 lto = true
 codegen-units = 1
 strip = "debuginfo"
+
+# Backtraces keep file and line; a debugger shows no local variables. Full information makes each build much larger.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
