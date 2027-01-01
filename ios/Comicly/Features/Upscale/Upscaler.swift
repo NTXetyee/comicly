@@ -121,7 +121,13 @@ final class UpscaleWorker: @unchecked Sendable {
     }
 
     private func run(_ kind: Kind, _ scale: Int, _ source: () -> CGImageSource?, _ cancel: CancelFlag) throws -> Data {
-        func check() throws { if cancel.isSet { throw CancellationError() } }
+        func stop() throws { if cancel.isSet { throw CancellationError() } }
+        // The Neural Engine and the processor don't draw.
+        let drawsToo = kind == .anime4k || kind == .video(.gpu)
+        func check() throws {
+            try stop()
+            if drawsToo { try ScreenMotion.shared.waitUntilStill(stop) }
+        }
         try check()
         used += 1
         let mine = used

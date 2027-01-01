@@ -40,7 +40,22 @@ final class CoreClient: Sendable {
     static func openDefault(demoSources: Bool = false) throws -> CoreClient {
         let dir = defaultDirectory
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        keepOutOfBackups(dir)
         return try open(dataDirectory: dir, demoSources: demoSources)
+    }
+
+    /// What can be loaded or made again doesn't go into the device's iCloud backup: it can be many gigabytes. A chapter
+    /// whose files are missing after a restore is read from its source.
+    private static func keepOutOfBackups(_ dir: URL) {
+        #if canImport(ObjectiveC)
+        for name in ["downloads", "upscale-cache", "device-sync", "drive-sync"] {
+            var folder = dir.appendingPathComponent(name, isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? folder.setResourceValues(values)
+        }
+        #endif
     }
 
     static func open(dataDirectory: URL, demoSources: Bool = false) throws -> CoreClient {

@@ -265,6 +265,7 @@ final class StripController: UIViewController, PageControls, UIScrollViewDelegat
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        ScreenMotion.shared.moved()
         fill()
         guard scrolled, !layout.items.isEmpty else { return }
         // The page on screen is the last one that starts above the middle.
@@ -291,6 +292,7 @@ final class StripController: UIViewController, PageControls, UIScrollViewDelegat
     // MARK: Zoom
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { holder }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) { ScreenMotion.shared.moved() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) { fill() }
 
     private func toggleZoom(_ tap: UITapGestureRecognizer) {

@@ -47,3 +47,23 @@ struct TilingTests {
         #expect((0..<6).map { pixel(small, $0, 1) & 255 } == [0, 0, 0, 255, 255, 255])
     }
 }
+
+struct ScreenMotionTests {
+    @Test func aTileWaitsForTheScreenButNotForever() {
+        let motion = ScreenMotion(rest: 0.1, longest: 0.4)
+        var start = Date()
+        motion.waitUntilStill {}
+        #expect(Date().timeIntervalSince(start) < 0.08, "nothing moved")
+        motion.moved()
+        #expect(motion.isMoving)
+        motion.waitUntilStill {}
+        #expect(!motion.isMoving)
+        // Somebody who never stops.
+        start = Date()
+        motion.moved()
+        motion.waitUntilStill { motion.moved() }
+        #expect(Date().timeIntervalSince(start) >= 0.4)
+        motion.moved()
+        #expect(throws: CancellationError.self) { try motion.waitUntilStill { throw CancellationError() } }
+    }
+}

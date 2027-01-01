@@ -181,6 +181,8 @@ final class PagedController: UIViewController, PageControls, UICollectionViewDat
         }
     }
 
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { ScreenMotion.shared.moved() }
+
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         glide.stop()
         target = nil
@@ -382,7 +384,11 @@ final class SpreadCell: UICollectionViewCell, UIScrollViewDelegate {
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { text == nil ? holder : nil }
-    func scrollViewDidZoom(_ scrollView: UIScrollView) { center() }
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { ScreenMotion.shared.moved() }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        ScreenMotion.shared.moved()
+        center()
+    }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) { draw() }
 
     func resetZoom() { if scroll.zoomScale != 1 { scroll.zoomScale = 1 } }
