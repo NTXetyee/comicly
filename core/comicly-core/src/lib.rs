@@ -21,6 +21,7 @@ mod device_sync;
 mod downloads;
 mod error;
 mod export;
+mod google_drive;
 mod http;
 mod kitsu;
 mod languages;
@@ -55,6 +56,7 @@ pub use device_sync::{DeviceSyncResult, DeviceSyncState, SyncedDevice};
 pub use downloads::{remove_all_downloads, DownloadItem, DownloadState};
 pub use error::CoreError;
 pub use export::ExportProgress;
+pub use google_drive::google_drive_available;
 pub use languages::{TitleLanguage, TitleLanguages};
 pub use manual::{ManualEntry, ManualSearchResult, ManualTracker};
 pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, MigrationCandidate};
@@ -141,6 +143,7 @@ pub struct Core {
     pdf: files::SharedPdf,
     /// One round of `sync_devices` at a time.
     device_sync: device_sync::Busy,
+    drive: google_drive::Session,
     importing: backup::Importing,
 }
 
@@ -875,6 +878,7 @@ impl Core {
             page_upscaler: Mutex::new(None),
             pdf: files::SharedPdf::default(),
             device_sync: device_sync::Busy::default(),
+            drive: google_drive::Session::default(),
             importing: backup::Importing::default(),
         };
         if demo {
@@ -2902,7 +2906,7 @@ mod tests {
         assert_eq!(d.reader_page_layout, PageLayout::Auto);
         assert_eq!(d.reader_tap_zones, TapZones::Halves);
         assert_eq!(d.reader_preload_pages, 4);
-        assert!(d.reader_keep_screen_on && d.reader_hide_bars);
+        assert!(d.reader_keep_screen_on && d.reader_hide_bars && d.reader_crop_borders);
         let s = AppSettings {
             reader_default_mode: Some(ReadingMode::LeftToRight),
             reader_page_layout: PageLayout::Double,
@@ -2912,7 +2916,7 @@ mod tests {
             reader_invert_tap_zones: true,
             reader_preload_pages: 40,
             reader_strip_gaps: true,
-            reader_crop_borders: true,
+            reader_crop_borders: false,
             accent_color: Some(0x3E8EF7),
             reader_keep_screen_on: false,
             reader_hide_bars: false,
@@ -2927,6 +2931,29 @@ mod tests {
                 ..s
             }
         );
+    }
+
+    /// Comicly 2.0 stored "off" along with any other setting; only an "off" from later counts.
+    #[test]
+    fn crop_borders_is_on_for_libraries_from_before_too() {
+        let core = demo();
+        core.db
+            .lock()
+            .unwrap()
+            .conn
+            .execute(
+                "INSERT INTO setting (key, value) VALUES ('reader_crop_borders', '0')",
+                [],
+            )
+            .unwrap();
+        let s = core.settings().unwrap();
+        assert!(s.reader_crop_borders);
+        core.set_settings(AppSettings {
+            reader_crop_borders: false,
+            ..s
+        })
+        .unwrap();
+        assert!(!core.settings().unwrap().reader_crop_borders);
     }
 
     #[test]

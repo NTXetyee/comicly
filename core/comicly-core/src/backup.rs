@@ -777,6 +777,12 @@ impl Core {
         write_file(Path::new(&path), &bytes)
     }
 
+    /// Before a new version of the app is installed: a backup in the app's data, next to those from before
+    /// an import. The latest few stay.
+    pub fn backup_before_update(&self) -> Result<(), CoreError> {
+        self.backup_before("Before update ")
+    }
+
     pub fn backup_settings(&self) -> Result<BackupSettings, CoreError> {
         let db = self.db.lock().unwrap();
         Ok(BackupSettings {

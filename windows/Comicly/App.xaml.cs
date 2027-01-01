@@ -75,6 +75,7 @@ public partial class App : Application
             // MyAnimeList, Kitsu and MangaBaka tokens are refreshed by the core; keep the new
             // one (MangaBaka's old refresh token stops working the moment it is used).
             Core.TrackerTokenChanged += (_, e) => Services.TokenStore.Save(Services.TokenStore.KeyFor(e.Tracker), e.Token);
+            Core.UseGoogleToken(Services.TokenStore.Load(Services.TokenStore.GoogleDrive));
             Sync = new TrackerSync(Core);
             Refresher = new LibraryRefresher(Core, Sync) { NetworkAllowed = Services.MeteredNetwork.IsUnmetered };
             OnboardingStore = new CoreOnboardingStore(Core);
@@ -95,6 +96,7 @@ public partial class App : Application
             BakeUpscaler.Register(Core);
             Services.AutomaticBackups.Start(Core);
             Services.DeviceSync.Start(Core);
+            Services.AppUpdate.Start();
             // Design 3.1: pull on app open and when the window comes back (the core waits 5 minutes
             // between pulls); there is no background timer.
             // "Refresh when the app opens" adds the source check to that pull.

@@ -133,7 +133,7 @@ pub struct AppSettings {
     #[uniffi(default = false)]
     pub reader_strip_gaps: bool,
     /// Cut a page's empty margins (`page_crop`), except in the long strip.
-    #[uniffi(default = false)]
+    #[uniffi(default = true)]
     pub reader_crop_borders: bool,
     #[uniffi(default = true)]
     pub reader_keep_screen_on: bool,
@@ -224,7 +224,7 @@ impl Default for AppSettings {
             reader_invert_tap_zones: false,
             reader_preload_pages: 4,
             reader_strip_gaps: false,
-            reader_crop_borders: false,
+            reader_crop_borders: true,
             reader_keep_screen_on: true,
             reader_hide_bars: true,
             reader_ask_mark_completed: true,

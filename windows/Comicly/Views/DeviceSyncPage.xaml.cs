@@ -1,5 +1,6 @@
 using Comicly.Services;
 using Comicly.ViewModels;
+using Comicly.ViewModels.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -9,9 +10,6 @@ namespace Comicly.Views;
 
 public sealed partial class DeviceSyncPage : Page
 {
-    private bool _showing;
-    private bool _picking;
-
     public DeviceSyncPage()
     {
         InitializeComponent();
@@ -20,6 +18,10 @@ public sealed partial class DeviceSyncPage : Page
     public DeviceSyncViewModel ViewModel { get; } = new(App.Core, Environment.MachineName);
 
     public string[] Crumbs { get; } = [L.T("Settings"), L.T("Sync between devices")];
+
+    private string PlaceGlyph(bool google) => google ? "\uE753" : "\uE8B7";
+
+    private string StopText(bool google) => google ? L.T("Sign out") : L.T("Stop syncing");
 
     private Visibility NoOthers(bool has) => has ? Visibility.Collapsed : Visibility.Visible;
 
@@ -38,16 +40,7 @@ public sealed partial class DeviceSyncPage : Page
 
     private async void OnSyncChanged() => await ShowAsync();
 
-    private async Task ShowAsync()
-    {
-        await ViewModel.LoadAsync(DeviceSync.LastResult, DeviceSync.IsSyncing);
-        if (!_picking)
-        {
-            _showing = true;
-            OnSwitch.IsOn = ViewModel.IsOn;
-            _showing = false;
-        }
-    }
+    private async Task ShowAsync() => await ViewModel.LoadAsync(DeviceSync.LastResult, DeviceSync.IsSyncing);
 
     private void OnCrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
     {
@@ -57,51 +50,44 @@ public sealed partial class DeviceSyncPage : Page
         }
     }
 
-    // On asks for the folder; without one the switch goes back.
-    private async void OnToggled(object sender, RoutedEventArgs e)
+    private async void OnGoogleClick(object sender, RoutedEventArgs e)
     {
-        if (_showing || OnSwitch.IsOn == ViewModel.IsOn)
+        using var reply = new LoopbackReply();
+        var url = await App.Core.GoogleSignInUrlAsync(reply.Address);
+        var answer = await TrackerSignIn.ShowAsync(XamlRoot, "Google Drive", url,
+            cancel => reply.WaitAsync(L.T("Done. You can close this page and go back to Comicly."), cancel));
+        if (answer is not null && await ViewModel.FinishGoogleAsync(answer) is { } token)
         {
-            return;
-        }
-        if (!OnSwitch.IsOn)
-        {
-            await ViewModel.TurnOffAsync();
+            TokenStore.Save(TokenStore.GoogleDrive, token);
             await DeviceSync.SettingsChangedAsync();
-        }
-        else if (!await PickFolderAsync())
-        {
-            _showing = true;
-            OnSwitch.IsOn = false;
-            _showing = false;
         }
     }
 
-    private async void OnChangeFolderClick(object sender, RoutedEventArgs e) => await PickFolderAsync();
+    private async void OnStopClick(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.TurnOffAsync();
+        TokenStore.Delete(TokenStore.GoogleDrive);
+        await DeviceSync.SettingsChangedAsync();
+    }
 
-    private async Task<bool> PickFolderAsync()
+    private async void OnChangeFolderClick(object sender, RoutedEventArgs e)
     {
         // Where a synced folder most likely is.
         var start = ViewModel.IsOn ? ViewModel.Folder
             : new[] { Environment.GetEnvironmentVariable("OneDrive"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) }.FirstOrDefault(Directory.Exists) ?? "";
-        _picking = true;
-        var picked = await FolderDialog.PickAsync(start);
-        _picking = false;
-        if (picked is not { } folder)
+        if (await FolderDialog.PickAsync(start) is not { } folder)
         {
-            return false;
+            return;
         }
         // The folder Comicly made in it, picked by itself on the second device.
         if (Path.GetFileName(folder.TrimEnd('\\')) == "Comicly Sync" && Path.GetDirectoryName(folder.TrimEnd('\\')) is { } above)
         {
             folder = above;
         }
-        if (!await ViewModel.TurnOnAsync(folder))
+        if (await ViewModel.TurnOnAsync(folder))
         {
-            return false;
+            await DeviceSync.SettingsChangedAsync();
         }
-        await DeviceSync.SettingsChangedAsync();
-        return true;
     }
 
     private async void OnSyncNowClick(object sender, RoutedEventArgs e) => await DeviceSync.SyncAsync();

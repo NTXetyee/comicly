@@ -10,6 +10,8 @@ $Flag = if ($Profile -eq 'release') { '--release' } else { '' }
 if (-not (Get-Command uniffi-bindgen-cs -ErrorAction SilentlyContinue)) {
   cargo install --locked uniffi-bindgen-cs --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.12.1+v0.32.2
 }
+# First, so it also happens when a build below fails. Small ones stay: the next test run is fast then.
+& "$PSScriptRoot/clean-stale.ps1" -OverGB 5
 Push-Location $Core
 foreach ($pair in @(@('x86_64-pc-windows-msvc','win-x64'), @('aarch64-pc-windows-msvc','win-arm64'))) {
   rustup target add $pair[0] | Out-Null

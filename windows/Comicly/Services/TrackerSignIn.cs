@@ -17,8 +17,27 @@ internal static class TrackerSignIn
     /// <summary>The redirect URL (with the token or code), or null when the user cancelled.</summary>
     public static async Task<string?> ShowAsync(XamlRoot root, string trackerName, string signInUrl, Func<string, bool> isRedirect)
     {
-        string? result = null;
         var pipe = SignInReply.NewPipeName();
+        try
+        {
+            SignInLink.Register(pipe);
+            return await ShowAsync(root, trackerName, signInUrl, cancel => SignInReply.WaitAsync(pipe, isRedirect, cancel));
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            CrashLog.Write(e, "Tracker sign-in");
+            return null;
+        }
+        finally
+        {
+            SignInLink.Unregister(pipe);
+        }
+    }
+
+    /// <summary>The same with another way back from the browser (Google: <see cref="LoopbackReply"/>).</summary>
+    public static async Task<string?> ShowAsync(XamlRoot root, string trackerName, string signInUrl, Func<CancellationToken, Task<string>> wait)
+    {
+        string? result = null;
         using var closed = new CancellationTokenSource();
         var text = new TextBlock
         {
@@ -53,7 +72,7 @@ internal static class TrackerSignIn
         {
             try
             {
-                result = await SignInReply.WaitAsync(pipe, isRedirect, closed.Token);
+                result = await wait(closed.Token);
                 dialog.Hide();
                 App.MainWindow.Activate();
                 _ = SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow));
@@ -81,7 +100,6 @@ internal static class TrackerSignIn
         };
         try
         {
-            SignInLink.Register(pipe);
             await dialog.ShowAsync();
         }
         catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException or IOException)
@@ -93,7 +111,6 @@ internal static class TrackerSignIn
         {
             await closed.CancelAsync();
             await waiting;
-            SignInLink.Unregister(pipe);
         }
         return result;
     }

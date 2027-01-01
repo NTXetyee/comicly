@@ -62,6 +62,9 @@ public static class Msg {
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, UIntPtr e);
   [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 }
@@ -215,6 +218,59 @@ $no = Find-In $AE::RootElement $cancel; Start-Sleep 1; Shot '8-uninstall-tr'
 Check 'the uninstaller asks in Turkish too' ([bool](Find-In $AE::RootElement $remove 5))
 Press $no; Start-Sleep 3
 Check 'Cancel changes nothing' (Test-Path $exe)
+[void](Remove-Comicly @())
+Check 'the program folder is gone' (-not (Test-Path $app))
+
+Step 'Comicly updates itself with one click'
+Check 'setup ran' ((Run $Setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')) -eq 0)
+$old = (Get-ItemProperty $key).DisplayVersion
+# In GitHub's place: one newer version, and its setup program.
+$name = Split-Path $Newer -Leaf; $port = 18457
+$feed = ConvertTo-Json -Depth 5 -InputObject @(@{ tag_name = 'windows-v99.0'; html_url = 'https://github.com/NTXetyee/comicly/releases/tag/windows-v99.0'; draft = $false; prerelease = $false; assets = @(@{
+  name = $name; size = (Get-Item $Newer).Length; digest = 'sha256:' + (Get-FileHash $Newer -Algorithm SHA256).Hash.ToLower(); browser_download_url = "http://127.0.0.1:$port/$name" }) })
+$server = Start-Job -ArgumentList $port, $feed, $Newer {
+  param($port, $feed, $file)
+  $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$port/"); $l.Start()
+  while ($true) {
+    $c = $l.GetContext(); $c.Request.RawUrl
+    $b = if ($c.Request.RawUrl -eq '/feed') { [Text.Encoding]::UTF8.GetBytes($feed) } else { [IO.File]::ReadAllBytes($file) }
+    $c.Response.ContentLength64 = $b.Length
+    try { $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close() } catch { "$_" }
+  }
+}
+$env:COMICLY_UPDATE_FEED = "http://127.0.0.1:$port/feed"
+$p = Open-Comicly
+function By-Id([string]$Id, [int]$Seconds) {
+  $c = New-Object Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $Id)
+  for ($i = 0; $i -lt $Seconds * 4; $i++) { $p.Refresh(); $e = $AE::FromHandle($p.MainWindowHandle).FindFirst('Descendants', $c); if ($e) { return $e }; Start-Sleep -Milliseconds 250 }
+}
+# With the mouse, as the reader does it.
+function Invoke-It($e) {
+  [void][Msg]::SetForegroundWindow($p.MainWindowHandle); Start-Sleep -Milliseconds 300
+  $r = $e.Current.BoundingRectangle; [void][Msg]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 100
+  [Msg]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Msg]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 700
+}
+# A first start asks how to set up; not today.
+foreach ($i in 1..6) { if ($e = By-Id 'OnboardingSkip' 1) { Invoke-It $e } elseif ($e = By-Id 'OnboardingPrimary' 1) { Invoke-It $e } else { break } }
+Invoke-It (By-Id 'Nav_history' 10)
+$update = By-Id 'Nav_update' 90
+Receive-Job $server | ForEach-Object { "  asked for $_" }
+Check 'the sidebar offers it' ($update -and $update.Current.Name -eq 'Update to v99.0'); Shot '9-offered'
+if ($update) {
+  Invoke-It $update
+  # The old one has a window until it has closed: wait for the new version and for another process.
+  $was = $p.Id; $now = $null
+  for ($i = 0; $i -lt 360 -and -not $now; $i++) {
+    Start-Sleep -Milliseconds 500
+    if ((Get-ItemProperty $key).DisplayVersion -eq '99.0.0') { $now = Get-Process Comicly -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $was -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+  }
+  Start-Sleep 6; Shot '9-updated'
+  Check "from $old to 99.0.0" ((Get-ItemProperty $key).DisplayVersion -eq '99.0.0')
+  $p = $now
+  Check 'Comicly is open again' ([bool]$p)
+  if ($p) { Check 'on the page it was on' ([bool](By-Id 'ClearHistory' 10)); [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000) }
+}
+Remove-Item Env:COMICLY_UPDATE_FEED; Stop-Job $server; Remove-Job $server -Force
 [void](Remove-Comicly @())
 Check 'the program folder is gone' (-not (Test-Path $app))
 

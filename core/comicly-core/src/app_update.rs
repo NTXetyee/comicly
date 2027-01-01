@@ -18,6 +18,23 @@ const CHECKED_AT: &str = "app_update_checked_at";
 const FOUND: &str = "app_update_found";
 const DAY: i64 = 24 * 60 * 60;
 
+/// Where to ask and where files may come from. A test stands in for GitHub on this very device; no other
+/// address is taken.
+fn places(stand_in: Option<String>) -> (String, String) {
+    let local = stand_in.filter(|f| f.starts_with("http://127.0.0.1:"));
+    match local.and_then(|f| url::Url::parse(&f).ok()) {
+        Some(u) if u.host_str() == Some("127.0.0.1") => {
+            let files = format!("{}/", u.origin().ascii_serialization());
+            (u.into(), files)
+        }
+        _ => (RELEASES.into(), FILES.into()),
+    }
+}
+
+fn from_env() -> (String, String) {
+    places(std::env::var("COMICLY_UPDATE_FEED").ok())
+}
+
 /// Whose releases to look at: they share one repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum AppPlatform {
@@ -269,7 +286,13 @@ impl Core {
         file_name: String,
         now: bool,
     ) -> Result<Option<AppUpdate>, CoreError> {
-        self.check_at(RELEASES, platform, &running, &file_name, now)
+        self.check_at(&from_env().0, platform, &running, &file_name, now)
+    }
+
+    /// When GitHub last answered, seconds since 1970.
+    pub fn app_update_checked_at(&self) -> Result<Option<i64>, CoreError> {
+        let at = self.db.lock().unwrap().get(CHECKED_AT)?;
+        Ok(at.and_then(|v| v.parse().ok()))
     }
 
     /// Downloads an update into `folder` and gives back its path, only if it is the released file (size and
@@ -279,7 +302,7 @@ impl Core {
         update: AppUpdate,
         folder: String,
     ) -> Result<String, CoreError> {
-        if !update.file_url.starts_with(FILES) {
+        if !update.file_url.starts_with(&from_env().1) {
             return Err(CoreError::File(
                 "The update isn't one of Comicly's own releases".into(),
             ));
@@ -346,6 +369,28 @@ mod tests {
         assert!(newest(b"<html>", "android-v", "1", APK).is_err());
     }
 
+    #[test]
+    fn only_this_device_can_stand_in_for_github() {
+        let ours = (RELEASES.to_string(), FILES.to_string());
+        for bad in [
+            "https://127.0.0.1:5/feed",
+            "http://127.0.0.1:5@example.com/feed",
+            "http://127.0.0.1.example.com/feed",
+            "http://example.com/",
+            "",
+        ] {
+            assert_eq!(places(Some(bad.into())), ours, "{bad}");
+        }
+        assert_eq!(places(None), ours);
+        assert_eq!(
+            places(Some("http://127.0.0.1:5/feed".into())),
+            (
+                "http://127.0.0.1:5/feed".into(),
+                "http://127.0.0.1:5/".into()
+            )
+        );
+    }
+
     /// Answers every request with `body`, and counts them.
     fn serve(body: Vec<u8>) -> (String, Arc<AtomicUsize>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -379,7 +424,9 @@ mod tests {
                 .map(|u| u.map(|u| u.version))
         };
         let two = Some("2.0".to_string());
+        assert_eq!(core.app_update_checked_at().unwrap(), None);
         assert_eq!(check(&url, "1.9.1", false).unwrap(), two);
+        assert!(core.app_update_checked_at().unwrap().unwrap() > now() - 60);
         assert_eq!(check(&url, "1.9.1", false).unwrap(), two);
         assert_eq!(count.load(Ordering::SeqCst), 1);
         // Installed meanwhile.

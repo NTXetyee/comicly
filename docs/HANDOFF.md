@@ -12,6 +12,8 @@
 - **Released:** Comicly for Windows v2.0 (app 2.0.0, core 0.29.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0>, tag `windows-v2.0`,
   built on branch `windows/v2`. What's in it and what isn't checked: `docs/status/windows.md`; the choices made: `docs/tasks/v2-windows.md`.
 - **Never open an older Comicly on a v2 library** (v1.2 doubles titles when MangaBaka is the preferred tracker). Test with `COMICLY_DATA_DIR`.
+- **Core 0.31.0** is on `windows/v2.1` and holds all of `android/v1.9.1` up to `4279c7c` (both had a 0.30.0). Android: merge this branch before the next core change.
+- **v2.1** is being built on `windows/v2.1` (`docs/status/windows.md`). The owner still has to make the Google Cloud project for sync.
 - **Next:** what the owner finds in v2.0; sync with a real cloud folder and two PCs; Marvel and DC sources (the owner passes the bot checks); Android.
 
 ## Update 2026-12-29 (night): Windows v1.2 released, with a setup program
@@ -219,9 +221,11 @@ style of the earlier releases (how to run, New, Good to know). `publish/` is git
   then `dotnet build windows/Comicly/Comicly.csproj -c Release -r win-x64 -p:Platform=x64`. Tests:
   `dotnet test --project windows/Tests/Comicly.Tests.csproj -c Release` (99), UI smoke with
   `COMICLY_EXE=C:\comicly-test\Comicly.exe`, core `cargo fmt/clippy -D warnings/test` (78).
-- **Disk:** each core rebuild leaves ~1.2 GB in `core/target/debug/build/comicly-core/<hash>`; they once
-  filled 31 GB of the 89 GB disk. Delete `core/target/debug` after core work; keep
-  `core/target/<triple>/release`, which the Windows build links.
+- **Disk:** every new core version leaves another copy in `core/target/debug`; on the owner's PC that came to 48 GB in two weeks (2027-01-01).
+  `core/scripts/clean-stale.ps1` deletes that folder (not while a Rust build runs), and `build-windows.ps1` calls it when it's over 5 GB. The
+  owner's PC has no clang, so `build-windows.ps1` stops at ARM64 there; take the ARM64 DLL from CI, never the old one in the folder. The
+  Windows app doesn't need `core/target`: the build copies the DLLs to `windows/Core/runtimes/`. Android's unit tests need `core/target/release`.
+  Debug builds carry only file and line since then (`[profile.dev]` in `core/Cargo.toml`): 1.8 GB instead of 3.6 GB for a first build.
 - Tracker test accounts exist for all five trackers. The owner signs in (over Remote Desktop, as pasting
   into the VM's remote view doesn't work); sessions never type tracker passwords and use test accounts only.
 - Computer-use quirks: a hidden Claude window can catch clicks on the right side of the screen (move

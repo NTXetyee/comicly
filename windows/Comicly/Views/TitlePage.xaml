@@ -289,14 +289,13 @@
                     </StackPanel>
                 </Button>
                 <!-- W5.4: at the end of a series, one click marks it all read, moves it to Completed
-                     and sends that to the tracker. -->
+                     and sends that to the tracker. Plain, so Continue stays the one that stands out. -->
                 <Button
                     AutomationProperties.Name="{l:T Text='Mark as completed'}"
                     HorizontalAlignment="Stretch"
                     AutomationProperties.AutomationId="MarkCompleted"
                     Click="OnMarkCompletedClick"
                     Padding="12,10"
-                    Style="{StaticResource AccentButtonStyle}"
                     Visibility="{x:Bind ViewModel.OffersMarkCompleted, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xE930;" />

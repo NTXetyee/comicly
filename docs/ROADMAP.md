@@ -34,7 +34,7 @@ nothing behind.
 - **Done when** install, update, repair and uninstall are tested on a clean Windows, with a list of files, registry entries and sign-ins before and after.
 
 ## Later v1.x
-Bugs found in v1.0; real Aidoku and Paperback backups; a note when a new version is out (needs the owner's OK on the flow).
+Bugs found in v1.0; real Aidoku and Paperback backups. Updates: see v2.x.
 
 ## v2: one library on all your devices
 Released for Windows as v2.0 on 2026-12-31: 2 to 5 and 7, and MangaBaka as the preferred tracker. Still open: 1 and 6.
@@ -49,6 +49,43 @@ Released for Windows as v2.0 on 2026-12-31: 2 to 5 and 7, and MangaBaka as the p
    must not make pages jump), two pages side by side, and upscaling (crop first, so margins cost no time).
 
 Results per source stay out of this repo (private lab repo).
+
+## v2.x: found in v2.0
+Built on branch `windows/v2.1` from 2026-12-31 (core 0.30.0); what was tried and what wasn't is in `docs/status/windows.md`. Android still has to follow.
+1. **"Mark as completed" on an ongoing series** (owner, 2026-12-31, "not a bug but not practical"). A series the source calls Ongoing, with every
+   chapter so far read, shows the button, as big and bright as Continue. Being up to date isn't being finished: don't offer it while the series is
+   ongoing (`TitleViewModel.Offers`: the rule "everything is read" doesn't look at the status). Completed stays reachable through the folders and the
+   tracking sheet. Where the button does belong, it should stand back behind Continue.
+2. **Crop borders on by default** (owner, 2026-12-31), Windows and Android. It shipped in v2.0 switched off. The default is in the core (`AppSettings`,
+   both the `uniffi` default and `Default`). That alone doesn't reach people who have v2.0: `set_settings` writes every setting, so "off" is stored as soon
+   as any setting was changed. Plan: store it under a new key and ignore `reader_crop_borders`, so everyone starts with it on, no migration is needed,
+   and a later "off" stays off. Who turned it off on purpose in v2.0 has to do so once more. The long strip stays as it is.
+3. **Comicly updates itself** (owner, 2026-12-31): it checks GitHub for a new version and installs it. Replaces "a note when a new version is out" from
+   v1.x. The owner agreed to this flow on 2026-12-31; build it when they say so:
+   - Looks at the latest published release on GitHub soon after the start, at most once a day. Nothing about the reader is sent. Offline: says nothing.
+   - A new version is downloaded in the background. Then one quiet line in the sidebar: "Update to v2.2". No dialog, never while reading.
+   - One click: an automatic backup, Windows asks for permission (Program Files), Comicly closes, installs, and opens again where the reader was. Not
+     clicked: it stays there. It never installs or restarts by itself.
+   - Settings > About shows the version, "up to date" or the update, and what's new.
+   - One new setting: "Check for updates" (on).
+   - Safety: only from this repo's releases over HTTPS, and only if the file matches the SHA-256 GitHub gives for it; downloaded where other programs of
+     the reader can't swap it before it runs. Stronger once releases are signed (see SmartScreen).
+   - The zip copy can't use the installer: it shows the line too, but opens the release page.
+   - The setup needs a silent update that reopens Comicly. Drafts and Android or iOS releases in the same repo must never count as a Windows version.
+   - v2.0 can't do this yet, so the version that brings it is installed by hand once.
+   - Android: the same check, then Android's own install question. Planned in its own session.
+4. **Sync through Google Drive without its app** (owner, 2026-12-31: "we need another way" than installing Google Drive for desktop). The owner
+   agreed on 2026-12-31 ("people sign in with drive and the app handles the rest without extra install"):
+   - Settings > Sync: "Sign in with Google", in the reader's own browser like the trackers. Signed in is all it takes; the same on the phone.
+   - Comicly may see only its own files there (scope `drive.file` or `drive.appdata`), never the rest of the Drive. The sign-in stays in Credential
+     Manager / Keystore, never in backups or the sync files.
+   - What is shared, and "the newest change wins", stay as they are. Each device already writes only its own file, so the core uploads that one and
+     downloads the others'. "Pick a folder" stays for OneDrive and Syncthing.
+   - Google's rules (read 2026-12-31): both scopes are non-sensitive, so no verification is required; without brand verification the consent page
+     doesn't show Comicly's name and logo. In "Testing" sign-ins end after 7 days, so the project has to be "In production". Desktop apps use a
+     127.0.0.1 address with PKCE, not `comicly:` links. A sign-in unused for six months ends: ask again, lose nothing.
+   - To find out first: whether the Windows and Android clients of one Google project see the same files (Google's pages don't say).
+   - The owner creates the Google Cloud project and its client IDs. Its contact address is visible to users: better not a private one.
 
 ## Later
 Reading stats, macOS, Linux, web, light novels, dictionary and text recognition.

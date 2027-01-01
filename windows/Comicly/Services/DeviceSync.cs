@@ -7,7 +7,8 @@ namespace Comicly.Services;
 
 /// <summary>
 /// When the devices sync (the core does it, device_sync.rs): after the start, some seconds after something changed
-/// here or in the folder, now and then while the window is open, and once more when it closes.
+/// here or in the folder, now and then while the window is open, and once more when it closes. Google Drive doesn't say
+/// when another device wrote something, so it's asked more often, and when the reader comes back to the window.
 /// </summary>
 internal static class DeviceSync
 {
@@ -18,6 +19,8 @@ internal static class DeviceSync
     private static Task? _round;
     private static bool _again;
     private static bool _dirty;
+    private static bool _google;
+    private static long _last;
 
     public static bool IsSyncing => _round is not null;
 
@@ -39,6 +42,13 @@ internal static class DeviceSync
         core.FoldersChanged += OnChanged;
         core.SourcesChanged += OnChanged;
         _ = WatchAsync();
+        App.MainWindow.Activated += (_, a) =>
+        {
+            if (_google && a.WindowActivationState != WindowActivationState.Deactivated && Environment.TickCount64 - _last > 60_000)
+            {
+                Soon(TimeSpan.FromSeconds(1));
+            }
+        };
         Soon(TimeSpan.FromSeconds(3));
     }
 
@@ -64,6 +74,7 @@ internal static class DeviceSync
         Changed?.Invoke();
         await _round;
         _round = null;
+        _last = Environment.TickCount64;
         Changed?.Invoke();
         if (_again)
         {
@@ -108,7 +119,10 @@ internal static class DeviceSync
         _watcher = null;
         try
         {
-            if ((await _core.GetDeviceSyncAsync()).Folder is not { } folder)
+            var state = await _core.GetDeviceSyncAsync();
+            _google = state.GoogleAccount is not null;
+            _often.Interval = TimeSpan.FromMinutes(_google ? 3 : 10);
+            if (state.Folder is not { } folder)
             {
                 return;
             }
