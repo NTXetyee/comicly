@@ -8,7 +8,7 @@ updated: 2027-01-02
 
 **We don't collect anything about you.** Comicly has no server, no user database, no accounts, no ads and no telemetry. What you read and who you are never reaches us, so we can't look at it, lose it or sell it.
 
-Your library stays on your device. Comicly does connect to other services when you use them, such as a tracker you sign in to. This page lists each one, what it gets and why.
+Your library stays on your device. Comicly does connect to other services when you use them, such as a tracker you sign in to. Newer versions also ask GitHub for updates by themselves, which you can turn off. This page lists each one, what it gets and why.
 
 It covers Comicly for Windows and Android, and this website. Last changed on 2 January 2027.
 
@@ -73,7 +73,7 @@ Comicly writes the files to a folder called `Comicly Sync` inside it, and only r
 
 ## Backups
 
-A backup holds your library, reading history, sources, tracker links and some settings. It leaves out tracker sign-ins, cookies and downloads. It isn't encrypted, so take care who you give it to.
+A backup holds your library, reading history, sources, tracker links and some settings. It leaves out your tracker and Google sign-ins, cookies and downloads. It isn't encrypted, so take care who you give it to.
 
 ## How to delete your data
 

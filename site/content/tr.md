@@ -55,7 +55,7 @@ Evet. Windows Türkçeyse uygulama da Türkçe açılır. Dili Ayarlar'daki Gör
 
 ### Comicly güvenli mi?
 
-Kurulum dosyası imzalı olmadığı için Windows uyarı verir. Kaynak kodun tamamı herkese açıktır. Uygulama kullanım verisi toplamaz; yalnızca giriş yaptığın takip servislerine ve eklediğin kaynaklara bağlanır.
+Kurulum dosyası imzalı olmadığı için Windows uyarı verir. Kaynak kodun tamamı herkese açıktır. Uygulama kullanım verisi toplamaz; yalnızca giriş yaptığın servislere, eklediğin kaynaklara ve 2.1 sürümünden itibaren güncelleme aramak için günde bir kez GitHub'a bağlanır. Güncelleme aramayı kapatabilirsin.
 
 ### comicly.app ile aynı şey mi?
 
