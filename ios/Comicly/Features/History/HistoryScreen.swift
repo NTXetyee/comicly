@@ -135,7 +135,7 @@ struct HistoryRow: View {
 
     var subtitle: String {
         let time = Date(timeIntervalSince1970: TimeInterval(entry.lastReadAt)).formatted(date: .omitted, time: .shortened)
-        if let chapter = entry.chapterLabel { return "\(chapter) · \(time)" }
+        if let chapter = entry.chapterLabel { return "\(CoreMessages.chapter(chapter)) · \(time)" }
         return time
     }
 }

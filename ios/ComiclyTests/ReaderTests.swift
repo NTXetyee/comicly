@@ -173,6 +173,16 @@ struct ChallengeGateTests {
         #expect(await gate.known("https://site.test/x") != nil)
     }
 
+    @Test func tellsTheCheckFromTheSiteAndFromAnAddressForData() {
+        #expect(CheckPage.judge(status: 403, title: "Bir dakika…", mitigated: false) == .check)
+        #expect(CheckPage.judge(status: 200, title: "Just a moment...", mitigated: false) == .check)
+        #expect(CheckPage.judge(status: 200, title: "Site", mitigated: true) == .check)
+        #expect(CheckPage.judge(status: 405, title: "Method Not Allowed", mitigated: false) == .notAPage)
+        #expect(CheckPage.judge(status: 200, title: "Site", mitigated: false) == .passed)
+        #expect(CheckPage.frontPage(URL(string: "https://a.test/api/list?page=2")!)?.absoluteString == "https://a.test/")
+        #expect(CheckPage.frontPage(URL(string: "https://a.test/")!) == nil && CheckPage.frontPage(URL(string: "https://a.test")!) == nil)
+    }
+
     @Test func withoutAWindowNothingIsAsked() async {
         #expect(await ChallengeGate { _, _ in }.pass("https://site.test") == nil)
     }

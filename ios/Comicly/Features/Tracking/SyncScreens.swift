@@ -20,8 +20,8 @@ struct SyncCenterScreen: View {
                     Section { status(model, sync) }.themedRow()
                     if model.unlinked > 0 || model.removed > 0 {
                         Section("Needs your attention") {
-                            if model.unlinked > 0 { link("\(counted(model.unlinked, "title has", "titles have")) no source yet") }
-                            if model.removed > 0 { link("\(counted(model.removed, "title was", "titles were")) removed on \(model.tracker.displayName)") }
+                            if model.unlinked > 0 { link(plural(model.unlinked, String(localized: "1 title has no source yet"), String(localized: "\(model.unlinked.formatted()) titles have no source yet"))) }
+                            if model.removed > 0 { link(plural(model.removed, String(localized: "1 title was removed on \(model.tracker.displayName)"), String(localized: "\(model.removed.formatted()) titles were removed on \(model.tracker.displayName)"))) }
                         }
                         .themedRow()
                     }
@@ -30,7 +30,7 @@ struct SyncCenterScreen: View {
                             ForEach(model.queue) { item in
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.headline).foregroundStyle(palette.label)
-                                    Text(item.error ?? String(localized: "Waiting")).font(.footnote).foregroundStyle(item.error == nil ? palette.secondaryLabel : palette.danger)
+                                    Text(item.error.map(coreText) ?? String(localized: "Waiting")).font(.footnote).foregroundStyle(item.error == nil ? palette.secondaryLabel : palette.danger)
                                 }
                                 .accessibilityElement(children: .combine)
                             }
@@ -74,7 +74,7 @@ struct SyncCenterScreen: View {
         .errorAlert(Binding(get: { model?.errorMessage }, set: { model?.errorMessage = $0 }))
     }
 
-    func link(_ text: LocalizedStringKey) -> some View { NavigationLink(value: AppRoute.linkTitles) { Text(text).foregroundStyle(palette.label) } }
+    func link(_ text: String) -> some View { NavigationLink(value: AppRoute.linkTitles) { Text(text).foregroundStyle(palette.label) } }
 
     func status(_ model: SyncCenterModel, _ sync: SyncState) -> some View {
         let name = model.tracker.displayName
@@ -129,7 +129,7 @@ struct LinkTitlesScreen: View {
                         row(entry) { SourceActionButton(title: "Link", busy: false) { model.openLink(entry) }.accessibilityLabel("Link \(entry.title) to a source") }
                     }
                 } header: {
-                    Text(model.unlinked.isEmpty ? "To link" : "\(counted(model.unlinked.count, "title", "titles")) to link")
+                    Text(model.unlinked.isEmpty ? "To link" : "\(counted(model.unlinked.count, .title)) to link")
                 } footer: {
                     Text("After each sync Comicly searches your sources for your \(name) titles and links the clear matches by itself. The ones left here had no clear match: link them yourself and they join your library in their tracker folder, with your \(name) progress. Installing another source searches again.")
                 }

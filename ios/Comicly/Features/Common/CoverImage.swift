@@ -46,8 +46,13 @@ actor ImageLoader {
             for (name, value) in request.headers {
                 urlRequest.setValue(value, forHTTPHeaderField: name)
             }
-            guard let response = try? await session.data(for: urlRequest),
-                  let image = UIImage(data: response.0) else { return nil }
+            var answer = try? await session.data(for: urlRequest)
+            if let status = (answer?.1 as? HTTPURLResponse)?.statusCode, [401, 403, 406].contains(status), request.headers.keys.contains(where: { $0.lowercased() == "user-agent" }) {
+                // Some image hosts turn away a browser's user agent that a source sets: once more as Comicly, as pages do.
+                urlRequest.setValue(nil, forHTTPHeaderField: "User-Agent")
+                answer = try? await session.data(for: urlRequest)
+            }
+            guard let data = answer?.0, let image = UIImage(data: data) else { return nil }
             return await image.byPreparingThumbnail(ofSize: fitting(image.size)) ?? image
         }
         inFlight[cacheKey as String] = task

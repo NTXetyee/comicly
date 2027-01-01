@@ -5,7 +5,8 @@ import UIKit
 /// modes every tap shows or hides the bars. Pinch or double-tap zooms. A long press opens the page's menu.
 struct ReaderScreen: View {
     let request: ReaderRequest
-    let onClose: () -> Void
+    /// Whether the title's page comes next.
+    let onClose: (_ toTitle: Bool) -> Void
     @Environment(AppServices.self) var services
     @State var model: ReaderModel?
 
@@ -27,7 +28,8 @@ struct ReaderScreen: View {
 
 struct ReaderView: View {
     @Bindable var model: ReaderModel
-    let onClose: () -> Void
+    /// Whether the title's page comes next.
+    let onClose: (_ toTitle: Bool) -> Void
     @Environment(AppServices.self) var services
     @Environment(\.palette) var palette
     @Environment(\.scenePhase) var scenePhase
@@ -91,7 +93,7 @@ struct ReaderView: View {
         .onChange(of: model.settings.keepScreenOn) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.flush() } }
         .onChange(of: services.upscaler.status) { model.upscalerChanged() }
-        .onChange(of: model.isClosed) { _, closed in if closed { onClose() } }
+        .onChange(of: model.isClosed) { _, closed in if closed { onClose(model.leadsToTitle) } }
         .task(id: model.next?.key) {
             next = nil
             guard let key = model.next?.key else { return }
@@ -133,7 +135,7 @@ struct ReaderView: View {
     }
 
     var end: some View {
-        ChapterEnd(finished: model.chapter, next: model.next, state: next, surround: surround, onContinue: model.nextChapter, onReturn: model.close)
+        ChapterEnd(finished: model.chapter, next: model.next, state: next, surround: surround, onContinue: model.nextChapter, onReturn: model.returnToTitle)
     }
 
     func content(_ topInset: CGFloat) -> ReaderContent {

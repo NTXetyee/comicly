@@ -145,7 +145,7 @@ struct SourceListRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(list.sourceCount == 1 ? String(localized: "1 source") : String(localized: "\(Int(list.sourceCount)) sources"))
+            Text(counted(Int(list.sourceCount), .source))
                 .font(.footnote)
                 .foregroundStyle(palette.secondaryLabel)
         }

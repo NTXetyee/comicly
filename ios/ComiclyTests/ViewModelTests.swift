@@ -365,3 +365,23 @@ struct SourcePackageTests {
         #expect(summary.failed.map(\.name) == ["broken", "missing"])
     }
 }
+
+struct CoreMessagesTests {
+    let messages = CoreMessages(table: [
+        "Page {0} is missing": "Sayfa {0} eksik",
+        "{0} couldn't be installed: {1}": "{0} kurulamadı: {1}",
+        "This backup is damaged or incomplete.": "Bu yedek bozuk ya da eksik.",
+        "{0} of {1}": "{1} içinden {0}",
+    ])
+
+    @Test func messagesAreTranslatedWithTheirValues() {
+        #expect(messages.translate("Page 12 is missing") == "Sayfa 12 eksik")
+        #expect(messages.translate("Page 12 is missing.") == "Sayfa 12 eksik")
+        #expect(messages.translate("This backup is damaged or incomplete") == "Bu yedek bozuk ya da eksik.")
+        #expect(messages.translate("A: B couldn't be installed: Page 3 is missing") == "A: B kurulamadı: Sayfa 3 eksik", "a value can be a message too")
+        #expect(messages.translate("3 of 5") == "5 içinden 3")
+        #expect(messages.translate("Something a source said") == "Something a source said")
+        #expect(CoreMessages(table: [:]).translate("Page 1 is missing") == "Page 1 is missing")
+        #expect(CoreMessages.chapter("Vol. 1 Ch. 12.5") == "Vol. 1 Ch. 12.5" && CoreMessages.chapter("Extra") == "Extra")
+    }
+}

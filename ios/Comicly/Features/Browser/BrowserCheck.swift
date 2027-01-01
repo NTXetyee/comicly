@@ -60,21 +60,27 @@ struct BrowserCheckView: View {
         }
         .interactiveDismissDisabled()
         .task {
-            page.web.load(URLRequest(url: url))
             if let session = await page.passed(url) { onDone(session) }
         }
     }
 }
 
 @MainActor
-final class BrowserPage {
+final class BrowserPage: NSObject, WKNavigationDelegate {
     let web: WKWebView
+    private var url: URL?
+    private var status = 200
+    private var isMitigated = false
+    private var frontPageTried = false
+    private var answer: CheckedContinuation<Void, Never>?
 
-    init() {
+    override init() {
         let configuration = WKWebViewConfiguration()
         // Nothing of one site's check stays for another.
         configuration.websiteDataStore = .nonPersistent()
         web = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        web.navigationDelegate = self
     }
 
     private func cookies(for url: URL) async -> [HTTPCookie] {
@@ -90,16 +96,47 @@ final class BrowserPage {
         return WebSessionData(cookies: await cookies(for: url).map { "\($0.name)=\($0.value); Domain=\($0.domain); Path=\($0.path)" }, userAgent: agent)
     }
 
-    /// Waits for the cookie these checks give, with the check itself gone from the page.
+    /// Opens the address and waits until the site itself is there. Whether the session works is the core's call, on the retry.
     func passed(_ url: URL) async -> WebSessionData? {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(700))
-            guard await cookies(for: url).contains(where: { ["cf_clearance", "__ddg2_", "__ddg1_"].contains($0.name) }) else { continue }
-            let text = (try? await web.evaluateJavaScript("document.documentElement.outerHTML.slice(0, 20000)") as? String) ?? ""
-            if web.isLoading || HTTPPageFetcher.isChallenge(status: 403, server: "cloudflare", mitigated: "", body: Data(text.utf8)) { continue }
-            return await session(for: url)
+        self.url = url
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                answer = continuation
+                web.load(URLRequest(url: url))
+            }
+        } onCancel: {
+            Task { @MainActor in self.finish() }
         }
-        return nil
+        return Task.isCancelled ? nil : await session(for: url)
+    }
+
+    private func finish() {
+        answer?.resume()
+        answer = nil
+    }
+
+    func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        // Not into other apps.
+        ["http", "https", "about", "blob", "data"].contains(action.request.url?.scheme?.lowercased() ?? "") ? .allow : .cancel
+    }
+
+    func webView(_ web: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if response.isForMainFrame, let http = response.response as? HTTPURLResponse {
+            status = http.statusCode
+            isMitigated = http.value(forHTTPHeaderField: "cf-mitigated")?.lowercased().contains("challenge") == true
+        }
+        return .allow
+    }
+
+    func webView(_ web: WKWebView, didFinish navigation: WKNavigation?) {
+        switch CheckPage.judge(status: status, title: web.title, mitigated: isMitigated) {
+        case .check: break
+        case .passed: finish()
+        case .notAPage:
+            guard !frontPageTried, let url, let front = CheckPage.frontPage(url) else { return }
+            frontPageTried = true
+            web.load(URLRequest(url: front))
+        }
     }
 }
 

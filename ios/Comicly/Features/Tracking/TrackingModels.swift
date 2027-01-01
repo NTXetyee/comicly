@@ -57,7 +57,7 @@ final class TrackingModel {
             unlinked = titles.count { $0.titleId == nil && !$0.removed }
             removed = titles.count(where: \.removed)
             queued = queue.count
-            queueError = queue.compactMap(\.error).first
+            queueError = queue.compactMap(\.error).first.map(coreText)
         } catch {
             errorMessage = error.localizedDescription
         }

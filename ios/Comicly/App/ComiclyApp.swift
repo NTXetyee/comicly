@@ -76,7 +76,12 @@ struct ThemedRoot: View {
                     }
                     .fullScreenCover(item: $navigator.reader) { request in
                         PaletteProvider {
-                            ReaderScreen(request: request) { navigator.reader = nil }
+                            ReaderScreen(request: request) { toTitle in
+                                navigator.reader = nil
+                                let title = TitleRef(sourceID: request.sourceID, key: request.mangaKey, title: request.title ?? "", coverURL: nil)
+                                // Opened from its page: that is what the reader leaves behind anyway.
+                                if toTitle, !navigator.isShowing(title) { navigator.push(.title(title)) }
+                            }
                                 .modifier(BrowserCheckSheet(browser: services.browser, isActive: true))
                         }
                         .environment(services)

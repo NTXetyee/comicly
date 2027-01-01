@@ -50,14 +50,14 @@ final class LibraryRefresher {
         if checked == 0, failed == 0 {
             return result.skipped == 0 ? nil : String(localized: "Nothing checked at \(time): Settings › Library skips every title.")
         }
-        let news = found == 0 ? String(localized: "no new chapters") : counted(found, "new chapter", "new chapters")
-        let text = String(localized: "Checked \(counted(checked, "title", "titles")) at \(time): \(news).")
-        return failed == 0 ? text : "\(text) \(counted(failed, "title", "titles")) couldn’t be checked."
+        let news = found == 0 ? String(localized: "no new chapters") : counted(found, .newChapter)
+        let text = String(localized: "Checked \(counted(checked, .title)) at \(time): \(news).")
+        return failed == 0 ? text : text + " " + String(localized: "\(counted(failed, .title)) couldn’t be checked.")
     }
 
     /// "3 new chapters of Ashen Crown and 2 more."
     nonisolated static func notificationText(_ result: LibraryRefreshResult) -> String {
-        let what = counted(Int(result.newChapters), "new chapter", "new chapters")
+        let what = counted(Int(result.newChapters), .newChapter)
         let titles = result.updatedTitles
         return switch titles.count {
         case 0: "\(what)."

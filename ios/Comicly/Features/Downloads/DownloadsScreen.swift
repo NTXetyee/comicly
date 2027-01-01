@@ -49,7 +49,7 @@ struct DownloadsPage: View {
                 ToolbarItem(placement: .primaryAction) { Button("Cancel all", systemImage: "xmark") { confirmsCancel = true } }
             }
         }
-        .confirmationDialog("Cancel \(counted(model?.items.count ?? 0, "download", "downloads"))?", isPresented: $confirmsCancel, titleVisibility: .visible) {
+        .confirmationDialog("Cancel \(counted(model?.items.count ?? 0, .download))?", isPresented: $confirmsCancel, titleVisibility: .visible) {
             Button("Cancel all", role: .destructive) { Task { await model?.cancelAll() } }
             Button("Keep", role: .cancel) {}
         } message: {

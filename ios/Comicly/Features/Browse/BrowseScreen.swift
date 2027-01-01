@@ -151,7 +151,7 @@ struct BrowseRoot: View {
                         .themedRow()
                     }
                 } header: {
-                    Text(available.count == model.notInstalled.count ? "Available from your source lists" : "Available · \(available.count) of \(counted(model.notInstalled.count, "source", "sources"))")
+                    Text(available.count == model.notInstalled.count ? "Available from your source lists" : "Available · \(available.count) of \(counted(model.notInstalled.count, .source))")
                 } footer: {
                     Text("Pull down to refresh your source lists.")
                 }

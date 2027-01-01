@@ -56,7 +56,7 @@ struct DeviceSyncView: View {
             if !sync.isSyncing {
                 // A folder that is gone needs the user; everything else passes.
                 if let error = sync.errorMessage { Problem(sync.folderIsGone ? error : String(localized: "\(error) Comicly tries again by itself.")) }
-                if let problems = sync.result?.problems, !problems.isEmpty { Problem(problems.joined(separator: "\n")) }
+                if let problems = sync.result?.problems, !problems.isEmpty { Problem(problems.map(coreText).joined(separator: "\n")) }
             }
             Button { picks = true } label: { RowText(title: "Folder", note: sync.folder ?? "") }.buttonStyle(.plain)
             Button {

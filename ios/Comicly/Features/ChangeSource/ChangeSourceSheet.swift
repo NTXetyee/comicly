@@ -43,7 +43,7 @@ struct ChangeSourceSheet: View {
                 HStack {
                     Text(model.currentName).foregroundStyle(palette.label)
                     Spacer()
-                    if let count = model.currentChapters { Text(counted(count, "chapter", "chapters")).foregroundStyle(palette.secondaryLabel) }
+                    if let count = model.currentChapters { Text(counted(count, .chapter)).foregroundStyle(palette.secondaryLabel) }
                 }
             }
             .themedRow()
@@ -125,7 +125,7 @@ struct CandidateRow: View {
     var detail: String {
         [
             candidate.sourceName,
-            candidate.countFailed ? nil : candidate.chapters.map { counted($0, "chapter", "chapters") } ?? String(localized: "Counting chapters…"),
+            candidate.countFailed ? nil : candidate.chapters.map { counted($0, .chapter) } ?? String(localized: "Counting chapters…"),
             String(localized: "\(Int((candidate.match.score * 100).rounded()))% match"),
             candidate.match.inLibrary != nil ? String(localized: "in library") : nil,
         ].compactMap { $0 }.joined(separator: " · ")
@@ -158,7 +158,7 @@ struct MoveTitlesScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .themedBackground()
-            .navigationTitle("Move \(counted(titleIDs.count, "title", "titles"))")
+            .navigationTitle("Move \(counted(titleIDs.count, .title))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if let model { toolbar(model) } }
         }
@@ -257,7 +257,7 @@ struct MoveTitlesScreen: View {
 
     func outcome(_ model: MoveTitlesModel) -> some View {
         List {
-            Section { Text("\(counted(model.movedCount, "title", "titles")) moved.").font(.headline).foregroundStyle(palette.label) }.themedRow()
+            Section { Text("\(counted(model.movedCount, .title)) moved.").font(.headline).foregroundStyle(palette.label) }.themedRow()
             let stayed = model.rows.filter { $0.moved == nil }, moved = model.rows.filter { $0.moved != nil }
             if !stayed.isEmpty { Section("Not moved") { ForEach(stayed) { MoveRowView(row: $0, note: reason($0)) } }.themedRow() }
             if !moved.isEmpty { Section("Moved") { ForEach(moved) { MoveRowView(row: $0, note: String(localized: "Now on \($0.moved?.sourceName ?? "")")) } }.themedRow() }

@@ -275,6 +275,8 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case invalidPackage, titleNotFound
         /// The site wants a browser check (B6); `detail` is the address to open.
         case challenge
+        /// It still says no after the check was passed.
+        case refused
         /// `detail` is the tracker's or the core's own words.
         case tracker, trackerSignedOut
         /// A backup or one of the reader's own files; `detail` says why, for the user.
@@ -328,6 +330,7 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .invalidPackage: String(localized: "That isn’t a source file Comicly can read.")
         case .titleNotFound: String(localized: "This title couldn’t be found.")
         case .challenge: String(localized: "\(ChallengeGate.host(of: detail)) asks for a quick browser check. Try again to open it.")
+        case .refused: String(localized: "\(ChallengeGate.host(of: detail)) still turns Comicly away after the browser check, so this source can’t load right now.")
         case .tracker: Self.sentence(detail) ?? String(localized: "The tracker ran into a problem.")
         case .trackerSignedOut: Self.sentence(detail) ?? String(localized: "Sign in to your tracker again.")
         case .backup: Self.sentence(detail) ?? String(localized: "The backup couldn’t be read or written.")
@@ -337,7 +340,7 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
 
     /// The core writes its tracker errors as fragments with typewriter apostrophes.
     static func sentence(_ text: String) -> String? {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "'", with: "’")
+        let text = coreText(text.trimmingCharacters(in: .whitespacesAndNewlines)).replacingOccurrences(of: "'", with: "’")
         guard let first = text.first, let last = text.last else { return nil }
         return first.uppercased() + text.dropFirst() + (last.isLetter || last.isNumber || last == ")" ? "." : "")
     }

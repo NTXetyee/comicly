@@ -1,8 +1,19 @@
 import Foundation
 
+/// What is counted. Each language has its own way with numbers, so both forms are texts of their own.
+enum Counted { case title, chapter, newChapter, download, source, change }
+
 /// "1 title", "12 titles".
-func counted(_ count: Int, _ one: String, _ many: String) -> String {
-    "\(count.formatted()) \(count == 1 ? one : many)"
+func counted(_ count: Int, _ what: Counted) -> String {
+    let n = count.formatted()
+    return switch what {
+    case .title: plural(count, String(localized: "1 title"), String(localized: "\(n) titles"))
+    case .chapter: plural(count, String(localized: "1 chapter"), String(localized: "\(n) chapters"))
+    case .newChapter: plural(count, String(localized: "1 new chapter"), String(localized: "\(n) new chapters"))
+    case .download: plural(count, String(localized: "1 download"), String(localized: "\(n) downloads"))
+    case .source: plural(count, String(localized: "1 source"), String(localized: "\(n) sources"))
+    case .change: plural(count, String(localized: "1 change"), String(localized: "\(n) changes"))
+    }
 }
 
 /// The text for one, or the one for any other number.

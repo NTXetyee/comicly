@@ -305,7 +305,7 @@ struct ChapterList: View {
             if model.isLoading, model.rows.isEmpty {
                 SlowSpinner(color: palette.secondaryLabel).frame(maxWidth: .infinity).padding(.top, 40)
             } else if model.hasContent {
-                Text(model.rows.isEmpty ? String(localized: "No chapters from this source") : counted(model.rows.count, "chapter", "chapters"))
+                Text(model.rows.isEmpty ? String(localized: "No chapters from this source") : counted(model.rows.count, .chapter))
                     .font(.title3.weight(.bold))
                     .foregroundStyle(palette.label)
                     .padding(.horizontal, 16)
@@ -491,7 +491,7 @@ struct ExportPresenter: ViewModifier {
                     ZStack {
                         Color.black.opacity(0.4).ignoresSafeArea()
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("Exporting \(counted(chapters, "chapter", "chapters"))").font(.headline).foregroundStyle(palette.label)
+                            Text("Exporting \(counted(chapters, .chapter))").font(.headline).foregroundStyle(palette.label)
                             Text(name).font(.footnote).foregroundStyle(palette.secondaryLabel).lineLimit(2)
                             if total > 0 { ProgressView(value: Double(done), total: Double(total)).tint(palette.accent) } else { ProgressView().frame(maxWidth: .infinity) }
                             Button(cancelling ? "Cancelling" : "Cancel") { model?.cancelExport() }.disabled(cancelling).frame(maxWidth: .infinity, alignment: .trailing)

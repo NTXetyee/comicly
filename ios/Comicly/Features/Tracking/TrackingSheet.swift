@@ -101,7 +101,7 @@ struct TrackingSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(info.tracker.displayName).foregroundStyle(palette.label)
                             Text(state(info)).font(.footnote).foregroundStyle(palette.secondaryLabel)
-                            if info.connected, info.behind > 0 { Text("\(counted(Int(info.behind), "chapter", "chapters")) behind your progress").font(.footnote).foregroundStyle(palette.accentText) }
+                            if info.connected, info.behind > 0 { Text("\(counted(Int(info.behind), .chapter)) behind your progress").font(.footnote).foregroundStyle(palette.accentText) }
                         }
                         Spacer()
                         Text(!info.connected ? "Connect" : info.entry == nil ? "Track" : "Edit").font(.subheadline.weight(.semibold)).foregroundStyle(palette.accentText)

@@ -143,7 +143,7 @@ struct TrackingSettingsView: View {
             NavigationLink(value: AppRoute.syncCenter) {
                 RowLabel(title: "Sync center", note: LocalizedStringKey(model.queued == 0
                     ? String(localized: "Nothing waiting to be sent")
-                    : String(localized: "\(counted(model.queued, "change", "changes")) waiting to be sent") + (model.queueError.map { ": \($0)" } ?? "")))
+                    : String(localized: "\(counted(model.queued, .change)) waiting to be sent") + (model.queueError.map { ": \($0)" } ?? "")))
             }
             Button { Task { await model.backUp() } } label: {
                 HStack {
@@ -164,8 +164,8 @@ struct TrackingSettingsView: View {
         if model.listed == 0, model.removed == 0 { return String(localized: "Nothing on your \(name) list yet") }
         return switch (model.unlinked, model.removed) {
         case (0, 0): String(localized: "Every \(name) title has a source")
-        case (let some, 0): String(localized: "\(counted(some, "title needs", "titles need")) a source")
-        case (0, let some): String(localized: "\(counted(some, "title was", "titles were")) removed on \(name)")
+        case (let some, 0): plural(some, String(localized: "1 title needs a source"), String(localized: "\(some.formatted()) titles need a source"))
+        case (0, let some): plural(some, String(localized: "1 title was removed on \(name)"), String(localized: "\(some.formatted()) titles were removed on \(name)"))
         case (let some, let gone): String(localized: "\(some) without a source · \(gone) removed on \(name)")
         }
     }
@@ -260,7 +260,7 @@ struct SyncProgressView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Your lists become library folders. Each title is matched to your preferred source first, then your other sources.").font(.subheadline).foregroundStyle(palette.secondaryLabel)
             if let overview {
-                step("Lists pulled", overview.pulled ? counted(Int(overview.total), "title", "titles") : String(localized: "Pulling…"), isDone: overview.pulled)
+                step("Lists pulled", overview.pulled ? counted(Int(overview.total), .title) : String(localized: "Pulling…"), isDone: overview.pulled)
                 step("Folders created", overview.folders > 0 ? "\(overview.folders)" : "", isDone: overview.pulled)
                 step("Matching to sources", matching(overview, sync), isDone: overview.pulled && sync.matching?.isRunning != true && !sync.isRunning)
                 HStack(spacing: 12) {

@@ -54,6 +54,12 @@ final class Navigator {
         }
     }
 
+    /// The title's page is on top of the current tab.
+    func isShowing(_ title: TitleRef) -> Bool {
+        guard case .title(let shown)? = paths[tab]?.last else { return false }
+        return shown.sourceID == title.sourceID && shown.key == title.key
+    }
+
     /// Shows a title in the library, or the library itself, whatever is open.
     func showInLibrary(_ title: TitleRef?) {
         reader = nil

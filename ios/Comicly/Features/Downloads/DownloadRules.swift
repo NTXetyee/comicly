@@ -129,8 +129,8 @@ struct FinishTally {
         var title: String { downloaded == 0 ? String(localized: "Downloads failed") : String(localized: "Downloads finished") }
         var text: String {
             [
-                downloaded > 0 ? String(localized: "\(counted(downloaded, "chapter", "chapters")) downloaded") : nil,
-                failed > 0 ? String(localized: "\(counted(failed, "download", "downloads")) failed") : nil,
+                downloaded > 0 ? String(localized: "\(counted(downloaded, .chapter)) downloaded") : nil,
+                failed > 0 ? String(localized: "\(counted(failed, .download)) failed") : nil,
             ].compactMap { $0 }.joined(separator: ", ")
         }
     }

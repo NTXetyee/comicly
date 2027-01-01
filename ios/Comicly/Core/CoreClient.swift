@@ -75,7 +75,11 @@ final class CoreClient: Sendable {
             return try await run(body)
         } catch let failure as CoreFailure where failure.kind == .challenge {
             guard await challenges.pass(failure.detail) != nil else { throw failure }
-            return try await run(body)
+            do {
+                return try await run(body)
+            } catch let again as CoreFailure where again.kind == .challenge {
+                throw CoreFailure(kind: .refused, detail: again.detail)
+            }
         }
     }
 

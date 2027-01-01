@@ -60,7 +60,7 @@ struct BackupsView: View {
                 .accentToggle()
                 .accessibilityIdentifier("backups.automatic")
                 if settings.automatic {
-                    if let error = settings.lastError { Problem(error) }
+                    if let error = settings.lastError { Problem(coreText(error)) }
                     Button { picksFolder = true } label: {
                         RowText(
                             title: "Folder for automatic backups",
@@ -284,7 +284,7 @@ struct ImportPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             heading(result.title)
             lines(result.lines)
-            ForEach(result.problems, id: \.self) { Problem($0) }
+            ForEach(result.problems, id: \.self) { Problem(coreText($0)) }
             HStack {
                 Spacer()
                 Button("Close") { importer.clear() }.buttonStyle(.borderless).foregroundStyle(palette.accentText).accessibilityIdentifier("import.close")

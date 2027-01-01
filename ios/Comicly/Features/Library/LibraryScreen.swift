@@ -58,7 +58,7 @@ struct LibraryRoot: View {
             .sheet(item: $moving) { moving in MoveTitlesScreen(titleIDs: moving.ids) { model?.endSelection() }.onSheet() }
             .sheet(item: $changing) { entry in ChangeSourceSheet(titleID: entry.id) { _ in }.onSheet() }
             .confirmationDialog(
-                removing.count == 1 ? "Remove “\(removing[0].name)” from your library?" : "Remove \(counted(removing.count, "title", "titles")) from your library?",
+                removing.count == 1 ? "Remove “\(removing[0].name)” from your library?" : "Remove \(counted(removing.count, .title)) from your library?",
                 isPresented: Binding(get: { !removing.isEmpty }, set: { if !$0 { removing = [] } }), titleVisibility: .visible
             ) {
                 Button("Remove", role: .destructive) { Task { await model?.remove() } }
@@ -339,7 +339,7 @@ struct FolderPill: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
-        .accessibilityLabel(count.map { "\(title), \(counted($0, "title", "titles"))" } ?? title)
+        .accessibilityLabel(count.map { "\(title), \(counted($0, .title))" } ?? title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

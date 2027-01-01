@@ -6,6 +6,35 @@ struct WebSessionData: Hashable, Sendable {
     let userAgent: String?
 }
 
+/// What the in-app browser has in front of it (B6).
+enum CheckPage: Equatable, Sendable {
+    /// The check, or a page that turns visitors away: the user's turn.
+    case check
+    /// The site itself: the check is over.
+    case passed
+    /// An address made for the source's own requests, not for people (a POST opened as a page answers "Method not
+    /// allowed"). There is nothing to pass here: the site's front page has the check, if there is one.
+    case notAPage
+
+    /// Titles of checks that come with an ordinary status.
+    private static let titles = ["just a moment", "attention required", "checking your browser", "ddos-guard", "please wait"]
+
+    /// `mitigated`: Cloudflare's own word for it, the answer had `cf-mitigated: challenge`.
+    static func judge(status: Int, title: String?, mitigated: Bool) -> CheckPage {
+        let title = title?.lowercased() ?? ""
+        // Checks come with 403, 429 or 503; their titles are in the browser's language.
+        if mitigated || [403, 429, 503].contains(status) || titles.contains(where: title.contains) { return .check }
+        return status >= 400 ? .notAPage : .passed
+    }
+
+    /// The site's front page; nil when `url` is it already.
+    static func frontPage(_ url: URL) -> URL? {
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: true), parts.host != nil, !(parts.path.isEmpty || parts.path == "/") || parts.query != nil else { return nil }
+        (parts.path, parts.query, parts.fragment) = ("/", nil, nil)
+        return parts.url
+    }
+}
+
 /// One browser check at a time (B6). Calls that hit a check while another call's check for the same
 /// host is open wait for it and reuse its answer, so several challenged calls show the browser once.
 /// The core judges whether the session works: the caller retries its call once afterwards.

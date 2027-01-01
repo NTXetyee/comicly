@@ -41,7 +41,7 @@ struct OwnFilesProblems: ViewModifier {
             ) {
                 Button("Close", role: .cancel) {}
             } message: {
-                Text(files.problems.map { "\($0.name): \($0.reason)" }.joined(separator: "\n"))
+                Text(files.problems.map { "\($0.name): \(coreText($0.reason))" }.joined(separator: "\n"))
             }
             .alert("The files weren’t added", isPresented: Binding(get: { files.errorMessage != nil }, set: { if !$0 { files.errorMessage = nil } })) {
                 Button("Close", role: .cancel) {}

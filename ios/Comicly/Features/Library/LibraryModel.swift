@@ -208,8 +208,8 @@ final class LibraryModel {
 
     func mark(read: Bool) async {
         await bulk(
-            titles: read ? { String(localized: "\(counted($0, "title", "titles")) marked read") } : { String(localized: "\(counted($0, "title", "titles")) marked unread") },
-            chapters: read ? { String(localized: "\(counted($0, "chapter", "chapters")) marked read") } : { String(localized: "\(counted($0, "chapter", "chapters")) marked unread") }
+            titles: read ? { String(localized: "\(counted($0, .title)) marked read") } : { String(localized: "\(counted($0, .title)) marked unread") },
+            chapters: read ? { String(localized: "\(counted($0, .chapter)) marked read") } : { String(localized: "\(counted($0, .chapter)) marked unread") }
         ) { client, item in
             try await client.run { core in
                 let done = Set(try core.chapterProgress(sourceId: item.sourceID, mangaKey: item.key).filter(\.read).map(\.chapterKey))
@@ -229,7 +229,7 @@ final class LibraryModel {
         var refused: [String: any Error] = [:]
         await bulk(
             titles: nil,
-            chapters: { String(localized: "\(counted($0, "chapter", "chapters")) added to Downloads") },
+            chapters: { String(localized: "\(counted($0, .chapter)) added to Downloads") },
             none: upscaled ? String(localized: "Every unread chapter is already upscaled or queued") : String(localized: "Nothing to download")
         ) { client, item in
             guard item.hasSource else { return 0 }
@@ -258,7 +258,7 @@ final class LibraryModel {
     }
 
     func remove() async {
-        await bulk(titles: { String(localized: "\(counted($0, "title", "titles")) removed") }, chapters: nil) { client, item in
+        await bulk(titles: { String(localized: "\(counted($0, .title)) removed") }, chapters: nil) { client, item in
             try await client.removeFromLibrary(titleID: item.id)
             return 1
         }
@@ -283,7 +283,7 @@ final class LibraryModel {
 
     func apply(_ choices: [FolderChoice]) async {
         let add = Set(choices.filter { $0.chosen == .all }.map(\.id)), drop = Set(choices.filter { $0.chosen == .none }.map(\.id))
-        await bulk(titles: { String(localized: "Folders updated for \(counted($0, "title", "titles"))") }, chapters: nil) { client, item in
+        await bulk(titles: { String(localized: "Folders updated for \(counted($0, .title))") }, chapters: nil) { client, item in
             try await client.run { core in
                 let now = Set(try core.titleFolders(titleId: item.id))
                 let next = now.union(add).subtracting(drop)
@@ -328,12 +328,12 @@ final class LibraryModel {
             done = titles?(changedTitles)
         }
         note = done
-        if failed > 0 { message = String(localized: "\(counted(failed, "title", "titles")) failed: \(reason)") }
+        if failed > 0 { message = String(localized: "\(counted(failed, .title)) failed: \(reason)") }
         reloader.request()
     }
 
     /// "Reading · 3 titles" style status line under the title, with what was just done.
     static func statusLine(folder: FolderItem?, count: Int, note: String? = nil) -> String {
-        [folder?.name ?? String(localized: "All"), counted(count, "title", "titles"), note].compactMap { $0 }.joined(separator: " · ")
+        [folder?.name ?? String(localized: "All"), counted(count, .title), note].compactMap { $0 }.joined(separator: " · ")
     }
 }

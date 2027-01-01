@@ -85,6 +85,8 @@ final class ReaderModel {
     /// "Mark as completed?" is asked for this library title.
     private(set) var askCompleted: Int64?
     private(set) var isClosed = false
+    /// Closing leads to the title's page, wherever the reader was opened from.
+    private(set) var leadsToTitle = false
     /// The 0-based page on screen (the last page of a spread).
     private(set) var page = 0
 
@@ -448,6 +450,12 @@ final class ReaderModel {
     }
 
     // MARK: Leaving
+
+    /// "Return to title" on the last chapter's end page.
+    func returnToTitle() {
+        leadsToTitle = true
+        close()
+    }
 
     /// Leaves the reader. At the end of the title's last chapter it first asks to mark the title completed:
     /// when the setting is on, the title is in the library and not in Completed yet, and the source doesn't
