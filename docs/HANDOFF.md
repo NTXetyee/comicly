@@ -13,7 +13,7 @@
   built on branch `windows/v2`. What's in it and what isn't checked: `docs/status/windows.md`; the choices made: `docs/tasks/v2-windows.md`.
 - **Never open an older Comicly on a v2 library** (v1.2 doubles titles when MangaBaka is the preferred tracker). Test with `COMICLY_DATA_DIR`.
 - **Core 0.31.0** is on `windows/v2.1` and holds all of `android/v1.9.1` up to `4279c7c` (both had a 0.30.0). Android: merge this branch before the next core change.
-- **v2.1** is being built on `windows/v2.1` (`docs/status/windows.md`). The owner still has to make the Google Cloud project for sync.
+- **v2.1** is being built on `windows/v2.1` (`docs/status/windows.md`). Comicly is registered with Google since 2027-01-02.
 - **Next:** what the owner finds in v2.0; sync with a real cloud folder and two PCs; Marvel and DC sources (the owner passes the bot checks); Android.
 
 ## Update 2026-12-29 (night): Windows v1.2 released, with a setup program
