@@ -344,7 +344,7 @@ final class WalkthroughTests: XCTestCase {
         driver.rest()
         driver.shot("own-file-reader-settings")
         // Cut and whole.
-        driver.tap("reader.crop")
+        driver.flip("reader.crop")
         driver.rest(1)
         driver.shot("own-file-whole-page")
         driver.tap(x: 0.1, y: 0.95)
@@ -451,13 +451,13 @@ final class LooksTests: XCTestCase {
         driver.rest()
         driver.shot("settings")
         for page in ["appearance", "library", "reader", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about"] {
-            driver.tap("settings.\(page)")
+            driver.row("settings.\(page)")
             driver.rest(0.7)
             driver.shot("settings-\(page)")
             driver.back()
             driver.rest(0.4)
         }
-        driver.tap("settings.upscaling")
+        driver.row("settings.upscaling")
         driver.rest(12)
         driver.shot("settings-upscaling")
     }
@@ -529,7 +529,7 @@ final class LooksTests: XCTestCase {
             driver.shot("tr-\(name)")
         }
         for page in ["appearance", "library", "reader", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about", "upscaling"] {
-            driver.tap("settings.\(page)")
+            driver.row("settings.\(page)")
             driver.rest(0.7)
             driver.shot("tr-settings-\(page)")
             driver.back()

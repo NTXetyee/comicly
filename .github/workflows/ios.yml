@@ -92,6 +92,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: products, path: ios/products.tgz, retention-days: 3 }
 
+  # Every text has its Turkish (ios/tools/turkish).
+  turkish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: texts }
+      - run: python3 ios/tools/turkish/make.py texts.json && git diff --exit-code -- ios/Comicly/Resources/tr.lproj
+
   # Core ML outside the simulator, on a Mac's own processor.
   upscale:
     runs-on: macos-26-intel
@@ -178,7 +188,7 @@ jobs:
         with: { name: Comicly-ipa, path: ios/Comicly.ipa, if-no-files-found: error }
 
   release:
-    needs: [test, ipa, upscale]
+    needs: [logic, turkish, test, ipa, upscale]
     if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:

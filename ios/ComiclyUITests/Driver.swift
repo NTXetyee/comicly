@@ -42,6 +42,24 @@ struct Driver {
         if element.isHittable { element.tap() } else { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     }
 
+    /// A row of a long list: scrolls down to it first.
+    func row(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = app.descendants(matching: .any).matching(identifier: name).firstMatch
+        for _ in 0..<5 where !(element.waitForExistence(timeout: 1) && element.isHittable) { app.swipeUp(velocity: .slow) }
+        tap(name, file: file, line: line)
+    }
+
+    /// Flips a switch and checks that it did: a tap on its words does nothing.
+    func flip(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = app.switches[name].firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "No switch \(name)", file: file, line: line)
+        let before = element.value as? String
+        let inner = element.switches.firstMatch
+        if inner.exists { inner.tap() } else { element.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        rest(0.5)
+        XCTAssertNotEqual(element.value as? String, before, "\(name) didn't change", file: file, line: line)
+    }
+
     func button(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let element = app.buttons[name].firstMatch
         if !element.waitForExistence(timeout: 10) { shot("missing-\(name)"); XCTFail("No button \(name)", file: file, line: line) }
