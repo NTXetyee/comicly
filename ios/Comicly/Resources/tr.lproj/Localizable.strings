@@ -192,7 +192,6 @@
 "Chapter %@" = "Bölüm %1$@";
 "Chapters are upscaled with AnimeVideo v3 at the scale above after they download. WebP keeps every pixel in about a third less space than PNG." = "Bölümler indirildikten sonra AnimeVideo v3 ile yukarıdaki ölçekte üst ölçeklenir. WebP her pikseli korur ve PNG’den yaklaşık üçte bir az yer kaplar.";
 "Chapters read" = "Okunan bölüm";
-"Chapters you download are queued here. Downloads use %@." = "İndirdiğin bölümler burada sıraya girer. İndirilenler %1$@ yer kaplıyor.";
 "Chapters you download, original or upscaled, are queued here." = "İndirdiğin bölümler, özgün ya da üst ölçekli, burada sıraya girer.";
 "Chapters you read show up here by day, so you can pick up where you left off." = "Okuduğun bölümler burada gün gün görünür; kaldığın yerden devam edebilirsin.";
 "Chapters" = "Bölümler";
@@ -283,6 +282,7 @@
 "Download unread" = "Okunmamışları indir";
 "Download upscaled" = "Üst ölçekli indir";
 "Download" = "İndir";
+"Downloaded chapters are in each title’s chapter list. They use %@." = "İndirilen bölümler her serinin bölüm listesinde. %1$@ yer kaplıyorlar.";
 "Downloaded chapters stay in the app and read offline. Delete them from a title’s chapter list. Removing Comicly from the device removes them too." = "İndirilen bölümler uygulamada kalır ve çevrimdışı okunur. Serinin bölüm listesinden silebilirsin. Comicly’yi cihazdan kaldırırsan onlar da gider.";
 "Downloaded chapters" = "İndirilen bölümler";
 "Downloaded · waiting to upscale" = "İndirildi · üst ölçeklenmeyi bekliyor";
@@ -499,6 +499,7 @@
 "Nothing found" = "Bir şey bulunamadı";
 "Nothing in this folder" = "Bu klasör boş";
 "Nothing in your library matches “%@”." = "Kitaplığında “%1$@” ile eşleşen bir şey yok.";
+"Nothing is downloading" = "Şu anda indirilen bir şey yok";
 "Nothing is picked to move. Tap a title to pick a match." = "Taşınacak bir şey seçilmedi. Eşleşme seçmek için bir seriye dokun.";
 "Nothing matches" = "Eşleşen yok";
 "Nothing on your %@ list yet" = "%1$@ listende henüz bir şey yok";

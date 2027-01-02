@@ -24,6 +24,8 @@ Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Wo
   `-ui-tracker`) `testSyncCenter` (sending, undo, linking a title, keeping a removed one) and `testTrackingSheet` (find, change, Kitsu by hand, stop).
 - **A title on a light cover:** the shade under it began where the text did, so on a white cover the first of two lines was about 1.8:1. It fades in above the text now (5.7:1,
   calculated). Every fourth test cover is white to show it (not seen on a simulator yet when this was written). Android's shade starts 24 dp higher but is as thin there.
+- **Downloads** said "No downloads" above "Downloads use 151 KB" once the queue was empty. It says that nothing is downloading and where the chapters are. Windows and Android show
+  "No downloads" next to the size too.
 - The stand-in tracker can't mark a title as tracked in the real library, so `mini-28-linked` shows a linked title under "not on AniList" too. The real core does.
 - Titled sections are `ListSection` (`Theme/Components.swift`), which has the theme's gray; `Section("…")` has the system's fainter one.
 - Sync through Google (hidden, see below), and the system's alerts have the accent color.

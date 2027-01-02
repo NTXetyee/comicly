@@ -22,8 +22,8 @@ struct DownloadsPage: View {
                         ScrollTopAnchor()
                         EmptyStateView(
                             systemImage: "arrow.down.circle",
-                            title: "No downloads",
-                            message: model.usedBytes > 0 ? "Chapters you download are queued here. Downloads use \(byteText(model.usedBytes))." : "Chapters you download, original or upscaled, are queued here."
+                            title: model.usedBytes > 0 ? "Nothing is downloading" : "No downloads",
+                            message: model.usedBytes > 0 ? "Downloaded chapters are in each title’s chapter list. They use \(byteText(model.usedBytes))." : "Chapters you download, original or upscaled, are queued here."
                         )
                         .padding(.top, 60)
                     }
