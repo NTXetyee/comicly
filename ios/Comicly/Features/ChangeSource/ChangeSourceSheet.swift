@@ -62,12 +62,13 @@ struct ChangeSourceSheet: View {
                     if !model.isSearching, model.candidates.isEmpty { Text("None of your other sources found it. Try another name.").foregroundStyle(palette.secondaryLabel) }
                     if let error = model.errorMessage { Text(error).foregroundStyle(palette.danger) }
                 } header: {
-                    Text(model.isSearching ? "Searching your other sources…" : "Move to")
+                    Text(model.isSearching ? "Searching your other sources…" : "Move to").listNote()
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         if !model.isSearching, !model.candidates.isEmpty { Text(model.candidates[0].isConfident ? "Best matches first." : "No clear match: check the name before you switch.") }
                         if !model.failedSources.isEmpty { Text("Couldn’t search \(model.failedSources.formatted(.list(type: .and))).") }
                     }
+                    .listNote()
                 }
                 .themedRow()
                 MoveOptions(keepRead: $model.keepRead, keepFolders: $model.keepFolders, deleteDownloads: $model.deleteDownloads, hasDownloads: model.hasDownloads, isSeveral: false)
@@ -90,9 +91,9 @@ struct MoveOptions: View {
             Toggle("Keep my folders", isOn: $keepFolders).accentToggle()
             if hasDownloads { Toggle("Delete the old source’s downloads", isOn: $deleteDownloads).accentToggle() }
         } header: {
-            Text("When switching")
+            Text("When switching").listNote()
         } footer: {
-            Text(isSeveral ? "Tracking moves with each title. Nothing changes on your trackers." : "Tracking moves with the title. Nothing changes on your trackers.")
+            Text(isSeveral ? "Tracking moves with each title. Nothing changes on your trackers." : "Tracking moves with the title. Nothing changes on your trackers.").listNote()
         }
         .themedRow()
     }
@@ -211,9 +212,9 @@ struct MoveTitlesScreen: View {
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             } header: {
-                Text("Move to")
+                Text("Move to").listNote()
             } footer: {
-                Text("You’ll see what was found for each title before anything moves.")
+                Text("You’ll see what was found for each title before anything moves.").listNote()
             }
             .themedRow()
             MoveOptions(keepRead: $model.keepRead, keepFolders: $model.keepFolders, deleteDownloads: $model.deleteDownloads, hasDownloads: model.hasDownloads, isSeveral: true)

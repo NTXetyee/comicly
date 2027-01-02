@@ -98,10 +98,11 @@ struct Driver {
     }
 
     /// Apple's own check of what is on screen: names for VoiceOver, sizes to tap, contrast, text that is cut off. Each finding is
-    /// a line "AUDIT" in the log.
+    /// a line "AUDIT" in the log. Without its text size checks: they name every text, the system's own too, and take most of the
+    /// time. `testLargeText` has pictures of that.
     func audit(_ page: String) {
         do {
-            try app.performAccessibilityAudit { issue in
+            try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .trait]) { issue in
                 let element = issue.element
                 let name = element.map { "\($0.elementType.rawValue) \($0.identifier) “\($0.label.prefix(50))” \($0.frame.integral)" } ?? "?"
                 print("AUDIT \(page): \(issue.compactDescription) | \(name)")

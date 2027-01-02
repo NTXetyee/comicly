@@ -21,9 +21,9 @@ struct TrackingSettingsView: View {
                 Section {
                     ForEach(model.others, id: \.self) { tracker in other(tracker, model) }
                 } header: {
-                    Text("Other trackers · edited by hand")
+                    Text("Other trackers · edited by hand").listNote()
                 } footer: {
-                    Text("Edit these on a title’s tracking sheet. Sign-ins are kept in the Keychain of this device; passwords are never kept.")
+                    Text("Edit these on a title’s tracking sheet. Sign-ins are kept in the Keychain of this device; passwords are never kept.").listNote()
                 }
                 .themedRow()
             }
@@ -49,8 +49,9 @@ struct TrackingSettingsView: View {
         })
         .sheet(isPresented: $showsChoices) { if let model { TrackerChoiceSheet(model: model, onPick: pick).onSheet() } }
         .sheet(isPresented: $showsProgress) { SyncProgressSheet().onSheet() }
-        .confirmationDialog("Sign out of \(signingOut?.displayName ?? "")?", isPresented: Binding(get: { signingOut != nil }, set: { if !$0 { signingOut = nil } }), titleVisibility: .visible) {
+        .alert("Sign out of \(signingOut?.displayName ?? "")?", isPresented: Binding(get: { signingOut != nil }, set: { if !$0 { signingOut = nil } })) {
             Button("Sign out", role: .destructive) { if let tracker = signingOut { Task { await model?.signOut(tracker) } } }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Comicly forgets the sign-in on this device. Your list on \(signingOut?.displayName ?? "") stays as it is.")
         }
@@ -122,7 +123,7 @@ struct TrackingSettingsView: View {
             Button("Change the preferred tracker") { showsChoices = true }.foregroundStyle(palette.accentText)
             if model.account != nil { Button("Sign out", role: .destructive) { signingOut = model.preferred }.foregroundStyle(palette.danger) }
         } header: {
-            Text("Preferred tracker")
+            Text("Preferred tracker").listNote()
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let error = sync.error { Text("Last sync didn’t finish: \(error)").foregroundStyle(palette.danger) }
@@ -131,6 +132,7 @@ struct TrackingSettingsView: View {
                     Text("Finding sources for your \(model.preferred.displayName) titles: \(matching.done) of \(matching.total) checked, \(matching.linked) linked")
                 }
             }
+            .listNote()
         }
         .themedRow()
     }
@@ -154,7 +156,7 @@ struct TrackingSettingsView: View {
             }
             .buttonStyle(.plain)
         } footer: {
-            Text("Your \(name) list comes in on every sync. Titles join your library once they’re linked to a source. For linked titles, chapters you read, moves between tracker folders and removing them go back to \(name). Comicly keeps a copy of your list before every sync.")
+            Text("Your \(name) list comes in on every sync. Titles join your library once they’re linked to a source. For linked titles, chapters you read, moves between tracker folders and removing them go back to \(name). Comicly keeps a copy of your list before every sync.").listNote()
         }
         .themedRow()
     }
@@ -215,7 +217,7 @@ struct TrackerChoiceSheet: View {
                         .disabled(tracker == model.preferred)
                     }
                 } footer: {
-                    Text("The preferred tracker syncs both ways. The others are edited by hand on a title’s tracking sheet.")
+                    Text("The preferred tracker syncs both ways. The others are edited by hand on a title’s tracking sheet.").listNote()
                 }
                 .themedRow()
             }

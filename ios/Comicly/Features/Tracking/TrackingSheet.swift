@@ -55,7 +55,7 @@ struct TrackingSheet: View {
                 Text("Connect \(name) to keep this title’s status and chapters in sync.").foregroundStyle(palette.secondaryLabel)
                 Button("Connect \(name)") { connecting = model.preferred }.foregroundStyle(palette.accentText)
             } header: {
-                Text(name)
+                Text(name).listNote()
             }
             .themedRow()
         } else if let entry = model.entry {
@@ -65,7 +65,7 @@ struct TrackingSheet: View {
                 if let error = model.errorMessage { Text(error).foregroundStyle(palette.danger) }
                 Button("Stop tracking", role: .destructive) { (removeToo, stopping) = (false, true) }.foregroundStyle(palette.danger)
             } header: {
-                Text("\(name) · syncs by itself")
+                Text("\(name) · syncs by itself").listNote()
             }
             .themedRow()
             .alert("Stop tracking on \(name)?", isPresented: $stopping) {
@@ -142,6 +142,7 @@ struct ManualTrackerPage: View {
                             Text(page.info.localProgress > 0 ? "Read in Comicly: Ch. \(page.info.localProgress)" : "Nothing read in Comicly yet")
                             Text("Changes are sent when you tap Save.")
                         }
+                        .listNote()
                     }
                     .themedRow()
                 } else {
@@ -288,9 +289,9 @@ struct TrackerSearchSection: View {
                 }
             }
         } header: {
-            Text("Track on \(tracker.displayName)")
+            Text("Track on \(tracker.displayName)").listNote()
         } footer: {
-            Text("A title already on your list is linked as it is. A new one is added with the chapters read in Comicly.")
+            Text("A title already on your list is linked as it is. A new one is added with the chapters read in Comicly.").listNote()
         }
         .themedRow()
     }

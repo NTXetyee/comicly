@@ -3,6 +3,15 @@
 Released: [v1.9](https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9) (2027-01-02, core 0.32.1); before it [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) (2026-12-25, core 0.24.0)  
 Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Workflow: `.github/workflows/ios.yml` · Core 0.34.0
 
+## v1.9.1 (branch `ios/v1.9.1`, not released: needs the owner's OK)
+- **A PDF from another app could be called "damaged" when it arrived while Comicly was starting.** The core got its PDF reader late in the start (v1.9 has this too). It gets it
+  first now; `StartTests` opens one before the start is through.
+- **Questions that no button asks** (remove a title, uninstall a source, delete a folder, remove a list, sign out) are alerts in the middle with Cancel: on an iPad they
+  hung from the top of the page and pointed at nothing. "Cancel all" and "Clear history" point at their button.
+- **Contrast** (Apple's accessibility check, in the `large` job's log as `AUDIT`): gray text in the light theme is 5.2:1 instead of 4.3:1, text above and below lists has the theme's
+  gray instead of the system's (3.3:1), and read chapters are about 3:1 instead of 2:1. Darker than the design document's tokens; iOS only.
+- Sync through Google (hidden, see below), and the system's alerts have the accent color.
+
 ## v1.9: what Windows v2.1 and Android v1.9 have (2027-01-02, branch `ios/v1`)
 The features and choices are the ones approved for Windows and Android (`docs/tasks/v2-windows.md`), in iOS's own style. **Nobody has used it on a real iPhone or iPad yet.**
 - **Anime4K looked like no upscaling** (Windows' W16, the same cause): only its Upscale shader was shipped. Now mode A, Restore then Upscale.

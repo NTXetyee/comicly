@@ -17,11 +17,12 @@ struct AdvancedSettingsView: View {
                 ForEach(hosts, id: \.self) { Text($0) }
                 if !hosts.isEmpty { Button("Clear cookies", role: .destructive) { Task { await clear() } } }
             } header: {
-                Text("Browser checks")
+                Text("Browser checks").listNote()
             } footer: {
                 Text(hosts.isEmpty
                     ? "Some sites ask for a quick browser check before they load. They are listed here once you passed it."
                     : "Their cookies let Comicly load those sites. Clearing them means the next visit asks for a check again.")
+                    .listNote()
             }
             .themedRow()
             if isUnlocked {
@@ -31,9 +32,9 @@ struct AdvancedSettingsView: View {
                         .onChange(of: demoSources) { _, value in DeveloperSettings.demoSources = value }
                     Button("Hide developer options", role: .destructive) { (DeveloperSettings.isUnlocked, isUnlocked) = (false, false) }
                 } header: {
-                    Text("Developer")
+                    Text("Developer").listNote()
                 } footer: {
-                    Text("Restart Comicly to apply.")
+                    Text("Restart Comicly to apply.").listNote()
                 }
                 .themedRow()
             }

@@ -60,14 +60,14 @@ struct BrowseRoot: View {
             if model == nil { model = BrowseModel(client: app.client) }
             await model?.load()
         }
-        .confirmationDialog(
+        .alert(
             uninstalling.map { String(localized: "Uninstall \($0.name)?") } ?? "",
-            isPresented: Binding(get: { uninstalling != nil }, set: { if !$0 { uninstalling = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { uninstalling != nil }, set: { if !$0 { uninstalling = nil } })
         ) {
             Button("Uninstall", role: .destructive) {
                 if let source = uninstalling { Task { await model?.uninstall(source) } }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Titles in your library and your history stay.")
         }
@@ -121,7 +121,7 @@ struct BrowseRoot: View {
                     }
                 }
             } header: {
-                Text("Installed").id(ScrollTopAnchor.id)
+                Text("Installed").id(ScrollTopAnchor.id).listNote()
             }
 
             if !updates.isEmpty {
@@ -151,9 +151,9 @@ struct BrowseRoot: View {
                         .themedRow()
                     }
                 } header: {
-                    Text(available.count == model.notInstalled.count ? "Available from your source lists" : "Available · \(available.count) of \(counted(model.notInstalled.count, .source))")
+                    Text(available.count == model.notInstalled.count ? "Available from your source lists" : "Available · \(available.count) of \(counted(model.notInstalled.count, .source))").listNote()
                 } footer: {
-                    Text("Pull down to refresh your source lists.")
+                    Text("Pull down to refresh your source lists.").listNote()
                 }
             }
         }

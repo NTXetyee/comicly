@@ -63,9 +63,9 @@ struct UpscalingSettingsView: View {
             Section {
                 DeviceRows(status: status)
             } header: {
-                Text("This device")
+                Text("This device").listNote()
             } footer: {
-                Text("While you read, the faster of the graphics chip and the Neural Engine does the work. Downloads are upscaled on the Neural Engine, which keeps going when the screen is locked.")
+                Text("While you read, the faster of the graphics chip and the Neural Engine does the work. Downloads are upscaled on the Neural Engine, which keeps going when the screen is locked.").listNote()
             }
             .themedRow()
 
@@ -114,9 +114,9 @@ struct UpscalingSettingsView: View {
                 RowLabel(title: "Skip images taller than", note: "Long webtoon strips are shown as they are.")
             }
         } header: {
-            Text("While reading")
+            Text("While reading").listNote()
         } footer: {
-            Text("Titles you set in the reader keep their own choice.")
+            Text("Titles you set in the reader keep their own choice.").listNote()
         }
         .themedRow()
     }
@@ -130,9 +130,9 @@ struct UpscalingSettingsView: View {
             Toggle("Only while charging", isOn: binding(\.onlyWhileCharging, settings)).accentToggle()
             Toggle("Pause in Low Power Mode", isOn: binding(\.pauseInBatterySaver, settings)).accentToggle()
         } header: {
-            Text("Download upscaled")
+            Text("Download upscaled").listNote()
         } footer: {
-            Text("Chapters are upscaled with AnimeVideo v3 at the scale above after they download. WebP keeps every pixel in about a third less space than PNG.")
+            Text("Chapters are upscaled with AnimeVideo v3 at the scale above after they download. WebP keeps every pixel in about a third less space than PNG.").listNote()
         }
         .themedRow()
     }
@@ -155,9 +155,9 @@ struct UpscalingSettingsView: View {
                 Text(cacheSize == 0 ? String(localized: "Empty") : byteText(cacheSize)).foregroundStyle(palette.secondaryLabel)
             }
         } header: {
-            Text("Storage")
+            Text("Storage").listNote()
         } footer: {
-            Text("Upscaled pages are kept so they show at once next time. The oldest go first.")
+            Text("Upscaled pages are kept so they show at once next time. The oldest go first.").listNote()
         }
         .themedRow()
     }

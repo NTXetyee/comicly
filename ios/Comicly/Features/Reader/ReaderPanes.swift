@@ -105,9 +105,9 @@ struct ReaderSettingsPane: View {
                     settings.hideBars
                     settings.keepScreenOn
                 } header: {
-                    Text("Controls")
+                    Text("Controls").listNote()
                 } footer: {
-                    Text("Display and controls apply to every title.")
+                    Text("Display and controls apply to every title.").listNote()
                 }
                 .themedRow()
             }
@@ -270,9 +270,9 @@ struct ReaderSettingsView: View {
                 rows.crop
                 rows.gaps
             } header: {
-                Text("Defaults")
+                Text("Defaults").listNote()
             } footer: {
-                Text("Auto picks right to left for manga, and long strip for manhwa, manhua and webtoons. Crop borders takes empty margins off pages, except for webtoons.")
+                Text("Auto picks right to left for manga, and long strip for manhwa, manhua and webtoons. Crop borders takes empty margins off pages, except for webtoons.").listNote()
             }
             .themedRow()
             Section("Controls") {

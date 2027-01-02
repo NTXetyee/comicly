@@ -35,9 +35,9 @@ struct SyncCenterScreen: View {
                                 .accessibilityElement(children: .combine)
                             }
                         } header: {
-                            Text("Waiting to send")
+                            Text("Waiting to send").listNote()
                         } footer: {
-                            Text("Sync now tries these again.")
+                            Text("Sync now tries these again.").listNote()
                         }
                         .themedRow()
                     }
@@ -129,9 +129,9 @@ struct LinkTitlesScreen: View {
                         row(entry) { SourceActionButton(title: "Link", busy: false) { model.openLink(entry) }.accessibilityLabel("Link \(entry.title) to a source") }
                     }
                 } header: {
-                    Text(model.unlinked.isEmpty ? "To link" : "\(counted(model.unlinked.count, .title)) to link")
+                    Text(model.unlinked.isEmpty ? "To link" : "\(counted(model.unlinked.count, .title)) to link").listNote()
                 } footer: {
-                    Text("After each sync Comicly searches your sources for your \(name) titles and links the clear matches by itself. The ones left here had no clear match: link them yourself and they join your library in their tracker folder, with your \(name) progress. Installing another source searches again.")
+                    Text("After each sync Comicly searches your sources for your \(name) titles and links the clear matches by itself. The ones left here had no clear match: link them yourself and they join your library in their tracker folder, with your \(name) progress. Installing another source searches again.").listNote()
                 }
                 .themedRow()
                 if !model.removed.isEmpty {
@@ -143,9 +143,9 @@ struct LinkTitlesScreen: View {
                             }
                         }
                     } header: {
-                        Text("Removed on \(name)")
+                        Text("Removed on \(name)").listNote()
                     } footer: {
-                        Text("No longer on your \(name). Keep it here, or remove it from your library too.")
+                        Text("No longer on your \(name). Keep it here, or remove it from your library too.").listNote()
                     }
                     .themedRow()
                 }
@@ -241,7 +241,7 @@ struct LinkSheet: View {
                         .accessibilityAddTraits(isPicked ? .isSelected : [])
                     }
                 } footer: {
-                    Text("Pick the title to read “\(link?.entry.title ?? "")” from. It’s added to your library with your \(model.tracker.displayName) progress.")
+                    Text("Pick the title to read “\(link?.entry.title ?? "")” from. It’s added to your library with your \(model.tracker.displayName) progress.").listNote()
                 }
                 .themedRow()
             }

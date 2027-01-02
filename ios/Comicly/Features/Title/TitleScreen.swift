@@ -69,7 +69,7 @@ struct TitleScreen: View {
                 .onSheet()
             }
         }
-        .confirmationDialog("Remove “\(model?.title ?? ref.title)” from your library?", isPresented: $confirmsRemove, titleVisibility: .visible) {
+        .alert("Remove “\(model?.title ?? ref.title)” from your library?", isPresented: $confirmsRemove) {
             Button("Remove", role: .destructive) {
                 Task {
                     await model?.remove()
@@ -77,6 +77,7 @@ struct TitleScreen: View {
                     if model?.isOwnFiles == true, model?.isInLibrary == false, navigator.paths[navigator.tab]?.last == .title(ref) { navigator.paths[navigator.tab]?.removeLast() }
                 }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(model?.isOwnFiles == true
                 ? "It leaves every folder and, once a tracker is connected, your tracker list too. Comicly’s copy of the files is deleted; your own files stay where they are."
@@ -559,9 +560,9 @@ struct FolderPickerSheet: View {
                 Section {
                     ForEach(app.trackerFolders) { folder in row(folder) }
                 } header: {
-                    Text("Status")
+                    Text("Status").listNote()
                 } footer: {
-                    Text("A title can be in one status folder and any number of your folders.")
+                    Text("A title can be in one status folder and any number of your folders.").listNote()
                 }
                 Section("Your folders") {
                     ForEach(app.customFolders) { folder in row(folder) }

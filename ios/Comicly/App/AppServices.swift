@@ -46,6 +46,8 @@ final class AppServices {
         let documents = isTesting ? FileManager.default.temporaryDirectory : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: defaults)
         downloads = DownloadKeeper(client: client, notifications: notifications, defaults: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
+        // Before anything else: a PDF that another app opens with Comicly arrives while the app starts.
+        try? client.now { $0.setPdfReader(reader: PDFPages()) }
         if !isTesting { startBackups() }
     }
 
@@ -61,10 +63,7 @@ final class AppServices {
         refresher.notify = { [notifications] text in notifications.post(.newChapters, title: String(localized: "New chapters"), text: text) }
 
         let upscaler = DownloadUpscaler(upscaler: upscaler) { !front.isActive }
-        try? await client.run {
-            $0.setPageUpscaler(upscaler: upscaler)
-            $0.setPdfReader(reader: PDFPages())
-        }
+        try? await client.run { $0.setPageUpscaler(upscaler: upscaler) }
         watchPower()
         network.start { [downloads] online in Task { await downloads.networkChanged(online) } }
         await downloads.start()

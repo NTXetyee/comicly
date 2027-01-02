@@ -46,14 +46,17 @@ struct DownloadsPage: View {
                 }
             }
             if let model, !model.items.isEmpty {
-                ToolbarItem(placement: .primaryAction) { Button("Cancel all", systemImage: "xmark") { confirmsCancel = true } }
+                ToolbarItem(placement: .primaryAction) {
+                    // On the button, which is where the question then points.
+                    Button("Cancel all", systemImage: "xmark") { confirmsCancel = true }
+                        .confirmationDialog("Cancel \(counted(model.items.count, .download))?", isPresented: $confirmsCancel, titleVisibility: .visible) {
+                            Button("Cancel all", role: .destructive) { Task { await model.cancelAll() } }
+                            Button("Keep", role: .cancel) {}
+                        } message: {
+                            Text("The queue is emptied. Chapters already downloaded stay.")
+                        }
+                }
             }
-        }
-        .confirmationDialog("Cancel \(counted(model?.items.count ?? 0, .download))?", isPresented: $confirmsCancel, titleVisibility: .visible) {
-            Button("Cancel all", role: .destructive) { Task { await model?.cancelAll() } }
-            Button("Keep", role: .cancel) {}
-        } message: {
-            Text("The queue is emptied. Chapters already downloaded stay.")
         }
         .task {
             if model == nil { model = DownloadsModel(client: services.client, pause: services.downloads.pause) }
@@ -78,9 +81,9 @@ struct DownloadsPage: View {
                         Task { await model.move(id, before: target) }
                     }
                 } header: {
-                    Text(section.kind.title)
+                    Text(section.kind.title).listNote()
                 } footer: {
-                    if section.id == model.sections.last?.id, model.usedBytes > 0 { Text("Downloads use \(byteText(model.usedBytes)).") }
+                    if section.id == model.sections.last?.id, model.usedBytes > 0 { Text("Downloads use \(byteText(model.usedBytes)).").listNote() }
                 }
             }
             .themedRow()
@@ -149,18 +152,18 @@ struct DownloadSettingsView: View {
                 }
                 if let free { HStack { Text("Free on this device"); Spacer(); Text(byteText(free)).foregroundStyle(palette.secondaryLabel) } }
             } header: {
-                Text("Storage")
+                Text("Storage").listNote()
             } footer: {
-                Text("Downloaded chapters stay in the app and read offline. Delete them from a title’s chapter list. Removing Comicly from the device removes them too.")
+                Text("Downloaded chapters stay in the app and read offline. Delete them from a title’s chapter list. Removing Comicly from the device removes them too.").listNote()
             }
             .themedRow()
             Section {
                 Button("Open Downloads") { navigator.openPage(.downloads) }.foregroundStyle(palette.accentText)
             } footer: {
                 if #available(iOS 26, *) {
-                    Text("Downloads go on while you use other apps. The system shows how far they are.")
+                    Text("Downloads go on while you use other apps. The system shows how far they are.").listNote()
                 } else {
-                    Text("Downloads go on for a moment after you leave the app. The rest continues when you come back.")
+                    Text("Downloads go on for a moment after you leave the app. The rest continues when you come back.").listNote()
                 }
             }
             .themedRow()

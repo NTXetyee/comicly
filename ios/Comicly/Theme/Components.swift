@@ -109,6 +109,7 @@ struct TextLinkButton: View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(palette.accentText)
                 .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -125,6 +126,11 @@ extension View {
     /// Row background for grouped lists.
     func themedRow() -> some View {
         modifier(ThemedRowModifier())
+    }
+
+    /// The text above and below a list's sections. The system's own gray is too faint on the themed background.
+    func listNote() -> some View {
+        modifier(ListNoteModifier())
     }
 
     /// Toggles use the lime fill in every theme.
@@ -150,6 +156,13 @@ private struct ThemedListModifier: ViewModifier {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(palette.background)
+    }
+}
+
+private struct ListNoteModifier: ViewModifier {
+    @Environment(\.palette) var palette
+    func body(content: Content) -> some View {
+        content.foregroundStyle(palette.secondaryLabel)
     }
 }
 

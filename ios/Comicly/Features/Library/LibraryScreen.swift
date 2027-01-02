@@ -59,11 +59,12 @@ struct LibraryRoot: View {
             }
             .sheet(item: $moving) { moving in MoveTitlesScreen(titleIDs: moving.ids) { model?.endSelection() }.onSheet() }
             .sheet(item: $changing) { entry in ChangeSourceSheet(titleID: entry.id) { _ in }.onSheet() }
-            .confirmationDialog(
+            .alert(
                 removing.count == 1 ? "Remove “\(removing[0].name)” from your library?" : "Remove \(counted(removing.count, .title)) from your library?",
-                isPresented: Binding(get: { !removing.isEmpty }, set: { if !$0 { removing = [] } }), titleVisibility: .visible
+                isPresented: Binding(get: { !removing.isEmpty }, set: { if !$0 { removing = [] } })
             ) {
                 Button("Remove", role: .destructive) { Task { await model?.remove() } }
+                Button("Cancel", role: .cancel) {}
             } message: {
                 let copies = removing.contains(where: \.isOwnFile)
                 Text(removing.count == 1

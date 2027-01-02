@@ -70,13 +70,14 @@ struct HistoryRoot: View {
                     } label: {
                         Label("Clear history", systemImage: "trash")
                     }
+                    // On the button, which is where the question then points.
+                    .confirmationDialog("Clear all history?", isPresented: $confirmsClear, titleVisibility: .visible) {
+                        Button("Clear history", role: .destructive) { Task { await clear() } }
+                    } message: {
+                        Text("Titles stay in your library.")
+                    }
                 }
             }
-        }
-        .confirmationDialog("Clear all history?", isPresented: $confirmsClear, titleVisibility: .visible) {
-            Button("Clear history", role: .destructive) { Task { await clear() } }
-        } message: {
-            Text("Titles stay in your library.")
         }
         .task(id: app.historyRevision) { await load() }
         .errorAlert($errorMessage)

@@ -49,7 +49,7 @@ struct BackupsView: View {
             .fileMover(isPresented: Binding(get: { model.written != nil }, set: { if !$0, model.written != nil { model.finishSaving(nil) } }), file: model.written) { model.finishSaving($0) }
             if let error = model.saveError { Problem(error) }
         } header: {
-            Text("Back up")
+            Text("Back up").listNote()
         }
         .themedRow()
         if let settings = model.settings {

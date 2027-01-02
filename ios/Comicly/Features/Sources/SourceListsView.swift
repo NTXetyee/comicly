@@ -36,9 +36,9 @@ struct SourceListsView: View {
                         }
                 }
             } header: {
-                if !lists.isEmpty { Text("Your source lists") }
+                if !lists.isEmpty { Text("Your source lists").listNote() }
             } footer: {
-                if !lists.isEmpty { Text("Any Aidoku-compatible list works. Sources you install stay installed if you remove their list.") }
+                if !lists.isEmpty { Text("Any Aidoku-compatible list works. Sources you install stay installed if you remove their list.").listNote() }
             }
 
             Section {
@@ -71,14 +71,14 @@ struct SourceListsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refresh() }
         .task(id: app.sourcesRevision) { await load() }
-        .confirmationDialog(
+        .alert(
             removing.map { String(localized: "Remove “\($0.name)”?") } ?? "",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
         ) {
             Button("Remove list", role: .destructive) {
                 if let list = removing { Task { await remove(list) } }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Sources you installed from it stay installed.")
         }

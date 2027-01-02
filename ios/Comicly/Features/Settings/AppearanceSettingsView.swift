@@ -66,7 +66,7 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.menu)
                 .themedRow()
             } header: {
-                Text("Library grid")
+                Text("Library grid").listNote()
             }
 
             // The system keeps each app's language, and restarts the app with it.
@@ -86,7 +86,7 @@ struct AppearanceSettingsView: View {
                 .accessibilityHint("Opens Comicly’s page in the Settings app")
                 .accessibilityIdentifier("settings.language")
             } footer: {
-                Text("English or Turkish. Change it in the Settings app, under Comicly › Language.")
+                Text("English or Turkish. Change it in the Settings app, under Comicly › Language.").listNote()
             }
             .themedRow()
         }

@@ -53,9 +53,9 @@ struct LibrarySettingsView: View {
                 toggle("Skip completed titles", { $0.refreshOngoingOnly }, { $0.refreshOngoingOnly = $1 })
                 toggle("Skip titles not started", { $0.refreshSkipUnstarted }, { $0.refreshSkipUnstarted = $1 })
             } header: {
-                Text("Library refresh")
+                Text("Library refresh").listNote()
             } footer: {
-                Text("Pull down on Library or Updates to check your sources for new chapters and pull changes from your preferred tracker.")
+                Text("Pull down on Library or Updates to check your sources for new chapters and pull changes from your preferred tracker.").listNote()
             }
         }
         .themedList()
@@ -116,9 +116,9 @@ struct FoldersEditor: View {
                     .themedRow()
                 }
             } header: {
-                Text("Tracker folders")
+                Text("Tracker folders").listNote()
             } footer: {
-                Text("These follow your preferred tracker’s statuses. Moving a title between them changes its status on the tracker.")
+                Text("These follow your preferred tracker’s statuses. Moving a title between them changes its status on the tracker.").listNote()
             }
 
             Section {
@@ -161,9 +161,9 @@ struct FoldersEditor: View {
                 .accessibilityIdentifier("folders.new")
                 .themedRow()
             } header: {
-                Text("Your folders")
+                Text("Your folders").listNote()
             } footer: {
-                Text("A title can be in one tracker folder and any number of your folders.")
+                Text("A title can be in one tracker folder and any number of your folders.").listNote()
             }
         }
         .themedList()
@@ -194,16 +194,16 @@ struct FoldersEditor: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog(
+        .alert(
             deleting.map { String(localized: "Delete “\($0.name)”?") } ?? "",
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
         ) {
             Button("Delete folder", role: .destructive) {
                 if let folder = deleting {
                     Task { await editor?.delete(folder) }
                 }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Titles in this folder stay in your library.")
         }

@@ -106,6 +106,7 @@ struct PasswordSignInSheet: View {
                         Text("Comicly sends these to \(tracker.displayName) once to sign in. The password isn’t kept.")
                         if let error = state.error { Text(error).foregroundStyle(palette.danger) }
                     }
+                    .listNote()
                 }
                 .themedRow()
             }

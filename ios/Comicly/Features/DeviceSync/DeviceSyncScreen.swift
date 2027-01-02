@@ -42,7 +42,7 @@ struct DeviceSyncView: View {
             .accessibilityIdentifier("devsync.pick")
             if let error = sync.errorMessage { Problem(error) }
         } footer: {
-            Text("Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files.")
+            Text("Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files.").listNote()
         }
         .themedRow()
     }
@@ -92,10 +92,10 @@ struct DeviceSyncView: View {
                 )
             }
         } header: {
-            Text("Other devices")
+            Text("Other devices").listNote()
         } footer: {
             if sync.others.isEmpty {
-                Text(sync.account != nil ? "No other device yet. Sign in to the same Google account in Comicly there." : "No other device yet. Turn this on in Comicly there and pick the same folder.")
+                Text(sync.account != nil ? "No other device yet. Sign in to the same Google account in Comicly there." : "No other device yet. Turn this on in Comicly there and pick the same folder.").listNote()
             }
         }
         .themedRow()
