@@ -74,12 +74,16 @@ struct RootView: View {
 @available(iOS 18, *)
 private struct AdaptiveTabs: View {
     let isWide: Bool
-    @Environment(AppModel.self) var model
     @Environment(Navigator.self) var navigator
+    /// The sidebar is open and lists the library with its folders.
+    @State var listsLibrary = false
 
     var body: some View {
         TabView(selection: navigator.selection) {
+            // While the sidebar lists the library itself, its tab is only in the bar. Left out of the sidebar for good, it
+            // would be missing in the bar too.
             Tab("Library", systemImage: "books.vertical", value: AppTab.library) { LibraryScreen() }
+                .defaultVisibility(listsLibrary ? .hidden : .automatic, for: .sidebar)
             if isWide {
                 Tab("Updates", systemImage: "bell", value: AppTab.updates) { UpdatesScreen() }
                 Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) { DownloadsScreen() }
@@ -93,15 +97,17 @@ private struct AdaptiveTabs: View {
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchScreen() }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .tabViewSidebarFooter { SidebarFolders() }
+        .tabViewSidebarHeader { SidebarLibrary(isListed: $listsLibrary) }
         .modifier(MinimizeTabBarOnScroll())
     }
 }
 
-/// The library's folders in the sidebar. They are no tabs: an opened one would come into the bar at the top as well. They
-/// open the library on that folder.
+/// The library and its folders, first in the sidebar. The folders are no tabs: an opened one would come into the bar at the
+/// top as well. They open the library on that folder. Without titles there are no folders to show, and Library is a tab
+/// like the others.
 @available(iOS 18, *)
-private struct SidebarFolders: View {
+private struct SidebarLibrary: View {
+    @Binding var isListed: Bool
     @Environment(AppModel.self) var model
     @Environment(Navigator.self) var navigator
     @Environment(\.palette) var palette
@@ -109,28 +115,35 @@ private struct SidebarFolders: View {
     var body: some View {
         if model.libraryCount > 0, !model.folders.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Library folders")
+                Text("Library")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.secondaryLabel)
                     .padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(model.folders) { folder in row(folder) }
+                if model.preferences.showAllFolder {
+                    row(nil, String(localized: "All"), "books.vertical", model.libraryCount).accessibilityIdentifier("sidebar.all")
+                }
+                ForEach(model.folders) { folder in
+                    row(folder.id, folder.name, folder.systemImage, folder.titleCount).accessibilityIdentifier("sidebar.folder")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear { isListed = true }
+            .onDisappear { isListed = false }
         }
     }
 
-    func row(_ folder: FolderItem) -> some View {
-        let isOpen = navigator.tab == .library && navigator.libraryFolder == folder.id
+    func row(_ folder: Int64?, _ name: String, _ systemImage: String, _ count: Int) -> some View {
+        let isOpen = navigator.tab == .library && navigator.libraryFolder == folder
         return Button {
-            navigator.show(folder: folder.id)
+            navigator.show(folder: folder)
             Sidebar.closeOverPage()
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: folder.systemImage).frame(width: 24).accessibilityHidden(true)
-                Text(folder.name).lineLimit(1)
+                Image(systemName: systemImage).frame(width: 24).accessibilityHidden(true)
+                Text(name).lineLimit(1)
                 Spacer(minLength: 8)
-                if folder.titleCount > 0 { Text(folder.titleCount, format: .number).font(.subheadline).foregroundStyle(palette.secondaryLabel) }
+                if count > 0 { Text(count, format: .number).font(.subheadline).foregroundStyle(palette.secondaryLabel) }
             }
             .foregroundStyle(isOpen ? palette.accentText : palette.label)
             .padding(.horizontal, 12)
@@ -140,9 +153,8 @@ private struct SidebarFolders: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
-        .accessibilityLabel(Text(verbatim: "\(folder.name), \(counted(folder.titleCount, .title))"))
+        .accessibilityLabel(Text(verbatim: "\(name), \(counted(count, .title))"))
         .accessibilityAddTraits(isOpen ? .isSelected : [])
-        .accessibilityIdentifier("sidebar.folder")
     }
 }
 

@@ -11,8 +11,9 @@ Their library from the PC came over with a backup. What they said about it:
 - **Settings at the top right** of Library, Updates and Browse on an iPad, besides the sidebar (they asked for both). It opens over the page, so Back leads there again.
 - **The backgrounds stayed green with another accent color:** the theme's grays lean toward lime. They turn toward the picked color, equally light (`Theme/Tint.swift`). Windows and
   Android have the same green grays.
-- In the sidebar the folders are rows of the app's own, no tabs (`SidebarFolders`): a folder's tab would always come into the bar. SwiftUI can't close the sidebar, so
-  `Sidebar.closeOverPage` asks the system's tab bar controller. Being tried on branch `spike/ios-sidebar`: the folders right under Library.
+- In the sidebar the library and its folders are rows of the app's own at the top, no tabs (`SidebarLibrary`): a folder's tab would always come into the bar. The Library tab is hidden
+  from the sidebar only while it is open; hidden for good, it was missing in the bar too. SwiftUI can't close the sidebar, so `Sidebar.closeOverPage` asks the system's tab bar
+  controller. Six ways were tried in a small app on a simulator first (branch `spike/ios-sidebar`, throwaway).
 - **Swiping between folders was instant:** the folders are pages side by side that follow the finger; the pills stay above them.
 - For the App Store (docs/QUESTIONS.md, decision 1): `PrivacyInfo.xcprivacy` and a link to the privacy policy in Settings › About.
 - **Sign-ins outlived the app:** iOS keeps the Keychain of a deleted app. A start without a library (first install, or installed again) clears Comicly's entries; an update doesn't.

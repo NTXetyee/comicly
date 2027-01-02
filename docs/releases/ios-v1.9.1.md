@@ -4,7 +4,7 @@ The changes at the top come from the first hours on a real iPad. Please say what
 
 **New**
 - Swipe between folders and the page follows your finger. The folders stay at the top while you scroll.
-- In the iPad's sidebar, folders open inside Library instead of as a tab of their own.
+- In the iPad's sidebar, your folders are right under Library and open inside it, not as a tab of their own.
 - Settings is at the top right on iPad, as well as in the sidebar.
 - Another accent color also tints the backgrounds, which stayed greenish.
 

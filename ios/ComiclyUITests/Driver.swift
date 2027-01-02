@@ -91,6 +91,9 @@ struct Driver {
         let inBar = app.tabBars.buttons[name].firstMatch
         if inBar.waitForExistence(timeout: 3) { return inBar.tap() }
         if app.frame.width > 700, app.frame.width < app.frame.height { openSidebar() }
+        // With titles in it, the library is a list of its own in the sidebar.
+        let library = app.descendants(matching: .any).matching(identifier: "sidebar.all").firstMatch
+        if ["Library", "Kitaplık", "Kütüphane"].contains(name), library.exists { return library.tap() }
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %d AND elementType != %d", name, XCUIElement.ElementType.staticText.rawValue, XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 5), "No tab \(name)", file: file, line: line)
         found.tap()
