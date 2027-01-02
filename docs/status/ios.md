@@ -1,7 +1,7 @@
 # iPhone and iPad status
 
-Released: [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) (2026-12-25, core 0.24.0)  
-Branch: `ios/v1`, from alpha v0.1 with `windows/v2.1` merged in · Workflow: `.github/workflows/ios.yml` · Core 0.31.1
+Released: [v1.9](https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9) (2027-01-02, core 0.32.1); before it [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) (2026-12-25, core 0.24.0)  
+Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Workflow: `.github/workflows/ios.yml` · Core 0.34.0
 
 ## v1.9: what Windows v2.1 and Android v1.9 have (2027-01-02, branch `ios/v1`)
 The features and choices are the ones approved for Windows and Android (`docs/tasks/v2-windows.md`), in iOS's own style. **Nobody has used it on a real iPhone or iPad yet.**
@@ -17,7 +17,7 @@ The features and choices are the ones approved for Windows and Android (`docs/ta
 - **Found on the way:** two quick changes of a setting could save the older one; downloads and upscaled pages went into the device's iCloud backup; upscaling on the graphics chip
   waits while a page moves, as on Android (not measured).
 
-**Checked** on simulators (iPad mini 6, iPad Air, iPhone 17 Pro; iOS 26.5), used step by step: a PDF handed over by another app, its page, reading, crop on and off, removing it; a Comicly
+**Checked** on simulators (iPad mini 6, iPad Air, iPhone 17 Pro; iOS 26.5), used step by step: a PDF handed over by another app, its page, reading, crop on and off, removing it; swiping between folders; Turkish on an iPhone; a Comicly
 backup: preview, import, the library after it; every settings page; violet; large text; two pages side by side when cropped.
 **By test:** two devices syncing through a folder (titles, removals, renaming, the folder gone and back), CBZ files, backups in a picked folder, messages of the core in Turkish.
 A library made by alpha v0.1's core opens with everything in it.

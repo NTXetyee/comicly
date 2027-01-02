@@ -1,8 +1,11 @@
 # Comicly handoff
 
-## Update 2027-01-02: iPhone and iPad catch up
-- **Branch `ios/v1`**: iOS alpha v0.1 with `windows/v2.1` merged in, **core 0.31.1**. Merge it before the next core change: it holds iOS's fix for
-  downloads after the app's folder moved (`Db::relocate`), which the other branches never had. State and order of work: `docs/status/ios.md`. Not released.
+## Update 2027-01-02: iPhone and iPad v1.9 released
+- **Released:** <https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9> (core 0.32.1, built on `ios/v1`), also in the AltStore source. Nobody has used it on a real device.
+- **How:** run `ios.yml` by hand with `release_tag`, which makes a draft after every job passed; then `ios/scripts/publish.sh <tag> <worktree of main>` pushes the README and
+  website, publishes, and updates the AltStore source in one go.
+- **Branch `ios/v1.9.1`** (core 0.34.0) holds `windows/v2.1` and `android/v1.9.1`. Merge it before the next core change: it has iOS's fixes for files after the app's folder
+  moved, and for cancelled downloads. State: `docs/status/ios.md`. Waits for the owner: a Google client for iOS (question 43).
 
 ## Update 2026-12-31 (evening): Android has what Windows v2.0 has
 - **Branch `android/v2`** (core 0.29.1 = 0.29.0 plus the import preview fix): `docs/status/android.md`. Not merged, not released.
