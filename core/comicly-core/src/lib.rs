@@ -36,6 +36,7 @@ mod own_files;
 mod preferred;
 mod reader;
 mod runtime;
+mod servers;
 mod source;
 mod sync;
 mod synclog;
@@ -63,6 +64,7 @@ pub use migration::{MigrateBatchResult, MigrateOptions, MigrateResult, Migration
 pub use model::*;
 pub use own_files::{own_files_source, own_page, AddFilesResult, FileProblem};
 pub use preferred::TrackerOverview;
+pub use servers::{AddedServer, ComicServer, ServerSignIn};
 pub use source::files::PdfReader;
 use source::{demo, files, package, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
@@ -145,6 +147,7 @@ pub struct Core {
     device_sync: device_sync::Busy,
     drive: google_drive::Session,
     importing: backup::Importing,
+    servers_ctl: Arc<servers::Ctl>,
 }
 
 #[uniffi::export]
@@ -612,6 +615,7 @@ impl Core {
         page_count: u32,
     ) -> Result<(), CoreError> {
         let became_read;
+        let was_read;
         let title_id;
         {
             let db = self.db.lock().unwrap();
@@ -622,13 +626,22 @@ impl Core {
                 .title_id(&source_id, &manga_key)?
                 .ok_or(CoreError::TitleNotFound)?;
             title_id = id;
-            let was_read = db
+            was_read = db
                 .progress(id)?
                 .iter()
                 .any(|p| p.chapter_key == chapter.key && p.read);
             db.set_progress(id, &chapter.key, page, page_count)?;
             became_read = !was_read && page_count > 0 && page + 1 >= page_count;
             db.record_history(id, Some(&chapter.key), Some(&reader::label(&chapter)))?;
+        }
+        // Leafing through a read book again doesn't make it unread on its server.
+        if !was_read {
+            self.tell_server(
+                &source_id,
+                std::slice::from_ref(&chapter.key),
+                Some(page + 1),
+                became_read,
+            );
         }
         self.emit(CoreEvent::HistoryChanged);
         if became_read {
@@ -654,6 +667,7 @@ impl Core {
             db.mark_read(id, &chapter_keys, read)?;
             id
         };
+        self.tell_server(&source_id, &chapter_keys, None, read);
         self.emit(CoreEvent::LibraryChanged);
         // Unread lowers the tracker when the highest chapter read goes down (decision 27).
         if read {
@@ -893,6 +907,7 @@ impl Core {
             device_sync: device_sync::Busy::default(),
             drive: google_drive::Session::default(),
             importing: backup::Importing::default(),
+            servers_ctl: Arc::default(),
         };
         if demo {
             core.seed_demo()?;
@@ -913,6 +928,7 @@ impl Core {
         Self::start_download_worker(&core);
         bake::start_worker(&core);
         sync::start_worker(&core);
+        servers::start_worker(&core);
         Ok(core)
     }
 
@@ -977,6 +993,9 @@ impl Core {
         let src: DynSource = match pkg {
             None if self.demo && demo::manifest(id, 1).is_some() => {
                 Arc::new(demo::DemoSource::new(row.manifest))
+            }
+            None if id.starts_with(source::komga::PREFIX) => {
+                Arc::new(self.server_source(row.manifest)?)
             }
             None => return Err(CoreError::SourceNotInstalled(id.into())),
             Some(bytes) => source::load(&package::parse(&bytes)?, Some(self.db.clone()))?,
@@ -1068,6 +1087,7 @@ impl Core {
             d.in_library = db.in_library(source_id, key)?;
         }
         if let Some(id) = stored {
+            self.take_places(source_id, id, &src.places(key))?;
             self.sync_after_chapters(id);
         }
         if chapters_requested && d.in_library.is_some() {

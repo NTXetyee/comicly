@@ -175,7 +175,7 @@ fn here(db: &Db) -> Result<BTreeMap<String, Here>, CoreError> {
                 t.reading_mode, h.chapter_key, h.chapter_label, h.read_at
          FROM title t LEFT JOIN library_entry l ON l.title_id = t.id
          LEFT JOIN history h ON h.title_id = t.id
-         WHERE t.source_id NOT IN (?1, '') ORDER BY t.id",
+         WHERE t.source_id NOT IN (?1, '') AND t.source_id NOT GLOB 'komga.*' ORDER BY t.id",
     )?;
     let mut rows = st.query([files::ID])?;
     while let Some(r) = rows.next()? {
@@ -220,7 +220,7 @@ fn here(db: &Db) -> Result<BTreeMap<String, Here>, CoreError> {
     let mut st = c.prepare(
         "SELECT t.source_id, t.source_key, p.chapter_key, p.read, p.page, p.page_count, p.updated_at
          FROM chapter_progress p JOIN title t ON t.id = p.title_id
-         WHERE t.source_id NOT IN (?1, '') AND (p.read <> 0 OR p.page > 0)",
+         WHERE t.source_id NOT IN (?1, '') AND t.source_id NOT GLOB 'komga.*' AND (p.read <> 0 OR p.page > 0)",
     )?;
     let mut rows = st.query([files::ID])?;
     while let Some(r) = rows.next()? {

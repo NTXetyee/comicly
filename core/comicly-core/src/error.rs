@@ -44,6 +44,12 @@ pub enum CoreError {
     /// One of the reader's own files can't be read (the message says why, for the user).
     #[error("{0}")]
     File(String),
+    /// A comic server can't be added, reached or read (the message says why, for the user).
+    #[error("{0}")]
+    Server(String),
+    /// A comic server wants a sign-in, or no longer accepts the one it got. The message is the server's address.
+    #[error("Sign in to {0} again")]
+    ServerSignedOut(String),
 }
 
 impl From<rusqlite::Error> for CoreError {

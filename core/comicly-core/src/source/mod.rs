@@ -3,6 +3,7 @@
 
 pub mod demo;
 pub mod files;
+pub mod komga;
 pub mod list;
 pub mod package;
 
@@ -53,6 +54,10 @@ pub trait Source: Send + Sync {
         manga: &MangaDetails,
         chapter: &crate::Chapter,
     ) -> Result<Vec<crate::Page>, CoreError>;
+    /// What came with the last chapters of a title about how far they were read elsewhere. Given once.
+    fn places(&self, _manga_key: &str) -> Vec<komga::Place> {
+        Vec::new()
+    }
 }
 
 pub type DynSource = Arc<dyn Source>;

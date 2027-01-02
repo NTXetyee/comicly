@@ -660,6 +660,7 @@ impl Drop for Core {
         self.downloads_ctl.state.lock().unwrap().stop = true;
         self.downloads_ctl.wake.notify_all();
         self.sync_ctl.stop();
+        self.servers_ctl.stop();
     }
 }
 

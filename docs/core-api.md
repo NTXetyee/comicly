@@ -76,6 +76,14 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.36.0** (Komga servers; 0.35.0 is Windows v2.1's). `add_server(address, ServerSignIn::Password { user, password } | ApiKey { key }) -> AddedServer { server, secret }` 🌐
+  takes an address as people type it and makes every library of the server a source (`komga.<library id>`, the same on every device), so Browse, library, reader and
+  downloads work as they are. Keep `secret` in Keychain / Keystore / PasswordVault under `server.url` and hand it back at every start with
+  `use_server_sign_in(url, secret?)`; it is never in the database, a backup or device sync. `servers()`, `refresh_server(url)` 🌐, `remove_server(url)` (titles stay; delete the
+  secret too), `is_server_library(source_id)`: removed with its server, not uninstalled. Reading is told to the server a few seconds after the last page turn and waits while
+  it is off; its own places come in with a title's chapters, the further one counts; nothing of both in incognito. Titles from servers are not in device sync yet.
+  New errors: `Server(text)`, for the user as it is, and `ServerSignedOut(url)`: ask for the sign-in again. Page images carry the sign-in in their headers.
+  Database migration 17. Tested with Komga 1.30.3: `COMICLY_KOMGA="address|user|password" cargo test a_real_komga`, with the test comics named in that test.
 - **0.34.0** (Google Drive on iOS). `google_drive_app_redirect() -> String?`: the address an iOS sign-in comes back to; hand it to
   `google_drive_sign_in_url` and give its scheme to the system's sign-in window. The iOS client has no secret; its ID comes from
   `COMICLY_GOOGLE_CLIENT_ID` at build time. Without one nothing is offered.

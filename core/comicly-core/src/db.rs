@@ -334,6 +334,22 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         seen TEXT
     ) WITHOUT ROWID;
     "#,
+    // 17: comic servers (`servers.rs`), which source is a library of which, and reading places a server has still to hear
+    // (page from 1; NULL and unread = forget it). Sign-ins are never in here.
+    r#"
+    CREATE TABLE server (url TEXT PRIMARY KEY, user TEXT, added_at INTEGER NOT NULL);
+    CREATE TABLE server_library (
+        source_id TEXT PRIMARY KEY,
+        url TEXT NOT NULL REFERENCES server (url) ON DELETE CASCADE
+    );
+    CREATE TABLE server_place (
+        url TEXT NOT NULL REFERENCES server (url) ON DELETE CASCADE,
+        book TEXT NOT NULL,
+        page INTEGER,
+        read INTEGER NOT NULL,
+        PRIMARY KEY (url, book)
+    );
+    "#,
 ];
 
 pub struct Db {
