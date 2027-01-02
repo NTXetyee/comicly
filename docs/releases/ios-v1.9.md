@@ -15,6 +15,7 @@ The first time, turn on Settings › Privacy & Security › Developer Mode. With
 - **Sync between devices** through a folder in iCloud Drive or another cloud app, also with Comicly on Windows and Android. Off until you turn it on.
 - **Crop borders:** empty margins are cut off. On by default, switch it off in the reader's settings.
 - **Accent colors:** eight ready ones, or your own.
+- **Swipe** sideways in the library to go to the next folder.
 - **Turkish.**
 - **Sources that use JavaScript** can work now.
 - **MangaBaka** can be your preferred tracker.
