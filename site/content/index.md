@@ -11,8 +11,8 @@ Comicly is a free and open source comic reader for Windows 10 and 11. It reads m
 |---|---|
 | Price | Free. No ads, no paid version |
 | Works on | Windows 10 (1809) and 11, x64. Not yet tested on Windows 10 |
-| Also on | iPhone, iPad and Android, as early test versions |
-| Latest version | 2.0 for Windows, 31 December 2026 |
+| Also on | Android, iPhone and iPad |
+| Latest version | 2.1 for Windows, 3 January 2027 |
 | Opens | CBZ, ZIP, PDF, picture EPUB |
 | Reading modes | Right to left, left to right, vertical, long strip |
 | Upscaling | Anime4K and animevideov3, on your PC |
@@ -38,11 +38,11 @@ Comicly is a free and open source comic reader for Windows 10 and 11. It reads m
 - It comes with no comics and no sources. You open your own files or add a source list yourself.
 - It doesn't open CBR, RAR or 7Z files, or text novels.
 - It isn't on Mac or Linux.
-- Syncing a library between two Windows PCs is new in 2.0 and has not been tested much yet.
+- Syncing a library between devices is new and has not been tested much yet.
 
 ## Install
 
-1. Download the setup file from the [Comicly 2.0 release page](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0).
+1. Download the setup file from the [Comicly 2.1 release page](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1).
 2. Open it and choose **Install**.
 3. If Windows says it protected your PC, choose **More info**, then **Run anyway**. The warning appears because the app isn't signed yet.
 
@@ -56,7 +56,7 @@ Yes. It is free, has no ads and is open source under GPL-3.0.
 
 ### Is Comicly safe?
 
-The setup file isn't signed, so Windows shows a warning. The full source code is public, and GitHub lists a SHA-256 checksum for each download. Comicly has no telemetry. It connects only to the trackers you sign in to and the sources you add.
+The setup file isn't signed, so Windows shows a warning. The full source code is public, and GitHub lists a SHA-256 checksum for each download. Comicly has no telemetry. It connects only to services you use, such as your tracker and the sources you add, and, from version 2.1, to GitHub once a day to look for updates, which you can turn off. The [privacy policy](privacy/) lists what each one gets.
 
 ### Can I use my Mihon or Tachiyomi library on Windows?
 

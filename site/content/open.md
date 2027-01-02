@@ -7,7 +7,7 @@ lang: en
 
 Windows has no comic reader of its own. With [Comicly](../), a free and open source app, it takes three steps:
 
-1. [Download Comicly](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0) and install it.
+1. [Download Comicly](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1) and install it.
 2. Drag your CBZ, ZIP, PDF or EPUB files onto the Comicly window. Or open **Library** and choose **Add files…**.
 3. Double-click the cover, then choose **Start reading**.
 

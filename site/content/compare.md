@@ -20,7 +20,7 @@ Four free, open source readers that run on Windows, and when each one is the rig
 | | Comicly | OpenComic | YACReader | Suwayomi |
 |---|---|---|---|---|
 | Kind of app | Native (WinUI 3) | Electron | Native (C++ and Qt) | Server with a web or desktop client |
-| Runs on | Windows. iOS and Android in testing | Windows, Mac, Linux | Windows, Mac, Linux | Windows, Mac, Linux |
+| Runs on | Windows, Android, iPhone and iPad | Windows, Mac, Linux | Windows, Mac, Linux | Windows, Mac, Linux |
 | CBZ | Yes | Yes | Yes | See its docs |
 | CBR, RAR, 7Z | No | Yes | See its docs | See its docs |
 | PDF and EPUB | Yes, picture EPUBs | Yes | See its docs | See its docs |

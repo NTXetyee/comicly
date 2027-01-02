@@ -10,7 +10,7 @@ HERE = pathlib.Path(__file__).parent
 OUT = HERE / "_site"
 URL = os.environ.get("SITE_URL", "https://ntxetyee.github.io/comicly/")
 REPO = "https://github.com/NTXetyee/comicly"
-VERSION, UPDATED = "2.0", "2026-12-31"
+VERSION, UPDATED = "2.1", "2027-01-03"
 RELEASE = f"{REPO}/releases/tag/windows-v{VERSION}"
 SETUP = f"{REPO}/releases/download/windows-v{VERSION}/Comicly-Setup-v{VERSION}-x64.exe"
 INDEXNOW = "4f1c9a7be2d84c06a35d7e90b1f6c823"
@@ -18,7 +18,7 @@ INDEXNOW = "4f1c9a7be2d84c06a35d7e90b1f6c823"
 T = {
     "en": dict(h1="Read manga on Windows, the way it should feel.",
         lead="Comicly is a free, open source reader for manga, manhwa and webtoons. A real Windows app, not a website in a window.",
-        get="Download for Windows", code="Source code", note=f"Version {VERSION} · Windows 10 and 11 · 66 MB · iPhone and Android in early testing",
+        get="Download for Windows", code="Source code", note=f"Version {VERSION} · Windows 10 and 11 · 66 MB · also on Android, iPhone and iPad",
         alt="Comicly's library in the dark theme, with comic covers in a grid",
         up="Soft pages, made sharp.", upp="Upscaling runs on your own graphics card, so no page leaves your PC. Drag to compare.",
         a="Original", b="Upscaled 2×", drag="Compare the original with the upscaled page",
@@ -27,7 +27,7 @@ T = {
         nav=[("Compare", "manga-reader-for-windows/"), ("Open CBZ files", "open-cbz-windows/"), ("Türkçe", "tr/")]),
     "tr": dict(h1="Windows'ta manga okumanın en rahat hâli.",
         lead="Comicly; manga, manhwa ve webtoon için ücretsiz, açık kaynaklı bir okuyucu. Pencereye konmuş bir site değil, gerçek bir Windows uygulaması.",
-        get="Windows için indir", code="Kaynak kod", note=f"Sürüm {VERSION} · Windows 10 ve 11 · 66 MB · iPhone ve Android erken testte",
+        get="Windows için indir", code="Kaynak kod", note=f"Sürüm {VERSION} · Windows 10 ve 11 · 66 MB · Android, iPhone ve iPad için de var",
         alt="Comicly'nin koyu temadaki kitaplığı, kapaklar yan yana",
         up="Bulanık sayfalar netleşir.", upp="Netleştirme kendi ekran kartında çalışır, hiçbir sayfa bilgisayarından çıkmaz. Karşılaştırmak için sürükle.",
         a="Orijinal", b="2× netleştirilmiş", drag="Orijinal sayfayı netleştirilmiş sayfayla karşılaştır",
@@ -62,7 +62,7 @@ def render(p, pages):
           "operatingSystem": "Windows 10, Windows 11", "softwareVersion": VERSION, "datePublished": UPDATED, "downloadUrl": RELEASE, "license": "https://www.gnu.org/licenses/gpl-3.0.html",
           "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "inLanguage": ["en", "tr"], "screenshot": URL + "library.webp",
           "sameAs": [REPO], "description": pages[0]["description"]} if home else \
-         {"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "dateModified": UPDATED, "author": {"@type": "Organization", "name": "Comicly", "url": URL}}
+         {"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "dateModified": p.get("updated", UPDATED), "author": {"@type": "Organization", "name": "Comicly", "url": URL}}
     langs = "".join(f'<link rel="alternate" hreflang="{l}" href="{URL}{h}">' for l, h in (("en", ""), ("tr", "tr/"), ("x-default", ""))) if home else ""
     nav = "".join(f'<a class="opt" href="{up}{h or "./"}">{n}</a>' for n, h in t["nav"])
     script = """<script>{const c=document.getElementById('cmp'),r=c.querySelector('input');r.oninput=()=>c.style.setProperty('--x',r.value+'%');
@@ -76,22 +76,22 @@ const v=document.getElementById('strip');if(matchMedia('(prefers-reduced-motion:
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script></head>
 <body class="{'home' if home else 'page'}"><header><div class="wrap"><a class="brand" href="{up if p['lang'] == 'en' else ''}./"><img src="{up}logo.png" width="30" height="30" alt="">Comicly</a>{nav}<a href="{REPO}">GitHub</a></div></header>
 <main>{hero}<article class="text wrap">{body}</article></main>
-<footer><div class="wrap"><a href="{REPO}">GitHub</a><a href="{REPO}/issues">{'Report a problem' if p['lang'] == 'en' else 'Sorun bildir'}</a><a href="{up}manga-reader-for-windows/">{'Readers compared' if p['lang'] == 'en' else 'Okuyucu karşılaştırması (İngilizce)'}</a><a href="{up}{'tr/' if p['lang'] == 'en' else './'}">{'Türkçe' if p['lang'] == 'en' else 'English'}</a><a href="index.md">Markdown</a>{f'<p>{CREDIT[p["lang"]]}</p>' if home else ''}</div></footer>{script}</body></html>
+<footer><div class="wrap"><a href="{REPO}">GitHub</a><a href="{REPO}/issues">{'Report a problem' if p['lang'] == 'en' else 'Sorun bildir'}</a><a href="{up}manga-reader-for-windows/">{'Readers compared' if p['lang'] == 'en' else 'Okuyucu karşılaştırması (İngilizce)'}</a><a href="{up}privacy/">{'Privacy' if p['lang'] == 'en' else 'Gizlilik (İngilizce)'}</a><a href="{up}{'tr/' if p['lang'] == 'en' else './'}">{'Türkçe' if p['lang'] == 'en' else 'English'}</a><a href="index.md">Markdown</a>{f'<p>{CREDIT[p["lang"]]}</p>' if home else ''}</div></footer>{script}</body></html>
 """
 
 
 def plain(p):
     """The Markdown twin, with full links so it can be read on its own."""
     base = URL + p["path"]
-    body = p["body"].replace("](../)", f"]({URL})").replace("](manga-reader-for-windows/)", f"]({URL}manga-reader-for-windows/)")
+    body = p["body"].replace("](../)", f"]({URL})").replace("](manga-reader-for-windows/)", f"]({URL}manga-reader-for-windows/)").replace("](privacy/)", f"]({URL}privacy/)")
     head = "" if body.startswith("# ") else f"# {p['title']}\n\n"
-    return f"{head}{body}\n\n---\nPage: {base}\nUpdated: {UPDATED}\n"
+    return f"{head}{body}\n\n---\nPage: {base}\nUpdated: {p.get('updated', UPDATED)}\n"
 
 
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(HERE / "static", OUT)
-    pages = [read(n) for n in ("index", "compare", "open", "tr")]
+    pages = [read(n) for n in ("index", "compare", "open", "tr", "privacy")]
     for p in pages:
         d = OUT / p["path"]
         d.mkdir(parents=True, exist_ok=True)
@@ -100,7 +100,7 @@ def main():
     lines = "\n".join(f"- [{p['title']}]({URL}{p['path']}index.md): {p['description']}" for p in pages)
     (OUT / "llms.txt").write_text(f"# Comicly\n\n> {pages[0]['description']}\n\nNot related to comicly.app, which is an AI comic generator.\n\n## Pages\n\n{lines}\n\n## Project\n\n- [Source code]({REPO})\n- [Download, version {VERSION}]({RELEASE})\n", encoding="utf8", newline="\n")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {URL}sitemap.xml\n", newline="\n")
-    (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{URL}{p['path']}</loc><lastmod>{UPDATED}</lastmod></url>\n" for p in pages) + "</urlset>\n", newline="\n")
+    (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{URL}{p['path']}</loc><lastmod>{p.get('updated', UPDATED)}</lastmod></url>\n" for p in pages) + "</urlset>\n", newline="\n")
     (OUT / f"{INDEXNOW}.txt").write_text(INDEXNOW)
 
 
