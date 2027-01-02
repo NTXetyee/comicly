@@ -73,6 +73,20 @@ struct OwnFilesTests {
         #expect(copies() == ["2", "2/Chapter 1.cbz", "Chapter 1.cbz"])
     }
 
+    @Test func filesThatArriveOneByOneAllGoIn() async throws {
+        let files = OwnFiles(client: client, directory: folder)
+        var shown: [String?] = []
+        files.onAdded = { shown.append($0) }
+        let tide = try comic("Tide v01.cbz", in: picked), lamp = try comic("Lamp v01.cbz", in: picked), broken = picked.appendingPathComponent("Broken.cbz")
+        try Data("no zip".utf8).write(to: broken)
+        async let first: Void = files.add([tide])
+        async let second: Void = files.add([broken])
+        async let third: Void = files.add([lamp])
+        _ = await (first, second, third)
+        #expect(try await client.libraryCount() == 2 && files.problems.map(\.name) == ["Broken.cbz"] && !files.isAdding)
+        #expect(shown.count == 1 && shown[0] == nil, "the library, once: they made two titles")
+    }
+
     @Test func whatCantBeReadSaysWhyAndIsntKept() async throws {
         let files = OwnFiles(client: client, directory: folder)
         let broken = picked.appendingPathComponent("Broken.cbz"), text = picked.appendingPathComponent("notes.txt")

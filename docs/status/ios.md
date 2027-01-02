@@ -6,6 +6,7 @@ Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Wo
 ## v1.9.1 (branch `ios/v1.9.1`, not released: needs the owner's OK)
 - **A PDF from another app could be called "damaged" when it arrived while Comicly was starting.** The core got its PDF reader late in the start (v1.9 has this too). It gets it
   first now; `StartTests` opens one before the start is through.
+- **Several files opened with Comicly at once:** only the first was added when they came one by one. All of them are now, and the library shows once.
 - **Questions that no button asks** (remove a title, uninstall a source, delete a folder, remove a list, sign out) are alerts in the middle with Cancel: on an iPad they
   hung from the top of the page and pointed at nothing. "Cancel all" and "Clear history" point at their button.
 - **Contrast** (Apple's accessibility check, in the `large` job's log as `AUDIT`): gray text in the light theme is 5.2:1 instead of 4.3:1, text above and below lists has the theme's

@@ -10,12 +10,16 @@ let ownFilesID = ownFilesSource()
 @MainActor
 @Observable
 final class OwnFiles {
-    private(set) var isAdding = false
+    var isAdding: Bool { adding > 0 }
+    private var adding = 0
     /// Files that weren't added, and why; shown until it is closed.
     var problems: [FileProblem] = []
     var errorMessage: String?
     /// What came of the last files: the title they made, or nil for the whole library.
     @ObservationIgnored var onAdded: (_ onlyTitle: String?) -> Void = { _ in }
+
+    /// What the files that arrived together made, until the last of them is in.
+    @ObservationIgnored private var made: [String?] = []
 
     @ObservationIgnored private let copies: OwnFileCopies
     @ObservationIgnored private var follower: Follower?
@@ -29,17 +33,22 @@ final class OwnFiles {
         sweeper.request()
     }
 
+    /// Another app hands over several files one by one, so more can arrive while the first is being added.
     func add(_ files: [URL], folderIDs: [Int64] = []) async {
-        guard !files.isEmpty, !isAdding else { return }
-        isAdding = true
-        defer { isAdding = false }
+        guard !files.isEmpty else { return }
+        adding += 1
         do {
             let result = try await copies.add(files, folderIDs: folderIDs)
-            problems = result.problems
-            if let title = result.onlyTitle { onAdded(title) } else if result.added > 0 || result.known > 0 { onAdded(nil) }
+            problems += result.problems
+            if result.onlyTitle != nil || result.added > 0 || result.known > 0 { made.append(result.onlyTitle) }
         } catch {
             errorMessage = error.localizedDescription
         }
+        adding -= 1
+        guard adding == 0, let first = made.first else { return }
+        let isOneTitle = made.allSatisfy { $0 == first }
+        made = []
+        onAdded(isOneTitle ? first : nil)
     }
 
     /// Deletes copies that no title in the library has.
