@@ -292,7 +292,8 @@
 "Downloading" = "İndiriliyor";
 "Downloads failed" = "İndirmeler başarısız";
 "Downloads finished" = "İndirmeler bitti";
-"Downloads go on while you use other apps, with their progress shown by iPadOS." = "Başka uygulamalar kullanırken indirmeler sürer; ilerlemeyi iPadOS gösterir.";
+"Downloads go on for a moment after you leave the app. The rest continues when you come back." = "Uygulamadan çıkınca indirmeler kısa bir süre daha devam eder. Gerisi geri döndüğünde sürer.";
+"Downloads go on while you use other apps. The system shows how far they are." = "Başka uygulamalar kullanırken indirmeler sürer; ne kadar ilerlediklerini sistem gösterir.";
 "Downloads use %@." = "İndirilenler %1$@ yer kaplıyor.";
 "Downloads" = "İndirilenler";
 "Dropped" = "Bırakıldı";
@@ -761,6 +762,7 @@
 "Theme" = "Tema";
 "There are no library titles in it." = "İçinde kitaplık serisi yok.";
 "There were no titles to add." = "Eklenecek seri yoktu.";
+"These are the chapters saved last time." = "Bunlar en son kaydedilen bölümler.";
 "These follow your preferred tracker’s statuses. Moving a title between them changes its status on the tracker." = "Bunlar tercih ettiğin takip servisindeki durumları izler. Bir seriyi aralarında taşımak, takip servisindeki durumunu değiştirir.";
 "They leave every folder and, once a tracker is connected, your tracker list too. Comicly’s copies of your own files are deleted; the files themselves stay where they are." = "Tüm klasörlerden ve bir takip servisi bağlıysa takip listenden de çıkarlar. Comicly’nin kendi dosyalarından tuttuğu kopyalar silinir; dosyaların kendisi yerinde kalır.";
 "They leave every folder and, once a tracker is connected, your tracker list too. History stays." = "Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkarlar. Geçmiş kalır.";
@@ -870,7 +872,6 @@
 "Your tracker is always pulled on open; this also checks sources for new chapters" = "Takip servisin her açılışta zaten okunur; bu, kaynaklarda yeni bölüm de arar";
 "Your tracker is the hub" = "Merkezde takip servisin var";
 "You’ll see what was found for each title before anything moves." = "Hiçbir şey taşınmadan önce her seri için ne bulunduğunu görürsün.";
-"iPadOS lets downloads go on for a moment after you leave the app. The rest continues when you come back." = "Uygulamadan çıkınca iPadOS indirmelere kısa bir süre daha izin verir. Gerisi geri döndüğünde sürer.";
 "in library" = "kitaplıkta";
 "just now" = "az önce";
 "no new chapters" = "yeni bölüm yok";

@@ -158,9 +158,9 @@ struct DownloadSettingsView: View {
                 Button("Open Downloads") { navigator.openPage(.downloads) }.foregroundStyle(palette.accentText)
             } footer: {
                 if #available(iOS 26, *) {
-                    Text("Downloads go on while you use other apps, with their progress shown by iPadOS.")
+                    Text("Downloads go on while you use other apps. The system shows how far they are.")
                 } else {
-                    Text("iPadOS lets downloads go on for a moment after you leave the app. The rest continues when you come back.")
+                    Text("Downloads go on for a moment after you leave the app. The rest continues when you come back.")
                 }
             }
             .themedRow()
