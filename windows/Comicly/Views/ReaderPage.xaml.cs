@@ -74,6 +74,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
             Root.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) => InputLog.Pointer("pressed", e, Root)), handledEventsToo: true);
             Root.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, e) => InputLog.Pointer("released", e, Root)), handledEventsToo: true);
             Root.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, e) => InputLog.Pointer("wheel", e, Root)), handledEventsToo: true);
+            Paged.ViewChanging += (_, e) => InputLog.Write($"page at {System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F2} {e.NextView.HorizontalOffset:F2} {e.NextView.VerticalOffset:F2}");
             Strip.ViewChanging += (_, e) => InputLog.Write($"strip changing next={e.NextView.VerticalOffset:F0} final={e.FinalView.VerticalOffset:F0} inertial={e.IsInertial}");
             Strip.ViewChanged += (_, e) => InputLog.Write($"strip changed off={Strip.VerticalOffset:F0} extent={Strip.ExtentHeight:F0} inter={e.IsIntermediate}");
             PageList.ElementPrepared += (_, e) =>
@@ -1283,7 +1284,45 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         ScreenRate.Hold();
         _panAt = (Math.Clamp(_panOrigin.X - dx, 0, viewer.ScrollableWidth), Math.Clamp(_panOrigin.Y - dy, 0, viewer.ScrollableHeight));
         _zoom.Remove(viewer);
-        viewer.ChangeView(_panAt.X, _panAt.Y, null, disableAnimation: true);
+        if (!_panFrames)
+        {
+            (_panFrames, _panShown) = (true, _panOrigin);
+            _panClock.Restart();
+            CompositionTarget.Rendering += OnPanFrame;
+        }
+    }
+
+    // A zoomed page comes after the mouse once per screen refresh, as the strip does (view.rs): moving it with each of the
+    // mouse's reports showed some of them twice and others not at all.
+    private bool _panFrames;
+    private (double X, double Y) _panShown;
+    private readonly System.Diagnostics.Stopwatch _panClock = new();
+
+    private void OnPanFrame(object? sender, object e)
+    {
+        if (!_panned || !ViewModel.IsPaged)
+        {
+            StopPanFrames();
+            return;
+        }
+        var part = 1 - Math.Exp(-_panClock.Elapsed.TotalSeconds / 0.014);
+        _panClock.Restart();
+        var (dx, dy) = (_panAt.X - _panShown.X, _panAt.Y - _panShown.Y);
+        if (dx == 0 && dy == 0)
+        {
+            return;
+        }
+        _panShown = Math.Abs(dx) < 0.3 && Math.Abs(dy) < 0.3 ? _panAt : (_panShown.X + dx * part, _panShown.Y + dy * part);
+        Paged.ChangeView(_panShown.X, _panShown.Y, null, disableAnimation: true);
+    }
+
+    private void StopPanFrames()
+    {
+        if (_panFrames)
+        {
+            _panFrames = false;
+            CompositionTarget.Rendering -= OnPanFrame;
+        }
     }
 
     private bool _pagePressed;
@@ -1337,6 +1376,11 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     {
         _rightDown = false;
         _panned = false;
+        if (_panFrames)
+        {
+            StopPanFrames();
+            _panAt = _panShown; // The slide goes on from what is on screen.
+        }
     }
 
     // Shift+F10 / the menu key.

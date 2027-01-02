@@ -12,7 +12,7 @@ Comicly is a free and open source comic reader for Windows 10 and 11. It reads m
 | Price | Free. No ads, no paid version |
 | Works on | Windows 10 (1809) and 11, x64. Not yet tested on Windows 10 |
 | Also on | Android, iPhone and iPad |
-| Latest version | 2.1 for Windows, 3 January 2027 |
+| Latest version | 2.1.1 for Windows, 3 January 2027 |
 | Opens | CBZ, ZIP, PDF, picture EPUB |
 | Reading modes | Right to left, left to right, vertical, long strip |
 | Upscaling | Anime4K and animevideov3, on your PC |
@@ -42,7 +42,7 @@ Comicly is a free and open source comic reader for Windows 10 and 11. It reads m
 
 ## Install
 
-1. Download the setup file from the [Comicly 2.1 release page](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1).
+1. Download the setup file from the [Comicly 2.1.1 release page](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1.1).
 2. Open it and choose **Install**.
 3. If Windows says it protected your PC, choose **More info**, then **Run anyway**. The warning appears because the app isn't signed yet.
 

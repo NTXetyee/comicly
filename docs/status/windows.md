@@ -2,6 +2,11 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
+## v2.1.1, not released
+- **Dragging a zoomed page sideways** jittered (owner, on v2.1: "try zooming in and panning in circles"). The strip moved between pixels up and down but on whole
+  ones sideways. Now both ways, and it rests on a whole pixel. Measured with a simulated circle at 300 %: unevenness sideways 0.46 before, 0.18 now (up and
+  down 0.17); frames standing still 58 before, 8 now. A zoomed single page follows the mouse once per refresh too (165 a second). **Not checked** by hand.
+
 ## v2.1, released 2027-01-03 (branch `windows/v2.1`, core 0.37.0, 2026-12-31)
 The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up libraries, English and Turkish, dark and light.
 - **Mark as completed** only when no more chapters are to come, and plain behind Continue. **Checked:** everything read in a completed and in an ongoing series.

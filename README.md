@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1"><b>Download for Windows</b></a>
+  <a href="https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1.1"><b>Download for Windows</b></a>
   · <a href="https://ntxetyee.github.io/comicly/">Website</a>
   · <a href="https://github.com/NTXetyee/comicly/releases/tag/android-v1.9"><b>Download for Android</b></a>
   · <a href="#iphone-ipad-and-android">iPhone and iPad (new, please test)</a>
@@ -56,7 +56,7 @@ Pages are shown inside the app; one panel is cropped and upscaled.</sub>
 
 For Windows 10 (1809) or 11, x64. Windows 10 hasn't been tested yet.
 
-1. Download the setup file from [Comicly v2.1](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1).
+1. Download the setup file from [Comicly v2.1.1](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1.1).
 2. Open it and click **Install**.
 
 **Windows may show a blue "Windows protected your PC" warning.** Comicly isn't signed yet, because signing certificates cost money.

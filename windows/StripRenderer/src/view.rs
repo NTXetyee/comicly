@@ -93,7 +93,7 @@ impl View {
     }
 
     pub fn max_x(&self) -> f64 {
-        (self.content_width * self.zoom - self.width).max(0.0)
+        ((self.content_width * self.zoom - self.width).max(0.0) * self.scale).floor() / self.scale
     }
 
     pub fn moving(&self) -> bool {
@@ -108,7 +108,7 @@ impl View {
     pub fn jump(&mut self, x: f64, y: f64, zoom: f64) {
         self.motion = Motion::Still;
         self.zoom = zoom;
-        self.x = x.clamp(0.0, self.max_x());
+        self.x = self.whole(x.clamp(0.0, self.max_x()));
         self.y = self.whole(y.clamp(0.0, self.max_y()));
     }
 
@@ -144,6 +144,7 @@ impl View {
         self.motion = match Glide::new(vx, vy) {
             Some(mut way) => {
                 // It ends on a whole pixel, so nothing shifts when it stops.
+                way.dx = self.whole(self.x + way.dx) - self.x;
                 way.dy = self.whole(self.y + way.dy) - self.y;
                 Motion::Glide { from: (self.x, self.y), way, t: 0.0 }
             }
@@ -158,6 +159,7 @@ impl View {
 
     pub fn stop(&mut self) {
         self.motion = Motion::Still;
+        self.x = self.whole(self.x);
         self.y = self.whole(self.y);
     }
 
@@ -221,6 +223,7 @@ impl View {
                 // Over, or at the end of the strip in every direction it was going.
                 let stuck = |d: f64, at: f64, max: f64| d == 0.0 || at < 0.0 || at > max;
                 if t >= way.seconds || (stuck(way.dx, x, self.max_x()) && stuck(way.dy, y, self.max_y())) {
+                    self.x = self.whole(self.x);
                     self.y = self.whole(self.y);
                     self.motion = Motion::Still;
                 } else {
@@ -233,8 +236,9 @@ impl View {
     /// The pages in view, or within `margin` DIPs of it.
     pub fn placed(&self, margin: f64) -> Vec<Placed> {
         let width = self.content_width * self.zoom;
-        let left = if width < self.width { (self.width - width) / 2.0 } else { -self.x };
-        let (l, r) = ((left * self.scale).round(), ((left + width) * self.scale).round());
+        // Between pixels while it moves, as up and down: on whole ones a slow move sideways stood still and hopped.
+        let l = if width < self.width { ((self.width - width) / 2.0 * self.scale).round() } else { -self.x * self.scale };
+        let r = l + (width * self.scale).round();
         // Edges sit on whole pixels of the strip, so neighbours meet exactly and only the offset moves.
         let edge = |v: f64| (v * self.zoom * self.scale).round() - self.y * self.scale;
         self.pages
@@ -481,4 +485,42 @@ mod tests {
         v.stop();
         assert!(!v.moving());
     }
+
+    /// Dragging a zoomed page in a slow circle is as even sideways as up and down, and it rests on whole pixels.
+    #[test]
+    fn a_circle_is_even_in_both_directions() {
+        let mut v = View { width: 1186.0, height: 784.0, scale: 1.25, ..Default::default() };
+        let pages = (0..10).map(|i| Page { key: i, top: i as f64 * 1287.0, height: 1287.0 }).collect();
+        v.set_pages(pages, 900.0, 12870.0, 0.0);
+        v.jump(500.0, 5000.0, 2.5);
+        let (mut t, mut report, mut still, mut worst) = (0.0, 0.0, [0, 0], [0.0_f64; 2]);
+        let mut seen: Vec<[f64; 2]> = vec![];
+        while t < 2.5 {
+            t += 1.0 / 165.0;
+            while report < t {
+                // A mouse reports whole pixels, 125 times a second.
+                let pixel = |v: f64| (v * 1.25).round() / 1.25;
+                let (sin, cos) = (report * 2.5_f64).sin_cos();
+                v.follow(650.0 - pixel(cos * 150.0), 5000.0 - pixel(sin * 150.0), 2.5);
+                report += 1.0 / 125.0;
+            }
+            v.advance(1.0 / 165.0);
+            let p = v.placed(0.0)[0];
+            seen.push([p.left, p.top]);
+        }
+        for w in seen[40..].windows(3) {
+            for i in 0..2 {
+                still[i] += (w[0][i] == w[1][i]) as i32;
+                worst[i] = worst[i].max((w[2][i] - 2.0 * w[1][i] + w[0][i]).abs());
+            }
+        }
+        assert_eq!(still, [0, 0]);
+        assert!(worst[0] < 0.7 && worst[1] < 0.7, "{worst:?}");
+        for _ in 0..40 {
+            v.advance(1.0 / 165.0);
+        }
+        let p = v.placed(0.0)[0];
+        assert!(!v.moving() && p.left.fract().abs() < 1e-6 && (p.right - p.left).fract().abs() < 1e-6, "{p:?}");
+    }
+
 }

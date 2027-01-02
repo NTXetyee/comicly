@@ -12,7 +12,7 @@ Comicly, Windows 10 ve 11 için ücretsiz ve açık kaynaklı bir çizgi roman o
 | Fiyat | Ücretsiz. Reklam yok, ücretli sürüm yok |
 | Çalıştığı sistem | Windows 10 (1809) ve 11, x64. Windows 10'da henüz denenmedi |
 | Diğer cihazlar | Android, iPhone ve iPad |
-| Son sürüm | Windows için 2.1, 3 Ocak 2027 |
+| Son sürüm | Windows için 2.1.1, 3 Ocak 2027 |
 | Açtığı dosyalar | CBZ, ZIP, PDF, resimli EPUB |
 | Okuma modları | Sağdan sola, soldan sağa, dikey, uzun şerit |
 | Netleştirme | Anime4K ve animevideov3, kendi bilgisayarında |
@@ -39,7 +39,7 @@ Comicly, Windows 10 ve 11 için ücretsiz ve açık kaynaklı bir çizgi roman o
 
 ## Kurulum
 
-1. [Comicly 2.1 sayfasından](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1) kurulum dosyasını indir.
+1. [Comicly 2.1.1 sayfasından](https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1.1) kurulum dosyasını indir.
 2. Dosyayı aç ve **Kur**'a bas.
 3. Windows uyarı gösterirse **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas. Uyarının nedeni, uygulamanın henüz imzalı olmaması.
 
