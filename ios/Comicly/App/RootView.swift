@@ -1,69 +1,19 @@
 import SwiftUI
 
-/// Top-level destinations. Folders are their own sidebar destinations on iPad.
-enum AppTab: Hashable {
-    case library
-    case folder(Int64)
-    case updates
-    case downloads
-    case browse
-    case history
-    case search
-    case settings
-}
-
-/// Selected destination plus re-tap handling (F1): re-tapping the current tab pops it to its
-/// root; re-tapping at the root scrolls to the top. Screens jump between tabs through `tab`.
-@MainActor
-@Observable
-final class Navigator {
-    var tab: AppTab = .library
-    /// Bumped each time the already-selected tab is tapped again.
-    private(set) var reselections: [AppTab: Int] = [:]
-
-    /// Navigation paths of the other tabs (and iPad sidebar folders), keyed by tab.
-    private var paths: [AppTab: NavigationPath] = [:]
-
-    func path(for tab: AppTab) -> Binding<NavigationPath> {
-        Binding(get: { self.paths[tab] ?? NavigationPath() }, set: { self.paths[tab] = $0 })
+extension Navigator {
+    func path(for tab: AppTab) -> Binding<[AppRoute]> {
+        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
     }
-
-    /// Opens a page on the current tab.
-    func push(_ route: AppRoute) {
-        paths[tab, default: NavigationPath()].append(route)
-    }
-
-    /// Pops `tab` to its root. Returns false when it was already there.
-    @discardableResult
-    func popToRoot(_ tab: AppTab) -> Bool {
-        guard let path = paths[tab], !path.isEmpty else { return false }
-        paths[tab] = NavigationPath()
-        return true
-    }
-
-    /// Settings stacks are path-bound so a re-tap can pop them.
-    var settingsPath = NavigationPath()
-    var settingsDetailPath = NavigationPath()
 
     /// Binding for `TabView(selection:)`; SwiftUI calls the setter on re-taps too.
     var selection: Binding<AppTab> {
         Binding(get: { self.tab }, set: { self.select($0) })
     }
-
-    func select(_ newTab: AppTab) {
-        if newTab == tab {
-            reselections[newTab, default: 0] += 1
-        } else {
-            tab = newTab
-        }
-    }
-
-    func reselectionCount(_ tab: AppTab) -> Int { reselections[tab, default: 0] }
 }
 
 /// Invisible marker at the top of a tab's root scroll view.
 struct ScrollTopAnchor: View {
-    static let id = "scroll-top"
+    nonisolated static let id = "scroll-top"
     var body: some View {
         Color.clear.frame(height: 0).id(Self.id).accessibilityHidden(true)
     }
@@ -93,90 +43,123 @@ extension ScrollViewProxy {
 }
 
 struct RootView: View {
-    @State var navigator = Navigator()
+    @Environment(Navigator.self) var navigator
+    @Environment(AppModel.self) var model
+    @Environment(\.horizontalSizeClass) var sizeClass
 
     var body: some View {
         Group {
             if #available(iOS 18, *) {
-                AdaptiveTabs()
+                AdaptiveTabs(isWide: sizeClass == .regular)
             } else {
-                ClassicTabs()
+                ClassicTabs(isWide: sizeClass == .regular)
             }
         }
-        .environment(navigator)
-    }
-}
-
-/// iOS 18+: TabView with a search tab; a sidebar with folders, Updates and Downloads on iPad.
-@available(iOS 18, *)
-private struct AdaptiveTabs: View {
-    @Environment(AppModel.self) var model
-    @Environment(Navigator.self) var navigator
-    @Environment(\.horizontalSizeClass) var sizeClass
-
-    var body: some View {
-        TabView(selection: navigator.selection) {
-            Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
-                LibraryScreen(sidebarFolder: nil, tab: .library)
-            }
-
-            // Folders, Updates and Downloads are sidebar destinations on regular widths only;
-            // `defaultVisibility(.hidden, for: .tabBar)` alone still puts them in the iPhone tab bar.
-            if sizeClass == .regular {
-                TabSection("Folders") {
-                    ForEach(model.folders) { folder in
-                        Tab(folder.name, systemImage: folder.systemImage, value: AppTab.folder(folder.id)) {
-                            LibraryScreen(sidebarFolder: folder.id, tab: .folder(folder.id))
-                        }
-                        .badge(folder.titleCount)
-                    }
-                }
-                .defaultVisibility(.hidden, for: .tabBar)
-
-                Tab("Updates", systemImage: "bell", value: AppTab.updates) {
-                    UpdatesScreen()
-                }
-                .defaultVisibility(.hidden, for: .tabBar)
-
-                Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) {
-                    DownloadsScreen()
-                }
-                .defaultVisibility(.hidden, for: .tabBar)
-            }
-
-            Tab("Browse", systemImage: "globe", value: AppTab.browse) {
-                BrowseScreen()
-            }
-
-            Tab("History", systemImage: "clock", value: AppTab.history) {
-                HistoryScreen()
-            }
-
-            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchScreen()
-            }
-
-            Tab("Settings", systemImage: "gear", value: AppTab.settings) {
-                SettingsScreen()
-            }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-        .modifier(MinimizeTabBarOnScroll())
-        .onChange(of: sizeClass) { _, newValue in
-            // Sidebar-only destinations don't exist in the compact tab bar.
-            if newValue != .regular {
+        .onChange(of: sizeClass, initial: true) { _, size in
+            navigator.hasSidebar = size == .regular
+            // Sidebar destinations don't exist in the compact tab bar.
+            if size != .regular {
                 switch navigator.tab {
-                case .folder, .updates, .downloads: navigator.tab = .library
+                case .updates, .downloads: navigator.openPage(navigator.tab)
                 default: break
                 }
             }
         }
-        .onChange(of: model.folders) { _, folders in
-            // A deleted folder can't stay selected.
-            if case .folder(let id) = navigator.tab, !folders.contains(where: { $0.id == id }) {
-                navigator.tab = .library
+    }
+}
+
+/// iOS 18+: TabView with a search tab. On iPad the bar turns into a sidebar with the folders. An upright iPad's bar has room
+/// for three names; a fourth goes behind an arrow. Downloads, History and Settings are in the sidebar, which its first button
+/// opens.
+@available(iOS 18, *)
+private struct AdaptiveTabs: View {
+    let isWide: Bool
+    @Environment(AppModel.self) var model
+    @Environment(Navigator.self) var navigator
+
+    var body: some View {
+        TabView(selection: navigator.selection) {
+            Tab("Library", systemImage: "books.vertical", value: AppTab.library) { LibraryScreen() }
+            if isWide {
+                Tab("Updates", systemImage: "bell", value: AppTab.updates) { UpdatesScreen() }
+                Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) { DownloadsScreen() }
+                    .defaultVisibility(.hidden, for: .tabBar)
             }
+            Tab("Browse", systemImage: "globe", value: AppTab.browse) { BrowseScreen() }
+            Tab("History", systemImage: "clock", value: AppTab.history) { HistoryScreen() }
+                .defaultVisibility(isWide ? .hidden : .automatic, for: .tabBar)
+            Tab("Settings", systemImage: "gear", value: AppTab.settings) { SettingsScreen() }
+                .defaultVisibility(isWide ? .hidden : .automatic, for: .tabBar)
+            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchScreen() }
         }
+        .tabViewStyle(.sidebarAdaptable)
+        .tabViewSidebarFooter { SidebarFolders() }
+        .modifier(MinimizeTabBarOnScroll())
+    }
+}
+
+/// The library's folders in the sidebar. They are no tabs: an opened one would come into the bar at the top as well. They
+/// open the library on that folder.
+@available(iOS 18, *)
+private struct SidebarFolders: View {
+    @Environment(AppModel.self) var model
+    @Environment(Navigator.self) var navigator
+    @Environment(\.palette) var palette
+
+    var body: some View {
+        if model.libraryCount > 0, !model.folders.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Library folders")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.secondaryLabel)
+                    .padding(.bottom, 6)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(model.folders) { folder in row(folder) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    func row(_ folder: FolderItem) -> some View {
+        let isOpen = navigator.tab == .library && navigator.libraryFolder == folder.id
+        return Button {
+            navigator.show(folder: folder.id)
+            Sidebar.closeOverPage()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: folder.systemImage).frame(width: 24).accessibilityHidden(true)
+                Text(folder.name).lineLimit(1)
+                Spacer(minLength: 8)
+                if folder.titleCount > 0 { Text(folder.titleCount, format: .number).font(.subheadline).foregroundStyle(palette.secondaryLabel) }
+            }
+            .foregroundStyle(isOpen ? palette.accentText : palette.label)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(isOpen ? palette.fill : .clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .accessibilityLabel(Text(verbatim: "\(folder.name), \(counted(folder.titleCount, .title))"))
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityIdentifier("sidebar.folder")
+    }
+}
+
+/// SwiftUI has no way to close the sidebar; the system's controller under its tabs does.
+@available(iOS 18, *)
+@MainActor
+private enum Sidebar {
+    /// On an upright iPad the sidebar lies over the page, and choosing something closes it. Beside the page it stays.
+    static func closeOverPage() {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard let window, window.bounds.width < window.bounds.height, let tabs = tabs(in: window.rootViewController) else { return }
+        UIView.animate(withDuration: 0.3) { tabs.sidebar.isHidden = true }
+    }
+
+    private static func tabs(in controller: UIViewController?) -> UITabBarController? {
+        guard let controller else { return nil }
+        return controller as? UITabBarController ?? controller.children.lazy.compactMap { tabs(in: $0) }.first
     }
 }
 
@@ -192,34 +175,20 @@ private struct MinimizeTabBarOnScroll: ViewModifier {
 
 /// iOS 17: classic tab bar. iPad adds Updates and Downloads as tabs.
 private struct ClassicTabs: View {
+    let isWide: Bool
     @Environment(Navigator.self) var navigator
-    @Environment(\.horizontalSizeClass) var sizeClass
 
     var body: some View {
         TabView(selection: navigator.selection) {
-            LibraryScreen(sidebarFolder: nil, tab: .library)
-                .tabItem { Label("Library", systemImage: "books.vertical") }
-                .tag(AppTab.library)
-            if sizeClass == .regular {
-                UpdatesScreen()
-                    .tabItem { Label("Updates", systemImage: "bell") }
-                    .tag(AppTab.updates)
-                DownloadsScreen()
-                    .tabItem { Label("Downloads", systemImage: "arrow.down.circle") }
-                    .tag(AppTab.downloads)
+            LibraryScreen().tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
+            if isWide {
+                UpdatesScreen().tabItem { Label("Updates", systemImage: "bell") }.tag(AppTab.updates)
+                DownloadsScreen().tabItem { Label("Downloads", systemImage: "arrow.down.circle") }.tag(AppTab.downloads)
             }
-            BrowseScreen()
-                .tabItem { Label("Browse", systemImage: "globe") }
-                .tag(AppTab.browse)
-            HistoryScreen()
-                .tabItem { Label("History", systemImage: "clock") }
-                .tag(AppTab.history)
-            SearchScreen()
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }
-                .tag(AppTab.search)
-            SettingsScreen()
-                .tabItem { Label("Settings", systemImage: "gear") }
-                .tag(AppTab.settings)
+            BrowseScreen().tabItem { Label("Browse", systemImage: "globe") }.tag(AppTab.browse)
+            HistoryScreen().tabItem { Label("History", systemImage: "clock") }.tag(AppTab.history)
+            SearchScreen().tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
+            SettingsScreen().tabItem { Label("Settings", systemImage: "gear") }.tag(AppTab.settings)
         }
     }
 }

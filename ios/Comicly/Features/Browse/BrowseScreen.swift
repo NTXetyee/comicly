@@ -16,6 +16,9 @@ struct BrowseRoot: View {
     @State var uninstalling: SourceInfo?
     @State var isImporting = false
     @State var fileError: String?
+    @State var fileSummary: String?
+    @AppStorage("browse.language") var language = ""
+    @AppStorage("browse.adult") var showsAdult = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -29,7 +32,7 @@ struct BrowseRoot: View {
                         ) {
                             Button("Add a source list") { navigator.push(.sourceLists) }
                                 .buttonStyle(PrimaryButtonStyle())
-                            SecondaryButton("Install a source file") { isImporting = true }
+                            SecondaryButton("Install source files") { isImporting = true }
                         }
                         .padding(.top, 60)
                     }
@@ -47,45 +50,54 @@ struct BrowseRoot: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Source lists", systemImage: "list.bullet.rectangle") { navigator.push(.sourceLists) }
-                    Button("Install a source file", systemImage: "doc.badge.plus") { isImporting = true }
+                    Button("Install source files", systemImage: "doc.badge.plus") { isImporting = true }
                 } label: {
                     Label("Sources", systemImage: "plus.circle")
                 }
             }
+            SettingsToolbarItem(navigator: navigator)
         }
         .task(id: app.sourcesRevision) {
             if model == nil { model = BrowseModel(client: app.client) }
             await model?.load()
         }
-        .confirmationDialog(
+        .alert(
             uninstalling.map { String(localized: "Uninstall \($0.name)?") } ?? "",
-            isPresented: Binding(get: { uninstalling != nil }, set: { if !$0 { uninstalling = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { uninstalling != nil }, set: { if !$0 { uninstalling = nil } })
         ) {
             Button("Uninstall", role: .destructive) {
                 if let source = uninstalling { Task { await model?.uninstall(source) } }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Titles from this source stay in your library and history.")
+            Text("Titles in your library and your history stay.")
         }
         .errorAlert(Binding(get: { model?.errorMessage }, set: { model?.errorMessage = $0 }))
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes) { result in
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes, allowsMultipleSelection: true) { result in
             Task {
                 guard let client = app.client else { return }
                 do {
-                    _ = try await SourcePackage.install(from: result.get(), client: client)
+                    let urls = try result.get()
+                    let summary = await SourcePackage.installAll(urls, client: client)
+                    fileSummary = summary.message
                     await model?.load()
                 } catch {
                     fileError = error.localizedDescription
                 }
             }
         }
+        .alert("Source files", isPresented: Binding(get: { fileSummary != nil }, set: { if !$0 { fileSummary = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(fileSummary ?? "")
+        }
         .errorAlert($fileError)
     }
 
     func list(_ model: BrowseModel) -> some View {
         let installed = BrowseModel.filter(model.installed, query: query)
-        let available = BrowseModel.filter(model.notInstalled, query: query)
+        let filtered = BrowseModel.filter(model.notInstalled, language: language.isEmpty ? nil : language, adult: showsAdult)
+        let available = BrowseModel.filter(filtered, query: query)
         let updates = BrowseModel.filter(model.updates, query: query)
         return List {
             Section {
@@ -95,7 +107,7 @@ struct BrowseRoot: View {
                         .themedRow()
                 }
                 ForEach(installed) { source in
-                    NavigationLink(value: AppRoute.source(source)) {
+                    NavigationLink(value: AppRoute.source(source, query: nil)) {
                         SourceRow(source: source)
                     }
                     .themedRow()
@@ -103,18 +115,18 @@ struct BrowseRoot: View {
                         Button("Uninstall", role: .destructive) { uninstalling = source }
                     }
                     .contextMenu {
-                        Button(source.preferred ? "Stop preferring" : "Make preferred", systemImage: source.preferred ? "star.slash" : "star") {
+                        Button(source.preferred ? "Remove as preferred" : "Make preferred source", systemImage: source.preferred ? "star.slash" : "star") {
                             Task { await model.togglePreferred(source) }
                         }
                         Button("Uninstall", systemImage: "trash", role: .destructive) { uninstalling = source }
                     }
                 }
             } header: {
-                Text("Installed").id(ScrollTopAnchor.id)
+                Text("Installed").id(ScrollTopAnchor.id).listNote()
             }
 
             if !updates.isEmpty {
-                Section("Updates") {
+                ListSection("Updates") {
                     ForEach(updates) { source in
                         SourceRow(source: source, newVersion: model.available.first(where: { $0.id == source.id })?.version) {
                             SourceActionButton(title: "Update", busy: model.busy.contains(source.id)) {
@@ -126,11 +138,13 @@ struct BrowseRoot: View {
                 }
             }
 
-            if !available.isEmpty {
+            if !model.notInstalled.isEmpty {
                 Section {
+                    if model.languages.count > 1 || model.hasAdult { filters(model) }
+                    if available.isEmpty { Text("No sources match.").foregroundStyle(palette.secondaryLabel).themedRow() }
                     ForEach(available) { source in
                         SourceRow(source: source) {
-                            SourceActionButton(title: "Get", busy: model.busy.contains(source.id)) {
+                            SourceActionButton(title: "Install", busy: model.busy.contains(source.id)) {
                                 Task { await model.install(source) }
                             }
                             .accessibilityIdentifier("browse.get.\(source.id)")
@@ -138,15 +152,29 @@ struct BrowseRoot: View {
                         .themedRow()
                     }
                 } header: {
-                    Text("Available")
+                    Text(available.count == model.notInstalled.count ? "Available from your source lists" : "Available · \(available.count) of \(counted(model.notInstalled.count, .source))").listNote()
                 } footer: {
-                    Text("Pull down to refresh your source lists.")
+                    Text("Pull down to refresh your source lists.").listNote()
                 }
             }
         }
         .themedList()
-        .searchable(text: $query, prompt: "Search sources")
+        .searchField($query, prompt: Text("Find a source"))
         .refreshable { await model.refresh() }
+    }
+
+    func filters(_ model: BrowseModel) -> some View {
+        HStack {
+            Picker("Language", selection: $language) {
+                Text("All languages").tag("")
+                ForEach(model.languages, id: \.self) { Text(BrowseModel.languageName($0)).tag($0) }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            Spacer()
+            if model.hasAdult { Toggle("18+", isOn: $showsAdult).toggleStyle(.button).buttonBorderShape(.capsule).accessibilityLabel("Show sources with 18+ content") }
+        }
+        .themedRow()
     }
 }
 
@@ -190,7 +218,7 @@ struct SourceRow<Action: View>: View {
     }
 
     var subtitle: String {
-        var parts = [source.lang == "multi" ? String(localized: "Multi") : source.lang.uppercased()]
+        var parts = [BrowseModel.languageName(source.languages.count == 1 ? source.languages[0] : source.languages.isEmpty ? source.lang : "multi")]
         if let newVersion, newVersion != source.version {
             parts.append("v\(source.version) → v\(newVersion)")
         } else {

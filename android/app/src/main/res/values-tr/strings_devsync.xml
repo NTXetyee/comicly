@@ -2,9 +2,18 @@
 <!-- Turkish. Same words as windows/Strings/tr.json. -->
 <resources>
     <string name="settings_device_sync">Cihazlar arası eşitleme</string>
-    <string name="devsync_switch">Cihazlarını eşit tut</string>
-    <string name="devsync_switch_sub">Google Drive veya Syncthing’in cihazlarında aynı tuttuğu bir klasör üzerinden. Comicly hesabı da sunucu da yok.</string>
-    <string name="devsync_what">Kitaplığın, klasörlerin, kaynakların, okuduğun yer ve kaldırdıkların. Oturumlar, ayarlar, indirilenler ve kendi dosyaların hariç. OneDrive uygulaması, Android’de Comicly’nin klasörlerini kullanmasına izin vermiyor.</string>
+    <string name="devsync_what">Kitaplığın, klasörlerin, kaynakların, okuduğun yer ve kaldırdıkların. Oturumlar, ayarlar, indirilenler ve kendi dosyaların hariç.</string>
+    <string name="devsync_google">Google ile oturum aç</string>
+    <string name="devsync_google_sub">Oturum açman yeter, diğer cihazlarında da. Comicly orada yalnızca kendi dosyalarını görür, Drive’ındaki başka hiçbir şeyi görmez.</string>
+    <string name="devsync_google_again">Google oturumunu yeniden açman gerekiyor. Hiçbir şey kaybolmadı: eşitleme kaldığı yerden sürer.</string>
+    <string name="devsync_no_sign_in">Google oturumu açılamadı. Daha sonra yeniden dene</string>
+    <string name="devsync_google_away">Google Drive’a şu anda ulaşılamıyor</string>
+    <string name="devsync_pick">Klasör seç</string>
+    <string name="devsync_pick_sub">Syncthing ya da Google Drive gibi bir uygulamanın cihazlarında aynı tuttuğu bir klasör. OneDrive’ın uygulaması Android’de buna izin vermiyor.</string>
+    <string name="devsync_no_others_google">Henüz başka cihaz yok. Oradaki Comicly’de aynı Google hesabıyla oturum aç.</string>
+    <string name="devsync_sign_out">Oturumu kapat</string>
+    <string name="devsync_stop">Eşitlemeyi durdur</string>
+    <string name="devsync_stop_sub">Kitaplığın bu cihazda da diğerlerinde de kalır</string>
     <string name="devsync_status">Durum</string>
     <string name="devsync_never">Henüz eşitlenmedi</string>
     <string name="devsync_last">Son eşitleme: %1$s%2$s</string>

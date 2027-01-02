@@ -9,6 +9,9 @@
 //! Sign-in: OAuth2 authorization code with PKCE on a "Desktop app" client; the platform listens on 127.0.0.1
 //! for the answer. The refresh token doesn't change, so the platform stores what `google_drive_finish_sign_in`
 //! returns and nothing later. Signing out only forgets it here: revoking would sign out every other device too.
+//!
+//! Android signs in with Google's own window instead, as Google asks there: the app gets short-lived access
+//! tokens from the system and hands each one over (`google_drive_connect`, `google_drive_use_access_token`).
 
 use crate::device_sync::{signed_out, DIR, EXTENSION};
 use crate::mangabaka::{challenge, random_code};
@@ -148,10 +151,22 @@ pub fn google_drive_available() -> bool {
     !CLIENT_ID.is_empty() && (!cfg!(windows) || !CLIENT_SECRET.is_empty())
 }
 
+/// Where the sign-in comes back to in an iOS app: an address of its own that Google makes from the client's ID
+/// ("com.googleusercontent.apps.123-abc:/google"). None when this build can't sign in.
+#[uniffi::export]
+pub fn google_drive_app_redirect() -> Option<String> {
+    app_redirect(CLIENT_ID)
+}
+
+fn app_redirect(client: &str) -> Option<String> {
+    let id = client.strip_suffix(".apps.googleusercontent.com")?;
+    (!id.is_empty()).then(|| format!("com.googleusercontent.apps.{id}:/google"))
+}
+
 #[uniffi::export]
 impl Core {
     /// The page to open in the reader's browser. `redirect_uri` is where the platform listens
-    /// ("http://127.0.0.1:50123/").
+    /// ("http://127.0.0.1:50123/"), or `google_drive_app_redirect()` on iOS.
     pub fn google_drive_sign_in_url(&self, redirect_uri: String) -> Result<String, CoreError> {
         let verifier = random_code(64)?;
         let state = random_code(16)?;
@@ -209,6 +224,44 @@ impl Core {
             ));
         }
         let token = read_token(&v)?;
+        let blob = token.blob();
+        self.drive_connect(token, &device_name)?;
+        Ok(blob)
+    }
+
+    /// For a system that signs in by itself and only gives access tokens (Android): turns syncing through Google
+    /// Drive on. Signing in again to the same account keeps everything as it is. 🌐
+    pub fn google_drive_connect(
+        &self,
+        access_token: String,
+        device_name: String,
+    ) -> Result<(), CoreError> {
+        self.drive_connect(only_access(access_token), &device_name)
+    }
+
+    /// A fresh access token, before every `sync_devices` and before `set_device_sync(None, …)`. None: the system
+    /// has none any more, so the next round fails and `needs_sign_in` becomes true.
+    pub fn google_drive_use_access_token(&self, access_token: Option<String>) {
+        *self.drive.token.lock().unwrap() = access_token.map(only_access);
+    }
+
+    /// The stored sign-in, at every start; None forgets it.
+    pub fn google_drive_use_token(&self, token: Option<String>) {
+        *self.drive.token.lock().unwrap() = token.and_then(|t| OAuthToken::parse(&t));
+    }
+}
+
+/// Good until Google refuses it: then only the app can get another.
+fn only_access(access: String) -> OAuthToken {
+    OAuthToken {
+        access,
+        refresh: String::new(),
+        expires_at: i64::MAX,
+    }
+}
+
+impl Core {
+    fn drive_connect(&self, token: OAuthToken, device_name: &str) -> Result<(), CoreError> {
         let (status, about) = self.google("GET", ABOUT, Some(&token.access), &Body::None)?;
         if status != 200 {
             return Err(answer_error(status, &about));
@@ -222,16 +275,10 @@ impl Core {
         .find_map(|v| v.as_str().filter(|s| !s.is_empty()))
         .unwrap_or("Google")
         .to_string();
-        let blob = token.blob();
         // Turning on throws away an older session's file first, so the new token comes after.
-        self.sync_through(None, Some(account), &device_name)?;
+        self.sync_through(None, Some(account), device_name)?;
         *self.drive.token.lock().unwrap() = Some(token);
-        Ok(blob)
-    }
-
-    /// The stored sign-in, at every start; None forgets it.
-    pub fn google_drive_use_token(&self, token: Option<String>) {
-        *self.drive.token.lock().unwrap() = token.and_then(|t| OAuthToken::parse(&t));
+        Ok(())
     }
 }
 
@@ -444,6 +491,10 @@ impl Core {
             return Ok(t.access.clone());
         }
         let refresh = t.refresh.clone();
+        if refresh.is_empty() {
+            *token = None;
+            return Err(signed_out());
+        }
         match self.token_request(&[("grant_type", "refresh_token"), ("refresh_token", &refresh)]) {
             Ok(v) => {
                 let mut fresh = read_token(&v)?;
@@ -759,6 +810,50 @@ mod tests {
             let calls = self.calls.lock().unwrap();
             calls.iter().filter(|c| c.contains("alt=media")).count()
         }
+    }
+
+    #[test]
+    fn an_ios_app_gets_an_address_from_its_client() {
+        assert_eq!(
+            app_redirect("12-ab.apps.googleusercontent.com").as_deref(),
+            Some("com.googleusercontent.apps.12-ab:/google")
+        );
+        assert_eq!(app_redirect(""), None);
+        assert_eq!(app_redirect(".apps.googleusercontent.com"), None);
+    }
+
+    /// Android: the system signs in and only hands over access tokens.
+    #[test]
+    fn a_phone_syncs_with_access_tokens_alone() {
+        let d = Devices::new();
+        let (pc, phone) = (d.device("pc"), d.device("phone"));
+        add(&pc, 1);
+        add(&phone, 2);
+        sign_in(&pc, "PC").unwrap();
+        pc.sync_devices().unwrap();
+        phone
+            .google_drive_connect("t1".into(), "Phone".into())
+            .unwrap();
+        assert_eq!(phone.sync_devices().unwrap().titles_added, 1);
+        assert_eq!(pc.sync_devices().unwrap().titles_added, 1);
+
+        // It ran out: nobody but the app can get another, and Google isn't asked for one.
+        let asked = d.drive.count(&format!("POST {TOKEN}"));
+        d.drive.stale.lock().unwrap().push(String::new());
+        assert!(matches!(
+            phone.sync_devices(),
+            Err(CoreError::TrackerSignedOut(_))
+        ));
+        assert!(phone.device_sync_state().unwrap().needs_sign_in);
+        assert_eq!(d.drive.count(&format!("POST {TOKEN}")), asked);
+        phone.google_drive_use_access_token(Some("t2".into()));
+        phone.sync_devices().unwrap();
+        assert!(!phone.device_sync_state().unwrap().needs_sign_in);
+
+        // Signing out takes this phone's file along, and only that.
+        phone.set_device_sync(None, "Phone".into()).unwrap();
+        assert_eq!(d.drive.names().len(), 1);
+        assert_eq!(titles(&phone), 2);
     }
 
     #[test]

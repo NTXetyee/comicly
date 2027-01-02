@@ -109,6 +109,7 @@ struct TextLinkButton: View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(palette.accentText)
                 .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -127,9 +128,19 @@ extension View {
         modifier(ThemedRowModifier())
     }
 
+    /// The text above and below a list's sections. The system's own gray is too faint on the themed background.
+    func listNote() -> some View {
+        modifier(ListNoteModifier())
+    }
+
     /// Toggles use the lime fill in every theme.
     func accentToggle() -> some View {
         modifier(AccentToggleModifier())
+    }
+
+    /// For what a sheet or popover shows: the colors that stand out from the page behind it.
+    func onSheet() -> some View {
+        transformEnvironment(\.palette) { $0 = $0.raised }
     }
 
     /// Screen background for non-list screens.
@@ -145,6 +156,33 @@ private struct ThemedListModifier: ViewModifier {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(palette.background)
+    }
+}
+
+/// A list's section with a title in the theme's gray. Lists use this one instead of `Section("…")`.
+struct ListSection<Content: View>: View {
+    let title: Text
+    let content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = Text(title)
+        self.content = content()
+    }
+
+    init(verbatim title: String, @ViewBuilder content: () -> Content) {
+        self.title = Text(title)
+        self.content = content()
+    }
+
+    var body: some View {
+        Section { content } header: { title.listNote() }
+    }
+}
+
+private struct ListNoteModifier: ViewModifier {
+    @Environment(\.palette) var palette
+    func body(content: Content) -> some View {
+        content.foregroundStyle(palette.secondaryLabel)
     }
 }
 

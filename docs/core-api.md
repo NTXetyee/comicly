@@ -76,9 +76,22 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.35.0** (Windows v2.1). No new calls: joins 0.34.0 (iOS) and 0.33.0 (Android) with the Windows branch.
+- **0.34.0** (Google Drive on iOS). `google_drive_app_redirect() -> String?`: the address an iOS sign-in comes back to; hand it to
+  `google_drive_sign_in_url` and give its scheme to the system's sign-in window. The iOS client has no secret; its ID comes from
+  `COMICLY_GOOGLE_CLIENT_ID` at build time. Without one nothing is offered.
+- **0.33.1** (joins `ios/v1`'s 0.32.1 with 0.33.0; no API change).
+- **0.33.0** (Google Drive on Android). Google wants Android apps to sign in with the system's own window, which only gives short-lived access tokens:
+  `google_drive_connect(access_token, device_name)` 🌐 turns syncing on, `google_drive_use_access_token(token?)` hands over a fresh one before every
+  `sync_devices()` and before signing out. None, or one that Google refuses: `needs_sign_in`. Nothing changes for Windows. `google_drive_available()` is about
+  the browser sign-in only; Android asks the system instead.
+- **0.32.1** (joins `ios/v1` with 0.32.0; no API change). A cancelled or failed download leaves no empty folders behind.
 - **0.32.0** (owner feedback, 2027-01-02). `crop_fits(source_id, manga_key) -> bool`: "Crop borders" now also works in the long strip, unless the title is a webtoon.
   Ask it instead of comparing the mode, also for showing the switch. And no API change: a read oneshot that its source numbers 0, or not at all, counts as 1
   chapter for every tracker (it was sent as 0), and the tracker's 1 marks it read.
+- **0.31.2** (own files on iOS; no API change). When the data folder moved (every iOS update does that), own files inside it are found again: their
+  chapter keys, reading and covers follow. An app that keeps copies of own files must keep them under `data_dir`.
+- **0.31.1** (joins the iOS branch, 0.24.0 below; no API change). `Core::new` corrects stored file paths when the data folder moved.
 - **0.31.0** (joins two branches that were both called 0.30.0: Google Drive and crop borders from Windows, app updates from Android). New:
   `app_update_checked_at() -> time?`, for "Checked today". On a PC or phone under test, `COMICLY_UPDATE_FEED=http://127.0.0.1:<port>/…` stands in for
   GitHub; any other address is ignored.
@@ -137,6 +150,10 @@ mutating call; hop to the UI thread yourself.
   between its calls (the newest four). `js::webview_*` stays a stub ("a hidden web page is not supported yet"), and so does
   `canvas`. **Building for Android and iOS now needs libclang** (the bindings are generated there). 0.24.0 is on
   the iOS branch (`006a5d3`) and not part of this one.
+- **0.24.0** (iOS). `Core::new` corrects the file paths kept in the database (downloads, upscaled pages, tracker
+  backups) when `data_dir` isn't the folder it was last time. iOS gives the app's folder a new path with every update,
+  so without this an update would lose every download. The last folder is kept in the setting `data_dir`; only paths
+  whose file is there under the new folder change. No API change, and nothing to do on Windows and Android.
 - **0.23.1** (Windows build only; no API change). The C runtime is linked into `comicly_core.dll`
   (`core/.cargo/config.toml`), so it no longer needs `vcruntime140.dll` on the PC. Android and iOS are unaffected.
 - **0.23.0** (W9.2). `upscale_store_file(key, file) -> path`: like `upscale_store`, for an upscaled page the

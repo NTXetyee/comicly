@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import SwiftUI
 
 /// App-wide state that mirrors the core: folders, settings and a library revision.
 /// Refreshes itself on core events so every screen stays in sync with the database.
@@ -22,6 +21,14 @@ final class AppModel {
     private(set) var sourcesRevision = 0
     /// Bumped on `HistoryChanged`.
     private(set) var historyRevision = 0
+    /// Bumped on `DownloadsChanged` (the queue, and what is on the device).
+    private(set) var downloadsRevision = 0
+    /// Bumped on `TrackersChanged` (accounts, links, the sync queue).
+    private(set) var trackersRevision = 0
+    /// The language of every title, for its badge.
+    private(set) var languages = LanguageLabels()
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var unsaved = 0
     /// Titles in the whole library (the "All" folder's count).
     private(set) var libraryCount = 0
     /// Error from the last settings write, shown as an alert by the settings screens.
@@ -31,6 +38,8 @@ final class AppModel {
     let coreVersion: String
     /// UI tests only: settings written to the in-memory core before the first load.
     var initialPreferences: Preferences?
+    /// Covers per row that suit an iPad, for its first start (the core's defaults are a phone's).
+    var firstColumns: (portrait: Int, landscape: Int)?
     /// UI tests only: custom folders created before the first load.
     var initialFolders: [String] = []
 
@@ -56,6 +65,12 @@ final class AppModel {
                     gridColumnsPortrait: 3
                 )
             }
+            // `-ui-accent 8B6CF0`
+            if let index = arguments.firstIndex(of: "-ui-accent"), index + 1 < arguments.count {
+                var preferences = model.initialPreferences ?? Preferences(theme: .dark, trueBlack: false, gridColumnsPortrait: 3)
+                preferences.accentColor = UInt32(arguments[index + 1], radix: 16)
+                model.initialPreferences = preferences
+            }
             if arguments.contains("-ui-sample-folders") {
                 model.initialFolders = ["Favorites", "Weekend binge"]
             }
@@ -70,10 +85,12 @@ final class AppModel {
 
     /// Loads everything once, then follows core events until the calling task is cancelled.
     func run() async {
+        // Followed before the first load, so a change in between isn't missed.
+        let events = client?.events()
         await load()
-        guard let client else { return }
-        for await change in client.events {
-            await handle(change)
+        guard let events else { return }
+        for await event in events {
+            await handle(event)
         }
     }
 
@@ -84,35 +101,58 @@ final class AppModel {
                 initialPreferences = nil
                 try await client.setPreferences(initial)
             }
+            if let columns = firstColumns {
+                firstColumns = nil
+                var settings = try await client.preferences()
+                (settings.gridColumnsPortrait, settings.gridColumnsLandscape) = columns
+                try await client.setPreferences(settings)
+            }
             let seed = initialFolders
             initialFolders = []
             for name in seed { try await client.createFolder(name: name) }
             folders = try await client.folders()
             preferences = try await client.preferences()
             libraryCount = try await client.libraryCount()
+            await loadLanguages()
             phase = .ready
         } catch {
             phase = .failed(error.localizedDescription)
         }
     }
 
-    func handle(_ change: CoreChange) async {
+    func handle(_ event: CoreEvent) async {
         guard let client else { return }
-        switch change {
-        case .folders:
+        switch event {
+        case .foldersChanged:
             if let value = try? await client.folders() { folders = value }
-        case .settings:
-            if let value = try? await client.preferences() { preferences = value }
-        case .library:
+        case .settingsChanged:
+            // While a change is being written, what is stored is older than what is shown.
+            if let value = try? await client.preferences(), unsaved == 0 { preferences = value }
+        case .libraryChanged:
             libraryRevision &+= 1
             // Title counts live on folders, so they change with the library.
             if let value = try? await client.folders() { folders = value }
             if let value = try? await client.libraryCount() { libraryCount = value }
-        case .sources:
+            await loadLanguages()
+        case .sourcesChanged:
             sourcesRevision &+= 1
-        case .history:
+            await loadLanguages()
+        case .historyChanged:
             historyRevision &+= 1
+        case .downloadsChanged:
+            downloadsRevision &+= 1
+        case .trackersChanged:
+            trackersRevision &+= 1
+        case .downloadProgress, .chapterDownloaded, .trackerTokenChanged, .trackerMatching, .migrating, .importing:
+            // Followed where they are shown.
+            break
         }
+    }
+
+    /// When it fails, the badges stay as they were.
+    private func loadLanguages() async {
+        guard let value = try? await client?.run({ LanguageLabels(try $0.titleLanguages()) }), value != languages else { return }
+        languages = value
     }
 
     /// Applies the change immediately (live re-theme) and writes it through the core.
@@ -120,14 +160,7 @@ final class AppModel {
         var next = preferences
         change(&next)
         guard next != preferences, let client else { return }
-        let previous = preferences
-        preferences = next
-        do {
-            try await client.setPreferences(next)
-        } catch {
-            preferences = previous
-            settingsError = error.localizedDescription
-        }
+        await save(next, client).value
     }
 
     /// Synchronous variant for bindings: updates the UI now, writes through the core in a task.
@@ -135,27 +168,28 @@ final class AppModel {
         var next = preferences
         change(&next)
         guard next != preferences, let client else { return }
-        let previous = preferences
-        preferences = next
-        Task {
-            do {
-                try await client.setPreferences(next)
-            } catch {
-                preferences = previous
-                settingsError = error.localizedDescription
-            }
-        }
+        save(next, client)
     }
 
-    /// Two-way binding to one settings field.
-    func binding<Value: Sendable>(
-        _ get: @escaping @Sendable (Preferences) -> Value,
-        _ set: @escaping @Sendable (inout Preferences, Value) -> Void
-    ) -> Binding<Value> {
-        Binding(
-            get: { get(self.preferences) },
-            set: { value in self.edit { set(&$0, value) } }
-        )
+    /// One write after the other: of two quick changes the later one has to win.
+    @discardableResult
+    private func save(_ next: Preferences, _ client: CoreClient) -> Task<Void, Never> {
+        preferences = next
+        unsaved += 1
+        let before = saving
+        let task = Task {
+            await before?.value
+            do {
+                try await client.setPreferences(next)
+                unsaved -= 1
+            } catch {
+                unsaved -= 1
+                settingsError = error.localizedDescription
+                if unsaved == 0, let stored = try? await client.preferences() { preferences = stored }
+            }
+        }
+        saving = task
+        return task
     }
 
     func folder(id: Int64) -> FolderItem? { folders.first { $0.id == id } }
@@ -164,10 +198,10 @@ final class AppModel {
     func moveCustomFolders(fromOffsets source: IndexSet, toOffset destination: Int) async {
         guard let client else { return }
         var ids = customFolders.map(\.id)
-        ids.move(fromOffsets: source, toOffset: destination)
+        ids = ids.moving(source, to: destination)
         do {
             try await client.reorderFolders(ids: ids)
-            await handle(.folders)
+            await handle(.foldersChanged)
         } catch {
             settingsError = error.localizedDescription
         }

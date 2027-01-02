@@ -1,0 +1,37 @@
+name: iOS setup
+description: The newest stable Xcode, and the Xcode project made by XcodeGen
+inputs:
+  project:
+    description: Make the project
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
+    - shell: bash
+      id: xcode
+      run: |
+        xcodebuild -version
+        echo "build=$(xcodebuild -version | awk '/Build/ {print $3}')" >> "$GITHUB_OUTPUT"
+    # Xcode 26 leaves the shader compiler (Anime4K.metal) as a separate download, which takes minutes.
+    - if: inputs.project == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/metal-toolchain
+        key: metal-toolchain-${{ steps.xcode.outputs.build }}
+    - if: inputs.project == 'true'
+      shell: bash
+      run: |
+        if ! xcrun metal --version > /dev/null 2>&1; then
+          ls ~/metal-toolchain/*.exportedBundle > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain -exportPath ~/metal-toolchain
+          xcodebuild -importComponent MetalToolchain -importPath "$(ls -d ~/metal-toolchain/*.exportedBundle | head -1)"
+        fi
+        xcrun metal --version | head -1
+    - if: inputs.project == 'true'
+      shell: bash
+      working-directory: ios
+      run: |
+        command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
+        xcodegen generate -q

@@ -1,5 +1,12 @@
 # Comicly handoff
 
+## Update 2027-01-02: iPhone and iPad v1.9 released
+- **Released:** <https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9> (core 0.32.1, built on `ios/v1`), also in the AltStore source. Nobody has used it on a real device.
+- **How:** run `ios.yml` by hand with `release_tag`, which makes a draft after every job passed; then `ios/scripts/publish.sh <tag> <worktree of main>` pushes the README and
+  website, publishes, and updates the AltStore source in one go.
+- **Branch `ios/v1.9.1`** (core 0.34.0) holds `windows/v2.1` and `android/v1.9.1`. Merge it before the next core change: it has iOS's fixes for files after the app's folder
+  moved, and for cancelled downloads. State: `docs/status/ios.md`. Waits for the owner: a Google client for iOS (question 43).
+
 ## Update 2026-12-31 (evening): Android has what Windows v2.0 has
 - **Branch `android/v2`** (core 0.29.1 = 0.29.0 plus the import preview fix): `docs/status/android.md`. Not merged, not released.
 - **Android v1.0:** the owner's phone has build 74 of `android/v2` now, and an older build can't open its library, so v1.0 comes from `android/v2`, with their OK.
@@ -107,6 +114,54 @@
 - **Trackpad in the strip (W14):** pinch drew frames in the wrong place and scrolling was uneven, since v0.5.2; fixed in v0.5.4.
   `windows/tools/vm-testing/fingers.ps1` and `trace.py` measure it without a trackpad or the mouse.
 - **Clicks and keys in the reader (W15):** no click scrolling and Up / Down in the strip modes, double click for full screen. Released in v0.5.4.
+- **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
+  feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
+
+## Update 2026-12-23: Android caught up with Windows, alpha v0.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+## Update 2026-12-25: iPad and iPhone caught up, alpha v0.1
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Branch:** `claude/eloquent-sagan-7k27er`, from `main` with the Android branch, `windows/m3` and `ios/icon` merged in. It has
+  M1 to M4 on iPad and iPhone. Nothing is merged to `main`: the owner merges, or asks for it.
+- **Core 0.24.0:** files of downloads and covers are found again after iOS moved the app's folder (`Db::relocate`). Windows and
+  Android are on 0.23.1 or older and need nothing from it.
+- **Released:** iOS alpha v0.1 (app 0.1.0), GitHub pre-release `ios-alpha-v0.1`, and an AltStore source in the release `altstore`.
+  The recipe: raise `MARKETING_VERSION` in `ios/project.yml`, write `docs/releases/<tag>.md`, run the iOS workflow by hand with
+  `release_tag`. It tests, publishes and updates the source by itself.
+- **How it was tested:** by a cloud session without an iPad. `docs/status/ios.md` has the Checked and Not checked lists, how the
+  app differs from Android, and how CI runs.
+- **iOS UI in cloud sessions works**, like Android's: the simulator in CI runs the real app and its pictures are in the job
+  logs. A round takes about 50 minutes, so test the logic on Linux first (`ios/scripts/linux-check.sh`).
+- **Learned on the way:** a Core ML model converted from Python code gives an array, not a picture, unless its output type is
+  set on the network itself; only running it on a Mac showed that. A test that needs a real image host fails when that host is
+  slow, and can hide a real problem.
+- **Android and Windows still have it:** after "Pause all" the button keeps saying "Pause all" until the running chapter has
+  stopped, up to a minute or more on a slow connection. iOS fixed it in 0407cd6 (`DownloadQueue.action`); the same rule is in
+  `queueAction()` (`DownloadsViewModel.kt`) and `IsPaused` (`DownloadsViewModels.cs`).
+- **Open items, in order:** owner feedback on an iPad mini 6; the Not checked list; whether the tab bar stays at the top
+  (question 42); then M5.
+
+## Update 2026-12-24 (afternoon): beta v0.5.3 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** beta v0.5.3 (app 0.5.3, core 0.23.1), GitHub pre-release
+  <https://github.com/NTXetyee/comicly/releases/tag/windows-beta-v0.5.3>, tag `windows-beta-v0.5.3` on
+  `264b5b9`, CI green. Same recipe as v0.5.1. It brings, since v0.5.2 (released the same morning, W9):
+  - W10: animevideov3 runs on the fastest graphics card (beta v0.4 to v0.5.2 took the first one Windows listed), and
+    Settings › Upscaling lets the reader pick the card;
+  - W11: a right-drag slides on after letting go;
+  - a crash fix for opening a chapter and leaving at once (v0.5.1 and v0.5.2);
+  - no Visual C++ runtime needed: `core/.cargo/config.toml` and `windows/StripRenderer/.cargo/config.toml` link it in (a
+    `RUSTFLAGS` variable would override them), and CI runs `windows/tools/check-runtime.ps1` on both builds.
+- **The long strip** is drawn by a native renderer and upscaling runs in its own process (W9 in `docs/status/windows.md`, with
+  the Checked / Not checked lists).
+- **Build step:** `windows/tools/build-native.ps1` (`-Arch x64` for just this PC) builds `windows/StripRenderer` into
+  `windows/Core/runtimes`, next to the core. Run it after any change there; CI does. Without the DLL the strip shows no pages.
+  The ARM64 core needs `clang`, which the owner's PC doesn't have: CI builds it.
+- **Measuring:** `windows/tools/vm-testing/stripscroll.ps1` (the scroll test) and `drive.ps1` (real input, step by step). When a
+  release build is tested, look at which card it upscales on, too.
 - **Open items, in order:** measure scrolling while one GPU both draws and upscales (W10, when the owner's PC is free); owner
   feedback on beta v0.5.3; the Not checked lists of W9 to W11; then M5.
 

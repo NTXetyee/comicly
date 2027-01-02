@@ -23,8 +23,8 @@ struct HistoryRoot: View {
                     if app.preferences.incognito { IncognitoNote().padding(16) }
                     EmptyStateView(
                         systemImage: "clock",
-                        title: "Nothing read yet",
-                        message: "Titles you open show up here, newest first, so you can pick up where you left off."
+                        title: "No reading history",
+                        message: "Chapters you read show up here by day, so you can pick up where you left off."
                     )
                     .padding(.top, 40)
                 }
@@ -35,11 +35,10 @@ struct HistoryRoot: View {
                             IncognitoNote().themedRow().id(ScrollTopAnchor.id)
                         }
                         ForEach(HistoryDay.group(entries)) { day in
-                            Section(day.title) {
+                            ListSection(verbatim: day.title) {
                                 ForEach(day.entries) { entry in
-                                    NavigationLink(value: AppRoute.title(entry.ref)) {
-                                        HistoryRow(entry: entry)
-                                    }
+                                    Button { open(entry) } label: { HistoryRow(entry: entry).contentShape(Rectangle()) }
+                                    .buttonStyle(.plain)
                                     .themedRow()
                                     .accessibilityIdentifier("history.entry")
                                     .id(entry.id == entries.first?.id && !app.preferences.incognito ? AnyHashable(ScrollTopAnchor.id) : AnyHashable(entry.id))
@@ -47,6 +46,7 @@ struct HistoryRoot: View {
                                         Button("Remove", role: .destructive) { Task { await remove(entry) } }
                                     }
                                     .contextMenu {
+                                        if entry.chapterKey != nil { Button("Go to title", systemImage: "info.circle") { navigator.push(.title(entry.ref)) } }
                                         Button("Remove from history", systemImage: "trash", role: .destructive) {
                                             Task { await remove(entry) }
                                         }
@@ -70,22 +70,28 @@ struct HistoryRoot: View {
                     } label: {
                         Label("Clear history", systemImage: "trash")
                     }
+                    // On the button, which is where the question then points.
+                    .confirmationDialog("Clear all history?", isPresented: $confirmsClear, titleVisibility: .visible) {
+                        Button("Clear history", role: .destructive) { Task { await clear() } }
+                    } message: {
+                        Text("Titles stay in your library.")
+                    }
                 }
             }
-        }
-        .confirmationDialog("Clear all history?", isPresented: $confirmsClear, titleVisibility: .visible) {
-            Button("Clear history", role: .destructive) { Task { await clear() } }
-        } message: {
-            Text("Your library and reading progress stay.")
         }
         .task(id: app.historyRevision) { await load() }
         .errorAlert($errorMessage)
     }
 
+    /// Goes on reading where the title was left; one that was only opened shows its page.
+    func open(_ entry: HistoryEntry) {
+        if let chapter = entry.chapterKey { navigator.read(ReaderRequest(entry.ref, chapterKey: chapter)) } else { navigator.push(.title(entry.ref)) }
+    }
+
     func load() async {
         guard let client = app.client else { return }
         do {
-            entries = try await client.history()
+            entries = try await client.history(limit: 500)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -105,35 +111,6 @@ struct HistoryRoot: View {
     }
 }
 
-/// History entries of one calendar day.
-struct HistoryDay: Identifiable {
-    let day: Date
-    let entries: [HistoryEntry]
-
-    var id: Date { day }
-
-    var title: String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return String(localized: "Today") }
-        if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
-    }
-
-    /// Groups entries (already newest first) by the day they were read.
-    static func group(_ entries: [HistoryEntry], calendar: Calendar = .current) -> [HistoryDay] {
-        var days: [HistoryDay] = []
-        for entry in entries {
-            let day = calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(entry.lastReadAt)))
-            if let last = days.last, last.day == day {
-                days[days.count - 1] = HistoryDay(day: day, entries: last.entries + [entry])
-            } else {
-                days.append(HistoryDay(day: day, entries: [entry]))
-            }
-        }
-        return days
-    }
-}
-
 struct HistoryRow: View {
     let entry: HistoryEntry
     @Environment(\.palette) var palette
@@ -146,9 +123,11 @@ struct HistoryRow: View {
                 Text(entry.title)
                     .foregroundStyle(palette.label)
                     .lineLimit(2)
-                Text(subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(palette.secondaryLabel)
+                LanguageLine(sourceID: entry.sourceId, key: entry.key) {
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondaryLabel)
+                }
             }
         }
         .padding(.vertical, 2)
@@ -157,7 +136,7 @@ struct HistoryRow: View {
 
     var subtitle: String {
         let time = Date(timeIntervalSince1970: TimeInterval(entry.lastReadAt)).formatted(date: .omitted, time: .shortened)
-        if let chapter = entry.chapterLabel { return "\(chapter) · \(time)" }
+        if let chapter = entry.chapterLabel { return "\(CoreMessages.chapter(chapter)) · \(time)" }
         return time
     }
 }

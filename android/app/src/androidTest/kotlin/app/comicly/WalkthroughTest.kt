@@ -197,7 +197,8 @@ class WalkthroughTest {
             step("reader_$name") { back() }
         }
         step("reader_strip_scrolled") {
-            reader.performTouchInput { swipeUp(durationMillis = 300) }
+            // Not far: cropped pages are short, and the last one is text without a menu.
+            reader.performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.45f, durationMillis = 500) }
             Thread.sleep(1500)
         }
         step("reader_ltr_turned") {

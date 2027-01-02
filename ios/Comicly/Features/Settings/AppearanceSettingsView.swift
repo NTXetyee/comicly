@@ -4,10 +4,17 @@ import SwiftUI
 struct AppearanceSettingsView: View {
     @Environment(AppModel.self) var app
     @Environment(\.palette) var palette
+    @Environment(\.openURL) var openURL
+
+    /// The language the app runs in, by its own name: "Türkçe".
+    static var language: String {
+        let code = Bundle.main.preferredLocalizations.first ?? "en"
+        return Locale(identifier: code).localizedString(forIdentifier: code)?.capitalized(with: Locale(identifier: code)) ?? code
+    }
 
     var body: some View {
         List {
-            Section("Theme") {
+            ListSection("Theme") {
                 Picker("Theme", selection: app.binding({ $0.theme }, { $0.theme = $1 })) {
                     ForEach(ThemeMode.allCases) { mode in
                         Text(mode.title).tag(mode)
@@ -17,51 +24,25 @@ struct AppearanceSettingsView: View {
                 .accessibilityIdentifier("settings.theme")
                 .themedRow()
 
-                Toggle(isOn: app.binding({ $0.trueBlack }, { $0.trueBlack = $1 })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("True black")
-                        Text("Pure black backgrounds for OLED screens")
-                            .font(.footnote)
-                            .foregroundStyle(palette.secondaryLabel)
+                // True black only applies while the app is dark: Theme = Dark, or System with the
+                // device in dark mode. It disappears in light and comes back live (owner feedback W2).
+                if palette.isDark {
+                    Toggle(isOn: app.binding({ $0.trueBlack }, { $0.trueBlack = $1 })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("True black")
+                            Text("Pure black backgrounds for OLED screens")
+                                .font(.footnote)
+                                .foregroundStyle(palette.secondaryLabel)
+                        }
                     }
+                    .accentToggle()
+                    .themedRow()
+                    .accessibilityIdentifier("settings.trueBlack")
                 }
-                .accentToggle()
-                .themedRow()
             }
 
-            Section("Accent color") {
-                HStack(spacing: 12) {
-                    Circle().fill(palette.accent).frame(width: 26, height: 26).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Lime")
-                        Text("Pantone 14-0452 TCX · #9FC131")
-                            .font(.footnote)
-                            .foregroundStyle(palette.secondaryLabel)
-                    }
-                    Spacer()
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(palette.accentText)
-                        .accessibilityHidden(true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isSelected)
-                .themedRow()
-
-                HStack(spacing: 12) {
-                    Circle()
-                        .strokeBorder(palette.tertiaryLabel, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                        .frame(width: 26, height: 26)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Custom accent")
-                        Text("Coming in a later version").font(.footnote)
-                    }
-                    Spacer()
-                    Text("Later")
-                }
-                .foregroundStyle(palette.tertiaryLabel)
-                .accessibilityElement(children: .combine)
-                .themedRow()
+            ListSection("Accent color") {
+                AccentPicker().themedRow()
             }
 
             Section {
@@ -85,10 +66,29 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.menu)
                 .themedRow()
             } header: {
-                Text("Library grid")
-            } footer: {
-                Text("Landscape columns also apply on iPad.")
+                Text("Library grid").listNote()
             }
+
+            // The system keeps each app's language, and restarts the app with it.
+            Section {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: {
+                    HStack {
+                        Text("Language").foregroundStyle(palette.label)
+                        Spacer()
+                        Text(Self.language).foregroundStyle(palette.secondaryLabel)
+                        Image(systemName: "arrow.up.forward").font(.footnote.weight(.semibold)).foregroundStyle(palette.tertiaryLabel).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Comicly’s page in the Settings app")
+                .accessibilityIdentifier("settings.language")
+            } footer: {
+                Text("English or Turkish. Change it in the Settings app, under Comicly › Language.").listNote()
+            }
+            .themedRow()
         }
         .themedList()
         .navigationTitle("Appearance")
@@ -100,6 +100,54 @@ struct AppearanceSettingsView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(app.settingsError ?? "")
+        }
+    }
+}
+
+/// Eight ready accent colors and the reader's own.
+struct AccentPicker: View {
+    @Environment(AppModel.self) var app
+    @Environment(\.palette) var palette
+    /// Follows the system's color picker, which reports every step of a drag.
+    @State var own = Color(hex: Accent.lime)
+
+    var body: some View {
+        let accent = app.preferences.accentColor
+        VStack(alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44, maximum: 64), spacing: 4)], alignment: .leading, spacing: 4) {
+                ForEach(Accent.ready, id: \.color) { ready in
+                    let isPicked = (accent ?? Accent.lime) == (ready.color ?? Accent.lime)
+                    Button { app.edit { $0.accentColor = ready.color } } label: {
+                        Circle()
+                            .fill(Color(hex: ready.color ?? Accent.lime))
+                            .frame(width: 30, height: 30)
+                            .padding(4)
+                            .overlay { Circle().strokeBorder(isPicked ? palette.label : .clear, lineWidth: 2) }
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(ready.name))
+                    .accessibilityAddTraits(isPicked ? .isSelected : [])
+                }
+            }
+            ColorPicker(selection: $own, supportsOpacity: false) {
+                HStack {
+                    Text("Your own color")
+                    Spacer()
+                    if Accent.isOwn(accent) { Image(systemName: "checkmark").foregroundStyle(palette.accentText).accessibilityHidden(true) }
+                }
+            }
+            .accessibilityAddTraits(Accent.isOwn(accent) ? .isSelected : [])
+        }
+        .onAppear { own = Color(hex: accent ?? Accent.lime) }
+        .onChange(of: accent) { _, now in if own.hex != now ?? Accent.lime { own = Color(hex: now ?? Accent.lime) } }
+        .task(id: own) {
+            // Once the finger rests: each change is written to the database.
+            try? await Task.sleep(for: .milliseconds(200))
+            let picked = own.hex
+            guard !Task.isCancelled, picked != app.preferences.accentColor ?? Accent.lime else { return }
+            app.edit { $0.accentColor = picked == Accent.lime ? nil : picked }
         }
     }
 }

@@ -3,12 +3,13 @@ import SwiftUI
 /// T3. Library settings, all stored in the core.
 struct LibrarySettingsView: View {
     @Environment(AppModel.self) var app
+    @Environment(AppServices.self) var services
     @Environment(\.palette) var palette
 
     var body: some View {
         List {
-            Section("Folders") {
-                NavigationLink(value: SettingsRoute.folders) {
+            ListSection("Folders") {
+                NavigationLink(value: AppRoute.editFolders) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Edit folders").foregroundStyle(palette.label)
                         Text(FolderEditorModel.summary(trackerCount: app.trackerFolders.count, customCount: app.customFolders.count))
@@ -29,14 +30,13 @@ struct LibrarySettingsView: View {
                 toggle("Show “All” folder", { $0.showAllFolder }, { $0.showAllFolder = $1 })
             }
 
-            Section("Badges") {
+            ListSection("Badges") {
                 toggle("Unread chapters", { $0.badgeUnread }, { $0.badgeUnread = $1 })
                 toggle("Downloaded chapters", { $0.badgeDownloaded }, { $0.badgeDownloaded = $1 })
                 toggle("Tracker status", { $0.badgeTrackerStatus }, { $0.badgeTrackerStatus = $1 })
-                toggle("Upscaled downloads", { $0.badgeUpscaled }, { $0.badgeUpscaled = $1 })
             }
 
-            Section("Opening titles") {
+            ListSection("Opening titles") {
                 Picker("Tap on cover", selection: app.binding({ $0.tapOnCover }, { $0.tapOnCover = $1 })) {
                     ForEach(CoverTap.allCases) { Text($0.title).tag($0) }
                 }
@@ -46,15 +46,16 @@ struct LibrarySettingsView: View {
             }
 
             Section {
-                toggle("Refresh when the app opens", { $0.refreshOnAppOpen }, { $0.refreshOnAppOpen = $1 })
+                toggle("Refresh when the app opens", subtitle: "Your tracker is always pulled on open; this also checks sources for new chapters", { $0.refreshOnAppOpen }, { $0.refreshOnAppOpen = $1 })
                 toggle("New chapter notifications", { $0.notifyNewChapters }, { $0.notifyNewChapters = $1 })
+                    .onChange(of: app.preferences.notifyNewChapters) { _, on in if on { Task { await services.notifications.ask() } } }
                 toggle("Only on Wi-Fi", { $0.refreshWifiOnly }, { $0.refreshWifiOnly = $1 })
                 toggle("Skip completed titles", { $0.refreshOngoingOnly }, { $0.refreshOngoingOnly = $1 })
                 toggle("Skip titles not started", { $0.refreshSkipUnstarted }, { $0.refreshSkipUnstarted = $1 })
             } header: {
-                Text("Library refresh")
+                Text("Library refresh").listNote()
             } footer: {
-                Text("Refreshing the library also pulls changes from your preferred tracker.")
+                Text("Pull down on Library or Updates to check your sources for new chapters and pull changes from your preferred tracker.").listNote()
             }
         }
         .themedList()
@@ -115,9 +116,9 @@ struct FoldersEditor: View {
                     .themedRow()
                 }
             } header: {
-                Text("Tracker folders")
+                Text("Tracker folders").listNote()
             } footer: {
-                Text("These follow your preferred tracker’s statuses. Moving a title between them changes its status on the tracker.")
+                Text("These follow your preferred tracker’s statuses. Moving a title between them changes its status on the tracker.").listNote()
             }
 
             Section {
@@ -160,9 +161,9 @@ struct FoldersEditor: View {
                 .accessibilityIdentifier("folders.new")
                 .themedRow()
             } header: {
-                Text("Your folders")
+                Text("Your folders").listNote()
             } footer: {
-                Text("A title can be in one tracker folder and any number of your folders.")
+                Text("A title can be in one tracker folder and any number of your folders.").listNote()
             }
         }
         .themedList()
@@ -193,16 +194,16 @@ struct FoldersEditor: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog(
+        .alert(
             deleting.map { String(localized: "Delete “\($0.name)”?") } ?? "",
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
         ) {
             Button("Delete folder", role: .destructive) {
                 if let folder = deleting {
                     Task { await editor?.delete(folder) }
                 }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Titles in this folder stay in your library.")
         }

@@ -6,6 +6,7 @@ struct AboutView: View {
     @Environment(\.palette) var palette
 
     static let repository = URL(string: "https://github.com/ntxetyee/comicly")!
+    static let privacy = URL(string: "https://ntxetyee.github.io/comicly/privacy/")!
     static let releases = URL(string: "https://github.com/ntxetyee/comicly/releases")!
 
     var body: some View {
@@ -20,6 +21,10 @@ struct AboutView: View {
                     AboutRow(systemImage: "globe", title: "Source code on GitHub", external: true)
                 }
                 .themedRow()
+                Link(destination: Self.privacy) {
+                    AboutRow(systemImage: "hand.raised", title: "Privacy policy", external: true)
+                }
+                .themedRow()
                 // Donate is hidden until a payment platform is chosen (owner decision #2).
                 Link(destination: Self.releases) {
                     AboutRow(systemImage: "arrow.clockwise", title: "Check for updates", subtitle: "From GitHub Releases", external: true)
@@ -27,14 +32,14 @@ struct AboutView: View {
                 .themedRow()
             }
 
-            Section("Built on") {
+            ListSection("Built on") {
                 ForEach(Credit.builtOn) { credit in
                     Link(destination: credit.url) {
                         AboutRow(title: LocalizedStringKey(credit.name), subtitle: LocalizedStringKey(credit.note), external: true)
                     }
                     .themedRow()
                 }
-                NavigationLink(value: SettingsRoute.licenses) {
+                NavigationLink(value: AppRoute.licenses) {
                     Text("Open source licenses").foregroundStyle(palette.label)
                 }
                 .themedRow()
@@ -84,13 +89,6 @@ struct AboutHeader: View {
             Text("Free and open source · GPL-3.0")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.accentText)
-            Text("Placeholder icon")
-                .font(.caption)
-                .foregroundStyle(palette.tertiaryLabel)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(palette.tertiaryLabel, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
-                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
@@ -160,7 +158,7 @@ struct Credit: Identifiable {
     let id: String
 
     static var builtOn: [Credit] { [
-        Credit(name: "Aidoku", note: "Source format and layout inspiration", license: "GPL-3.0", url: URL(string: "https://github.com/Aidoku/Aidoku")!, id: "aidoku"),
+        Credit(name: "Aidoku", note: String(localized: "Source format and layout inspiration"), license: "GPL-3.0", url: URL(string: "https://github.com/Aidoku/Aidoku")!, id: "aidoku"),
         Credit(name: "Real-ESRGAN (animevideov3)", note: "BSD-3-Clause", license: "BSD-3-Clause", url: URL(string: "https://github.com/xinntao/Real-ESRGAN")!, id: "esrgan"),
         Credit(name: "Anime4K", note: "MIT", license: "MIT", url: URL(string: "https://github.com/bloc97/Anime4K")!, id: "anime4k"),
     ] }
@@ -169,12 +167,19 @@ struct Credit: Identifiable {
 struct LicensesView: View {
     @Environment(\.palette) var palette
 
-    private let entries: [(String, String, String)] = [
+    private let entries: [(name: String, license: String, note: LocalizedStringKey)] = [
         ("Comicly", "GPL-3.0-only", "This app. You may share and change it under the GNU General Public License v3."),
         ("UniFFI", "MPL-2.0", "Rust ↔ Swift bindings (Mozilla)."),
         ("rusqlite", "MIT", "SQLite bindings for Rust."),
-        ("SQLite", "Public domain", "Embedded database."),
+        ("SQLite", String(localized: "Public domain"), "Embedded database."),
         ("thiserror", "MIT / Apache-2.0", "Error types in the core."),
+        ("reqwest, rustls", "MIT / Apache-2.0", "Network and encryption in the core."),
+        ("wasmi", "MIT / Apache-2.0", "Runs source files, without compiling them."),
+        ("scraper", "ISC", "Reads web pages for sources."),
+        ("aidoku-rs", "MIT / Apache-2.0", "The source format’s interface."),
+        ("libwebp", "BSD-3-Clause", "Saves upscaled downloads."),
+        ("Real-ESRGAN AnimeVideo v3", "BSD-3-Clause", "Upscaling model. Copyright (c) 2021, Xintao Wang."),
+        ("Anime4K", "MIT", "Upscaling shaders. Copyright (c) 2019-2021 bloc97."),
     ]
 
     var body: some View {

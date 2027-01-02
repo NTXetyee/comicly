@@ -1,19 +1,24 @@
 package app.comicly
 
 import android.app.Application
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.comicly.core.Core
 import app.comicly.core.CoreConfig
+import app.comicly.core.CoreException
 import app.comicly.core.DeviceSyncResult
 import app.comicly.core.SyncedDevice
 import app.comicly.core.Theme
 import app.comicly.data.CoreGateway
+import app.comicly.devicesync.AskGoogle
 import app.comicly.devicesync.DeviceSync
 import app.comicly.devicesync.DeviceSyncActions
 import app.comicly.devicesync.DeviceSyncContent
 import app.comicly.devicesync.DeviceSyncState
 import app.comicly.devicesync.DeviceSyncStore
+import app.comicly.devicesync.GoogleAccount
+import app.comicly.devicesync.GoogleDrive
 import app.comicly.devicesync.SharedFile
 import app.comicly.devicesync.SharedFolder
 import app.comicly.devicesync.brought
@@ -53,10 +58,21 @@ private class Cloud : SharedFolder {
     fun files() = dir.listFiles().orEmpty().filter { it.isFile }.map { it.name }.sorted()
 }
 
-private class Device(name: String, cloud: Cloud) {
+/** Google, as far as the phone sees it. */
+private class FakeGoogle(override val available: Boolean = true) : GoogleDrive {
+    var account: GoogleAccount? = null
+    var answers: () -> Boolean = { true }
+    val refreshes = mutableListOf<Boolean>()
+    var away = false
+    override suspend fun account() = account
+    override suspend fun signIn(deviceName: String, ask: AskGoogle): Boolean = answers().also { if (it) account = GoogleAccount("reader@example.com") }
+    override suspend fun refresh(refused: Boolean) { refreshes += refused; if (away) throw IOException("offline") }
+}
+
+private class Device(name: String, cloud: Cloud, val google: FakeGoogle = FakeGoogle()) {
     val core = CoreGateway(Core(CoreConfig(dataDir = temp(name).path, demoSources = true)).also { claimCoreCallbacks() }, Dispatchers.Unconfined, autoRefreshLists = false)
     val store = DeviceSyncStore.InMemory()
-    val sync = DeviceSync(core, File(temp("$name-files"), "device-sync"), store, { cloud }, name, Dispatchers.Unconfined)
+    val sync = DeviceSync(core, File(temp("$name-files"), "device-sync"), store, { cloud }, name, google, Dispatchers.Unconfined)
     suspend fun titles() = core.library(null).map { it.name }.toSet()
     suspend fun add(index: Int): String = core.browse(DEMO, null, null, emptyList(), 1).items[index].let { core.addToLibrary(DEMO, it.key, emptyList()); it.title }
 }
@@ -96,6 +112,58 @@ class DeviceSyncTest : CoreTest() {
         tablet.sync.sync()
         phone.sync.sync()
         assertEquals(setOf(b), phone.titles())
+    }
+
+    @Test
+    fun `signing in to Google turns syncing on, and takes over from a folder`() = runBlocking {
+        val phone = Device("Phone", cloud)
+        phone.add(0)
+        phone.sync.turnOn("tree", "Comics")
+        phone.sync.sync()
+        assertEquals(1, cloud.files().size)
+
+        // Changed their mind: nothing to say. Said no: said. The folder goes on either way.
+        phone.google.answers = { false }
+        assertFalse(phone.sync.signIn { null })
+        assertNull(phone.sync.state.value.error)
+        phone.google.answers = { throw CoreException.Backup("Google Drive wasn't connected: Comicly wasn't allowed to use it") }
+        assertFalse(phone.sync.signIn { null })
+        assertNotNull(phone.sync.state.value.error)
+        assertEquals("Comics", phone.sync.state.value.folder)
+        assertEquals(1, cloud.files().size)
+
+        phone.google.answers = { true }
+        assertTrue(phone.sync.signIn { null })
+        val state = phone.sync.state.value
+        assertEquals(GoogleAccount("reader@example.com"), state.google)
+        assertNull(state.folder)
+        assertNull(state.error)
+        assertTrue(state.on && phone.sync.throughGoogle)
+        assertEquals("gone from the folder", 0, cloud.files().size)
+        assertEquals(1, phone.titles().size)
+
+        // The core needs access to take this device's file along.
+        phone.google.refreshes.clear()
+        phone.sync.turnOff()
+        assertEquals(listOf(false), phone.google.refreshes)
+        assertFalse(phone.sync.state.value.on)
+        assertEquals(1, phone.titles().size)
+    }
+
+    @Test
+    fun `every round gets fresh access, and without a connection says so`() = runBlocking {
+        val phone = Device("Phone", cloud)
+        phone.sync.sync()
+        assertEquals(emptyList<Boolean>(), phone.google.refreshes)
+        phone.store.google = true
+        phone.google.account = GoogleAccount("reader@example.com", signInAgain = true)
+        phone.sync.sync()
+        phone.sync.sync()
+        assertEquals(listOf(false, false), phone.google.refreshes)
+        assertTrue(phone.sync.state.value.google!!.signInAgain)
+        phone.google.away = true
+        phone.sync.sync()
+        assertEquals(UiText.res(R.string.devsync_google_away), phone.sync.state.value.error)
     }
 
     @Test
@@ -191,8 +259,28 @@ class DeviceSyncScreenshots : ScreenshotBase() {
         result = DeviceSyncResult(3u, 1u, 2u, listOf("A"), emptyList()), others = listOf(SyncedDevice("DESKTOP", at - 90_000), SyncedDevice("", at)),
     )
 
-    @Test fun off() {
+    @Test fun google() {
+        show { DeviceSyncContent(on.copy(folder = null, google = GoogleAccount("reader@example.com")), {}, DeviceSyncActions()) }
+        shot("phone_T14_google_dark")
+    }
+
+    @Test
+    @Config(qualifiers = "+tr")
+    fun googleAgain() {
+        show {
+            DeviceSyncContent(on.copy(folder = null, google = GoogleAccount("reader@example.com", signInAgain = true), others = emptyList()), {}, DeviceSyncActions())
+        }
+        shot("phone_T14_google_again_tr")
+    }
+
+    @Test fun `without Google's client only the folder is offered`() {
         show { DeviceSyncContent(DeviceSyncState(loaded = true), {}, DeviceSyncActions()) }
+        compose.onNodeWithTag("devsync_google").assertDoesNotExist()
+        compose.onNodeWithTag("devsync_pick").assertExists()
+    }
+
+    @Test fun off() {
+        show { DeviceSyncContent(DeviceSyncState(loaded = true, googleOffered = true), {}, DeviceSyncActions()) }
         shot("phone_T14_off_dark")
     }
 

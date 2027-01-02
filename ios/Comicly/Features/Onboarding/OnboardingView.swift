@@ -10,7 +10,9 @@ struct OnboardingView: View {
             Group {
                 switch model.current {
                 case .welcome: WelcomeStep()
+                case .tracker: TrackerStep()
                 case .sources: SourcesStep()
+                case .upscaling: UpscalingStep()
                 case nil: Color.clear
                 }
             }
@@ -38,6 +40,7 @@ struct OnboardingView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
+        .interactiveDismissDisabled()
     }
 }
 
@@ -120,8 +123,9 @@ struct WideButtonLabel: View {
 
 struct WelcomeStep: View {
     @Environment(OnboardingModel.self) var model
+    @Environment(AppServices.self) var services
+    @State var imports = false
     @Environment(\.palette) var palette
-    @State var upcoming: Upcoming?
 
     var body: some View {
         OnboardingPage(
@@ -138,8 +142,8 @@ struct WelcomeStep: View {
         } details: {
             VStack(alignment: .leading, spacing: 16) {
                 Feature(systemImage: "dot.radiowaves.left.and.right", title: "Your tracker is the hub", text: "Pick one tracker. Lists come in, progress goes out.")
-                Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling on your Neural Engine or GPU.")
-                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Add the Aidoku-compatible source lists you choose. Comicly includes none.")
+                Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling, done on this device.")
+                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Add any Aidoku-compatible source list or source file. Comicly includes none.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {
@@ -150,18 +154,19 @@ struct WelcomeStep: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("onboarding.getStarted")
-            Button {
-                upcoming = .backups
-            } label: {
-                WideButtonLabel(title: "Import a backup", primary: false)
-            }
-            .buttonStyle(.plain)
-            Text("Mihon, Tachiyomi, Aidoku, Paperback or Comicly backups")
-                .font(.footnote)
-                .foregroundStyle(palette.secondaryLabel)
-                .multilineTextAlignment(.center)
+            TextLinkButton("Import a backup") { imports = true }.accessibilityIdentifier("onboarding.import")
         }
-        .sheet(item: $upcoming) { ComingSoonSheet(upcoming: $0) }
+        .sheet(isPresented: $imports) {
+            NavigationStack {
+                List { Section { ImportPanel(importer: services.importer) }.themedRow() }
+                    .themedList()
+                    .navigationTitle("Import a backup")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { imports = false }.disabled(services.importer.isWorking) } }
+            }
+            .interactiveDismissDisabled(services.importer.isWorking)
+            .onSheet()
+        }
     }
 }
 
@@ -187,6 +192,127 @@ struct Feature: View {
     }
 }
 
+// MARK: O2 Tracker
+
+/// O2: which tracker syncs by itself. Signing in brings its lists over (O5).
+struct TrackerStep: View {
+    @Environment(OnboardingModel.self) var model
+    @Environment(AppServices.self) var services
+    @Environment(\.palette) var palette
+    @State var tracking: TrackingModel?
+    @State var picked = Tracker.aniList
+    @State var connecting: Tracker?
+    @State var isConnected = false
+    @State var errorMessage: String?
+
+    var body: some View {
+        OnboardingPage(
+            title: isConnected ? "Bringing in your \(picked.displayName)" : "Pick your preferred tracker",
+            message: isConnected ? "" : "Changes you make there show up here. Chapters you read and titles you add go there. Other trackers can still be edited by hand."
+        ) {
+            EmptyView()
+        } details: {
+            if isConnected {
+                SyncProgressView()
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(Tracker.offered, id: \.self) { tracker in
+                        Button { picked = tracker } label: {
+                            SourceOption(systemImage: "arrow.triangle.2.circlepath", title: LocalizedStringKey(tracker.displayName), detail: note(tracker), selected: picked == tracker)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Text("The trackers you don’t pick are edited by hand from a title’s tracking sheet. Connect them in Settings › Tracking.")
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondaryLabel)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        } actions: {
+            Button {
+                if isConnected { Task { await model.advance() } } else { connecting = picked }
+            } label: {
+                WideButtonLabel(title: isConnected ? "Continue" : "Continue with \(picked.displayName)")
+            }
+            .buttonStyle(.plain)
+            .disabled(services.tracking.signIn.busy != nil)
+            .accessibilityIdentifier("onboarding.connect")
+            if isConnected { Text("The rest continues in the background.").font(.footnote).foregroundStyle(palette.secondaryLabel) }
+        }
+        .task {
+            tracking = TrackingModel(tracking: services.tracking)
+            await tracking?.load()
+        }
+        .modifier(TrackerSignInFlow(tracker: $connecting) { tracker in
+            Task {
+                if tracking?.preferred != tracker { await tracking?.switchTo(tracker) }
+                if let message = tracking?.errorMessage { errorMessage = message } else { isConnected = true }
+            }
+        })
+        .errorAlert($errorMessage)
+    }
+
+    func note(_ tracker: Tracker) -> LocalizedStringKey {
+        switch tracker {
+        case .kitsu: "Signs in with your Kitsu email and password."
+        case .mangaUpdates: "Signs in with your MangaUpdates username and password. Its lists have no covers."
+        default: "Signs in on \(tracker.displayName)’s page."
+        }
+    }
+}
+
+// MARK: O6 Upscaling
+
+/// O6: what this device can do, and whether pages are upscaled while reading.
+struct UpscalingStep: View {
+    @Environment(OnboardingModel.self) var model
+    @Environment(AppServices.self) var services
+    @Environment(\.palette) var palette
+    @State var isOn = false
+
+    var body: some View {
+        let status = services.upscaler.status
+        OnboardingPage(
+            title: "Sharper pages, if you want them",
+            message: "Comicly can upscale pages on this device while you read, on whichever of its chips is faster. You can also turn it on for one title, from the reader’s settings."
+        ) {
+            EmptyView()
+        } details: {
+            VStack(spacing: 14) {
+                VStack(spacing: 12) { DeviceRows(status: status) }.padding(14).background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                if status.available {
+                    Toggle(isOn: $isOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Upscale while reading").foregroundStyle(palette.label)
+                            if let slow = status.slow(.animeVideoV3) { Text(slow.text).font(.footnote).foregroundStyle(palette.danger) }
+                        }
+                    }
+                    .accentToggle()
+                    .padding(14)
+                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+            }
+        } actions: {
+            Button {
+                Task {
+                    let on = isOn
+                    try? await services.client.run { core in
+                        var settings = try core.upscaleSettings()
+                        settings.whileReading = on
+                        try core.setUpscaleSettings(settings: settings)
+                    }
+                    await model.advance()
+                }
+            } label: {
+                WideButtonLabel(title: "Continue")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("onboarding.finish")
+        }
+        .task { await services.upscaler.ensureProbed() }
+    }
+}
+
 // MARK: O4 Sources
 
 /// O4. Comicly ships with no sources (owner decision #21): add a list by URL or install a
@@ -206,7 +332,7 @@ struct SourcesStep: View {
     var body: some View {
         OnboardingPage(
             title: "Add where to read from",
-            message: "Comicly doesn’t include any sources. Add an Aidoku-compatible source list, or install a source file you have."
+            message: "Comicly doesn’t include any sources. Add a source list, then install the sources you want."
         ) {
             EmptyView()
         } details: {
@@ -223,13 +349,13 @@ struct SourcesStep: View {
                 Button {
                     isImporting = true
                 } label: {
-                    SourceOption(systemImage: "doc.badge.plus", title: "Install a source file", detail: "An .aix file from Files", selected: false)
+                    SourceOption(systemImage: "doc.badge.plus", title: "Install source files", detail: ".aix files from the Files app", selected: false)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("onboarding.installFile")
 
                 if let installedFromFile {
-                    Label("Installed \(installedFromFile)", systemImage: "checkmark.circle.fill")
+                    Label(installedFromFile, systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(palette.accentText)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -283,8 +409,8 @@ struct SourcesStep: View {
             Button("Add") { Task { await addList() } }
             Button("Cancel", role: .cancel) {}
         }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes) { result in
-            Task { await installFile(result) }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: SourcePackage.contentTypes, allowsMultipleSelection: true) { result in
+            Task { await installFiles(result) }
         }
         .errorAlert($errorMessage)
     }
@@ -313,11 +439,12 @@ struct SourcesStep: View {
         }
     }
 
-    func installFile(_ result: Result<URL, any Error>) async {
+    func installFiles(_ result: Result<[URL], any Error>) async {
         guard let client = app.client else { return }
         do {
-            let source = try await SourcePackage.install(from: result.get(), client: client)
-            installedFromFile = source.name
+            let urls = try result.get()
+            let summary = await SourcePackage.installAll(urls, client: client)
+            installedFromFile = summary.message
             await load()
         } catch {
             errorMessage = error.localizedDescription

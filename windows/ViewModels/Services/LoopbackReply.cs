@@ -24,32 +24,63 @@ public sealed class LoopbackReply : IDisposable
     /// <summary>The whole address the browser came back with. <paramref name="done"/> is what the page there says.</summary>
     public async Task<string> WaitAsync(string done, CancellationToken cancel)
     {
-        while (true)
+        // Browsers open spare connections and say nothing on them: each is served by itself, so none holds up the answer.
+        var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var accepting = Task.Run(async () =>
         {
-            using var client = await _listener.AcceptTcpClientAsync(cancel).ConfigureAwait(false);
+            while (true)
+            {
+                var client = await _listener.AcceptTcpClientAsync(stop.Token).ConfigureAwait(false);
+                _ = ServeAsync(client, done, answer, stop.Token);
+            }
+        }, CancellationToken.None);
+        try
+        {
+            var first = await Task.WhenAny(answer.Task, accepting).ConfigureAwait(false);
+            if (first == accepting)
+            {
+                await accepting.ConfigureAwait(false); // Cancelled, or the listener failed: says which.
+            }
+            return await answer.Task.ConfigureAwait(false);
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            _ = accepting.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+    }
+
+    private async Task ServeAsync(TcpClient client, string done, TaskCompletionSource<string> answer, CancellationToken cancel)
+    {
+        using (client)
+        {
             try
             {
-                using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-                // Browsers open spare connections and say nothing on them.
-                limit.CancelAfter(TimeSpan.FromSeconds(5));
                 await using var stream = client.GetStream();
-                var path = await ReadPathAsync(stream, limit.Token).ConfigureAwait(false);
-                var answer = path is not null && path.StartsWith("/?", StringComparison.Ordinal)
+                var path = await ReadPathAsync(stream, cancel).ConfigureAwait(false);
+                var isAnswer = path is not null && path.StartsWith("/?", StringComparison.Ordinal)
                     && (path.Contains("code=", StringComparison.Ordinal) || path.Contains("error=", StringComparison.Ordinal));
-                var page = Encoding.UTF8.GetBytes(answer
+                var page = Encoding.UTF8.GetBytes(isAnswer
                     ? $"<!doctype html><meta charset=utf-8><meta name=color-scheme content=\"light dark\"><title>Comicly</title><body style=\"font:16px system-ui;display:grid;place-items:center;height:90vh\"><p>{WebUtility.HtmlEncode(done)}</p>"
                     : "");
-                var head = $"HTTP/1.1 {(answer ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {page.Length}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n";
-                await stream.WriteAsync(Encoding.ASCII.GetBytes(head), limit.Token).ConfigureAwait(false);
-                await stream.WriteAsync(page, limit.Token).ConfigureAwait(false);
-                if (answer)
+                var head = $"HTTP/1.1 {(isAnswer ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {page.Length}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n";
+                try
                 {
-                    return Address.TrimEnd('/') + path;
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(head), cancel).ConfigureAwait(false);
+                    await stream.WriteAsync(page, cancel).ConfigureAwait(false);
+                }
+                finally
+                {
+                    if (isAnswer) // Also when the browser didn't wait for the page.
+                    {
+                        answer.TrySetResult(Address.TrimEnd('/') + path);
+                    }
                 }
             }
-            catch (Exception e) when (e is IOException or SocketException || (e is OperationCanceledException && !cancel.IsCancellationRequested))
+            catch (Exception e) when (e is IOException or SocketException or OperationCanceledException)
             {
-                // Not the answer; the next connection may be.
+                // Not the answer; another connection may be.
             }
         }
     }

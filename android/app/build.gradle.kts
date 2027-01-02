@@ -137,6 +137,8 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.browser)
     implementation(libs.kotlinx.coroutines.android)
+    // Google's own sign-in window, for sync through Google Drive. Nothing else of Play services is used.
+    implementation(libs.play.services.auth)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     // Reader pages: the same client Coil uses, with files instead of an image cache.

@@ -21,7 +21,8 @@ struct FolderItem: Identifiable, Hashable, Sendable {
     init(_ folder: Folder) {
         self.init(
             id: folder.id,
-            name: folder.name,
+            // A tracker's folders can't be renamed, so their names are the app's own words.
+            name: folder.kind == .trackerStatus ? Bundle.main.localizedString(forKey: folder.name, value: nil, table: nil) : folder.name,
             isTrackerFolder: folder.kind == .trackerStatus,
             statusKey: folder.statusKey,
             titleCount: Int(folder.titleCount)
@@ -52,6 +53,12 @@ struct LibraryEntry: Identifiable, Hashable, Sendable {
     let key: String
     let unreadCount: Int
     let downloadedCount: Int
+    /// Linked to an entry on the preferred tracker.
+    let tracked: Bool
+    /// Its entry is gone from the tracker's list (kept here and flagged, decision 24).
+    let trackerRemoved: Bool
+    /// It came with a backup, and its source isn't here.
+    let needsSource: Bool
 
     init(_ item: LibraryItem) {
         id = item.titleId
@@ -61,6 +68,9 @@ struct LibraryEntry: Identifiable, Hashable, Sendable {
         key = item.key
         unreadCount = Int(item.unreadCount)
         downloadedCount = Int(item.downloadedCount)
+        tracked = item.tracked
+        trackerRemoved = item.trackerRemoved
+        needsSource = item.needsSource
     }
 }
 
@@ -131,6 +141,24 @@ struct Preferences: Equatable, Sendable {
     var incognito = false
     /// Library shows a list (L2) instead of the cover grid (L1).
     var libraryListView = false
+    /// Reader (T4), the same for every title. nil = automatic per title.
+    var readerMode: ReadingMode?
+    var pageLayout: PageLayout = .auto
+    var readerBackground: ReaderBackground = .black
+    var pageScaling: PageScaling = .fitScreen
+    /// Taps on the sides turn the page unless this is off. "Halves" (Windows' default) counts as the
+    /// sides here: with halves, touch has no spot left that brings the bars back.
+    var tapZones: TapZones = .halves
+    var invertTapZones = false
+    var preloadPages = 4
+    var stripGaps = false
+    var keepScreenOn = true
+    var hideBars = true
+    var askMarkCompleted = true
+    /// Pages are shown without their empty margins. Not in webtoons.
+    var cropBorders = true
+    /// 0xRRGGBB; nil = lime, which the app comes with.
+    var accentColor: UInt32?
 
     static let `default` = Preferences()
     static let portraitColumnRange = 2...5
@@ -176,6 +204,19 @@ struct Preferences: Equatable, Sendable {
         notifyNewChapters = s.notifyNewChapters
         incognito = s.incognito
         libraryListView = s.libraryListView
+        readerMode = s.readerDefaultMode
+        pageLayout = s.readerPageLayout
+        readerBackground = s.readerBackground
+        pageScaling = s.readerScaling
+        tapZones = s.readerTapZones
+        invertTapZones = s.readerInvertTapZones
+        preloadPages = Int(s.readerPreloadPages)
+        stripGaps = s.readerStripGaps
+        keepScreenOn = s.readerKeepScreenOn
+        hideBars = s.readerHideBars
+        askMarkCompleted = s.readerAskMarkCompleted
+        cropBorders = s.readerCropBorders
+        accentColor = s.accentColor
     }
 
     /// Writes every modelled field onto settings read from the core.
@@ -211,20 +252,19 @@ struct Preferences: Equatable, Sendable {
         s.notifyNewChapters = notifyNewChapters
         s.incognito = incognito
         s.libraryListView = libraryListView
-    }
-}
-
-enum CoreChange: Sendable, Equatable {
-    case folders, library, settings, sources, history
-
-    init(_ event: CoreEvent) {
-        switch event {
-        case .foldersChanged: self = .folders
-        case .libraryChanged: self = .library
-        case .settingsChanged: self = .settings
-        case .sourcesChanged: self = .sources
-        case .historyChanged: self = .history
-        }
+        s.readerDefaultMode = readerMode
+        s.readerPageLayout = pageLayout
+        s.readerBackground = readerBackground
+        s.readerScaling = pageScaling
+        s.readerTapZones = tapZones
+        s.readerInvertTapZones = invertTapZones
+        s.readerPreloadPages = UInt8(clamping: preloadPages)
+        s.readerStripGaps = stripGaps
+        s.readerKeepScreenOn = keepScreenOn
+        s.readerHideBars = hideBars
+        s.readerAskMarkCompleted = askMarkCompleted
+        s.readerCropBorders = cropBorders
+        s.accentColor = accentColor
     }
 }
 
@@ -234,6 +274,14 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case database, folderNotFound, folderLocked, invalidName, duplicateName
         case network, source, sourceNotFound, sourceNotInstalled, invalidSourceList, duplicateSourceList
         case invalidPackage, titleNotFound
+        /// The site wants a browser check (B6); `detail` is the address to open.
+        case challenge
+        /// It still says no after the check was passed.
+        case refused
+        /// `detail` is the tracker's or the core's own words.
+        case tracker, trackerSignedOut
+        /// A backup or one of the reader's own files; `detail` says why, for the user.
+        case backup, file
     }
 
     let kind: Kind
@@ -259,24 +307,42 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .DuplicateSourceList(let message): self.init(kind: .duplicateSourceList, detail: message)
         case .InvalidPackage(let message): self.init(kind: .invalidPackage, detail: message)
         case .TitleNotFound(let message): self.init(kind: .titleNotFound, detail: message)
+        case .Challenge(let message): self.init(kind: .challenge, detail: message)
+        case .Tracker(let message): self.init(kind: .tracker, detail: message)
+        case .TrackerSignedOut(let message): self.init(kind: .trackerSignedOut, detail: message)
+        case .Backup(let message): self.init(kind: .backup, detail: message)
+        case .File(let message): self.init(kind: .file, detail: message)
         }
     }
 
     var errorDescription: String? {
         switch kind {
-        case .database: String(localized: "Comicly couldn’t save that change. (\(detail))")
-        case .folderNotFound: String(localized: "That folder no longer exists.")
-        case .folderLocked: String(localized: "Tracker folders follow your tracker’s statuses and can’t be renamed or deleted.")
+        case .database: String(localized: "Something went wrong saving your changes.")
+        case .folderNotFound: String(localized: "This folder no longer exists.")
+        case .folderLocked: String(localized: "Tracker folders follow your tracker and can’t be changed.")
         case .invalidName: String(localized: "Folder names can’t be empty.")
         case .duplicateName: String(localized: "A folder with this name already exists.")
         case .network: String(localized: "Couldn’t reach the server. Check your connection and try again.")
-        case .source: String(localized: "This source couldn’t load that. Some sources don’t work in Comicly yet. (\(detail))")
-        case .sourceNotFound: String(localized: "That source isn’t in any of your source lists.")
-        case .sourceNotInstalled: String(localized: "Install the source first.")
-        case .invalidSourceList: String(localized: "That address isn’t a source list Comicly can read. (\(detail))")
-        case .duplicateSourceList: String(localized: "You’ve already added this source list.")
-        case .invalidPackage: String(localized: "This source package can’t be installed. (\(detail))")
-        case .titleNotFound: String(localized: "That title isn’t available any more.")
+        case .source: String(localized: "The source ran into a problem.")
+        case .sourceNotFound: String(localized: "This source isn’t in any of your lists.")
+        case .sourceNotInstalled: String(localized: "Install this source first.")
+        case .invalidSourceList: String(localized: "That address isn’t a source list Comicly can read.")
+        case .duplicateSourceList: String(localized: "That list is already added.")
+        case .invalidPackage: String(localized: "That isn’t a source file Comicly can read.")
+        case .titleNotFound: String(localized: "This title couldn’t be found.")
+        case .challenge: String(localized: "\(ChallengeGate.host(of: detail)) asks for a quick browser check. Try again to open it.")
+        case .refused: String(localized: "\(ChallengeGate.host(of: detail)) still turns Comicly away after the browser check, so this source can’t load right now.")
+        case .tracker: Self.sentence(detail) ?? String(localized: "The tracker ran into a problem.")
+        case .trackerSignedOut: Self.sentence(detail) ?? String(localized: "Sign in to your tracker again.")
+        case .backup: Self.sentence(detail) ?? String(localized: "The backup couldn’t be read or written.")
+        case .file: Self.sentence(detail) ?? String(localized: "This file couldn’t be read.")
         }
+    }
+
+    /// The core writes its tracker errors as fragments with typewriter apostrophes.
+    static func sentence(_ text: String) -> String? {
+        let text = coreText(text.trimmingCharacters(in: .whitespacesAndNewlines)).replacingOccurrences(of: "'", with: "’")
+        guard let first = text.first, let last = text.last else { return nil }
+        return first.uppercased() + text.dropFirst() + (last.isLetter || last.isNumber || last == ")" ? "." : "")
     }
 }

@@ -353,7 +353,7 @@ dependencies = [
 
 [[package]]
 name = "comicly-core"
-version = "0.32.0"
+version = "0.35.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2489,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen"
-version = "0.32.0"
+version = "0.35.0"
 dependencies = [
  "uniffi",
 ]
