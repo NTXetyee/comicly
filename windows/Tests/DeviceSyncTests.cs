@@ -37,6 +37,8 @@ public sealed class DeviceSyncTests : IDisposable
         await desk.LoadAsync(await a.SyncDevicesAsync());
         Assert.Equal("Couch", Assert.Single(desk.Others).Name);
         Assert.False(desk.HasProblem);
+        Assert.Equal(" · 2 titles came in, 1 title changed to the other device's source",
+            DeviceSyncViewModel.Brought(new DeviceSyncResult(2, 0, 0, [], [], 1)));
 
         await laptop.TurnOffAsync();
         Assert.False(laptop.IsOn);

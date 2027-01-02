@@ -2,7 +2,7 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
-## v2.1, not released (branch `windows/v2.1`, core 0.35.0, 2026-12-31)
+## v2.1, not released (branch `windows/v2.1`, core 0.37.0, 2026-12-31)
 The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up libraries, English and Turkish, dark and light.
 - **Mark as completed** only when no more chapters are to come, and plain behind Continue. **Checked:** everything read in a completed and in an ongoing series.
 - **Crop borders on by default**, for v2.0's libraries too. **Checked:** the switch in a new library; an "off" from v2.0 by core test.
@@ -25,7 +25,8 @@ The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up
     release built without it has no Google button**: check the card before publishing.
   - Android and iOS have clients of their own in the same project. Windows and Android see the same hidden folder (2027-01-02, listed read only).
   - **Before the owner's real sync:** the phone's library (177 titles) and the PC's (155) share 123 by source and key; 20 more are the same series from
-    another source and would be there twice. Open: what joining should do with those.
+    another source. Since core 0.37.0 joining moves those to the other device's source. **Tried on copies** of both: 17 moved in 24 s, 3 stayed because the
+    phone's source ends before what was read on the PC.
   - The privacy policy (`site/content/privacy.md` on `main`) describes this; change both together.
 
 ## v2.0 (core 0.29.0, 2026-12-31)

@@ -743,6 +743,7 @@
     "Unnamed device": "Adsız cihaz",
     "Last heard from {0}": "Son haber: {0}",
     "No other device yet. Turn this on in Comicly there and pick the same folder.": "Henüz başka cihaz yok. Diğer cihazdaki Comicly'de bunu aç ve aynı klasörü seç.",
+    "{0} changed to the other device's source": "{0} diğer cihazın kaynağına geçti",
     "{0} came in": "{0} geldi",
     "{0} removed": "{0} kaldırıldı",
     "reading updated in {0}": "{0} için okuma güncellendi",

@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.37.0** (Windows v2.1; 0.36.0 is on the iOS branch). When a device joins the sync, a series both have from **different sources** (the same exact name,
+  once on each side) moves here to the other device's source, as with "Change source". It stays, and is then there twice, when the other source doesn't go as
+  far as was read here, when chapters of it are downloaded, or when the languages differ. `DeviceSyncResult.titles_moved` counts them: show it.
 - **0.35.0** (Windows v2.1). No new calls: joins 0.34.0 (iOS) and 0.33.0 (Android) with the Windows branch.
 - **0.34.0** (Google Drive on iOS). `google_drive_app_redirect() -> String?`: the address an iOS sign-in comes back to; hand it to
   `google_drive_sign_in_url` and give its scheme to the system's sign-in window. The iOS client has no secret; its ID comes from
