@@ -14,14 +14,17 @@ Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Wo
 - **The reader was black while a page's picture was being decoded:** the spinner went away when the file had come, not when the page was drawn. Seen on a slow simulator; large
   pages on an old device would show it too.
 - **The reader's bars in the light theme over black:** the chapter's name was 4.0:1, now 4.8:1 (measured on the iPhone's picture), since less shows through the glass. The
-  slider's track was still hard to see, so it has one of its own behind the system's (not seen on a simulator yet when this was written).
+  slider's track was still hard to see, so it has one of its own behind the system's (seen in run 53266840734).
 - **Screens that contradicted themselves:** moving several titles, changing a source and linking a title said "not found" when a source couldn't be searched; they name the source now.
   Moving several titles with no other source installed says so. The sync center no longer says "in sync" above the error of a sync that failed.
 - **Moving several titles:** a tap beside the sheet threw away the matches picked by hand; the review page stays now (Back leads out). Closing the last page without Done left the
   moved titles selected.
 - The sign-in form of Kitsu and MangaUpdates opens with the keyboard up, and Return goes from the name to the password to signing in.
-- **Tests that tap through what was only looked at before** (not run yet when this was written): `testMoveTitles`, and with a stand-in for the tracker (`App/UITracker.swift`,
+- **Tests that tap through what was only looked at before** (pass since run 53266840734, where every job is green): `testMoveTitles`, and with a stand-in for the tracker (`App/UITracker.swift`,
   `-ui-tracker`) `testSyncCenter` (sending, undo, linking a title, keeping a removed one) and `testTrackingSheet` (find, change, Kitsu by hand, stop).
+- **A title on a light cover:** the shade under it began where the text did, so on a white cover the first of two lines was about 1.8:1. It fades in above the text now (5.7:1,
+  calculated). Every fourth test cover is white to show it (not seen on a simulator yet when this was written). Android's shade starts 24 dp higher but is as thin there.
+- The stand-in tracker can't mark a title as tracked in the real library, so `mini-28-linked` shows a linked title under "not on AniList" too. The real core does.
 - Titled sections are `ListSection` (`Theme/Components.swift`), which has the theme's gray; `Section("…")` has the system's fainter one.
 - Sync through Google (hidden, see below), and the system's alerts have the accent color.
 

@@ -24,8 +24,18 @@ enum UITesting {
         return UIGraphicsImageRenderer(size: size, format: format).image { draw($0.cgContext) }
     }
 
+    /// Every fourth is white with a little drawing, the hardest cover to read a title on.
     static func cover(_ seed: Int) -> UIImage {
         let size = CGSize(width: 300, height: 450)
+        if seed % 4 == 0 {
+            return image(size) { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                context.setStrokeColor(UIColor(white: 0.75, alpha: 1).cgColor)
+                context.setLineWidth(4)
+                context.strokeEllipse(in: CGRect(x: CGFloat(40 + seed % 80), y: 110, width: 150, height: 150))
+            }
+        }
         return image(size) { context in
             let hue = CGFloat(seed % 360) / 360
             let colors = [UIColor(hue: hue, saturation: 0.55, brightness: 0.75, alpha: 1).cgColor, UIColor(hue: hue + 0.08 > 1 ? 0 : hue + 0.08, saturation: 0.7, brightness: 0.25, alpha: 1).cgColor]

@@ -129,12 +129,10 @@ struct CoverTile<Badges: View>: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.white)
                             .lineLimit(2)
-                            .padding(8)
+                            .padding([.horizontal, .bottom], 8)
+                            .padding(.top, CoverShade.fade)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom),
-                                in: UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
-                            )
+                            .background { CoverShade() }
                     }
                 }
                 .overlay(alignment: .topLeading) { if let key { LanguageBadge(sourceID: sourceID, key: key).padding(6) } }
@@ -148,6 +146,26 @@ struct CoverTile<Badges: View>: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel([title, key.flatMap { app.languages.name(sourceID: sourceID, key: $0) }].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// The shade under a title on its cover. It is done fading in where the text starts: on a white cover the first of two
+/// lines is 5.7:1 that way.
+private struct CoverShade: View {
+    static let fade: CGFloat = 24
+
+    var body: some View {
+        GeometryReader { place in
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.6), location: min(1, Self.fade / max(place.size.height, 1))),
+                    .init(color: .black.opacity(0.8), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10))
+        }
     }
 }
 
