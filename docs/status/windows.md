@@ -26,7 +26,9 @@ The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up
   - Android and iOS have clients of their own in the same project. Windows and Android see the same hidden folder (2027-01-02, listed read only).
   - **Before the owner's real sync:** the phone's library (177 titles) and the PC's (155) share 123 by source and key; 20 more are the same series from
     another source. Since core 0.37.0 joining moves those to the other device's source. **Tried on copies** of both: 17 moved in 24 s, 3 stayed because the
-    phone's source ends before what was read on the PC.
+    phone's source ends before what was read on the PC. **Done for real** on 2027-01-02 at 23:51, by the
+    owner on the installed app: 156 titles became 192, 3 twice as expected, every title linked to the tracker, a backup from before. The phone had not
+    fetched the PC's file yet when this was written.
   - The privacy policy (`site/content/privacy.md` on `main`) describes this; change both together.
 
 ## v2.0 (core 0.29.0, 2026-12-31)
