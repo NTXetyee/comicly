@@ -1157,7 +1157,7 @@ fn package_name(id: &str) -> String {
     format!("{safe}.aix")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "sources"))]
 mod tests {
     use super::*;
     use crate::source::demo::MAIN_ID;

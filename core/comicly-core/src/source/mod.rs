@@ -5,6 +5,7 @@ pub mod demo;
 pub mod files;
 pub mod komga;
 pub mod list;
+#[cfg(feature = "sources")]
 pub mod package;
 
 use crate::{
@@ -106,15 +107,91 @@ pub fn primary_lang(langs: &[String]) -> String {
     }
 }
 
-/// Instantiates a packaged (WASM) source. `db` persists its defaults.
-pub fn load(
-    pkg: &package::Package,
-    db: Option<Arc<std::sync::Mutex<crate::db::Db>>>,
-) -> Result<DynSource, CoreError> {
-    Ok(Arc::new(crate::runtime::WasmSource::new(pkg, db)?))
+/// Reads a source list's file.
+#[cfg(feature = "sources")]
+pub use list::parse as read_list;
+
+/// What a package says about itself, once it is clear that it runs.
+#[cfg(feature = "sources")]
+pub fn read_package(bytes: &[u8]) -> Result<SourceManifest, CoreError> {
+    let pkg = package::parse(bytes)?;
+    crate::runtime::WasmSource::new(&pkg, None)?;
+    Ok(pkg.manifest)
 }
 
-/// Checks that a package instantiates before it is installed.
-pub fn runtime_check(pkg: &package::Package) -> Result<(), CoreError> {
-    load(pkg, None).map(|_| ())
+/// Instantiates a packaged (WASM) source. `db` persists its defaults.
+#[cfg(feature = "sources")]
+pub fn load(
+    bytes: &[u8],
+    db: Arc<std::sync::Mutex<crate::db::Db>>,
+) -> Result<DynSource, CoreError> {
+    let pkg = package::parse(bytes)?;
+    Ok(Arc::new(crate::runtime::WasmSource::new(&pkg, Some(db))?))
+}
+
+// Without the `sources` feature there is nothing that could read or run one.
+#[cfg(not(feature = "sources"))]
+pub use none::*;
+
+#[cfg(not(feature = "sources"))]
+mod none {
+    use super::*;
+
+    const NONE: &str = "This version of Comicly has no sources";
+
+    pub fn read_list(_: &str, _: &[u8]) -> Result<list::ParsedList, CoreError> {
+        Err(CoreError::InvalidSourceList(NONE.into()))
+    }
+
+    pub fn read_package(_: &[u8]) -> Result<SourceManifest, CoreError> {
+        Err(CoreError::InvalidPackage(NONE.into()))
+    }
+
+    pub fn load(_: &[u8], _: Arc<std::sync::Mutex<crate::db::Db>>) -> Result<DynSource, CoreError> {
+        Err(CoreError::InvalidPackage(NONE.into()))
+    }
+}
+
+/// What the App Store version must not do.
+#[cfg(all(test, not(feature = "sources")))]
+mod without_sources {
+    use crate::{Core, CoreError};
+
+    #[test]
+    fn nothing_brings_a_source_in() {
+        assert!(!crate::sources_included());
+        let core = Core::in_memory().unwrap();
+        // Not even asked for: the answer would be a network error.
+        assert!(matches!(
+            core.add_source_list("http://127.0.0.1:1/index.json".into()),
+            Err(CoreError::InvalidSourceList(_))
+        ));
+        assert!(matches!(
+            core.install_source_package(b"PK".to_vec()),
+            Err(CoreError::InvalidPackage(_))
+        ));
+    }
+
+    #[test]
+    fn a_library_that_had_sources_opens_without_them() {
+        let core = Core::in_memory().unwrap();
+        let m = super::SourceManifest {
+            id: "en.example".into(),
+            name: "Example".into(),
+            version: 1,
+            languages: vec!["en".into()],
+            content_rating: crate::SourceContentRating::Safe,
+            base_url: None,
+        };
+        core.db
+            .lock()
+            .unwrap()
+            .install(&m, None, None, Some(b"package"))
+            .unwrap();
+        assert!(matches!(
+            core.browse("en.example".into(), None, None, vec![], 1),
+            Err(CoreError::InvalidPackage(_))
+        ));
+        assert!(core.library(None).is_ok());
+    }
 }

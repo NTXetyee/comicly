@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BOOKS = [{"id": f"B{n}", "name": f"The Paper Lantern {n:03}", "created": "2027-01-02T18:38:10Z",
           "metadata": {"title": f"Night {n}", "numberSort": n}, "media": {"pagesCount": 3}, "readProgress": None} for n in (1, 2, 3)]
 SERIES = {"id": "S1", "libraryId": "L1", "name": "The Paper Lantern",
-          "metadata": {"title": "The Paper Lantern", "status": "ONGOING", "readingDirection": "RIGHT_TO_LEFT", "genres": ["fantasy"]},
+          "metadata": {"title": "The Paper Lantern", "status": "ONGOING", "readingDirection": "RIGHT_TO_LEFT", "language": "en", "genres": ["fantasy"]},
           "booksMetadata": {"authors": [{"name": "Mika Example", "role": "writer"}], "summary": "A made-up series for tests."}}
 
 

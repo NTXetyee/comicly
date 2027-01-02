@@ -937,7 +937,11 @@ impl Core {
         let mut problems = Vec::new();
         let (merged, lists) = {
             let mut db = self.db.lock().unwrap();
-            let lists = new_lists(&db, &a)?;
+            let lists = if crate::sources_included() {
+                new_lists(&db, &a)?
+            } else {
+                Vec::new()
+            };
             let merged = merge(&mut db, &a)?;
             for l in &lists {
                 db.add_source_list(l)?;
@@ -1203,7 +1207,8 @@ impl Core {
             .collect();
         let mut added = Vec::new();
         let mut fresh = HashSet::new();
-        for s in &a.sources {
+        // Without sources there is nothing to install: their titles come in and say they need one.
+        for s in a.sources.iter().filter(|_| crate::sources_included()) {
             if installed(&self.db.lock().unwrap(), &s.id)? {
                 continue;
             }
@@ -1274,13 +1279,12 @@ impl Core {
         s: &ArcSource,
         package: &[u8],
     ) -> Result<crate::SourceInfo, CoreError> {
-        let pkg = crate::source::package::parse(package)?;
-        if pkg.manifest.id != s.id {
+        let manifest = crate::source::read_package(package)?;
+        if manifest.id != s.id {
             return Err(CoreError::InvalidPackage("it is another source".into()));
         }
-        crate::source::runtime_check(&pkg)?;
         self.db.lock().unwrap().install(
-            &pkg.manifest,
+            &manifest,
             s.icon_url.as_deref(),
             s.list_url.as_deref(),
             Some(package),
@@ -1477,7 +1481,7 @@ impl Core {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "sources"))]
 mod tests {
     use super::*;
     use crate::backup_formats::tests::mihon_file;

@@ -591,6 +591,7 @@ impl Db {
     // ---- per-source key/value store (Aidoku "defaults") -----------------------------------
     // Used by the WASM runtime.
 
+    #[cfg(feature = "sources")]
     pub fn source_defaults(&self, source_id: &str) -> Result<Vec<(String, String)>, CoreError> {
         let mut st = self
             .conn

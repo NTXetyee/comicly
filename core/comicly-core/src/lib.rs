@@ -35,6 +35,7 @@ mod model;
 mod own_files;
 mod preferred;
 mod reader;
+#[cfg(feature = "sources")]
 mod runtime;
 mod servers;
 mod source;
@@ -66,7 +67,7 @@ pub use own_files::{own_files_source, own_page, AddFilesResult, FileProblem};
 pub use preferred::TrackerOverview;
 pub use servers::{AddedServer, ComicServer, ServerSignIn};
 pub use source::files::PdfReader;
-use source::{demo, files, package, DynSource};
+use source::{demo, files, DynSource};
 pub use sync::{SyncQueueItem, TrackedTitle, TrackerSyncResult};
 pub use synclog::{SyncLogItem, SyncLogKind, TrackerSearchResult};
 pub use tracker::{Tracker, TrackerAccount, TrackerEntry, TrackerSignIn, TrackerStatus};
@@ -111,6 +112,12 @@ pub struct CoreConfig {
     /// screenshots; `in_memory()` always has it.
     #[uniffi(default = false)]
     pub demo_sources: bool,
+}
+
+/// False in the App Store version, which has no source lists, packages or anything to run them. Show nothing about them then.
+#[uniffi::export]
+pub fn sources_included() -> bool {
+    cfg!(feature = "sources")
 }
 
 /// A title's details and chapters from one source call.
@@ -341,18 +348,19 @@ impl Core {
                 Some(&list_url),
                 None,
             )?;
+        } else if !sources_included() {
+            source::read_package(&[])?;
         } else {
             let bytes = http::get_app(&entry.download_url)?;
-            let pkg = package::parse(&bytes)?;
-            if pkg.manifest.id != id {
+            let manifest = source::read_package(&bytes)?;
+            if manifest.id != id {
                 return Err(CoreError::InvalidPackage(format!(
                     "package is {}, expected {id}",
-                    pkg.manifest.id
+                    manifest.id
                 )));
             }
-            source::runtime_check(&pkg)?;
             self.db.lock().unwrap().install(
-                &pkg.manifest,
+                &manifest,
                 entry.icon_url.as_deref(),
                 Some(&list_url),
                 Some(&bytes),
@@ -372,13 +380,12 @@ impl Core {
 
     /// Installs an `.aix` package directly (sideloading, "Open with Comicly").
     pub fn install_source_package(&self, data: Vec<u8>) -> Result<SourceInfo, CoreError> {
-        let pkg = package::parse(&data)?;
-        source::runtime_check(&pkg)?;
-        let id = pkg.manifest.id.clone();
+        let manifest = source::read_package(&data)?;
+        let id = manifest.id.clone();
         self.db
             .lock()
             .unwrap()
-            .install(&pkg.manifest, None, None, Some(&data))?;
+            .install(&manifest, None, None, Some(&data))?;
         self.after_install(&id)
     }
 
@@ -956,7 +963,10 @@ impl Core {
         if !matches!(parsed.scheme(), "https" | "http") {
             return Err(CoreError::InvalidSourceList("URL must use https".into()));
         }
-        source::list::parse(url, &http::get_app(url)?)
+        if !sources_included() {
+            return source::read_list(url, &[]);
+        }
+        source::read_list(url, &http::get_app(url)?)
     }
 
     fn after_install(&self, id: &str) -> Result<SourceInfo, CoreError> {
@@ -998,7 +1008,7 @@ impl Core {
                 Arc::new(self.server_source(row.manifest)?)
             }
             None => return Err(CoreError::SourceNotInstalled(id.into())),
-            Some(bytes) => source::load(&package::parse(&bytes)?, Some(self.db.clone()))?,
+            Some(bytes) => source::load(&bytes, self.db.clone())?,
         };
         self.loaded
             .lock()
@@ -1174,7 +1184,7 @@ fn demo_list() -> source::list::ParsedList {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "sources"))]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};

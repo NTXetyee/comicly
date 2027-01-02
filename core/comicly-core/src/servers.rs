@@ -603,6 +603,11 @@ mod tests {
     #[test]
     fn servers_come_move_and_go() {
         let (core, source, id) = with_server();
+        assert!(!core
+            .title_languages()
+            .unwrap()
+            .sources
+            .contains_key(&source));
         let all = core.servers().unwrap();
         assert_eq!(
             (all.len(), all[0].signed_in, all[0].libraries.len()),
@@ -758,6 +763,7 @@ mod tests {
             ("Mika Example", "Jo Example")
         );
         assert_eq!(t.chapters.len(), 13);
+        assert_eq!(t.chapters[0].lang.as_deref(), Some("en"));
         assert_eq!(
             (t.chapters[0].number, t.chapters[0].title.as_deref()),
             (Some(12.5), Some("Between"))

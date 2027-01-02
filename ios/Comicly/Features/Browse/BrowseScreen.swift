@@ -245,16 +245,21 @@ struct SourceRow<Action: View>: View {
                             .foregroundStyle(palette.danger)
                     }
                 }
-                Text(subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(palette.secondaryLabel)
-                    .lineLimit(1)
+                if !isServerLibrary {
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondaryLabel)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
             action
         }
         .padding(.vertical, 2)
     }
+
+    /// It stands under its server's address, and has no language or version.
+    var isServerLibrary: Bool { source.id.hasPrefix("komga.") }
 
     var subtitle: String {
         var parts = [BrowseModel.languageName(source.languages.count == 1 ? source.languages[0] : source.languages.isEmpty ? source.lang : "multi")]

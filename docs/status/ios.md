@@ -8,8 +8,11 @@ The owner's decision for the App Store version (2027-01-02): own files and Komga
 - **Core:** `source/komga.rs`, `servers.rs`; the calls are listed in `docs/core-api.md`. Tested against a real Komga 1.30.3: sign-in, libraries, search, title, pages, covers, reading both ways.
 - **iOS:** `Features/Servers/`. Each library of a server is a source under the server's address in Browse. The sign-in is in the Keychain (`app.comicly.servers`) and given to the core before the
   first screen. iOS loads plain http only from IP addresses, names without a dot and `.local` names; others are refused with the reason.
-- **Test:** `testKomgaServer` with `ios/scripts/fake-komga.py`. Not run yet when this was written. **Not tried:** a server over the home network from a real iPad, the system's question about the local network.
-- **Next:** the store version without source lists, packages and runtime (a build option of the core).
+- **Test:** `testKomgaServer` with `ios/scripts/fake-komga.py` passes on an iPad mini simulator (run 53341765659). **Not tried:** a server over the home network from a real iPad, the system's
+  question about the local network.
+- **The store version's core:** `SOURCES=no core/scripts/build-apple.sh` (`--no-default-features`) has no source lists, packages or interpreters; `sources_included()` says so to the app.
+  **Next:** the app without them: welcome screens, Browse, Settings, credits. And signing and upload from CI, once the owner has the Apple account.
+- **Known, small:** after the sidebar was open, "Library" in the bar at the top is the chosen tab without the accent color.
 
 ## v1.9.1 (branch `ios/v1.9.1`, not released: needs the owner's OK)
 ### From the owner's iPad mini 6 (2027-01-02, v1.9 from AltStore: the first real device)

@@ -10,6 +10,12 @@ publish = false
 crate-type = ["lib", "staticlib", "cdylib"]
 name = "comicly_core"
 
+[features]
+default = ["sources"]
+# Source lists, packages and the interpreters that run them. The App Store version is built without (`--no-default-features`):
+# own files and comic servers stay. The calls stay too, so an app compiles against both; they say no.
+sources = ["dep:wasmi", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:anyhow", "dep:rquickjs"]
+
 [dependencies]
 uniffi = { workspace = true }
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -20,12 +26,12 @@ reqwest = { version = "0.12.28", default-features = false, features = ["blocking
 url = "2.5"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # WASM source runtime: an interpreter, so it also runs on iOS (no JIT).
-wasmi = { version = "2", default-features = false, features = ["stable", "std", "validate", "auto-dispatch"] }
-scraper = { version = "0.25", default-features = false, features = ["errors"] }
-ego-tree = "0.10"
-postcard = { version = "1.1", default-features = false, features = ["alloc"] }
+wasmi = { version = "2", optional = true, default-features = false, features = ["stable", "std", "validate", "auto-dispatch"] }
+scraper = { version = "0.25", optional = true, default-features = false, features = ["errors"] }
+ego-tree = { version = "0.10", optional = true }
+postcard = { version = "1.1", optional = true, default-features = false, features = ["alloc"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-anyhow = "1"
+anyhow = { version = "1", optional = true }
 getrandom = "0.2"
 sha2 = "0.10"
 # Backups from other apps: Mihon gzips its file, Aidoku writes a property list.
@@ -38,13 +44,18 @@ png = "0.17"
 libwebp-sys = "0.9"
 
 # JavaScript for sources: QuickJS (C), an interpreter like wasmi, so it runs on iOS too.
-rquickjs = { version = "0.15", default-features = false, features = ["std"] }
+rquickjs = { version = "0.15", optional = true, default-features = false, features = ["std"] }
 
 # The crate brings its bindings for desktop systems; for phones they are generated, which needs libclang.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }
+rquickjs = { version = "0.15", optional = true, default-features = false, features = ["std", "bindgen"] }
 
 [dev-dependencies]
 # Tiny sources written as text, for tests.
 wat = "1"
 tempfile = "3"
+
+# Runs packages.
+[[example]]
+name = "compat"
+required-features = ["sources"]

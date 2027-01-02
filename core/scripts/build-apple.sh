@@ -6,11 +6,13 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CORE="$ROOT/core"
 OUT="$ROOT/ios/Core"
 PROFILE="${PROFILE:-release}"
+# SOURCES=no: the App Store version, without source lists, packages and what runs them.
+FEATURES=$([ "${SOURCES:-yes}" = no ] && echo --no-default-features || echo "")
 FLAG=$([ "$PROFILE" = release ] && echo --release || echo "")
 TARGETS=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios)
 rustup target add "${TARGETS[@]}" >/dev/null
 cd "$CORE"
-for t in "${TARGETS[@]}"; do IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p comicly-core $FLAG --target "$t"; done
+for t in "${TARGETS[@]}"; do IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p comicly-core $FLAG $FEATURES --target "$t"; done
 GEN="$CORE/target/uniffi-swift"
 rm -rf "$GEN" && mkdir -p "$GEN"
 cargo run -q -p uniffi-bindgen -- generate --library "target/aarch64-apple-ios/$PROFILE/libcomicly_core.a" --language swift --out-dir "$GEN"

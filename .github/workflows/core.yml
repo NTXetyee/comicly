@@ -22,6 +22,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      # The App Store version: no source lists, packages or interpreters.
+      - run: cargo clippy --all-targets --no-default-features -- -D warnings
+      - run: cargo test --no-default-features
       - name: Bindings generate
         run: |
           cargo build --release -p comicly-core

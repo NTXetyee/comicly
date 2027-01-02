@@ -319,6 +319,7 @@ struct SeriesAbout {
     status: String,
     reading_direction: Option<String>,
     age_rating: Option<i64>,
+    language: String,
     genres: Vec<String>,
     tags: Vec<String>,
 }
@@ -394,7 +395,7 @@ impl Series {
 }
 
 impl Book {
-    fn chapter(&self, server: &str) -> Chapter {
+    fn chapter(&self, server: &str, lang: Option<&str>) -> Chapter {
         let named = files::from_name(std::path::Path::new(&format!("{}.cbz", self.name)));
         // A volume is only known from its name: to Komga every book has just a number.
         let volume = named.volume;
@@ -417,7 +418,7 @@ impl Book {
                 .or(self.created.as_deref())
                 .and_then(seconds),
             scanlators: Vec::new(),
-            lang: None,
+            lang: lang.map(String::from),
             url: Some(format!("{server}/book/{}", part(&self.id))),
             thumbnail: None,
             locked: false,
@@ -460,7 +461,8 @@ pub fn manifest(library: &Library, url: &str) -> SourceManifest {
         id: source_id(&library.id),
         name: library.name.clone(),
         version: 1,
-        languages: vec!["multi".into()],
+        // A library says nothing about its language; its series do.
+        languages: Vec::new(),
         content_rating: SourceContentRating::Safe,
         base_url: Some(url.to_string()),
     }
@@ -575,7 +577,7 @@ impl KomgaSource {
     }
 
     /// Every book of a series, the newest first as in other sources.
-    fn books(&self, series: &str) -> Result<Vec<Chapter>, CoreError> {
+    fn books(&self, series: &str, lang: Option<&str>) -> Result<Vec<Chapter>, CoreError> {
         let server = self.server()?;
         let what = json!({ "condition": { "seriesId": { "operator": "is", "value": series } } });
         let mut books: Vec<Book> = Vec::new();
@@ -605,7 +607,11 @@ impl KomgaSource {
             .lock()
             .unwrap()
             .insert(series.to_string(), places);
-        Ok(books.iter().rev().map(|b| b.chapter(&self.url)).collect())
+        Ok(books
+            .iter()
+            .rev()
+            .map(|b| b.chapter(&self.url, lang))
+            .collect())
     }
 
     /// The sign-in, only for this server's own addresses.
@@ -671,15 +677,18 @@ impl Source for KomgaSource {
         details: bool,
         chapters: bool,
     ) -> Result<(MangaDetails, Option<Vec<Chapter>>), CoreError> {
+        let series: Series = self
+            .server()?
+            .get(&format!("v1/series/{}", part(&known.key)))?;
+        let lang = filled(&series.metadata.language);
         let about = if details {
-            self.details(
-                self.server()?
-                    .get(&format!("v1/series/{}", part(&known.key)))?,
-            )
+            self.details(series)
         } else {
             known.clone()
         };
-        let chapters = chapters.then(|| self.books(&known.key)).transpose()?;
+        let chapters = chapters
+            .then(|| self.books(&known.key, lang.as_deref()))
+            .transpose()?;
         Ok((about, chapters))
     }
 
@@ -807,7 +816,7 @@ mod tests {
                 "metadata": { "title": title, "numberSort": number }
             }))
             .unwrap()
-            .chapter("http://nas")
+            .chapter("http://nas", None)
         };
         let c = book("The Paper Lantern 012.5", "Between", 12.5);
         assert_eq!(
@@ -819,7 +828,7 @@ mod tests {
         assert_eq!((c.number, c.volume, c.title), (None, Some(1.0), None));
         // A server that says little is enough.
         let bare: Book = serde_json::from_value(json!({ "id": "B2" })).unwrap();
-        assert_eq!(bare.chapter("http://nas").key, "B2");
+        assert_eq!(bare.chapter("http://nas", None).key, "B2");
     }
 
     #[test]

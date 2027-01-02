@@ -7,7 +7,9 @@
 //! Relative URLs resolve against the list's URL.
 
 use super::SourceManifest;
+#[cfg(feature = "sources")]
 use crate::{CoreError, SourceContentRating};
+#[cfg(feature = "sources")]
 use serde::Deserialize;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -23,6 +25,7 @@ pub struct ParsedList {
     pub entries: Vec<ListEntry>,
 }
 
+#[cfg(feature = "sources")]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Raw {
@@ -32,12 +35,14 @@ enum Raw {
     Legacy(Vec<LegacyItem>),
 }
 
+#[cfg(feature = "sources")]
 #[derive(Deserialize)]
 struct RawList {
     name: Option<String>,
     sources: Vec<RawItem>,
 }
 
+#[cfg(feature = "sources")]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawItem {
@@ -56,6 +61,7 @@ struct RawItem {
     base_url: Option<String>,
 }
 
+#[cfg(feature = "sources")]
 #[derive(Deserialize)]
 struct LegacyItem {
     id: String,
@@ -68,6 +74,7 @@ struct LegacyItem {
     nsfw: Option<u8>,
 }
 
+#[cfg(feature = "sources")]
 pub fn rating(v: u8) -> SourceContentRating {
     match v {
         1 => SourceContentRating::ContainsNsfw,
@@ -76,6 +83,7 @@ pub fn rating(v: u8) -> SourceContentRating {
     }
 }
 
+#[cfg(feature = "sources")]
 fn resolve(base: &str, rel: &str) -> String {
     match url::Url::parse(base).and_then(|b| b.join(rel)) {
         Ok(u) => u.to_string(),
@@ -83,6 +91,7 @@ fn resolve(base: &str, rel: &str) -> String {
     }
 }
 
+#[cfg(feature = "sources")]
 pub fn parse(list_url: &str, body: &[u8]) -> Result<ParsedList, CoreError> {
     let raw: Raw = serde_json::from_slice(body)
         .map_err(|e| CoreError::InvalidSourceList(format!("not an Aidoku source list: {e}")))?;
@@ -136,7 +145,7 @@ pub fn parse(list_url: &str, body: &[u8]) -> Result<ParsedList, CoreError> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "sources"))]
 mod tests {
     use super::*;
 

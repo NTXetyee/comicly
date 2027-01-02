@@ -83,7 +83,7 @@ Everything `source/komga.rs` uses, for a server that answers like a Komga (1.30.
 | `GET /api/v2/users/me` | 401 without a valid sign-in; else any `id` |
 | `GET /api/v1/libraries` | `id`, `name`. Ids are random, lasting and the same whatever address the server has: the source is `komga.<id>` |
 | `POST /api/v1/series/list?page&size=50[&sort]`, `{"condition":{"libraryId":{"operator":"is","value":…}},"fullTextSearch":"…"}` | `content[]`: `id`, `name`, `metadata.title`. Sorts: `metadata.titleSort,asc`, `lastModified,desc`, `created,desc`; none with a search |
-| `GET /api/v1/series/{id}`, `/series/{id}/thumbnail` | `metadata` (title, summary, status, readingDirection, ageRating, genres, tags), `booksMetadata` (authors with role, summary) |
+| `GET /api/v1/series/{id}`, `/series/{id}/thumbnail` | `metadata` (title, summary, status, readingDirection, ageRating, language, genres, tags), `booksMetadata` (authors with role, summary) |
 | `POST /api/v1/books/list?page&size=500&sort=metadata.numberSort,asc`, `{"condition":{"seriesId":{"operator":"is","value":…}}}` | `content[]`: `id`, `name`, `created`, `metadata` (title, numberSort, releaseDate), `media.pagesCount`, `readProgress` (page from 1, completed) |
 | `GET /api/v1/books/{id}/pages`, `/pages/{number}[?convert=jpeg]` | `number`, `mediaType`; the picture |
 | `PATCH /api/v1/books/{id}/read-progress` with `{"page":n,"completed":false}` or `{"completed":true}`; `DELETE` | nothing |
@@ -100,6 +100,9 @@ reader ("The server says: …"), for example that a site's browser check has to 
   it is off; its own places come in with a title's chapters, the further one counts; nothing of both in incognito. Titles from servers are not in device sync yet.
   New errors: `Server(text)`, for the user as it is, and `ServerSignedOut(url)`: ask for the sign-in again. Page images carry the sign-in in their headers.
   Database migration 17. Tested with Komga 1.30.3: `COMICLY_KOMGA="address|user|password" cargo test a_real_komga`, with the test comics named in that test.
+  Also new: the Cargo feature `sources`, on by default. `--no-default-features` leaves out source lists, packages and the interpreters, for the App Store version; own files and
+  servers stay. Every call is still there, and those about lists and packages fail before asking the network. `sources_included()` tells an app to show nothing about sources.
+  A source in an imported backup is passed over; its titles come in and say they need one.
 - **0.35.0** (Windows v2.1). No new calls: joins 0.34.0 (iOS) and 0.33.0 (Android) with the Windows branch.
 - **0.34.0** (Google Drive on iOS). `google_drive_app_redirect() -> String?`: the address an iOS sign-in comes back to; hand it to
   `google_drive_sign_in_url` and give its scheme to the system's sign-in window. The iOS client has no secret; its ID comes from
