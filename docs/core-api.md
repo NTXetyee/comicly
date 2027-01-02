@@ -75,7 +75,7 @@ Calls are synchronous and fast (local SQLite). Call them off the main thread any
 network calls behind the same pattern. Event callbacks arrive on the calling thread of the
 mutating call; hop to the UI thread yourself.
 
-## What the Komga client asks a server for (0.36.0)
+## What the Komga client asks a server for (0.38.0)
 Everything `source/komga.rs` uses, for a server that answers like a Komga (1.30.3). Sign-in: `X-API-Key` or Basic, on every call and every picture.
 
 | Call | What is read |
@@ -92,7 +92,7 @@ Of a list only `content` is needed: without `last`, a page shorter than `size` e
 reader ("The server says: …"), for example that a site's browser check has to be passed at the PC.
 
 ## Changelog
-- **0.36.0** (Komga servers; 0.35.0 is Windows v2.1's). `add_server(address, ServerSignIn::Password { user, password } | ApiKey { key }) -> AddedServer { server, secret }` 🌐
+- **0.38.0** (Komga servers; joined with Windows' 0.37.0). `add_server(address, ServerSignIn::Password { user, password } | ApiKey { key }) -> AddedServer { server, secret }` 🌐
   takes an address as people type it and makes every library of the server a source (`komga.<library id>`, the same on every device), so Browse, library, reader and
   downloads work as they are. Keep `secret` in Keychain / Keystore / PasswordVault under `server.url` and hand it back at every start with
   `use_server_sign_in(url, secret?)`; it is never in the database, a backup or device sync. `servers()`, `refresh_server(url)` 🌐, `remove_server(url)` (titles stay; delete the
@@ -103,6 +103,9 @@ reader ("The server says: …"), for example that a site's browser check has to 
   Also new: the Cargo feature `sources`, on by default. `--no-default-features` leaves out source lists, packages and the interpreters, for the App Store version; own files and
   servers stay. Every call is still there, and those about lists and packages fail before asking the network. `sources_included()` tells an app to show nothing about sources.
   A source in an imported backup is passed over; its titles come in and say they need one.
+- **0.37.0** (Windows v2.1; 0.36.0 is on the iOS branch). When a device joins the sync, a series both have from **different sources** (the same exact name,
+  once on each side) moves here to the other device's source, as with "Change source". It stays, and is then there twice, when the other source doesn't go as
+  far as was read here, when chapters of it are downloaded, or when the languages differ. `DeviceSyncResult.titles_moved` counts them: show it.
 - **0.35.0** (Windows v2.1). No new calls: joins 0.34.0 (iOS) and 0.33.0 (Android) with the Windows branch.
 - **0.34.0** (Google Drive on iOS). `google_drive_app_redirect() -> String?`: the address an iOS sign-in comes back to; hand it to
   `google_drive_sign_in_url` and give its scheme to the system's sign-in window. The iOS client has no secret; its ID comes from

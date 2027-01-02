@@ -144,6 +144,10 @@ public sealed partial class DeviceSyncViewModel(CoreHost core, string computerNa
         {
             parts.Add(L.F($"{ImportViewModel.Count(r.TitlesAdded, "title")} came in"));
         }
+        if (r.TitlesMoved > 0)
+        {
+            parts.Add(L.F($"{ImportViewModel.Count(r.TitlesMoved, "title")} changed to the other device's source"));
+        }
         if (r.TitlesRemoved > 0)
         {
             parts.Add(L.F($"{ImportViewModel.Count(r.TitlesRemoved, "title")} removed"));

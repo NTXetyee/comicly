@@ -68,6 +68,9 @@ pub struct DeviceSyncResult {
     /// Titles whose reading moved on, or back.
     pub titles_read: u32,
     pub sources_added: Vec<String>,
+    /// Titles that now read from the source another device has them from, so they aren't there twice.
+    #[uniffi(default = 0)]
+    pub titles_moved: u32,
     /// What didn't work, in the reader's words; tried again next time.
     pub problems: Vec<String>,
 }
@@ -625,6 +628,183 @@ fn apply_reading(
     Ok(left)
 }
 
+// ---- the same series from two sources -------------------------------------------------------------
+
+/// A name as it has to match exactly: letters and digits in any script. "+" stays ("Citrus+" is a sequel).
+fn plain_name(name: &str) -> String {
+    name.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '+')
+        .collect()
+}
+
+/// (source, key, name) of a library title.
+type Known = (String, String, String);
+
+/// Own files and titles of a comic server aren't shared, so they don't make way for another source either.
+fn stays_here(source: &str) -> bool {
+    source == files::ID || source.starts_with(crate::source::komga::PREFIX)
+}
+
+/// Series both libraries have, each from another source: (ours, theirs). Only when the name is there once on
+/// each side and neither has the other's: anything less clear stays as it is.
+fn from_two_sources<'a>(ours: &'a [Known], theirs: &'a [Known]) -> Vec<(&'a Known, &'a Known)> {
+    fn by_name(all: &[Known]) -> HashMap<String, Option<&Known>> {
+        let mut m: HashMap<String, Option<&Known>> = HashMap::new();
+        for t in all {
+            m.entry(plain_name(&t.2))
+                .and_modify(|e| *e = None)
+                .or_insert(Some(t));
+        }
+        m
+    }
+    let there = by_name(theirs);
+    let mut found: Vec<_> = by_name(ours)
+        .into_iter()
+        .filter(|(name, _)| !name.is_empty())
+        .filter_map(|(name, o)| Some((o?, (*there.get(&name)?)?)))
+        .filter(|(o, t)| o.0 != t.0 && !stays_here(&o.0) && !stays_here(&t.0))
+        .collect();
+    found.sort();
+    found
+}
+
+impl Core {
+    /// This library joins others: series they have from another source move there, as with "Change source".
+    /// Best effort: what can't be moved without losing something stays, and is then there twice.
+    fn meet_sources(&self, fresh: &[File], result: &mut DeviceSyncResult) -> Result<(), CoreError> {
+        let mut newest: BTreeMap<&str, (&Option<Value>, i64, &str)> = BTreeMap::new();
+        for (k, v, at, by) in fresh.iter().flat_map(|f| &f.items) {
+            let e = newest.entry(k).or_insert((v, *at, by));
+            if (*at, by.as_str()) > (e.1, e.2) {
+                *e = (v, *at, by);
+            }
+        }
+        let theirs: Vec<Known> = newest
+            .iter()
+            .filter_map(|(k, (v, ..))| {
+                let p: Vec<&str> = k.split(SEP).collect();
+                let ["title", source, key] = p[..] else {
+                    return None;
+                };
+                Some((source.into(), key.into(), text(v.as_ref()?, "name")?))
+            })
+            .collect();
+        let (ids, ours) = {
+            let db = self.db.lock().unwrap();
+            let mut st = db.conn.prepare(
+                "SELECT t.id, t.source_id, t.source_key, t.name FROM library_entry l
+                 JOIN title t ON t.id = l.title_id",
+            )?;
+            let rows: Vec<(i64, Known)> = st
+                .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?))))?
+                .collect::<Result<_, _>>()?;
+            let ids: HashMap<Known, i64> = rows.iter().map(|(i, k)| (k.clone(), *i)).collect();
+            (ids, rows.into_iter().map(|(_, k)| k).collect::<Vec<_>>())
+        };
+        let pairs = from_two_sources(&ours, &theirs);
+        if pairs.is_empty() {
+            return Ok(());
+        }
+        // The other device's sources first. What fails here is said by the round itself.
+        let sources: BTreeMap<String, (Option<Value>, i64)> = newest
+            .iter()
+            .filter(|(k, (v, ..))| {
+                v.is_some() && (k.starts_with("list") || k.starts_with("source"))
+            })
+            .map(|(k, (v, at, _))| (k.to_string(), ((*v).clone(), *at)))
+            .collect();
+        let mut got = DeviceSyncResult::default();
+        let folder = match self.device_sync_state()?.folder {
+            Some(f) => f,
+            None => self.drive_folder().to_string_lossy().into_owned(),
+        };
+        self.take_sources(&sources, &folder, &mut got);
+        result.sources_added.append(&mut got.sources_added);
+
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let moved = std::sync::atomic::AtomicU32::new(0);
+        // A source that is down would hold up the start of syncing for every one of its titles.
+        let failures: Mutex<HashMap<String, u32>> = Mutex::default();
+        std::thread::scope(|s| {
+            for _ in 0..3.min(pairs.len()) {
+                s.spawn(|| loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((from, to)) = pairs.get(i) else {
+                        break;
+                    };
+                    if failures.lock().unwrap().get(&to.0).copied().unwrap_or(0) >= 3 {
+                        continue;
+                    }
+                    match self.meet_source(ids[*from], from, to) {
+                        Ok(true) => {
+                            moved.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        Ok(false) => {}
+                        Err(_) => *failures.lock().unwrap().entry(to.0.clone()).or_default() += 1,
+                    }
+                });
+            }
+        });
+        result.titles_moved = moved.into_inner();
+        Ok(())
+    }
+
+    /// Moves one title, unless its downloads or its place would be lost.
+    fn meet_source(&self, id: i64, from: &Known, to: &Known) -> Result<bool, CoreError> {
+        let count = |sql: &str| -> Result<bool, CoreError> {
+            let db = self.db.lock().unwrap();
+            Ok(db.conn.query_row(sql, [id], |r| r.get(0))?)
+        };
+        if count(
+            "SELECT EXISTS (SELECT 1 FROM downloaded WHERE title_id = ?1)
+                 OR EXISTS (SELECT 1 FROM download WHERE title_id = ?1)",
+        )? {
+            return Ok(false);
+        }
+        self.manga_with_chapters(to.0.clone(), to.1.clone())?;
+        // Someone can have it in two languages on purpose. Known only now for a source with several.
+        let languages = self.title_languages()?;
+        let language = |t: &Known| {
+            languages
+                .titles
+                .iter()
+                .find(|l| l.source_id == t.0 && l.key == t.1)
+                .map(|l| &l.lang)
+                .or_else(|| languages.sources.get(&t.0))
+                .filter(|l| *l != "multi")
+                .cloned()
+        };
+        if matches!((language(from), language(to)), (Some(a), Some(b)) if a != b) {
+            return Ok(false);
+        }
+        // The other source has to go at least as far as was read here.
+        let keeps_place: bool = {
+            let db = self.db.lock().unwrap();
+            db.conn.query_row(
+                "SELECT NOT EXISTS (SELECT 1 FROM chapter_progress WHERE title_id = ?1)
+                     OR (SELECT MAX(n.number) FROM chapter n JOIN title t ON t.id = n.title_id
+                         WHERE t.source_id = ?2 AND t.source_key = ?3) >= (
+                             SELECT CAST(MAX(c.number) AS INTEGER) FROM chapter c JOIN chapter_progress p
+                             ON p.title_id = c.title_id AND p.chapter_key = c.key
+                             WHERE c.title_id = ?1)",
+                params![id, to.0, to.1],
+                |r| Ok(r.get::<_, Option<bool>>(0)?.unwrap_or(false)),
+            )?
+        };
+        if !keeps_place {
+            return Ok(false);
+        }
+        let all = crate::migration::MigrateOptions {
+            keep_read: true,
+            keep_folders: true,
+            delete_old_downloads: false,
+        };
+        self.migrate_fetched(id, &to.0, &to.1, all)?;
+        Ok(true)
+    }
+}
+
 // ---- rounds ----------------------------------------------------------------------------------------
 
 #[uniffi::export]
@@ -829,6 +1009,10 @@ impl Core {
             }
         }
         stamps.retain(|f, _| paths.iter().any(|p| p.ends_with(f)));
+
+        if joining {
+            self.meet_sources(&fresh, &mut result)?;
+        }
 
         // What changed here, then what the others know better.
         let (before, mut items, coming) = {
@@ -1406,6 +1590,97 @@ mod tests {
             .unwrap()
             .title_id;
         assert_eq!(a.title_folders(id).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_series_from_two_sources_is_told_by_its_exact_name() {
+        let k = |s: &str, k: &str, n: &str| (s.to_string(), k.to_string(), n.to_string());
+        let ours = [
+            k("en.a", "1", "Hello, Melancholic!"),
+            k("en.a", "2", "Citrus+"),
+            k("en.a", "3", "Twice"),
+            k("en.b", "4", "Twice"),
+            k("en.a", "5", "Same"),
+            k("en.a", "6", "!?"),
+            k("en.a", "7", "ゆるゆり"),
+            k("komga.L1", "8", "On a server"),
+        ];
+        let theirs = [
+            k("en.b", "h", "Hello Melancholic"),
+            k("en.b", "c", "Citrus"),
+            k("en.c", "t", "Twice"),
+            k("en.a", "5", "Same"),
+            k("en.b", "x", "..."),
+            k("ja.b", "y", "ゆるゆり"),
+            k("en.b", "s", "On a server"),
+        ];
+        let found: Vec<(&str, &str)> = from_two_sources(&ours, &theirs)
+            .iter()
+            .map(|(o, t)| (o.1.as_str(), t.1.as_str()))
+            .collect();
+        assert_eq!(found, [("1", "h"), ("7", "y")]);
+    }
+
+    /// Both have it, B from another source: B takes A's, with what was read.
+    #[test]
+    fn joining_moves_a_series_to_the_others_source() {
+        let second = crate::source::demo::SECOND_ID.to_string();
+        let set = |c: &Core, sql: &str| {
+            c.db.lock().unwrap().conn.execute_batch(sql).unwrap();
+        };
+        // The demo's second source is Japanese and names its titles so; here it is one more English one.
+        let same = "UPDATE installed_source SET languages = (SELECT languages FROM installed_source WHERE id = 'comicly.demo')
+                        WHERE id = 'comicly.demo-ja';
+                    UPDATE title SET name = (SELECT name FROM title WHERE source_id = 'comicly.demo' AND source_key = title.source_key)
+                        WHERE source_id = 'comicly.demo-ja'";
+        for (case, sql, moves) in [
+            ("plain", "", true),
+            ("other language", "-", false),
+            ("read further than they have", "UPDATE chapter SET number = 900 WHERE key = 'demo-1-2' AND title_id = (SELECT id FROM title WHERE source_id = 'comicly.demo-ja')", false),
+            ("downloads", "INSERT INTO downloaded (title_id, chapter_key, path, page_count, bytes, downloaded_at)
+                SELECT id, 'x', 'x', 1, 1, 0 FROM title WHERE source_id = 'comicly.demo-ja'", false),
+        ] {
+            let d = Devices::new();
+            let (a, b) = (d.alone("a"), d.alone("b"));
+            add(&a, 1);
+            read(&a, 1, 1, 0, 1);
+            d.join(&a, "Desk");
+            b.install_source(second.clone()).unwrap();
+            b.manga_with_chapters(MAIN_ID.into(), "demo-1".into()).unwrap(); // Known, not in the library.
+            b.manga_with_chapters(second.clone(), "demo-1".into()).unwrap();
+            let id = b
+                .add_to_library(second.clone(), "demo-1".into(), vec![])
+                .unwrap();
+            let mine = b.create_folder("Mine".into()).unwrap();
+            b.set_title_folders(id, vec![mine.id]).unwrap();
+            let chapters = b.stored_chapters(second.clone(), "demo-1".into()).unwrap();
+            for n in [1.0, 2.0] {
+                let ch = chapters.iter().find(|c| c.number == Some(n)).unwrap();
+                b.mark_read(second.clone(), "demo-1".into(), vec![ch.key.clone()], true)
+                    .unwrap();
+            }
+            set(&b, same);
+            if sql == "-" {
+                set(&b, "UPDATE installed_source SET languages = 'ja' WHERE id = 'comicly.demo-ja'");
+            } else {
+                set(&b, sql);
+            }
+            let r = d.join(&b, "Phone");
+            let library = b.library(None).unwrap();
+            if moves {
+                assert_eq!((r.titles_moved, r.titles_added), (1, 0), "{case}");
+                assert_eq!(library.len(), 1, "{case}");
+                assert_eq!(library[0].source_id, MAIN_ID);
+                let folders = b.title_folders(library[0].title_id).unwrap();
+                assert!(folders.contains(&mine.id));
+                both(&a, &b);
+                assert_eq!(a.library(None).unwrap().len(), 1);
+                let done = progress(&a, 1).iter().filter(|p| p.1).count();
+                assert_eq!(done, 2, "chapter 2 was read on B");
+            } else {
+                assert_eq!((r.titles_moved, library.len()), (0, 2), "{case}");
+            }
+        }
     }
 
     #[test]

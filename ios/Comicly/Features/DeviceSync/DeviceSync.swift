@@ -158,6 +158,7 @@ extension DeviceSyncResult {
         func titles(_ n: UInt32) -> String { plural(n, String(localized: "1 title"), String(localized: "\(n.formatted()) titles")) }
         return [
             titlesAdded > 0 ? String(localized: "\(titles(titlesAdded)) came in") : nil,
+            titlesMoved > 0 ? String(localized: "\(titles(titlesMoved)) changed to the other device’s source") : nil,
             titlesRemoved > 0 ? String(localized: "\(titles(titlesRemoved)) removed") : nil,
             titlesRead > 0 ? String(localized: "reading updated in \(titles(titlesRead))") : nil,
             sourcesAdded.isEmpty ? nil : plural(sourcesAdded.count, String(localized: "1 source added"), String(localized: "\(sourcesAdded.count.formatted()) sources added")),
