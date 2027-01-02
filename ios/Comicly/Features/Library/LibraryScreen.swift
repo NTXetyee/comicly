@@ -514,14 +514,14 @@ struct LibraryDisplayPane: View {
                     .pickerStyle(.segmented)
                 }
                 .themedRow()
-                Section("Sort by") {
+                ListSection("Sort by") {
                     Picker("Sort by", selection: option(\.sort)) { ForEach(LibrarySort.allCases) { Text($0.label).tag($0) } }
                         .pickerStyle(.inline)
                         .labelsHidden()
                     Toggle("Reverse order", isOn: option(\.reversed)).accentToggle()
                 }
                 .themedRow()
-                Section("Filter") {
+                ListSection("Filter") {
                     Toggle("Unread", isOn: option(\.onlyUnread)).accentToggle()
                     Toggle("Downloaded", isOn: option(\.onlyDownloaded)).accentToggle()
                 }
@@ -552,8 +552,8 @@ struct FolderChoiceSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Status") { rows(choices.filter(\.folder.isTrackerFolder)) }
-                Section("Your folders") {
+                ListSection("Status") { rows(choices.filter(\.folder.isTrackerFolder)) }
+                ListSection("Your folders") {
                     rows(choices.filter { !$0.folder.isTrackerFolder })
                     Button { (newName, isCreating) = ("", true) } label: { Label("New folder", systemImage: "folder.badge.plus").foregroundStyle(palette.accentText) }.themedRow()
                 }

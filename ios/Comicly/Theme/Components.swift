@@ -159,6 +159,26 @@ private struct ThemedListModifier: ViewModifier {
     }
 }
 
+/// A list's section with a title in the theme's gray. Lists use this one instead of `Section("…")`.
+struct ListSection<Content: View>: View {
+    let title: Text
+    let content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = Text(title)
+        self.content = content()
+    }
+
+    init(verbatim title: String, @ViewBuilder content: () -> Content) {
+        self.title = Text(title)
+        self.content = content()
+    }
+
+    var body: some View {
+        Section { content } header: { title.listNote() }
+    }
+}
+
 private struct ListNoteModifier: ViewModifier {
     @Environment(\.palette) var palette
     func body(content: Content) -> some View {

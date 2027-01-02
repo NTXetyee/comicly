@@ -8,7 +8,7 @@ struct ReaderUpscaleSection: View {
 
     var body: some View {
         let state = model.upscale, status = services.upscaler.status
-        Section("Upscaling") {
+        ListSection("Upscaling") {
             if state.chapterScale > 0 {
                 Text("Pages of this chapter are already upscaled \(state.chapterScale)×").foregroundStyle(palette.secondaryLabel)
             } else if status.probing || status.probe == nil {

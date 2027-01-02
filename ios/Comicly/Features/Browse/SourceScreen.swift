@@ -137,7 +137,7 @@ struct FiltersSheet: View {
         NavigationStack {
             Form {
                 ForEach(filters, id: \.id) { filter in
-                    Section(filter.title ?? "") {
+                    ListSection(verbatim: filter.title ?? "") {
                         control(for: filter).themedRow()
                     }
                 }

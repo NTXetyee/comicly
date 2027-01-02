@@ -564,7 +564,7 @@ struct FolderPickerSheet: View {
                 } footer: {
                     Text("A title can be in one status folder and any number of your folders.").listNote()
                 }
-                Section("Your folders") {
+                ListSection("Your folders") {
                     ForEach(app.customFolders) { folder in row(folder) }
                     Button {
                         newFolderName = ""

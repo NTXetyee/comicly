@@ -84,12 +84,12 @@ struct ReaderSettingsPane: View {
         let settings = ReaderSettingsRows(preferences: model.settings) { change in model.changeSettings(change) }
         NavigationStack {
             Form {
-                Section("Reading mode · this title") {
+                ListSection("Reading mode · this title") {
                     ModePicker(model: model).listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 }
                 .themedRow()
                 ReaderUpscaleSection(model: model)
-                Section("Display") {
+                ListSection("Display") {
                     if model.mode.isPaged {
                         settings.layout
                         settings.scaling
@@ -275,13 +275,13 @@ struct ReaderSettingsView: View {
                 Text("Auto picks right to left for manga, and long strip for manhwa, manhua and webtoons. Crop borders takes empty margins off pages, except for webtoons.").listNote()
             }
             .themedRow()
-            Section("Controls") {
+            ListSection("Controls") {
                 rows.taps
                 rows.hideBars
                 rows.keepScreenOn
             }
             .themedRow()
-            Section("Pages") {
+            ListSection("Pages") {
                 rows.preload
                 rows.askCompleted
             }

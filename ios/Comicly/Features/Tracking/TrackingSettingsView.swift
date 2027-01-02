@@ -125,14 +125,17 @@ struct TrackingSettingsView: View {
         } header: {
             Text("Preferred tracker").listNote()
         } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if let error = sync.error { Text("Last sync didn’t finish: \(error)").foregroundStyle(palette.danger) }
-                else if let summary = sync.summary(model.preferred) { Text(summary) }
-                if let matching = sync.matching, matching.isRunning {
-                    Text("Finding sources for your \(model.preferred.displayName) titles: \(matching.done) of \(matching.total) checked, \(matching.linked) linked")
+            // Without anything to say there is no footer: an empty one is a blank stop for VoiceOver.
+            if sync.error != nil || sync.summary(model.preferred) != nil || sync.matching?.isRunning == true {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let error = sync.error { Text("Last sync didn’t finish: \(error)").foregroundStyle(palette.danger) }
+                    else if let summary = sync.summary(model.preferred) { Text(summary) }
+                    if let matching = sync.matching, matching.isRunning {
+                        Text("Finding sources for your \(model.preferred.displayName) titles: \(matching.done) of \(matching.total) checked, \(matching.linked) linked")
+                    }
                 }
+                .listNote()
             }
-            .listNote()
         }
         .themedRow()
     }

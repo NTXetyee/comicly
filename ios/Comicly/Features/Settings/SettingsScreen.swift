@@ -94,7 +94,7 @@ struct SettingsRootList: View {
             Section { row(.tracking) { TrackerCard() }.id(ScrollTopAnchor.id) }
             Section { IncognitoRow().themedRow() }
             ForEach(SettingsPage.groups) { group in
-                Section(group.header) { ForEach(group.pages) { page in row(page) { SettingsRowLabel(page: page) } } }
+                ListSection(verbatim: group.header) { ForEach(group.pages) { page in row(page) { SettingsRowLabel(page: page) } } }
             }
         } else {
             let results = SettingsPage.matching(query)

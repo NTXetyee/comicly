@@ -125,7 +125,7 @@ struct BrowseRoot: View {
             }
 
             if !updates.isEmpty {
-                Section("Updates") {
+                ListSection("Updates") {
                     ForEach(updates) { source in
                         SourceRow(source: source, newVersion: model.available.first(where: { $0.id == source.id })?.version) {
                             SourceActionButton(title: "Update", busy: model.busy.contains(source.id)) {

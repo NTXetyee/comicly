@@ -14,7 +14,7 @@ struct BackupsView: View {
         List {
             if let model {
                 backUp(model)
-                Section("Import") { ImportPanel(importer: services.importer) }.themedRow()
+                ListSection("Import") { ImportPanel(importer: services.importer) }.themedRow()
                 // Also when the search found them all: that is its result.
                 if !model.unsourced.isEmpty || services.importer.found ?? 0 > 0 { unsourced(model) }
                 if !model.toSend.isEmpty || model.sent != nil { toSend(model) }

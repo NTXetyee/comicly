@@ -35,7 +35,7 @@ struct HistoryRoot: View {
                             IncognitoNote().themedRow().id(ScrollTopAnchor.id)
                         }
                         ForEach(HistoryDay.group(entries)) { day in
-                            Section(day.title) {
+                            ListSection(verbatim: day.title) {
                                 ForEach(day.entries) { entry in
                                     Button { open(entry) } label: { HistoryRow(entry: entry).contentShape(Rectangle()) }
                                     .buttonStyle(.plain)

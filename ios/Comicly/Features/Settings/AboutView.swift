@@ -27,7 +27,7 @@ struct AboutView: View {
                 .themedRow()
             }
 
-            Section("Built on") {
+            ListSection("Built on") {
                 ForEach(Credit.builtOn) { credit in
                     Link(destination: credit.url) {
                         AboutRow(title: LocalizedStringKey(credit.name), subtitle: LocalizedStringKey(credit.note), external: true)

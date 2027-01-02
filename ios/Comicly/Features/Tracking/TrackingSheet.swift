@@ -94,7 +94,7 @@ struct TrackingSheet: View {
     }
 
     func others(_ model: TrackingSheetModel) -> some View {
-        Section("Other trackers · edited by hand") {
+        ListSection("Other trackers · edited by hand") {
             ForEach(model.others, id: \.tracker) { info in
                 Button { if info.connected { model.openManual(info) } else { connecting = info.tracker } } label: {
                     HStack {

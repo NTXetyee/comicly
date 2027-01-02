@@ -8,7 +8,7 @@ struct LibrarySettingsView: View {
 
     var body: some View {
         List {
-            Section("Folders") {
+            ListSection("Folders") {
                 NavigationLink(value: AppRoute.editFolders) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Edit folders").foregroundStyle(palette.label)
@@ -30,13 +30,13 @@ struct LibrarySettingsView: View {
                 toggle("Show “All” folder", { $0.showAllFolder }, { $0.showAllFolder = $1 })
             }
 
-            Section("Badges") {
+            ListSection("Badges") {
                 toggle("Unread chapters", { $0.badgeUnread }, { $0.badgeUnread = $1 })
                 toggle("Downloaded chapters", { $0.badgeDownloaded }, { $0.badgeDownloaded = $1 })
                 toggle("Tracker status", { $0.badgeTrackerStatus }, { $0.badgeTrackerStatus = $1 })
             }
 
-            Section("Opening titles") {
+            ListSection("Opening titles") {
                 Picker("Tap on cover", selection: app.binding({ $0.tapOnCover }, { $0.tapOnCover = $1 })) {
                     ForEach(CoverTap.allCases) { Text($0.title).tag($0) }
                 }

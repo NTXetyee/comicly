@@ -19,7 +19,7 @@ struct SyncCenterScreen: View {
                 } else {
                     Section { status(model, sync) }.themedRow()
                     if model.unlinked > 0 || model.removed > 0 {
-                        Section("Needs your attention") {
+                        ListSection("Needs your attention") {
                             if model.unlinked > 0 { link(plural(model.unlinked, String(localized: "1 title has no source yet"), String(localized: "\(model.unlinked.formatted()) titles have no source yet"))) }
                             if model.removed > 0 { link(plural(model.removed, String(localized: "1 title was removed on \(model.tracker.displayName)"), String(localized: "\(model.removed.formatted()) titles were removed on \(model.tracker.displayName)"))) }
                         }
@@ -41,7 +41,7 @@ struct SyncCenterScreen: View {
                         }
                         .themedRow()
                     }
-                    Section("Recent activity") {
+                    ListSection("Recent activity") {
                         if model.log.isEmpty { Text("Nothing synced yet. Changes you make here and on your tracker show up here, and you can undo them.").foregroundStyle(palette.secondaryLabel) }
                         ForEach(model.log) { item in
                             HStack {
@@ -150,7 +150,7 @@ struct LinkTitlesScreen: View {
                     .themedRow()
                 }
                 if !model.untracked.isEmpty {
-                    Section("In your library, not on \(name)") {
+                    ListSection("In your library, not on \(name)") {
                         ForEach(model.untracked) { entry in
                             HStack(spacing: 12) {
                                 CoverImage(sourceID: entry.sourceID, url: entry.coverURL, cornerRadius: 6).frame(width: 36)
@@ -163,7 +163,7 @@ struct LinkTitlesScreen: View {
                     .themedRow()
                 }
                 if !model.linked.isEmpty {
-                    Section("Linked") {
+                    ListSection("Linked") {
                         ForEach(model.linked) { entry in
                             row(entry) {
                                 Menu {

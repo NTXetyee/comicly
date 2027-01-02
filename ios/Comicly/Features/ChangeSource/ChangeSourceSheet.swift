@@ -39,7 +39,7 @@ struct ChangeSourceSheet: View {
     func form(_ model: ChangeSourceModel) -> some View {
         @Bindable var model = model
         return Form {
-            Section("Reading from") {
+            ListSection("Reading from") {
                 HStack {
                     Text(model.currentName).foregroundStyle(palette.label)
                     Spacer()
@@ -260,8 +260,8 @@ struct MoveTitlesScreen: View {
         List {
             Section { Text("\(counted(model.movedCount, .title)) moved.").font(.headline).foregroundStyle(palette.label) }.themedRow()
             let stayed = model.rows.filter { $0.moved == nil }, moved = model.rows.filter { $0.moved != nil }
-            if !stayed.isEmpty { Section("Not moved") { ForEach(stayed) { MoveRowView(row: $0, note: reason($0)) } }.themedRow() }
-            if !moved.isEmpty { Section("Moved") { ForEach(moved) { MoveRowView(row: $0, note: String(localized: "Now on \($0.moved?.sourceName ?? "")")) } }.themedRow() }
+            if !stayed.isEmpty { ListSection("Not moved") { ForEach(stayed) { MoveRowView(row: $0, note: reason($0)) } }.themedRow() }
+            if !moved.isEmpty { ListSection("Moved") { ForEach(moved) { MoveRowView(row: $0, note: String(localized: "Now on \($0.moved?.sourceName ?? "")")) } }.themedRow() }
         }
         .themedList()
     }

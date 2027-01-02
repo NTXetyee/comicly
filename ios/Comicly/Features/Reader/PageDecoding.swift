@@ -97,7 +97,8 @@ final class PageContentView: UIView {
         accessibilityLabel = String(localized: "Page \(page + 1)")
         accessibilityTraits = .image
         failed(load == .failed)
-        waiting(load == nil || load == .loading)
+        // Until the picture is there: a large page takes a moment to decode after its file has come.
+        waiting(load == nil || load == .loading || (load != .failed && image != nil && rows.isEmpty))
         guard let image else { return }
         if self.part != part {
             self.part = part
@@ -110,11 +111,19 @@ final class PageContentView: UIView {
         shown = image
         shownWidth = width
         decoding?.cancel()
-        if let ready = PageDecoder.shared.cached(image, width: width) { return set(ready) }
+        if let ready = PageDecoder.shared.cached(image, width: width) {
+            set(ready)
+            return waiting(false)
+        }
         decoding = Task { [weak self] in
             let decoded = await PageDecoder.shared.decode(image, width: width)
             guard let self, !Task.isCancelled, shown == image else { return }
-            if let decoded { set(decoded) } else { onBroken(page, image) }
+            if let decoded {
+                set(decoded)
+                waiting(false)
+            } else {
+                onBroken(page, image)
+            }
         }
     }
 

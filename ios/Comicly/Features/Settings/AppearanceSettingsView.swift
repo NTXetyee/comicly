@@ -14,7 +14,7 @@ struct AppearanceSettingsView: View {
 
     var body: some View {
         List {
-            Section("Theme") {
+            ListSection("Theme") {
                 Picker("Theme", selection: app.binding({ $0.theme }, { $0.theme = $1 })) {
                     ForEach(ThemeMode.allCases) { mode in
                         Text(mode.title).tag(mode)
@@ -41,7 +41,7 @@ struct AppearanceSettingsView: View {
                 }
             }
 
-            Section("Accent color") {
+            ListSection("Accent color") {
                 AccentPicker().themedRow()
             }
 

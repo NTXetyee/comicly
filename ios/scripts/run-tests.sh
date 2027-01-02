@@ -72,8 +72,14 @@ attempt() {
   [ -z "$ended" ] || status=1
 }
 attempt "$@"
-# The simulator wasn't up to it: no test has run yet.
-if [ $status != 0 ] && grep -q 'failed to initialize for UI testing' "$log"; then echo "$(now) the test runner didn't start, once more"; attempt "$@"; fi
+# The simulator wasn't up to it: no test has run yet. It may be stuck, so it starts anew.
+if [ $status != 0 ] && { grep -q 'failed to initialize for UI testing' "$log" || ! grep -qaE "Test Case '|◇ Test " "$log"; }; then
+  echo "$(now) no test started, once more"
+  xcrun simctl shutdown "$id" 2> /dev/null || true
+  xcrun simctl boot "$id" 2> /dev/null || true
+  xcrun simctl bootstatus "$id" -b > /dev/null
+  attempt "$@"
+fi
 # The simulator couldn't end the app of the test before. xcodebuild runs that test again, but still counts it as failed.
 problems=$(grep -a 'error: -\[' "$log" || true)
 if [ $status != 0 ] && [ -n "$problems" ] && ! grep -qv 'Failed to terminate' <<< "$problems"; then echo "$(now) the app before wouldn't end, once more"; attempt "$@"; fi

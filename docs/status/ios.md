@@ -11,6 +11,9 @@ Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Wo
   hung from the top of the page and pointed at nothing. "Cancel all" and "Clear history" point at their button.
 - **Contrast** (Apple's accessibility check, in the `large` job's log as `AUDIT`): gray text in the light theme is 5.2:1 instead of 4.3:1, text above and below lists has the theme's
   gray instead of the system's (3.3:1), and read chapters are about 3:1 instead of 2:1. Darker than the design document's tokens; iOS only.
+- **The reader was black while a page's picture was being decoded:** the spinner went away when the file had come, not when the page was drawn. Seen on a slow simulator; large
+  pages on an old device would show it too.
+- Titled sections are `ListSection` (`Theme/Components.swift`), which has the theme's gray; `Section("…")` has the system's fainter one.
 - Sync through Google (hidden, see below), and the system's alerts have the accent color.
 
 ## v1.9: what Windows v2.1 and Android v1.9 have (2027-01-02, branch `ios/v1`)
