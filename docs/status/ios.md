@@ -3,6 +3,14 @@
 Released: [v1.9](https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9) (2027-01-02, core 0.32.1); before it [alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) (2026-12-25, core 0.24.0)  
 Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Workflow: `.github/workflows/ios.yml` · Core 0.34.0
 
+## Komga servers (branch `ios/komga`, core 0.36.0, after v1.9.1)
+The owner's decision for the App Store version (2027-01-02): own files and Komga servers, no sources. They approved the flow: Browse › + › Add Komga server, and telling the server what was read.
+- **Core:** `source/komga.rs`, `servers.rs`; the calls are listed in `docs/core-api.md`. Tested against a real Komga 1.30.3: sign-in, libraries, search, title, pages, covers, reading both ways.
+- **iOS:** `Features/Servers/`. Each library of a server is a source under the server's address in Browse. The sign-in is in the Keychain (`app.comicly.servers`) and given to the core before the
+  first screen. iOS loads plain http only from IP addresses, names without a dot and `.local` names; others are refused with the reason.
+- **Test:** `testKomgaServer` with `ios/scripts/fake-komga.py`. Not run yet when this was written. **Not tried:** a server over the home network from a real iPad, the system's question about the local network.
+- **Next:** the store version without source lists, packages and runtime (a build option of the core).
+
 ## v1.9.1 (branch `ios/v1.9.1`, not released: needs the owner's OK)
 ### From the owner's iPad mini 6 (2027-01-02, v1.9 from AltStore: the first real device)
 Their library from the PC came over with a backup. What they said about it:

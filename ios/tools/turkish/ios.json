@@ -165,5 +165,18 @@
  "Upscaling shaders. Copyright (c) 2019-2021 bloc97.": "Üst ölçekleme gölgelendiricileri. Copyright (c) 2019-2021 bloc97.",
  "One that iCloud Drive or another cloud app keeps the same on your devices. An app whose folders are grey there doesn’t let Comicly use them.": "iCloud Drive’ın ya da başka bir bulut uygulamasının cihazlarında aynı tuttuğu bir klasör. Klasörleri orada gri görünen uygulama, Comicly’nin onları kullanmasına izin vermiyordur.",
  "Google’s sign-in didn’t work. Try again later.": "Google oturumu açılamadı. Daha sonra yeniden dene.",
- "Install another source first: titles can only move to a source you have.": "Önce başka bir kaynak kur: seriler yalnızca sahip olduğun bir kaynağa taşınabilir."
+ "Install another source first: titles can only move to a source you have.": "Önce başka bir kaynak kur: seriler yalnızca sahip olduğun bir kaynağa taşınabilir.",
+ "Address": "Adres",
+ "Sign in with": "Şununla giriş yap",
+ "API key": "API anahtarı",
+ "Kept in the Keychain of this device. Comicly tells the server which pages you’ve read, except in incognito mode.": "Bu cihazın Anahtar Zinciri’nde saklanır. Comicly, gizli mod dışında hangi sayfaları okuduğunu sunucuya bildirir.",
+ "Add Komga server": "Komga sunucusu ekle",
+ "This server has no libraries you can read.": "Bu sunucuda okuyabileceğin kitaplık yok.",
+ "Remove server": "Sunucuyu kaldır",
+ "Options for {0}": "{0} seçenekleri",
+ "Remove {0}?": "{0} kaldırılsın mı?",
+ "Its libraries leave Browse. Titles in your library and your history stay.": "Kitaplıkları Keşfet’ten kalkar. Kütüphanendeki seriler ve geçmişin kalır.",
+ "Sign in to {0} again in Browse.": "Keşfet’te {0} için yeniden giriş yap.",
+ "iOS doesn’t allow http for {0}. Use https, or the server’s IP address, such as http://192.168.1.10:25600.": "iOS, {0} için http’ye izin vermiyor. https kullan ya da sunucunun IP adresini yaz, örneğin http://192.168.1.10:25600.",
+ "The server ran into a problem.": "Sunucuda bir sorun oluştu."
 }

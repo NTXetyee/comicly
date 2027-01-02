@@ -26,7 +26,7 @@ actor ImageLoader {
         if let cached = cache.object(forKey: cacheKey) { return cached }
         if let task = inFlight[cacheKey as String] { return await task.value }
 
-        if UITesting.isOn {
+        if !UITesting.loads(url) {
             let drawn = UITesting.cover(UITesting.seed(url))
             cache.setObject(drawn, forKey: cacheKey, cost: 300 * 450 * 4)
             return drawn

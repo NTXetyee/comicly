@@ -121,7 +121,7 @@ jobs:
           # The upscalers after the others: they take the whole processor.
           - { name: unit, device: 'iPad mini (6th generation)', tests: 'ComiclyTests -skip-testing:ComiclyTests/UpscaleOutputTests', then: 'ComiclyTests/UpscaleOutputTests' }
           - { name: mini, device: 'iPad mini (6th generation)', tests: 'testBrowseToLibrary testSelectChaptersAndDownload testChangeSource testMoveTitles testSearch testSidebar testRetappingSettingsGoesBack testOwnFile testBackup' }
-          - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails testLongStrip testReadTurned testSyncCenter testTrackingSheet' }
+          - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails testLongStrip testReadTurned testSyncCenter testTrackingSheet testKomgaServer' }
           - { name: mini-looks, device: 'iPad mini (6th generation)', tests: 'ComiclyUITests/LooksTests -skip-testing:ComiclyUITests/LooksTests/testTurkish -skip-testing:ComiclyUITests/LooksTests/testAccessibility testOnboarding testWideWindow' }
           - { name: large, device: 'iPad Air 11-inch (M3)', tests: 'testWideWindow ComiclyUITests/LooksTests/testAccessibility' }
           - { name: iphone, device: 'iPhone 17 Pro', tests: 'testPhone ComiclyUITests/LooksTests/testTurkish' }
@@ -139,6 +139,8 @@ jobs:
           TEST_RUNNER_SHOTS: ${{ github.workspace }}/ios/shots
         run: |
           mkdir -p build/dd/Build shots && tar -C build/dd/Build -xzf products.tgz
+          # For testKomgaServer; the simulator shares the Mac's own network.
+          nohup python3 scripts/fake-komga.py 25699 > /dev/null 2>&1 &
           run() {
             tests=(); for t in "${@:2}"; do case $t in -*) ;; Comicly*) t=-only-testing:$t ;; *) t=-only-testing:ComiclyUITests/WalkthroughTests/$t ;; esac; tests+=("$t"); done
             scripts/run-tests.sh '${{ matrix.device }}' "$1" 40 "${tests[@]}"

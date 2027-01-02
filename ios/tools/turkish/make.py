@@ -122,7 +122,7 @@ def main():
         lines.append(f'"{quote(key)}" = "{quote(text.replace(chr(39), "’").replace("...", "…"))}";')
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "Localizable.strings").write_text("/* Made by ios/tools/turkish/make.py. Do not edit. */\n" + "\n".join(sorted(lines)) + "\n", encoding="utf-8", newline="\n")
-    (OUT / "core_messages.json").write_text(json.dumps(windows["core"], ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    (OUT / "core_messages.json").write_text(json.dumps({**windows["core"], **load(HERE / "core.json")}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(lines)} texts in Turkish, {len(missing)} missing")
     for key in missing:
         print("  ", json.dumps(key, ensure_ascii=False))

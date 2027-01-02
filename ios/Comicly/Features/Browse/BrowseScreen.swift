@@ -9,11 +9,15 @@ struct BrowseScreen: View {
 
 struct BrowseRoot: View {
     @Environment(AppModel.self) var app
+    @Environment(AppServices.self) var services
     @Environment(Navigator.self) var navigator
     @Environment(\.palette) var palette
     @State var model: BrowseModel?
     @State var query = ""
     @State var uninstalling: SourceInfo?
+    @State var isAddingServer = false
+    @State var signingIn: ServerChoice?
+    @State var removing: ComicServer?
     @State var isImporting = false
     @State var fileError: String?
     @State var fileSummary: String?
@@ -23,7 +27,7 @@ struct BrowseRoot: View {
     var body: some View {
         ScrollViewReader { proxy in
             Group {
-                if let model, model.isLoaded, model.isEmpty {
+                if let model, model.isLoaded, model.isEmpty, services.servers.all.isEmpty {
                     TabRootScroll(tab: .browse) {
                         EmptyStateView(
                             systemImage: "globe",
@@ -33,6 +37,7 @@ struct BrowseRoot: View {
                             Button("Add a source list") { navigator.push(.sourceLists) }
                                 .buttonStyle(PrimaryButtonStyle())
                             SecondaryButton("Install source files") { isImporting = true }
+                            TextLinkButton("Add Komga server") { isAddingServer = true }
                         }
                         .padding(.top, 60)
                     }
@@ -49,18 +54,35 @@ struct BrowseRoot: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button("Add Komga server", systemImage: "server.rack") { isAddingServer = true }.accessibilityIdentifier("browse.addServer")
                     Button("Source lists", systemImage: "list.bullet.rectangle") { navigator.push(.sourceLists) }
                     Button("Install source files", systemImage: "doc.badge.plus") { isImporting = true }
                 } label: {
                     Label("Sources", systemImage: "plus.circle")
                 }
+                .accessibilityIdentifier("browse.add")
             }
             SettingsToolbarItem(navigator: navigator)
         }
         .task(id: app.sourcesRevision) {
             if model == nil { model = BrowseModel(client: app.client) }
             await model?.load()
+            await services.servers.load()
         }
+        .sheet(isPresented: $isAddingServer) { AddServerSheet().onSheet() }
+        .sheet(item: $signingIn) { AddServerSheet(server: $0.server).onSheet() }
+        .alert(
+            removing.map { String(localized: "Remove \(Servers.name($0.url))?") } ?? "",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+        ) {
+            Button("Remove server", role: .destructive) {
+                if let server = removing { Task { await services.servers.remove(server) } }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its libraries leave Browse. Titles in your library and your history stay.")
+        }
+        .errorAlert(Binding(get: { services.servers.errorMessage }, set: { services.servers.errorMessage = $0 }))
         .alert(
             uninstalling.map { String(localized: "Uninstall \($0.name)?") } ?? "",
             isPresented: Binding(get: { uninstalling != nil }, set: { if !$0 { uninstalling = nil } })
@@ -94,13 +116,27 @@ struct BrowseRoot: View {
         .errorAlert($fileError)
     }
 
+    struct ServerChoice: Identifiable {
+        let server: ComicServer
+        var id: String { server.url }
+    }
+
     func list(_ model: BrowseModel) -> some View {
-        let installed = BrowseModel.filter(model.installed, query: query)
+        let servers = services.servers.all
+        let onServers = Set(servers.flatMap(\.libraries).map(\.id))
+        let installed = BrowseModel.filter(model.installed, query: query).filter { !onServers.contains($0.id) }
         let filtered = BrowseModel.filter(model.notInstalled, language: language.isEmpty ? nil : language, adult: showsAdult)
         let available = BrowseModel.filter(filtered, query: query)
         let updates = BrowseModel.filter(model.updates, query: query)
         return List {
-            Section {
+            ForEach(servers, id: \.url) { server in
+                let libraries = BrowseModel.filter(server.libraries, query: query)
+                // A search for a source leaves out servers without one of that name.
+                if query.isEmpty || !libraries.isEmpty {
+                    ServerSection(server: server, libraries: libraries) { signingIn = ServerChoice(server: server) } remove: { removing = server }
+                }
+            }
+            if servers.isEmpty || !installed.isEmpty || !model.available.isEmpty { Section {
                 if installed.isEmpty {
                     Text("Install a source below to start browsing.")
                         .foregroundStyle(palette.secondaryLabel)
@@ -123,7 +159,7 @@ struct BrowseRoot: View {
                 }
             } header: {
                 Text("Installed").id(ScrollTopAnchor.id).listNote()
-            }
+            } }
 
             if !updates.isEmpty {
                 ListSection("Updates") {
@@ -160,7 +196,10 @@ struct BrowseRoot: View {
         }
         .themedList()
         .searchField($query, prompt: Text("Find a source"))
-        .refreshable { await model.refresh() }
+        .refreshable {
+            await services.servers.refresh()
+            await model.refresh()
+        }
     }
 
     func filters(_ model: BrowseModel) -> some View {

@@ -282,6 +282,8 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case tracker, trackerSignedOut
         /// A backup or one of the reader's own files; `detail` says why, for the user.
         case backup, file
+        /// A comic server; `detail` says why, for the user. Or whose sign-in is missing: its address.
+        case server, serverSignedOut
     }
 
     let kind: Kind
@@ -312,6 +314,8 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .TrackerSignedOut(let message): self.init(kind: .trackerSignedOut, detail: message)
         case .Backup(let message): self.init(kind: .backup, detail: message)
         case .File(let message): self.init(kind: .file, detail: message)
+        case .Server(let message): self.init(kind: .server, detail: message)
+        case .ServerSignedOut(let message): self.init(kind: .serverSignedOut, detail: message)
         }
     }
 
@@ -336,6 +340,8 @@ struct CoreFailure: LocalizedError, Equatable, Sendable {
         case .trackerSignedOut: Self.sentence(detail) ?? String(localized: "Sign in to your tracker again.")
         case .backup: Self.sentence(detail) ?? String(localized: "The backup couldn’t be read or written.")
         case .file: Self.sentence(detail) ?? String(localized: "This file couldn’t be read.")
+        case .server: Self.sentence(detail) ?? String(localized: "The server ran into a problem.")
+        case .serverSignedOut: String(localized: "Sign in to \(Servers.name(detail)) again in Browse.")
         }
     }
 

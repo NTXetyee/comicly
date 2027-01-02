@@ -5,6 +5,9 @@ import UIKit
 enum UITesting {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-ui-testing")
 
+    /// Pictures of the small server on the Mac that runs the tests (scripts/fake-komga.py) are really loaded.
+    static func loads(_ url: String) -> Bool { !isOn || url.hasPrefix("http://127.0.0.1:") }
+
     static func value(_ name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
         return arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
@@ -124,7 +127,10 @@ extension UITesting {
 
 /// Reader pages for UI tests. Page 4 is a double spread in one image; long strip titles get tall pages.
 struct DrawnPages: PageFetcher {
+    let web: any PageFetcher
+
     func fetch(url: String, headers: [String: String], into file: URL) async throws {
+        if UITesting.loads(url) { return try await web.fetch(url: url, headers: headers, into: file) }
         let numbers = url.split { !$0.isNumber }.compactMap { Int($0) }
         let number = numbers.last ?? 1
         if UITesting.value("-ui-fail-page") == "\(number)" { throw PageError(message: "Refused") }

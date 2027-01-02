@@ -1,0 +1,16 @@
+{
+ "That isn't an address. It looks like http://192.168.1.10:25600": "Bu bir adres değil. Şuna benzemeli: http://192.168.1.10:25600",
+ "Type your user name and password": "Kullanıcı adını ve şifreni yaz",
+ "That isn't an API key": "Bu bir API anahtarı değil",
+ "The server doesn't allow this account to read here": "Sunucu bu hesabın burayı okumasına izin vermiyor",
+ "It isn't on the server any more": "Artık sunucuda yok",
+ "The server says: {0}": "Sunucu diyor ki: {0}",
+ "The server answered with error {0}": "Sunucu {0} hatasıyla yanıt verdi",
+ "The server's answer can't be read. Is it a Komga, and up to date?": "Sunucunun yanıtı okunamıyor. Güncel bir Komga mı?",
+ "There is no Komga at this address. Check the address and the port": "Bu adreste Komga yok. Adresi ve bağlantı noktasını kontrol et",
+ "The server doesn't accept this sign-in": "Sunucu bu girişi kabul etmiyor",
+ "The server's certificate isn't trusted. Certificates you made yourself don't work here; at home you can use the http address instead": "Sunucunun sertifikasına güvenilmiyor. Kendi yaptığın sertifikalar burada çalışmaz; evde bunun yerine http adresini kullanabilirsin",
+ "The server can't be reached. Is it on, and is this device on the same network?": "Sunucuya ulaşılamıyor. Açık mı, bu cihaz aynı ağda mı?",
+ "This book has no pages to show. Novels can't be read here": "Bu kitapta gösterilecek sayfa yok. Romanlar burada okunamaz",
+ "This server was removed": "Bu sunucu kaldırıldı"
+}

@@ -475,6 +475,51 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(driver.has("settings.theme"))
     }
 
+    // MARK: Servers
+
+    /// Against scripts/fake-komga.py on the Mac: pictures come over plain http here, as from a Komga at home.
+    func testKomgaServer() {
+        let driver = Driver()
+        driver.tab("Browse")
+        driver.tap("browse.add")
+        driver.tap("browse.addServer")
+        driver.see("server.address")
+        driver.rest()
+        driver.shot("server-add")
+        driver.app.typeText("127.0.0.1:25699\n")
+        driver.app.typeText("reader\n")
+        driver.app.typeText("wrong\n")
+        driver.see("server.failure", 15)
+        driver.rest()
+        driver.shot("server-refused")
+        let password = driver.item("server.password")
+        password.tap()
+        password.typeText(XCUIKeyboardKey.delete.rawValue + "secret\n")
+        driver.gone("server.address")
+        let library = driver.app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Paper Shelf'")).firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 10), "Its library isn't in Browse")
+        driver.rest()
+        driver.shot("server-browse")
+        library.tap()
+        driver.item("manga.tile").tap()
+        driver.see("title.read")
+        driver.rest(1.5)
+        driver.shot("server-title")
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.rest(1.5)
+        driver.shot("server-reader")
+        driver.tap("reader.close")
+        driver.back()
+        driver.back()
+        driver.tap("server.menu")
+        driver.tap("Remove server")
+        driver.rest()
+        driver.shot("server-remove")
+        driver.app.alerts.buttons["Remove server"].tap()
+        driver.gone("server.menu")
+    }
+
     // MARK: Files
 
     func testOwnFile() {

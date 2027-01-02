@@ -75,6 +75,22 @@ Calls are synchronous and fast (local SQLite). Call them off the main thread any
 network calls behind the same pattern. Event callbacks arrive on the calling thread of the
 mutating call; hop to the UI thread yourself.
 
+## What the Komga client asks a server for (0.36.0)
+Everything `source/komga.rs` uses, for a server that answers like a Komga (1.30.3). Sign-in: `X-API-Key` or Basic, on every call and every picture.
+
+| Call | What is read |
+|---|---|
+| `GET /api/v2/users/me` | 401 without a valid sign-in; else any `id` |
+| `GET /api/v1/libraries` | `id`, `name`. Ids are random, lasting and the same whatever address the server has: the source is `komga.<id>` |
+| `POST /api/v1/series/list?page&size=50[&sort]`, `{"condition":{"libraryId":{"operator":"is","value":…}},"fullTextSearch":"…"}` | `content[]`: `id`, `name`, `metadata.title`. Sorts: `metadata.titleSort,asc`, `lastModified,desc`, `created,desc`; none with a search |
+| `GET /api/v1/series/{id}`, `/series/{id}/thumbnail` | `metadata` (title, summary, status, readingDirection, ageRating, genres, tags), `booksMetadata` (authors with role, summary) |
+| `POST /api/v1/books/list?page&size=500&sort=metadata.numberSort,asc`, `{"condition":{"seriesId":{"operator":"is","value":…}}}` | `content[]`: `id`, `name`, `created`, `metadata` (title, numberSort, releaseDate), `media.pagesCount`, `readProgress` (page from 1, completed) |
+| `GET /api/v1/books/{id}/pages`, `/pages/{number}[?convert=jpeg]` | `number`, `mediaType`; the picture |
+| `PATCH /api/v1/books/{id}/read-progress` with `{"page":n,"completed":false}` or `{"completed":true}`; `DELETE` | nothing |
+
+Of a list only `content` is needed: without `last`, a page shorter than `size` ends it. Page counts may be 0 or missing. The field `message` of an error is shown to the
+reader ("The server says: …"), for example that a site's browser check has to be passed at the PC.
+
 ## Changelog
 - **0.36.0** (Komga servers; 0.35.0 is Windows v2.1's). `add_server(address, ServerSignIn::Password { user, password } | ApiKey { key }) -> AddedServer { server, secret }` 🌐
   takes an address as people type it and makes every library of the server a source (`komga.<library id>`, the same on every device), so Browse, library, reader and

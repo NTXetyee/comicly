@@ -35,6 +35,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, tr]
+        NSLocalNetworkUsageDescription: Comicly connects to the comic servers you add, such as a Komga on your computer or NAS.
+        # Servers at home have no certificate: http to IP addresses, names without a dot and .local names.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
         NSPhotoLibraryAddUsageDescription: Comicly saves the pages you choose to Photos.
         # Downloads that go on after the app is left (DownloadKeeper).
         BGTaskSchedulerPermittedIdentifiers: [app.comicly.downloads, app.comicly.*]

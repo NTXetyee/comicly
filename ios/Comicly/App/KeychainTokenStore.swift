@@ -5,10 +5,10 @@ import Security
 /// then).
 struct KeychainSecrets: SecretStore {
     let service: String
-    static let trackers = "app.comicly.trackers", sync = "app.comicly.devsync"
+    static let trackers = "app.comicly.trackers", sync = "app.comicly.devsync", servers = "app.comicly.servers"
 
     /// iOS keeps the Keychain of an app that was deleted. Who installs Comicly again starts without the old sign-ins.
-    static func forgetAll() { for service in [trackers, sync] { KeychainSecrets(service: service).deleteAll() } }
+    static func forgetAll() { for service in [trackers, sync, servers] { KeychainSecrets(service: service).deleteAll() } }
 
     private func query(_ key: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: key]

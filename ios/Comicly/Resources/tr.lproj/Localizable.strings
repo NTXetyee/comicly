@@ -117,8 +117,10 @@
 "A title can be in one status folder and any number of your folders." = "Bir seri tek bir durum klasöründe ve istediğin kadar kendi klasöründe olabilir.";
 "A title can be in one tracker folder and any number of your folders." = "Bir seri tek bir takip klasöründe ve istediğin kadar kendi klasöründe olabilir.";
 "A title" = "Bir seri";
+"API key" = "API anahtarı";
 "About" = "Hakkında";
 "Accent color" = "Vurgu rengi";
+"Add Komga server" = "Komga sunucusu ekle";
 "Add a list by URL" = "Adresle liste ekle";
 "Add a source list" = "Kaynak listesi ekle";
 "Add any Aidoku-compatible source list or source file. Comicly includes none." = "Aidoku uyumlu herhangi bir kaynak listesi ya da kaynak dosyası ekle. Comicly hiçbirini içermez.";
@@ -129,6 +131,7 @@
 "Added %@." = "Eklenen: %1$@.";
 "Adding files…" = "Dosyalar ekleniyor…";
 "Adding titles…" = "Seriler ekleniyor…";
+"Address" = "Adres";
 "Adds the source list %@" = "%1$@ kaynak listesini ekler";
 "Adds the “Comicly Demo” list and source for testing" = "Deneme için “Comicly Demo” listesini ve kaynağını ekler";
 "Adds these source lists: %@" = "Şu kaynak listelerini ekler: %1$@";
@@ -388,11 +391,13 @@
 "It leaves every folder and, once a tracker is connected, your tracker list too. Comicly’s copy of the files is deleted; your own files stay where they are." = "Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkar. Comicly’deki kopyalar silinir; kendi dosyaların yerinde kalır.";
 "It leaves every folder and, once a tracker is connected, your tracker list too. History stays." = "Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkar. Geçmiş kalır.";
 "It stopped working while it was being tested." = "Denenirken çalışmayı durdurdu.";
+"Its libraries leave Browse. Titles in your library and your history stay." = "Kitaplıkları Keşfet’ten kalkar. Kütüphanendeki seriler ve geçmişin kalır.";
 "Keep %@ and stop tracking it" = "%1$@ kalsın, takibi bırakılsın";
 "Keep my folders" = "Klasörlerimi koru";
 "Keep read chapters" = "Okunan bölümleri koru";
 "Keep screen on" = "Ekranı açık tut";
 "Keep" = "Kalsın";
+"Kept in the Keychain of this device. Comicly tells the server which pages you’ve read, except in incognito mode." = "Bu cihazın Anahtar Zinciri’nde saklanır. Comicly, gizli mod dışında hangi sayfaları okuduğunu sunucuya bildirir.";
 "Kept in your library and flagged" = "Kitaplığında kaldı ve işaretlendi";
 "Language" = "Dil";
 "Last heard from %@" = "Son haber: %1$@";
@@ -529,7 +534,7 @@
 "Opening titles" = "Serileri açma";
 "Opens Comicly’s page in the Settings app" = "Ayarlar uygulamasında Comicly’nin sayfasını açar";
 "Optional AI upscaling, done on this device." = "İsteğe bağlı yapay zekâ ile üst ölçekleme, bu cihazda yapılır.";
-"Options for %@" = "%1$@ için seçenekler";
+"Options for %@" = "%1$@ seçenekleri";
 "Orange" = "Turuncu";
 "Original size" = "Özgün boyut";
 "Original" = "Özgün";
@@ -591,10 +596,12 @@
 "Reload" = "Yeniden yükle";
 "Remove %@ from the library" = "%1$@ serisini kitaplıktan kaldır";
 "Remove %@ from your library?" = "%1$@ kitaplığından kaldırılsın mı?";
+"Remove %@?" = "%1$@ kaldırılsın mı?";
 "Remove as preferred" = "Tercih edilen olmaktan çıkar";
 "Remove from history" = "Geçmişten kaldır";
 "Remove from library" = "Kitaplıktan kaldır";
 "Remove list" = "Listeyi kaldır";
+"Remove server" = "Sunucuyu kaldır";
 "Remove “%@” from your library?" = "“%1$@” kitaplığından kaldırılsın mı?";
 "Remove “%@”?" = "“%1$@” kaldırılsın mı?";
 "Remove" = "Kaldır";
@@ -666,8 +673,10 @@
 "Showing what was saved last. %@" = "Son kaydedilen gösteriliyor. %1$@";
 "Sign in again" = "Yeniden oturum aç";
 "Sign in and it’s done, also on your other devices. Comicly sees only its own files there, nothing else in your Drive." = "Oturum açman yeter, diğer cihazlarında da. Comicly orada yalnızca kendi dosyalarını görür, Drive’ındaki başka hiçbir şeyi görmez.";
+"Sign in to %@ again in Browse." = "Keşfet’te %1$@ için yeniden giriş yap.";
 "Sign in to your tracker again." = "Takip servisinde yeniden oturum aç.";
 "Sign in with Google" = "Google ile oturum aç";
+"Sign in with" = "Şununla giriş yap";
 "Sign in" = "Oturum aç";
 "Sign out of %@" = "%1$@ oturumunu kapat";
 "Sign out of %@?" = "%1$@ oturumu kapatılsın mı?";
@@ -750,6 +759,7 @@
 "The preferred tracker syncs both ways. The others are edited by hand on a title’s tracking sheet." = "Tercih edilen takip servisi iki yönlü eşitlenir. Diğerleri serinin takip penceresinden elle düzenlenir.";
 "The queue is emptied. Chapters already downloaded stay." = "Sıra boşaltılır. İndirilmiş bölümler kalır.";
 "The rest continues in the background." = "Gerisi arka planda sürer.";
+"The server ran into a problem." = "Sunucuda bir sorun oluştu.";
 "The sign-in didn’t finish" = "Oturum açma tamamlanmadı";
 "The sign-in stopped working" = "Oturum artık geçerli değil";
 "The site asks for a quick browser check" = "Site kısa bir tarayıcı kontrolü istiyor";
@@ -779,6 +789,7 @@
 "This file couldn’t be read." = "Bu dosya okunamadı.";
 "This folder no longer exists." = "Bu klasör artık yok.";
 "This page couldn’t be loaded." = "Bu sayfa yüklenemedi.";
+"This server has no libraries you can read." = "Bu sunucuda okuyabileceğin kitaplık yok.";
 "This source isn’t in any of your lists." = "Bu kaynak listelerinin hiçbirinde yok.";
 "This takes a few seconds." = "Birkaç saniye sürer.";
 "This title came from another app and needs a source. Pick one with Change source; your reading moves with it." = "Bu seri başka bir uygulamadan geldi ve bir kaynağa ihtiyacı var. Kaynağı değiştir ile birini seç; okuman da onunla taşınır.";
@@ -875,6 +886,7 @@
 "Your tracker is always pulled on open; this also checks sources for new chapters" = "Takip servisin her açılışta zaten okunur; bu, kaynaklarda yeni bölüm de arar";
 "Your tracker is the hub" = "Merkezde takip servisin var";
 "You’ll see what was found for each title before anything moves." = "Hiçbir şey taşınmadan önce her seri için ne bulunduğunu görürsün.";
+"iOS doesn’t allow http for %@. Use https, or the server’s IP address, such as http://192.168.1.10:25600." = "iOS, %1$@ için http’ye izin vermiyor. https kullan ya da sunucunun IP adresini yaz, örneğin http://192.168.1.10:25600.";
 "in library" = "kitaplıkta";
 "just now" = "az önce";
 "no new chapters" = "yeni bölüm yok";
