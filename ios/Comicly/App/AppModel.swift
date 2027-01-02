@@ -53,7 +53,7 @@ final class AppModel {
     static func live(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
         do {
             guard arguments.contains("-ui-testing") else {
-                return AppModel(client: try CoreClient.openDefault(demoSources: DeveloperSettings.demoSources))
+                return AppModel(client: try CoreClient.openDefault(demoSources: DeveloperSettings.demoSources, onNew: { KeychainSecrets.forgetAll() }))
             }
             let model = AppModel(client: try CoreClient.inMemory())
             // `-ui-theme light|dark|black` presets the theme for screenshot tests.

@@ -102,4 +102,22 @@ struct KeychainTests {
         store.delete(.mangaBaka)
         #expect(store.load(.mangaBaka) == nil)
     }
+
+    @Test func aServicesSecretsGoTogetherAndNoOthers() {
+        let (gone, kept) = (KeychainSecrets(service: "test.gone"), KeychainSecrets(service: "test.kept"))
+        guard gone.save("1", for: "a"), gone.save("2", for: "b"), kept.save("3", for: "a") else { return }
+        gone.deleteAll()
+        #expect(gone.load("a") == nil && gone.load("b") == nil && kept.load("a") == "3")
+        kept.deleteAll()
+    }
+
+    /// An update must not sign anyone out: only a place without a library is new.
+    @Test func onlyAPlaceWithoutALibraryIsNew() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(CoreClient.isNew(dir))
+        _ = try CoreClient.open(dataDirectory: dir)
+        #expect(!CoreClient.isNew(dir))
+    }
 }

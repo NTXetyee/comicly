@@ -10,3 +10,6 @@ extension URL {
     func startAccessingSecurityScopedResource() -> Bool { false }
     func stopAccessingSecurityScopedResource() {}
 }
+
+/// The Keychain is Apple's.
+enum KeychainSecrets { static func forgetAll() {} }

@@ -37,12 +37,16 @@ final class CoreClient: Sendable {
 
     /// Opens `<Application Support>/Comicly/comicly.db`, creating the directory if needed.
     /// `demoSources` adds the built-in demo list and source (developer toggle in Advanced).
-    static func openDefault(demoSources: Bool = false) throws -> CoreClient {
+    /// `onNew` runs first when there is no library here yet.
+    static func openDefault(demoSources: Bool = false, onNew: () -> Void = {}) throws -> CoreClient {
         let dir = defaultDirectory
+        if isNew(dir) { onNew() }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         keepOutOfBackups(dir)
         return try open(dataDirectory: dir, demoSources: demoSources)
     }
+
+    static func isNew(_ dir: URL) -> Bool { !FileManager.default.fileExists(atPath: dir.appendingPathComponent("comicly.db").path) }
 
     /// What can be loaded or made again doesn't go into the device's iCloud backup: it can be many gigabytes. A chapter
     /// whose files are missing after a restore is read from its source.

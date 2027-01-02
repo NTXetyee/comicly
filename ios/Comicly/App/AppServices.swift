@@ -43,7 +43,7 @@ final class AppServices {
         ownFiles = OwnFiles(client: client, directory: data.appendingPathComponent("own-files", isDirectory: true))
         // "iPad" or "iPhone": iOS only tells an app the kind of device.
         let web = WebSignIn()
-        drive = CoreGoogleDrive(client: client, store: isTesting ? MemorySecrets() : KeychainSecrets(service: "app.comicly.devsync")) { try await web.run($0, scheme: $1) }
+        drive = CoreGoogleDrive(client: client, store: isTesting ? MemorySecrets() : KeychainSecrets(service: KeychainSecrets.sync)) { try await web.run($0, scheme: $1) }
         deviceSync = DeviceSync(client: client, rounds: SyncRounds(client: client, mirror: data.appendingPathComponent("device-sync", isDirectory: true), defaults: defaults, defaultName: UIDevice.current.name), drive: drive)
         let documents = isTesting ? FileManager.default.temporaryDirectory : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: defaults)

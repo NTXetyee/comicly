@@ -14,8 +14,9 @@ Their library from the PC came over with a backup. What they said about it:
 - In the sidebar the folders are rows of the app's own, no tabs (`SidebarFolders`): a folder's tab would always come into the bar. SwiftUI can't close the sidebar, so
   `Sidebar.closeOverPage` asks the system's tab bar controller. Being tried on branch `spike/ios-sidebar`: the folders right under Library.
 - **Swiping between folders was instant:** the folders are pages side by side that follow the finger; the pills stay above them.
-- For the App Store (docs/QUESTIONS.md, decision 1): `PrivacyInfo.xcprivacy` and a link to the privacy policy in Settings › About. The policy doesn't cover iPhone and iPad yet.
-  To do: signing and upload from CI, the store version's texts without sources, the bundle ID next to AltStore's.
+- For the App Store (docs/QUESTIONS.md, decision 1): `PrivacyInfo.xcprivacy` and a link to the privacy policy in Settings › About.
+- **Sign-ins outlived the app:** iOS keeps the Keychain of a deleted app. A start without a library (first install, or installed again) clears Comicly's entries; an update doesn't.
+- To do for the store: signing and upload from CI, the bundle ID next to AltStore's.
 ### Before that
 - **A PDF from another app could be called "damaged" when it arrived while Comicly was starting.** The core got its PDF reader late in the start (v1.9 has this too). It gets it
   first now; `StartTests` opens one before the start is through.
