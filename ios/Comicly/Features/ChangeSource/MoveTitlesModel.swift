@@ -20,6 +20,11 @@ struct MoveRow: Identifiable, Equatable, Sendable {
     var error: String?
 
     var id: Int64 { title.id }
+
+    /// Nothing was found, but not every source could be asked: "not found" would be wrong.
+    var unsearched: String? {
+        candidates.isEmpty && !failedSources.isEmpty ? String(localized: "Couldn’t search \(failedSources.formatted(.list(type: .and))).") : nil
+    }
 }
 
 /// M10 for several titles: search the picked sources for each, let the user correct or skip, then move them
@@ -57,6 +62,8 @@ final class MoveTitlesModel {
         self.titleIDs = titleIDs
     }
 
+    /// Every title is on the only source there is.
+    var noOtherSource: Bool { !rows.isEmpty && !sources.contains { source in rows.contains { $0.title.sourceID != source.id } } }
     var isSearching: Bool { step == .review && rows.contains { $0.search != .done } }
     var searched: Int { rows.count { $0.search == .done } }
     var toMove: Int { rows.count { $0.choice != nil } }
@@ -79,7 +86,7 @@ final class MoveTitlesModel {
     }
 
     func searchAll() {
-        guard step == .pick, !targets.isEmpty, !rows.isEmpty else { return }
+        guard step == .pick, !targets.isEmpty, !rows.isEmpty, !noOtherSource else { return }
         refused = []
         step = .review
         search = Task {

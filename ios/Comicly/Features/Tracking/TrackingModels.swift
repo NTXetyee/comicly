@@ -201,8 +201,11 @@ struct LinkSearch: Identifiable, Equatable, Sendable {
     var selected: String?
     var isLinking = false
     var error: String?
+    /// Sources that couldn't be searched.
+    var failedSources: [String] = []
 
     var id: Int64 { entry.mediaId }
+    var unsearched: String? { failedSources.isEmpty ? nil : String(localized: "Couldn’t search \(failedSources.formatted(.list(type: .and))).") }
     var pick: LinkCandidate? { results.first { $0.id == selected } }
 }
 
@@ -276,11 +279,13 @@ final class LinkTitlesModel {
         link?.results = []
         link?.selected = nil
         link?.error = nil
+        link?.failedSources = []
         link?.isSearching = !query.isEmpty
         guard !query.isEmpty else { return }
         searching = Task {
             for await source in tracking.client.globalSearch(query) {
                 if Task.isCancelled { return }
+                if source.error != nil { link?.failedSources.append(source.sourceName) }
                 link?.results += source.items.uniqued(by: \.key).prefix(8).map {
                     LinkCandidate(sourceID: $0.sourceId, key: $0.key, title: $0.title, coverURL: $0.coverUrl, sourceName: source.sourceName)
                 }

@@ -282,6 +282,54 @@ final class WalkthroughTests: XCTestCase {
         driver.shot("tracking-signed-out")
     }
 
+    func testMoveTitles() {
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.tab("Browse")
+        driver.tap("browse.get.comicly.demo-ja")
+        driver.rest(1.5)
+        openTitle(driver)
+        driver.tap("title.add")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.back()
+        driver.item("manga.tile", 1).tap()
+        driver.tap("title.add")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.tab("Library")
+        driver.item("library.tile").press(forDuration: 2)
+        driver.tap("library.select")
+        driver.item("library.tile", 1).tap()
+        driver.see("2 selected")
+        driver.tap("Change source")
+        driver.see("Move 2 titles")
+        driver.rest()
+        driver.shot("move-pick")
+        driver.button("Search")
+        driver.rest(3)
+        // A match for each, picked by hand: then both can move, whatever was suggested.
+        for index in 0..<2 {
+            driver.item("move.title", index).tap()
+            driver.see("candidate")
+            driver.rest()
+            if index == 0 { driver.shot("move-correct") }
+            driver.item("candidate").tap()
+            driver.rest()
+        }
+        driver.see("Move 2")
+        driver.shot("move-review")
+        driver.button("Move 2")
+        driver.see("2 titles moved.", 20)
+        driver.rest()
+        driver.shot("move-done")
+        driver.button("Done")
+        driver.rest()
+        XCTAssertEqual(driver.app.descendants(matching: .any).matching(identifier: "library.tile").count, 2)
+        XCTAssertFalse(driver.has("2 selected"))
+        driver.shot("moved-library")
+    }
+
     func testOnboarding() {
         let driver = Driver("-ui-onboarding")
         driver.see("Welcome to Comicly", 30)

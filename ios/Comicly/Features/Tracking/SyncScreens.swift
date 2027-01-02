@@ -85,7 +85,8 @@ struct SyncCenterScreen: View {
         ].compactMap { $0 }.joined(separator: " · ")
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(isBad ? String(localized: "\(name) · sign in again") : model.queue.isEmpty ? String(localized: "\(name) · in sync") : String(localized: "\(name) · changes waiting"))
+                // After a sync that failed it isn't known whether both sides are the same.
+                Text(isBad ? String(localized: "\(name) · sign in again") : !model.queue.isEmpty ? String(localized: "\(name) · changes waiting") : sync.error != nil ? name : String(localized: "\(name) · in sync"))
                     .font(.headline)
                     .foregroundStyle(isBad ? palette.danger : palette.label)
                 if let error = sync.error { Text(error).font(.footnote).foregroundStyle(palette.danger) }
@@ -222,7 +223,8 @@ struct LinkSheet: View {
                         if link?.isSearching == true { ProgressView() }
                     }
                     if let error = link?.error { Text(error).foregroundStyle(palette.danger) }
-                    if let link, link.results.isEmpty, !link.isSearching { Text("Nothing found in your sources. Try another name, or install more sources.").foregroundStyle(palette.secondaryLabel) }
+                    if let unsearched = link?.unsearched { Text(unsearched).foregroundStyle(palette.secondaryLabel) }
+                    if let link, link.results.isEmpty, !link.isSearching, link.failedSources.isEmpty { Text("Nothing found in your sources. Try another name, or install more sources.").foregroundStyle(palette.secondaryLabel) }
                     ForEach(link?.results ?? []) { found in
                         let isPicked = link?.selected == found.id
                         Button { model.link?.selected = found.id } label: {

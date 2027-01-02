@@ -378,8 +378,9 @@ private struct ReaderBarModifier: ViewModifier {
         if reduceTransparency {
             content.background(palette.surface, in: shape).overlay(shape.strokeBorder(palette.separator))
         } else if #available(iOS 26, *) {
-            // Tinted, so the title stays readable over a white page.
-            content.glassEffect(.regular.tint(palette.surface.opacity(0.75)), in: shape)
+            // Tinted, so the title stays readable over a white page. Light glass turns gray over a black one, which hides
+            // the chapter's name and the slider's track, so it lets less through.
+            content.glassEffect(.regular.tint(palette.surface.opacity(palette.isDark ? 0.75 : 0.9)), in: shape)
         } else {
             content.background(.regularMaterial, in: shape).overlay(shape.strokeBorder(palette.separator))
         }

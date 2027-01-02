@@ -59,7 +59,7 @@ struct ChangeSourceSheet: View {
                     ForEach(model.candidates) { candidate in
                         CandidateRow(candidate: candidate, isPicked: model.selected == candidate.id) { model.selected = candidate.id }
                     }
-                    if !model.isSearching, model.candidates.isEmpty { Text("None of your other sources found it. Try another name.").foregroundStyle(palette.secondaryLabel) }
+                    if !model.isSearching, model.candidates.isEmpty, model.failedSources.isEmpty { Text("None of your other sources found it. Try another name.").foregroundStyle(palette.secondaryLabel) }
                     if let error = model.errorMessage { Text(error).foregroundStyle(palette.danger) }
                 } header: {
                     Text(model.isSearching ? "Searching your other sources…" : "Move to").listNote()
@@ -178,7 +178,7 @@ struct MoveTitlesScreen: View {
         switch model.step {
         case .pick:
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) { Button("Search") { model.searchAll() }.disabled(model.targets.isEmpty) }
+            ToolbarItem(placement: .confirmationAction) { Button("Search") { model.searchAll() }.disabled(model.targets.isEmpty || model.rows.isEmpty || model.noOtherSource) }
         case .review:
             ToolbarItem(placement: .cancellationAction) { Button("Back") { model.backToPick() } }
             ToolbarItem(placement: .confirmationAction) {
@@ -199,27 +199,36 @@ struct MoveTitlesScreen: View {
     func pick(_ model: MoveTitlesModel) -> some View {
         @Bindable var model = model
         return Form {
-            Section {
-                ForEach(model.sources) { source in
-                    let isOn = model.targets.contains(source.id)
-                    Button { model.targets.formSymmetricDifference([source.id]) } label: {
-                        HStack {
-                            SourceRow(source: source)
-                            if isOn { Image(systemName: "checkmark").foregroundStyle(palette.accentText) }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isOn ? .isSelected : [])
-                }
-            } header: {
-                Text("Move to").listNote()
-            } footer: {
-                Text("You’ll see what was found for each title before anything moves.").listNote()
+            if let error = model.errorMessage { Section { Text(error).foregroundStyle(palette.danger) }.themedRow() }
+            if model.noOtherSource {
+                Section { Text("Install another source first: titles can only move to a source you have.").foregroundStyle(palette.secondaryLabel) }.themedRow()
+            } else if model.errorMessage == nil {
+                targets(model)
+                MoveOptions(keepRead: $model.keepRead, keepFolders: $model.keepFolders, deleteDownloads: $model.deleteDownloads, hasDownloads: model.hasDownloads, isSeveral: true)
             }
-            .themedRow()
-            MoveOptions(keepRead: $model.keepRead, keepFolders: $model.keepFolders, deleteDownloads: $model.deleteDownloads, hasDownloads: model.hasDownloads, isSeveral: true)
         }
         .themedList()
+    }
+
+    func targets(_ model: MoveTitlesModel) -> some View {
+        Section {
+            ForEach(model.sources) { source in
+                let isOn = model.targets.contains(source.id)
+                Button { model.targets.formSymmetricDifference([source.id]) } label: {
+                    HStack {
+                        SourceRow(source: source)
+                        if isOn { Image(systemName: "checkmark").foregroundStyle(palette.accentText) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        } header: {
+            Text("Move to").listNote()
+        } footer: {
+            Text("You’ll see what was found for each title before anything moves.").listNote()
+        }
+        .themedRow()
     }
 
     func review(_ model: MoveTitlesModel) -> some View {
@@ -230,7 +239,10 @@ struct MoveTitlesScreen: View {
                 Text("Nothing is picked to move. Tap a title to pick a match.").foregroundStyle(palette.secondaryLabel).themedRow()
             }
             ForEach(model.rows) { row in
-                Button { if row.search == .done { correcting = row } } label: { MoveRowView(row: row, note: note(row)) }.buttonStyle(.plain).themedRow()
+                Button { if row.search == .done { correcting = row } } label: { MoveRowView(row: row, note: note(row)) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("move.title")
+                    .themedRow()
             }
         }
         .themedList()
@@ -245,6 +257,7 @@ struct MoveTitlesScreen: View {
         if let choice = row.choice { return "→ \(choice.sourceName) · \(choice.match.title)" }
         if row.skipped { return String(localized: "Stays where it is") }
         if row.alreadyThere { return String(localized: "Already on \(row.sourceName): stays") }
+        if let unsearched = row.unsearched { return unsearched }
         return row.candidates.isEmpty ? String(localized: "Not found: stays") : String(localized: "No clear match: stays unless you pick one")
     }
 
@@ -271,6 +284,7 @@ struct MoveTitlesScreen: View {
         if row.choice != nil { return String(localized: "Stopped before its turn") }
         if row.skipped { return String(localized: "You left it where it is") }
         if row.alreadyThere { return String(localized: "Already on \(row.sourceName)") }
+        if let unsearched = row.unsearched { return unsearched }
         return row.candidates.isEmpty ? String(localized: "Not found") : String(localized: "No clear match. Use Change source on it.")
     }
 }
@@ -318,7 +332,7 @@ struct CorrectionSheet: View {
                             dismiss()
                         }
                     }
-                    if row?.candidates.isEmpty == true { Text("None of your other sources found it. Try another name.").foregroundStyle(palette.secondaryLabel) }
+                    if let row, row.candidates.isEmpty { Text(row.unsearched ?? String(localized: "None of your other sources found it. Try another name.")).foregroundStyle(palette.secondaryLabel) }
                     Button("Don’t move") {
                         model.choose(nil, for: rowID)
                         dismiss()

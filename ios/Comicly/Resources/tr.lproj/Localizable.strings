@@ -374,6 +374,7 @@
 "Install a source below to start browsing." = "Göz atmaya başlamak için aşağıdan bir kaynak kur.";
 "Install a source from Browse to search beyond your library." = "Kitaplığının dışında da aramak için Keşfet’ten bir kaynak kur.";
 "Install another source first: this title can only move to a source you have." = "Önce başka bir kaynak kur: bu seri yalnızca sahip olduğun bir kaynağa taşınabilir.";
+"Install another source first: titles can only move to a source you have." = "Önce başka bir kaynak kur: seriler yalnızca sahip olduğun bir kaynağa taşınabilir.";
 "Install source files" = "Kaynak dosyası kur";
 "Install the source again to read new chapters. Downloaded chapters still open." = "Yeni bölümleri okumak için kaynağı yeniden kur. İndirilen bölümler yine açılır.";
 "Install the source again to read this chapter. Downloaded chapters still open." = "Bu bölümü okumak için kaynağı yeniden kur. İndirilen bölümler yine açılır.";

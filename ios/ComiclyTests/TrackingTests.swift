@@ -328,4 +328,26 @@ struct ChangeSourceTests {
         #expect(model.step == .done && model.movedCount == 1 && model.rows[0].error == nil)
         #expect(Set(try await client.library(folderID: nil).map(\.sourceID)) == [demoSource, "comicly.demo-ja"])
     }
+
+    @Test func severalTitlesWithNowhereToGoSaySo() async throws {
+        let model = MoveTitlesModel(client: client, titleIDs: [id])
+        await model.load()
+        model.searchAll()
+        #expect(model.noOtherSource && model.step == .pick)
+        try await client.installSource(id: "comicly.demo-ja")
+        let more = MoveTitlesModel(client: client, titleIDs: [id])
+        await more.load()
+        #expect(!more.noOtherSource)
+    }
+
+    @Test func aSourceThatCouldNotBeAskedIsNotCalledNotFound() async throws {
+        let model = MoveTitlesModel(client: client, titleIDs: [id])
+        await model.load()
+        var row = model.rows[0]
+        #expect(row.unsearched == nil)
+        row.failedSources = ["Demo"]
+        #expect(row.unsearched == "Couldn’t search Demo.")
+        row.candidates = [match(0.5, "x")]
+        #expect(row.unsearched == nil)
+    }
 }

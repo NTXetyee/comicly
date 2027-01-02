@@ -162,5 +162,6 @@
  "Upscaling model. Copyright (c) 2021, Xintao Wang.": "Üst ölçekleme modeli. Copyright (c) 2021, Xintao Wang.",
  "Upscaling shaders. Copyright (c) 2019-2021 bloc97.": "Üst ölçekleme gölgelendiricileri. Copyright (c) 2019-2021 bloc97.",
  "One that iCloud Drive or another cloud app keeps the same on your devices. An app whose folders are grey there doesn’t let Comicly use them.": "iCloud Drive’ın ya da başka bir bulut uygulamasının cihazlarında aynı tuttuğu bir klasör. Klasörleri orada gri görünen uygulama, Comicly’nin onları kullanmasına izin vermiyordur.",
- "Google’s sign-in didn’t work. Try again later.": "Google oturumu açılamadı. Daha sonra yeniden dene."
+ "Google’s sign-in didn’t work. Try again later.": "Google oturumu açılamadı. Daha sonra yeniden dene.",
+ "Install another source first: titles can only move to a source you have.": "Önce başka bir kaynak kur: seriler yalnızca sahip olduğun bir kaynağa taşınabilir."
 }
