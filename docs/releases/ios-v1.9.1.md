@@ -1,6 +1,12 @@
 Fixes for v1.9. If you already have Comicly, AltStore shows the update and your library stays.
 
-**Nobody has used Comicly on a real iPhone or iPad yet.** It was tried step by step on simulators. Please say what feels wrong, above all in the reader.
+The changes at the top come from the first hours on a real iPad. Please say what feels wrong, above all in the reader.
+
+**New**
+- Swipe between folders and the page follows your finger. The folders stay at the top while you scroll.
+- In the iPad's sidebar, folders open inside Library instead of as a tab of their own.
+- Settings is at the top right on iPad, as well as in the sidebar.
+- Another accent color also tints the backgrounds, which stayed greenish.
 
 **Fixed**
 - A PDF opened from another app could be called damaged when Comicly was still starting.

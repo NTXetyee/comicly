@@ -69,6 +69,8 @@ struct SettingsDestination: View {
 struct SettingsRootList: View {
     /// The page shows beside this list instead of over it.
     let isBeside: Bool
+    /// Opened over another tab's page: what it leads to goes on that tab's stack.
+    var isPushed = false
     @State var query = ""
     @Environment(\.palette) var palette
     @Environment(Navigator.self) var navigator
@@ -81,6 +83,7 @@ struct SettingsRootList: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
                 .onReselect(.settings) {
+                    if isPushed { return }
                     // Pop the pushed pages first; at the root, scroll to the top.
                     if navigator.popToRoot(.settings) { return }
                     if !isBeside, navigator.settingsPage != nil { navigator.choose(settings: nil) } else { proxy.scrollToTop() }
@@ -108,7 +111,7 @@ struct SettingsRootList: View {
 
     func row(_ page: SettingsPage, @ViewBuilder _ label: () -> some View) -> some View {
         let isOpen = isBeside && (navigator.settingsPage ?? .appearance) == page
-        return Button { navigator.choose(settings: page) } label: {
+        return Button { if isPushed { navigator.push(.settings(page)) } else { navigator.choose(settings: page) } } label: {
             HStack {
                 label()
                 Spacer(minLength: 8)

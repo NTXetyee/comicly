@@ -531,6 +531,27 @@ final class WalkthroughTests: XCTestCase {
         driver.shot("folder-swiped")
         driver.drag(from: CGVector(dx: 0.2, dy: 0.7), to: CGVector(dx: 0.85, dy: 0.7))
         driver.item("library.tile", 3)
+        // The same folder from the sidebar: a page of the library, not one more tab in the bar.
+        driver.openSidebar()
+        driver.see("sidebar.folder")
+        driver.rest()
+        driver.shot("sidebar-folders")
+        driver.item("sidebar.folder").tap()
+        driver.see("Nothing in this folder")
+        driver.gone("sidebar.folder")
+        XCTAssertFalse(driver.app.buttons["Next Page"].exists, "The folder came into the bar")
+        driver.rest()
+        driver.shot("folder-from-sidebar")
+        // Settings opens over the page, and Back leads to the folder again.
+        driver.tap("toolbar.settings")
+        driver.tap("settings.about")
+        driver.see("Privacy policy")
+        driver.rest()
+        driver.shot("settings-over-library")
+        driver.app.navigationBars.buttons.element(boundBy: 0).tap()
+        driver.see("settings.about")
+        driver.app.navigationBars.buttons.element(boundBy: 0).tap()
+        driver.see("Nothing in this folder")
     }
 
     // MARK: Other sizes

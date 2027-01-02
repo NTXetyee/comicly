@@ -4,6 +4,19 @@ Released: [v1.9](https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9) (202
 Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Workflow: `.github/workflows/ios.yml` · Core 0.34.0
 
 ## v1.9.1 (branch `ios/v1.9.1`, not released: needs the owner's OK)
+### From the owner's iPad mini 6 (2027-01-02, v1.9 from AltStore: the first real device)
+Their library from the PC came over with a backup. What they said about it:
+- **Library and its folders were two things in the sidebar,** and a folder opened there became a tab of its own in the bar at the top, with a red number. A folder is a page of Library
+  now, wherever it is picked (`Navigator.libraryFolder`).
+- **Settings at the top right** of Library, Updates and Browse on an iPad, besides the sidebar (they asked for both). It opens over the page, so Back leads there again.
+- **The backgrounds stayed green with another accent color:** the theme's grays lean toward lime. They turn toward the picked color, equally light (`Theme/Tint.swift`). Windows and
+  Android have the same green grays.
+- In the sidebar the folders are rows of the app's own, no tabs (`SidebarFolders`): a folder's tab would always come into the bar. SwiftUI can't close the sidebar, so
+  `Sidebar.closeOverPage` asks the system's tab bar controller. Being tried on branch `spike/ios-sidebar`: the folders right under Library.
+- **Swiping between folders was instant:** the folders are pages side by side that follow the finger; the pills stay above them.
+- For the App Store (docs/QUESTIONS.md, decision 1): `PrivacyInfo.xcprivacy` and a link to the privacy policy in Settings › About. The policy doesn't cover iPhone and iPad yet.
+  To do: signing and upload from CI, the store version's texts without sources, the bundle ID next to AltStore's.
+### Before that
 - **A PDF from another app could be called "damaged" when it arrived while Comicly was starting.** The core got its PDF reader late in the start (v1.9 has this too). It gets it
   first now; `StartTests` opens one before the start is through.
 - **Several files opened with Comicly at once:** only the first was added when they came one by one. All of them are now, and the library shows once.

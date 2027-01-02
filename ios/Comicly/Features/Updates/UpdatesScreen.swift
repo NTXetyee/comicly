@@ -46,8 +46,9 @@ struct UpdatesPage: View {
             if let model, model.isSelecting {
                 ToolbarItem(placement: .topBarLeading) { Button("Select all") { model.selectAll() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { model.endSelection() } }
-            } else if services.refresher.isRunning {
-                ToolbarItem(placement: .topBarTrailing) { ProgressView().accessibilityLabel("Checking for new chapters") }
+            } else {
+                if services.refresher.isRunning { ToolbarItem(placement: .topBarTrailing) { ProgressView().accessibilityLabel("Checking for new chapters") } }
+                SettingsToolbarItem(navigator: navigator)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if let model, model.isSelecting { bar(model) } }

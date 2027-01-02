@@ -6,6 +6,7 @@ struct AboutView: View {
     @Environment(\.palette) var palette
 
     static let repository = URL(string: "https://github.com/ntxetyee/comicly")!
+    static let privacy = URL(string: "https://ntxetyee.github.io/comicly/privacy/")!
     static let releases = URL(string: "https://github.com/ntxetyee/comicly/releases")!
 
     var body: some View {
@@ -18,6 +19,10 @@ struct AboutView: View {
             Section {
                 Link(destination: Self.repository) {
                     AboutRow(systemImage: "globe", title: "Source code on GitHub", external: true)
+                }
+                .themedRow()
+                Link(destination: Self.privacy) {
+                    AboutRow(systemImage: "hand.raised", title: "Privacy policy", external: true)
                 }
                 .themedRow()
                 // Donate is hidden until a payment platform is chosen (owner decision #2).

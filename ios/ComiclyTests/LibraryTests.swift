@@ -34,15 +34,6 @@ struct LibraryModelTests {
         #expect(model.items.isEmpty && model.folderIsEmpty && !model.nothingMatches && !model.isLoading)
     }
 
-    @Test func deletedFolderFallsBackToAll() async throws {
-        let folder = try await client.createFolder(name: "Gone soon")
-        let model = await library(folder.id)
-        #expect(model.items.isEmpty)
-        try await client.deleteFolder(id: folder.id)
-        await model.validateSelection(against: try await client.folders())
-        #expect(model.selectedFolderID == nil && model.items.count == 3)
-    }
-
     @Test func statusLine() {
         let folder = FolderItem(id: 1, name: "Reading", isTrackerFolder: true, statusKey: "reading", titleCount: 0)
         #expect(LibraryModel.statusLine(folder: folder, count: 3) == "Reading · 3 titles")
@@ -252,11 +243,18 @@ struct LanguageTests {
 }
 
 struct FolderSwipeTests {
-    @Test func aSwipeFollowsTheRowOfPills() {
-        let folders = [3, 7].map { FolderItem(id: $0, name: "F", isTrackerFolder: false, statusKey: nil, titleCount: 0) }
-        func next(_ id: Int64?, _ step: Int, all: Bool = true) -> Int64?? { LibraryModel.neighbor(of: id, step: step, folders: folders, showsAll: all) }
-        #expect(next(nil, 1) == .some(3) && next(3, 1) == .some(7) && next(3, -1) == .some(nil))
-        #expect(next(7, 1) == .none && next(nil, -1) == .none, "the row ends")
-        #expect(next(3, -1, all: false) == .none, "without All the row starts at the first folder")
+    private let folders = [3, 7].map { FolderItem(id: $0, name: "F", isTrackerFolder: false, statusKey: nil, titleCount: 0) }
+
+    @Test func thePagesAreInTheOrderOfThePills() {
+        #expect(LibraryPage.row(folders: folders, showsAll: true).map(\.folder) == [nil, 3, 7])
+        #expect(LibraryPage.row(folders: folders, showsAll: false).map(\.folder) == [3, 7])
+    }
+
+    @Test func aFolderThatIsGoneGivesWayToTheFirst() {
+        let all = LibraryPage.row(folders: folders, showsAll: true)
+        #expect(LibraryPage(folder: 7).within(all).folder == 7)
+        #expect(LibraryPage(folder: 9).within(all).folder == nil)
+        #expect(LibraryPage(folder: nil).within(LibraryPage.row(folders: folders, showsAll: false)).folder == 3)
+        #expect(LibraryPage(folder: nil).within([]).folder == nil, "before the folders are there")
     }
 }

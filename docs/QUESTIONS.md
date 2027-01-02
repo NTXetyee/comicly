@@ -5,7 +5,7 @@ Format: question · default in use · who asked · date.
 
 | # | Question | Default in use | From | Date |
 |---|---|---|---|---|
-| 1 | Store edition (App Store / Play Store): none, empty, or MangaDex-only? | Not now; sideload only | design doc | 2026-12-15 |
+| 1 | Store edition (App Store / Play Store): none, empty, or MangaDex-only? | Play Store: not now. App Store: **yes** (owner, 2027-01-02, see decision 1) | design doc | 2026-12-15 |
 | 2 | Donation platform | GitHub Sponsors link placeholder in About | design doc | 2026-12-15 |
 | 3 | iOS signing for test builds: do you have a paid Apple developer account, or do we ship an unsigned .ipa for AltStore/SideStore to sign? | Unsigned .ipa from CI | orchestrator | 2026-12-15 |
 | 4 | Android release signing: OK for me to generate a keystore and store it as a repo secret? Until then CI builds are signed with a debug key (fine for testing, can't upgrade to a later release-signed build without reinstall). | Debug-signed APK | orchestrator | 2026-12-15 |
@@ -46,7 +46,7 @@ Format: question · default in use · who asked · date.
 ## Owner decisions (2026-12-15)
 | # | Decision |
 |---|---|
-| 1 | ~~Google Play edition later with MangaDex as the only source.~~ Superseded by #21: no source edition. Play listing (if any) ships empty like the others. No App Store edition for now (no Apple developer account). |
+| 1 | ~~Google Play edition later with MangaDex as the only source.~~ Superseded by #21: no source edition. Play listing (if any) ships empty like the others. ~~No App Store edition for now (no Apple developer account).~~ **2027-01-02: App Store, first through TestFlight.** The store version keeps sources; its welcome screens, texts and store description don't mention them, Apple's reviewers are told about them in full. Store name to try: "Comicly: Manga & Comic Reader". The owner enrols and pays, and sees the page and the review note before anything is submitted. AltStore stays. |
 | 2 | Open Collective (Open Source Collective host) once the repo is public. Donate stays hidden until then. |
 | 3 | iOS stays unsigned (AltStore/SideStore). |
 | 4 | Orchestrator generates an Android release keystore and stores it as repo secrets; CI signs release APKs. |

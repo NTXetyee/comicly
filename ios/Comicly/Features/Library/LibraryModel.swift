@@ -39,11 +39,25 @@ struct FolderChoice: Identifiable, Equatable, Sendable {
     }
 }
 
+/// A page of the library: a folder, or every title.
+struct LibraryPage: Hashable, Identifiable {
+    let folder: Int64?
+    var id: Self { self }
+
+    /// The pages in the pills' order.
+    static func row(folders: [FolderItem], showsAll: Bool) -> [LibraryPage] {
+        (showsAll ? [LibraryPage(folder: nil)] : []) + folders.map { LibraryPage(folder: $0.id) }
+    }
+
+    /// The page to show in this row: this one, or the first when its folder is gone or "All" has no pill.
+    func within(_ row: [LibraryPage]) -> LibraryPage { row.contains(self) ? self : row.first ?? self }
+}
+
 /// The titles of one folder (nil = All): sorted, filtered, and the actions on several at once (L1–L5).
 @MainActor
 @Observable
 final class LibraryModel {
-    private(set) var selectedFolderID: Int64?
+    let selectedFolderID: Int64?
     /// Titles shown, sorted and filtered.
     private(set) var items: [LibraryEntry] = []
     private(set) var isLoading = true
@@ -92,24 +106,10 @@ final class LibraryModel {
 
     func load() async { await reloader.reload() }
 
-    /// Picks a folder from the pill row and reloads.
-    func select(folderID: Int64?) async {
+    /// Another folder is on screen now.
+    func leave() {
         endSelection()
         note = nil
-        selectedFolderID = folderID
-        await load()
-    }
-
-    /// The folder a swipe leads to: the pills' order, `step` further. nil where the row ends.
-    nonisolated static func neighbor(of id: Int64?, step: Int, folders: [FolderItem], showsAll: Bool) -> Int64?? {
-        let row: [Int64?] = (showsAll ? [nil] : []) + folders.map(\.id)
-        guard let index = row.firstIndex(of: id), row.indices.contains(index + step) else { return nil }
-        return .some(row[index + step])
-    }
-
-    /// The selected folder still exists; otherwise fall back to All.
-    func validateSelection(against folders: [FolderItem]) async {
-        if let id = selectedFolderID, !folders.contains(where: { $0.id == id }) { await select(folderID: nil) }
     }
 
     func setOptions(_ change: (inout LibraryViewOptions) -> Void) {
@@ -133,8 +133,6 @@ final class LibraryModel {
             let history = (try? await client.history(limit: 1000)) ?? []
             let names = (try? await client.installedSources()) ?? []
             let signedIn = (try? await client.run { try $0.trackerAccount(tracker: $0.preferredTracker()) != nil }) ?? false
-            // Another folder was tapped meanwhile: its own reload is already asked for.
-            guard folder == selectedFolderID else { return }
             let rank = Dictionary(history.enumerated().map { ($1.titleId, $0) }) { first, _ in first }
             items = options.apply(to: all, readRank: rank)
             folderIsEmpty = all.isEmpty

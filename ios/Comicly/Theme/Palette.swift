@@ -7,15 +7,15 @@ struct Palette: Equatable, Sendable {
 
     let variant: Variant
     /// Screen background behind grouped content.
-    let background: Color
+    var background: Color
     /// Cards, grouped rows, sidebar.
-    let surface: Color
+    var surface: Color
     /// Raised elements on a surface (segmented thumb, chips).
-    let surfaceRaised: Color
-    let separator: Color
-    let label: Color
-    let secondaryLabel: Color
-    let tertiaryLabel: Color
+    var surfaceRaised: Color
+    var separator: Color
+    var label: Color
+    var secondaryLabel: Color
+    var tertiaryLabel: Color
     /// Lime fill: same in every theme. Use for filled buttons, selected chips, toggles, badges.
     var accent: Color
     /// Text and icons in the accent color (dark lime on light backgrounds).
@@ -24,12 +24,14 @@ struct Palette: Equatable, Sendable {
     var onAccent: Color
     /// Subtle lime wash behind selected rows.
     var accentWash: Color
-    let fill: Color
-    let fillSecondary: Color
+    var fill: Color
+    var fillSecondary: Color
     let danger: Color
     /// Accent-colored text in the reader, whose background doesn't follow the theme.
     var accentOnDark = Color(hex: 0xB2D44A)
     var accentOnLight = Color(hex: 0x4E6B07)
+    /// The accent color the grays lean toward; nil is lime.
+    var tint: UInt32?
 
     var isDark: Bool { variant != .light }
 
@@ -53,6 +55,16 @@ struct Palette: Equatable, Sendable {
         palette.accentWash = palette.accent.opacity(isDark ? 0.18 : 0.22)
         palette.accentOnDark = Color(hex: shades.textDark)
         palette.accentOnLight = Color(hex: shades.textLight)
+        return palette.tinted(toward: accent)
+    }
+
+    private func tinted(toward accent: UInt32) -> Palette {
+        var palette = self
+        palette.tint = accent
+        for token in [\Palette.background, \.surface, \.surfaceRaised, \.separator, \.label, \.secondaryLabel, \.tertiaryLabel, \.fill, \.fillSecondary] {
+            let color = palette[keyPath: token]
+            palette[keyPath: token] = Color(hex: Tint.toward(accent, color.hex), opacity: Double(UIColor(color).cgColor.alpha))
+        }
         return palette
     }
 
@@ -116,7 +128,7 @@ struct Palette: Equatable, Sendable {
         var palette = Palette.raisedDark
         (palette.accent, palette.onAccent, palette.accentText, palette.accentWash) = (accent, onAccent, accentText, accentWash)
         (palette.accentOnDark, palette.accentOnLight) = (accentOnDark, accentOnLight)
-        return palette
+        return tint.map(palette.tinted) ?? palette
     }
 
     static let light = Palette(
@@ -143,7 +155,7 @@ extension Palette {
     func surround(_ background: ReaderBackground) -> Surround {
         switch background {
         case .black: Surround(background: .black, text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(accentOnDark))
-        case .gray: Surround(background: UIColor(Color(hex: 0x2B2D29)), text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(accentOnDark))
+        case .gray: Surround(background: UIColor(Color(hex: tint.map { Tint.toward($0, 0x2B2D29) } ?? 0x2B2D29)), text: UIColor(Color(hex: 0xF3F6EE)), accent: UIColor(accentOnDark))
         case .white: Surround(background: .white, text: UIColor(Color(hex: 0x12150F)), accent: UIColor(accentOnLight))
         }
     }

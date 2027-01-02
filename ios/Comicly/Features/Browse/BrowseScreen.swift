@@ -55,6 +55,7 @@ struct BrowseRoot: View {
                     Label("Sources", systemImage: "plus.circle")
                 }
             }
+            SettingsToolbarItem(navigator: navigator)
         }
         .task(id: app.sourcesRevision) {
             if model == nil { model = BrowseModel(client: app.client) }

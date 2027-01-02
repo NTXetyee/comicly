@@ -1,59 +1,47 @@
 import SwiftUI
 
-/// L1–L5 and L12. The folder pills sit under the title; on iPad the sidebar's folders each show this screen with
-/// `sidebarFolder` set.
+/// L1–L5 and L12. The folder pills sit under the title; the iPad's sidebar picks the same folders.
 struct LibraryScreen: View {
-    /// Folder chosen in the iPad sidebar. nil = the Library destination itself.
-    let sidebarFolder: Int64?
-    /// The tab (or sidebar item) showing this screen, for re-tap handling.
-    var tab: AppTab = .library
-
     var body: some View {
-        TabStack(tab: tab) { LibraryRoot(sidebarFolder: sidebarFolder, tab: tab) }
+        TabStack(tab: .library) { LibraryRoot() }
     }
 }
 
 struct LibraryRoot: View {
-    let sidebarFolder: Int64?
-    let tab: AppTab
     @Environment(AppModel.self) var app
     @Environment(AppServices.self) var services
     @Environment(Navigator.self) var navigator
     @Environment(\.palette) var palette
-    @State var model: LibraryModel?
+    /// A model for each folder that was on screen.
+    @State var models: [LibraryPage: LibraryModel] = [:]
     @State var showsDisplay = false
     @State var folderChoices: FolderChoiceList?
     @State var removing: [LibraryEntry] = []
     @State var moving: MovingTitles?
     @State var changing: LibraryEntry?
-    /// Where the folder pills end on screen.
-    @State var pillsBottom: CGFloat = 0
 
     struct FolderChoiceList: Identifiable { let id = UUID(); let choices: [FolderChoice] }
     struct MovingTitles: Identifiable { let id = UUID(); let ids: [Int64] }
 
     /// Not while the whole library is empty (owner decision #10).
-    var showsFolderRow: Bool { sidebarFolder == nil && app.libraryCount > 0 }
-    var folder: FolderItem? { model?.selectedFolderID.flatMap(app.folder(id:)) }
+    var showsFolderRow: Bool { app.libraryCount > 0 }
+    /// The folder on screen.
+    var model: LibraryModel? { models[LibraryPage(folder: showsFolderRow ? navigator.libraryFolder : nil)] }
     var isSelecting: Bool { model?.isSelecting == true }
 
     var body: some View {
         content
-            .navigationTitle(isSelecting ? String(localized: "\(model?.selected.count ?? 0) selected") : sidebarFolder == nil ? String(localized: "Library") : folder?.name ?? "")
+            .navigationTitle(isSelecting ? String(localized: "\(model?.selected.count ?? 0) selected") : String(localized: "Library"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .overlay(alignment: .bottomTrailing) { if !isSelecting { resumeButton } }
             .safeAreaInset(edge: .bottom, spacing: 0) { if isSelecting, let model { selectionBar(model) } }
-            .task {
-                if model == nil { model = LibraryModel(client: app.client, folderID: sidebarFolder) }
-                await model?.load()
+            .onChange(of: LibraryPage.row(folders: app.folders, showsAll: app.preferences.showAllFolder), initial: true) { _, row in
+                // A folder that was deleted, or "All" without its pill: the row's first one instead.
+                models = models.filter { row.contains($0.key) || $0.key.folder == nil }
+                navigator.libraryFolder = LibraryPage(folder: navigator.libraryFolder).within(row).folder
             }
-            .onChange(of: app.folders) { _, folders in Task { await model?.validateSelection(against: folders) } }
-            .onChange(of: app.preferences.showAllFolder, initial: true) { _, showsAll in
-                // Without an "All" pill the row starts on the first folder.
-                guard sidebarFolder == nil, !showsAll, model?.selectedFolderID == nil, let first = app.folders.first else { return }
-                Task { await model?.select(folderID: first.id) }
-            }
+            .onChange(of: navigator.libraryFolder) { old, _ in models[LibraryPage(folder: old)]?.leave() }
             .sheet(item: $folderChoices) { list in
                 FolderChoiceSheet(choices: list.choices) { choices in Task { await model?.apply(choices) } }.onSheet()
             }
@@ -83,7 +71,7 @@ struct LibraryRoot: View {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { model.endSelection() }.disabled(model.isWorking).accessibilityIdentifier("library.endSelection") }
         } else {
             if services.refresher.isRunning { ToolbarItem(placement: .topBarLeading) { ProgressView().accessibilityLabel("Checking for new chapters") } }
-            ToolbarItem(placement: .primaryAction) { AddFilesButton(files: services.ownFiles, folderIDs: model?.selectedFolderID.map { [$0] } ?? []) }
+            ToolbarItem(placement: .primaryAction) { AddFilesButton(files: services.ownFiles, folderIDs: navigator.libraryFolder.map { [$0] } ?? []) }
             if app.libraryCount > 0, let model {
                 ToolbarItem(placement: .primaryAction) {
                     Button { showsDisplay.toggle() } label: {
@@ -94,6 +82,7 @@ struct LibraryRoot: View {
                     .popover(isPresented: $showsDisplay) { LibraryDisplayPane(model: model).frame(idealWidth: 360, idealHeight: 520).onSheet() }
                 }
             }
+            SettingsToolbarItem(navigator: navigator)
             if !navigator.hasSidebar {
                 ToolbarItem(placement: .secondaryAction) { Button("Updates", systemImage: "bell") { navigator.push(.updates) } }
                 ToolbarItem(placement: .secondaryAction) { Button("Downloads", systemImage: "arrow.down.circle") { navigator.push(.downloads) } }
@@ -101,21 +90,61 @@ struct LibraryRoot: View {
         }
     }
 
+    @ViewBuilder
     var content: some View {
+        if showsFolderRow {
+            pages.modifier(BarAbove { pills })
+        } else {
+            page(nil)
+        }
+    }
+
+    var pills: some View {
+        FolderPillRow(folders: app.folders, showsAll: app.preferences.showAllFolder, allCount: app.libraryCount, selection: navigator.libraryFolder) { id in
+            withAnimation { navigator.libraryFolder = id }
+        }
+        .padding(.vertical, 8)
+    }
+
+    /// The folders side by side, as the pills are: a page follows the finger. Not while selecting: a selection belongs to
+    /// one folder.
+    var pages: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(LibraryPage.row(folders: app.folders, showsAll: app.preferences.showAllFolder)) { item in
+                    page(item.folder).containerRelativeFrame(.horizontal)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: shownPage)
+        .scrollIndicators(.hidden)
+        .scrollDisabled(isSelecting)
+        .themedBackground()
+        // Every folder is there before a finger pulls it in.
+        .task(id: app.folders.map(\.id)) {
+            for page in LibraryPage.row(folders: app.folders, showsAll: app.preferences.showAllFolder) where models[page] == nil {
+                let model = LibraryModel(client: app.client, folderID: page.folder)
+                models[page] = model
+                await model.load()
+            }
+        }
+    }
+
+    var shownPage: Binding<LibraryPage?> {
+        Binding(get: { LibraryPage(folder: navigator.libraryFolder) }, set: { if let page = $0 { navigator.libraryFolder = page.folder } })
+    }
+
+    func page(_ id: Int64?) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 ScrollTopAnchor()
                 VStack(alignment: .leading, spacing: 12) {
-                    if let model {
-                        if showsFolderRow {
-                            FolderPillRow(folders: app.folders, showsAll: app.preferences.showAllFolder, allCount: app.libraryCount, selection: model.selectedFolderID) { id in
-                                Task { await model.select(folderID: id) }
-                            }
-                            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }) { pillsBottom = $0 }
-                        }
+                    if let model = models[LibraryPage(folder: id)] {
                         if app.libraryCount > 0 {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(LibraryModel.statusLine(folder: folder, count: model.items.count, note: model.note))
+                                Text(LibraryModel.statusLine(folder: id.flatMap(app.folder(id:)), count: model.items.count, note: model.note))
                                 if let status = services.refresher.status { Text(status) }
                             }
                             .font(.footnote)
@@ -130,21 +159,12 @@ struct LibraryRoot: View {
             }
             .themedBackground()
             .refreshable { await services.refresher.refresh() }
-            .simultaneousGesture(folderSwipe)
-            .onReselect(tab) { if !navigator.popToRoot(tab) { proxy.scrollToTop() } }
+            .onReselect(.library) { if id == navigator.libraryFolder, !navigator.popToRoot(.library) { proxy.scrollToTop() } }
         }
-    }
-
-    /// A swipe across the covers goes to the folder beside this one. Not while selecting: a selection belongs to one folder.
-    var folderSwipe: some Gesture {
-        DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { drag in
-            let (across, down) = (drag.translation.width, drag.translation.height)
-            guard let model, showsFolderRow, !isSelecting, abs(across) > 70, abs(across) > 2 * abs(down),
-                  // The pills have their own way sideways.
-                  drag.startLocation.y > pillsBottom,
-                  let folder = LibraryModel.neighbor(of: model.selectedFolderID, step: across < 0 ? 1 : -1, folders: app.folders, showsAll: app.preferences.showAllFolder)
-            else { return }
-            Task { await model.select(folderID: folder) }
+        .task {
+            let page = LibraryPage(folder: id)
+            if models[page] == nil { models[page] = LibraryModel(client: app.client, folderID: id) }
+            await models[page]?.load()
         }
     }
 
@@ -160,7 +180,7 @@ struct LibraryRoot: View {
             }
             .padding(.top, 40)
         } else if model.items.isEmpty {
-            EmptyStateView(systemImage: "folder", title: "Nothing in this folder", message: "Titles you add to \(folder?.name ?? "") show up here.").padding(.top, 40)
+            EmptyStateView(systemImage: "folder", title: "Nothing in this folder", message: "Titles you add to \(model.selectedFolderID.flatMap(app.folder(id:))?.name ?? "") show up here.").padding(.top, 40)
         } else {
             LibraryTitles(model: model, open: open, menu: menu)
         }
@@ -257,6 +277,20 @@ struct LibraryRoot: View {
             TextLinkButton("Import a backup") { navigator.open(settings: .backups) }
         }
         .padding(.top, 40)
+    }
+}
+
+/// A bar that stays above what scrolls.
+struct BarAbove<Bar: View>: ViewModifier {
+    @ViewBuilder let bar: Bar
+    @Environment(\.palette) var palette
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.safeAreaBar(edge: .top, spacing: 0) { bar }
+        } else {
+            content.safeAreaInset(edge: .top, spacing: 0) { bar.background(palette.background) }
+        }
     }
 }
 

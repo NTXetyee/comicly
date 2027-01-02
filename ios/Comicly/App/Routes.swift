@@ -11,6 +11,7 @@ extension View {
             case .sourceLists: SourceListsView()
             case .updates: UpdatesPage()
             case .downloads: DownloadsPage()
+            case .settingsList: SettingsRootList(isBeside: false, isPushed: true)
             case .settings(let page): SettingsDestination(page: page)
             case .editFolders: FoldersEditor()
             case .linkTitles: LinkTitlesScreen()
@@ -22,6 +23,20 @@ extension View {
 
     /// Reads as one row for VoiceOver, with a hint where the row leads.
     func themedLinkRow() -> some View { themedRow().accessibilityElement(children: .combine) }
+}
+
+/// Settings at the top right of an iPad's pages, last in the row. Its tab is only in the sidebar there; on an iPhone it is
+/// always in the bar. It opens over the page, so Back leads to where the reader was.
+struct SettingsToolbarItem: ToolbarContent {
+    let navigator: Navigator
+
+    var body: some ToolbarContent {
+        if navigator.hasSidebar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Settings", systemImage: "gear") { navigator.push(.settingsList) }.accessibilityIdentifier("toolbar.settings")
+            }
+        }
+    }
 }
 
 /// A tab's navigation stack, bound to `Navigator` so re-tapping the tab pops it to the root.

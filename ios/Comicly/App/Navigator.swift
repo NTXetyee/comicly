@@ -1,10 +1,9 @@
 import Foundation
 import Observation
 
-/// Top-level destinations. Folders are their own sidebar destinations on iPad.
+/// Top-level destinations.
 enum AppTab: Hashable, Sendable {
     case library
-    case folder(Int64)
     case updates
     case downloads
     case browse
@@ -22,6 +21,8 @@ enum AppRoute: Hashable, Sendable {
     /// Library tab pages where there is no sidebar for them.
     case updates
     case downloads
+    /// Settings over the page it was opened from.
+    case settingsList
     /// Settings as a stack, where it has no room for list and page side by side.
     case settings(SettingsPage)
     case editFolders
@@ -38,6 +39,8 @@ final class Navigator {
     var tab: AppTab = .library
     /// Bumped each time the already-selected tab is tapped again.
     private(set) var reselections: [AppTab: Int] = [:]
+    /// The folder the library shows; nil is every title.
+    var libraryFolder: Int64?
     /// Pages pushed on each tab. For Settings: below the page that is open.
     var paths: [AppTab: [AppRoute]] = [:]
     /// The page open in Settings: beside the list on a wide screen, else pushed on it.
@@ -65,6 +68,13 @@ final class Navigator {
         reader = nil
         tab = .library
         paths[.library] = title.map { [.title($0)] } ?? []
+    }
+
+    /// Opens the library on a folder.
+    func show(folder: Int64?) {
+        tab = .library
+        paths[.library] = []
+        libraryFolder = folder
     }
 
     /// Opens a page on the current tab.
@@ -96,7 +106,7 @@ final class Navigator {
         }
     }
 
-    /// The window has the sidebar's destinations (Updates, Downloads, folders) as tabs of their own.
+    /// The window has the sidebar's destinations (Updates, Downloads) as tabs of their own.
     var hasSidebar = false
 
     /// Updates or Downloads: a tab on iPad, a page of Library on iPhone.
