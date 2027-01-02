@@ -4,7 +4,8 @@
 #   ios/scripts/publish.sh <tag> <worktree of main with one commit ready to push>
 set -euo pipefail
 tag="$1" main="$2" here="$(cd "$(dirname "$0")/../.." && pwd)"
-py="$(command -v python3 || command -v python)"
+# Windows has a python3 that only opens the Store.
+py=python3; python3 -c '' 2> /dev/null || py=python
 work="$(mktemp -d)"
 gh release view "$tag" --json isDraft --jq .isDraft | grep -q true || { echo "$tag is no draft"; exit 1; }
 sha="$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)"
