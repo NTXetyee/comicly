@@ -17,8 +17,9 @@ The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up
 - **A read oneshot** that its source numbers 0 counts as one chapter for trackers (core 0.32.0). By core test; **not checked** with a real tracker.
 - **Comicly updates itself** (`ViewModels/Services/AppUpdater.cs`, `Services/AppUpdate.cs`, `Comicly.iss` `/UPDATE`). **Checked:** the line in the sidebar,
   Settings > About, the switch; by test (core and Windows): which release counts, checksum, a damaged or swapped file, offline, metered, once a day. The click itself, from an
-  installed copy to the next and back to the same page, passes in `installer/test.ps1` on GitHub's runner (run 53148270268). **Not checked:** Windows' permission question and saying no to it (the
-  runner has none), the zip copy opening the download page, a real release. Finding, downloading and checking is the core's since 0.31.0
+  installed copy to the next and back to the same page, passes in `installer/test.ps1` on GitHub's runner (run 53148270268). **Checked for real** on 2027-01-03: the owner's installed
+  copy went from its test build to v2.1 through the button, with Windows' question: 10 s from the backup to the open window, 192 titles, sync and sign-ins kept,
+  the setup file cleared away. **Not checked:** saying no to Windows' question, the zip copy opening the download page. Finding, downloading and checking is the core's since 0.31.0
   (`app_update.rs`, from Android), so both apps share it; `AppUpdater.cs` only says what Windows does with it.
 - **Sync through Google Drive** (`google_drive.rs`, `LoopbackReply.cs`). **Checked** with the real Google on 2027-01-02: the owner's sign-in in the browser;
   two made-up libraries on this PC, a title each way (4 s after the start, 1.5 s after "Sync now"); signing out takes the device's file along and keeps
