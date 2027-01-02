@@ -80,6 +80,12 @@ struct Driver {
         return element
     }
 
+    /// How many are on screen. The library's other folders are beside it, with their titles.
+    func visible(_ identifier: String) -> Int {
+        let all = app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
+        return all.count { app.frame.intersects($0.frame) }
+    }
+
     /// The sidebar of an upright iPad, where the tabs are that don't fit in the bar.
     func openSidebar() {
         let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'sidebar' OR identifier CONTAINS[c] 'sidebar'")).firstMatch
