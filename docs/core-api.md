@@ -100,6 +100,7 @@ reader ("The server says: …"), for example that a site's browser check has to 
   it is off; its own places come in with a title's chapters, the further one counts; nothing of both in incognito. Titles from servers are not in device sync yet.
   New errors: `Server(text)`, for the user as it is, and `ServerSignedOut(url)`: ask for the sign-in again. Page images carry the sign-in in their headers.
   Database migration 17. Tested with Komga 1.30.3: `COMICLY_KOMGA="address|user|password" cargo test a_real_komga`, with the test comics named in that test.
+- **0.35.0** (Windows v2.1). No new calls: joins 0.34.0 (iOS) and 0.33.0 (Android) with the Windows branch.
 - **0.34.0** (Google Drive on iOS). `google_drive_app_redirect() -> String?`: the address an iOS sign-in comes back to; hand it to
   `google_drive_sign_in_url` and give its scheme to the system's sign-in window. The iOS client has no secret; its ID comes from
   `COMICLY_GOOGLE_CLIENT_ID` at build time. Without one nothing is offered.

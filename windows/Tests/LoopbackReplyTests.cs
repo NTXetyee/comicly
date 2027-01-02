@@ -14,15 +14,16 @@ public class LoopbackReplyTests
         var cancel = TestContext.Current.CancellationToken;
         using var reply = new LoopbackReply();
         var waiting = reply.WaitAsync("Done <now>", cancel);
-        using (var silent = new TcpClient())
-        {
-            await silent.ConnectAsync(IPAddress.Loopback, new Uri(reply.Address).Port, cancel);
-        }
+        // Stays open and says nothing, as browsers do: the answer doesn't wait for it.
+        using var silent = new TcpClient();
+        await silent.ConnectAsync(IPAddress.Loopback, new Uri(reply.Address).Port, cancel);
+        var asked = System.Diagnostics.Stopwatch.StartNew();
         using var browser = new HttpClient();
         Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(reply.Address + "favicon.ico", cancel)).StatusCode);
         var page = await browser.GetStringAsync(reply.Address + "?state=abc&code=4%2F0A", cancel);
         Assert.Contains("Done &lt;now&gt;", page);
         Assert.Equal(reply.Address + "?state=abc&code=4%2F0A", await waiting);
+        Assert.True(asked.Elapsed < TimeSpan.FromSeconds(3), $"took {asked.Elapsed}");
     }
 
     [Fact]
