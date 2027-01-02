@@ -50,6 +50,7 @@ public sealed partial class ReaderPage
         StripContent.SizeChanged += (_, _) => OnStripLayoutChanged();
         PageList.SizeChanged += (_, _) => OnStripLayoutChanged();
         Strip.SizeChanged += (_, _) => FitStripToWindow();
+        Strip.DirectManipulationCompleted += (_, _) => OnStripGestureEnded();
     }
 
     /// <summary>Starts the renderer for a strip mode, or ends it (and frees its pages) for a paged one.</summary>
@@ -182,7 +183,9 @@ public sealed partial class ReaderPage
             above = anchor > 0 && top > 0;
         }
         StripLayout.Refresh();
-        PlaceStripPages(above ? (StripLayout.TopOf(anchor) - before) * zoom : 0);
+        var shift = above ? (StripLayout.TopOf(anchor) - before) * zoom : 0;
+        PlaceStripPages(shift);
+        _panOrigin.Y += shift; // A drag goes on from there, instead of pulling the view back.
         if (above)
         {
             Follow(); // During a gesture too: the viewer catches up in a few frames, and the gesture goes on.
@@ -540,6 +543,22 @@ public sealed partial class ReaderPage
         OnStripMoved();
     }
 
+    /// <summary>
+    /// A drag: the strip comes after the mouse, drawn once per screen refresh. Mice report 125 times a second, or 1000;
+    /// putting the strip where each report says drew as many frames as the mouse had reports, whatever the screen shows.
+    /// </summary>
+    private void DragStrip(double x, double y)
+    {
+        if (_gpu is null)
+        {
+            Strip.ChangeView(x, y, null, disableAnimation: true);
+            return;
+        }
+        _gpu.ComeAfter(x, y, _gpu.Position().Zoom);
+        Follow();
+        OnStripMoved();
+    }
+
     // W33: each wheel notch moves the target; the view eases towards it, so a notch arriving mid-motion
     // just extends the same motion (no restart, no leap).
     private void WheelScroll(int delta)
@@ -614,6 +633,38 @@ public sealed partial class ReaderPage
     private int _ledFrames;
     private (double X, double Y, double Zoom) _ledTo;
 
+    // The viewer itself goes further than this (ReaderPage.xaml), so its own limit isn't met: there it stretches like a
+    // rubber band and reports that as scrolling.
+    private const double StripMinZoom = 0.25, StripMaxZoom = 4;
+
+    /// <summary>A pinch went past the limit: the strip stays where it was when it got there.</summary>
+    private (double X, double Y, double Zoom)? _atLimit;
+
+    /// <summary>Where the strip belongs for a place of the viewer.</summary>
+    private (double X, double Y, double Zoom) WithinZoom((double X, double Y, double Zoom) before, (double X, double Y, double Zoom) at)
+    {
+        var limit = Math.Clamp(at.Zoom, StripMinZoom, StripMaxZoom);
+        if (Math.Abs(limit - at.Zoom) < 0.0005)
+        {
+            _atLimit = null;
+            return at;
+        }
+        // Place and zoom change together in a pinch, so the place at the limit lies between the last two frames.
+        var part = Math.Abs(at.Zoom - before.Zoom) < 1e-9 ? 1 : Math.Clamp((limit - before.Zoom) / (at.Zoom - before.Zoom), 0, 1);
+        return _atLimit ??= (before.X + (at.X - before.X) * part, before.Y + (at.Y - before.Y) * part, limit);
+    }
+
+    /// <summary>The fingers are off: the viewer comes back to the limit too.</summary>
+    private void OnStripGestureEnded()
+    {
+        if (_atLimit is { } at)
+        {
+            _atLimit = null;
+            EndLed();
+            MoveStrip(at.X, at.Y, at.Zoom);
+        }
+    }
+
     /// <summary>
     /// W14: tells the renderer once per screen refresh where the viewer is. A pinch changes the zoom and the place in two
     /// steps, with an event for each: passing on the first drew every third frame with the new zoom in the old place.
@@ -628,12 +679,14 @@ public sealed partial class ReaderPage
         var at = (X: Strip.HorizontalOffset, Y: Strip.VerticalOffset, Zoom: (double)Strip.ZoomFactor);
         if (at != _ledTo)
         {
+            var (x, y, zoom) = WithinZoom(_ledTo, at);
             (_ledTo, _ledFrames) = (at, 0);
-            _gpu.ComeAfter(at.X, at.Y, at.Zoom);
+            _gpu.ComeAfter(x, y, zoom);
         }
         else if (++_ledFrames > 30)
         {
             EndLed();
+            OnStripGestureEnded();
         }
     }
 

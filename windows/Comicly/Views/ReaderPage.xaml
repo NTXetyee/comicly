@@ -32,8 +32,8 @@
             AutomationProperties.AutomationId="ReaderPages"
             HorizontalScrollBarVisibility="Auto"
             HorizontalScrollMode="Auto"
-            MaxZoomFactor="4"
-            MinZoomFactor="0.25"
+            MaxZoomFactor="16"
+            MinZoomFactor="0.1"
             ViewChanged="OnStripViewChanged"
             Visibility="{x:Bind ViewModel.IsStrip, Mode=OneWay}"
             ZoomMode="Enabled">

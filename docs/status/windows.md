@@ -9,6 +9,11 @@ The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up
   Since core 0.32.0 also in the long strip, unless the title is a webtoon. **Checked** there with made-up pages: on, off and scrolling, in a plain chapter and
   in one saved upscaled 2× (that one uses about 950 MB of memory, 1.1 GB with cropping off); hidden for a webtoon. Pages are cut before they are upscaled; a
   chapter saved upscaled is cut afterwards, in memory. **Not checked:** the strip with live upscaling and cropping together, real manga.
+- **Dragging with the right button** (owner: "glitchy", 2027-01-02; also in v2.0). The strip was put where each mouse report said, so it drew 125 frames a second
+  on a 165 Hz screen. Now it comes after the mouse as after a touchpad: 165. A page above that changes height while dragging no longer pulls the view back.
+- **Pinch at the zoom limit** scrolled the strip and slid back: the viewer stretches there like a rubber band and reports it as scrolling. The viewer now goes
+  further than the strip, which stops at 25 % and 400 %. **Checked** with simulated mouse and touch: 1,970 px of drift before, 0 now, at both limits; moving with
+  two fingers at the limit, zooming back. **Not checked** by hand on the touchpad; zoomed single pages (Windows' own view) are as they were.
 - **A read oneshot** that its source numbers 0 counts as one chapter for trackers (core 0.32.0). By core test; **not checked** with a real tracker.
 - **Comicly updates itself** (`ViewModels/Services/AppUpdater.cs`, `Services/AppUpdate.cs`, `Comicly.iss` `/UPDATE`). **Checked:** the line in the sidebar,
   Settings > About, the switch; by test (core and Windows): which release counts, checksum, a damaged or swapped file, offline, metered, once a day. The click itself, from an

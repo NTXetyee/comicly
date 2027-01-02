@@ -942,7 +942,8 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
     private void ZoomAt(ScrollViewer viewer, Point at, int delta)
     {
         var (zoom, x, y) = CurrentZoom(viewer);
-        var target = Math.Clamp(zoom * Math.Pow(1.25, delta / 120.0), viewer.MinZoomFactor, viewer.MaxZoomFactor);
+        var (min, max) = viewer == Strip ? (StripMinZoom, StripMaxZoom) : (viewer.MinZoomFactor, viewer.MaxZoomFactor);
+        var target = Math.Clamp(zoom * Math.Pow(1.25, delta / 120.0), min, max);
         // Keep the content point under the pointer where it is.
         var contentX = (x + at.X) / zoom;
         var contentY = (y + at.Y) / zoom;
@@ -1276,7 +1277,7 @@ public sealed partial class ReaderPage : Microsoft.UI.Xaml.Controls.Page
         var viewer = ViewModel.IsPaged ? Paged : Strip;
         if (viewer == Strip)
         {
-            MoveStrip(_panOrigin.X - dx, _panOrigin.Y - dy);
+            DragStrip(_panOrigin.X - dx, _panOrigin.Y - dy);
             return;
         }
         ScreenRate.Hold();
