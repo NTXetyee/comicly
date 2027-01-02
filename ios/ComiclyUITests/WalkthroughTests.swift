@@ -499,7 +499,60 @@ final class LooksTests: XCTestCase {
     }
 
     func testLight() { tour(Driver("-ui-theme", "light"), "light") }
-    func testAccent() { tour(Driver("-ui-accent", "8B6CF0"), "violet") }
+    func testAccent() {
+        let driver = Driver("-ui-accent", "8B6CF0")
+        tour(driver, "violet")
+        // The system's own alert has the colour too.
+        driver.tab("Library")
+        driver.item("library.tile").tap()
+        driver.tap("title.more")
+        driver.tap("Remove from library")
+        driver.rest()
+        driver.shot("violet-question")
+    }
+
+    /// What Apple's accessibility check says about each page; it only reports.
+    func testAccessibility() {
+        let driver = Driver()
+        driver.see("Your library is empty", 30)
+        driver.audit("library, empty")
+        driver.tab("Browse")
+        driver.rest()
+        driver.audit("browse")
+        driver.app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Demo'")).firstMatch.tap()
+        driver.see("manga.tile")
+        driver.audit("source")
+        driver.item("manga.tile", 5).tap()
+        driver.see("title.read")
+        driver.rest()
+        driver.audit("title")
+        driver.tap("title.add")
+        driver.rest()
+        driver.audit("folders")
+        driver.tap("folderPicker.done")
+        driver.tap("title.read")
+        driver.see("reader.slider", 15)
+        driver.rest()
+        driver.audit("reader")
+        driver.tap("reader.settings")
+        driver.rest()
+        driver.audit("reader settings")
+        driver.tap(x: 0.1, y: 0.95)
+        driver.rest(0.5)
+        driver.tap("reader.close")
+        for tab in ["Library", "History", "Settings"] {
+            driver.tab(tab)
+            driver.rest()
+            driver.audit(tab.lowercased())
+        }
+        for page in ["appearance", "library", "reader", "upscaling", "tracking", "deviceSync", "sourceLists", "backups", "about"] {
+            driver.row("settings.\(page)")
+            driver.rest()
+            driver.audit("settings, \(page)")
+            driver.back()
+            driver.rest(0.4)
+        }
+    }
 
     /// Turkish, on an iPhone: all tabs are in its bar.
     func testTurkish() {

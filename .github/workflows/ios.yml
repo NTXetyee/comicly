@@ -122,8 +122,8 @@ jobs:
           - { name: unit, device: 'iPad mini (6th generation)', tests: 'ComiclyTests -skip-testing:ComiclyTests/UpscaleOutputTests', then: 'ComiclyTests/UpscaleOutputTests' }
           - { name: mini, device: 'iPad mini (6th generation)', tests: 'testBrowseToLibrary testSelectChaptersAndDownload testChangeSource testSearch testSidebar testRetappingSettingsGoesBack testOwnFile testBackup' }
           - { name: mini-reader, device: 'iPad mini (6th generation)', tests: 'testReadMangaUpright testAPageThatFails testLongStrip testReadTurned' }
-          - { name: mini-looks, device: 'iPad mini (6th generation)', tests: 'ComiclyUITests/LooksTests -skip-testing:ComiclyUITests/LooksTests/testTurkish testOnboarding testWideWindow' }
-          - { name: large, device: 'iPad Air 11-inch (M3)', tests: 'testWideWindow' }
+          - { name: mini-looks, device: 'iPad mini (6th generation)', tests: 'ComiclyUITests/LooksTests -skip-testing:ComiclyUITests/LooksTests/testTurkish -skip-testing:ComiclyUITests/LooksTests/testAccessibility testOnboarding testWideWindow' }
+          - { name: large, device: 'iPad Air 11-inch (M3)', tests: 'testWideWindow ComiclyUITests/LooksTests/testAccessibility' }
           - { name: iphone, device: 'iPhone 17 Pro', tests: 'testPhone ComiclyUITests/LooksTests/testTurkish' }
     # The name alone: the list of tests would be in it.
     name: ${{ matrix.name }}

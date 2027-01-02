@@ -150,6 +150,10 @@ struct PaletteProvider<Content: View>: View {
             .environment(\.palette, palette)
             .tint(palette.accentText)
             .background(palette.background.ignoresSafeArea())
+            // Alerts are the system's own and take their colour from the window.
+            .onChange(of: palette.accentText, initial: true) { _, color in
+                for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.windows.forEach { $0.tintColor = UIColor(color) } }
+            }
     }
 }
 

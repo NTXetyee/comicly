@@ -97,6 +97,19 @@ struct Driver {
         app.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to), withVelocity: .fast, thenHoldForDuration: 0)
     }
 
+    /// Apple's own check of what is on screen: names for VoiceOver, sizes to tap, contrast, text that is cut off. Each finding is
+    /// a line "AUDIT" in the log.
+    func audit(_ page: String) {
+        do {
+            try app.performAccessibilityAudit { issue in
+                let element = issue.element
+                let name = element.map { "\($0.elementType.rawValue) \($0.identifier) “\($0.label.prefix(50))” \($0.frame.integral)" } ?? "?"
+                print("AUDIT \(page): \(issue.compactDescription) | \(name)")
+                return true
+            }
+        } catch { print("AUDIT \(page): couldn't run, \(error)") }
+    }
+
     func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     /// Waits for pictures to be drawn.
