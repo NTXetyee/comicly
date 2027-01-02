@@ -46,7 +46,7 @@ Format: question · default in use · who asked · date.
 ## Owner decisions (2026-12-15)
 | # | Decision |
 |---|---|
-| 1 | ~~Google Play edition later with MangaDex as the only source.~~ Superseded by #21: no source edition. Play listing (if any) ships empty like the others. ~~No App Store edition for now (no Apple developer account).~~ **2027-01-02: App Store, first through TestFlight.** The store version keeps sources; its welcome screens, texts and store description don't mention them, Apple's reviewers are told about them in full. Store name to try: "Comicly: Manga & Comic Reader". The owner enrols and pays, and sees the page and the review note before anything is submitted. AltStore stays. |
+| 1 | ~~Google Play edition later with MangaDex as the only source.~~ Superseded by #21: no source edition. Play listing (if any) ships empty like the others. ~~No App Store edition for now (no Apple developer account).~~ **2027-01-02: App Store, first through TestFlight.** **Open again the same day: with or without sources** (personal servers such as Komga plus own files, or those and sources). Whatever is in it, Apple's reviewers are told about it in full. Nothing store-only is built until that is decided. Store name to try: "Comicly: Manga & Comic Reader". The owner enrols and pays, and sees the page and the review note before anything is submitted. AltStore stays. |
 | 2 | Open Collective (Open Source Collective host) once the repo is public. Donate stays hidden until then. |
 | 3 | iOS stays unsigned (AltStore/SideStore). |
 | 4 | Orchestrator generates an Android release keystore and stores it as repo secrets; CI signs release APKs. |
