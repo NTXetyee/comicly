@@ -18,7 +18,7 @@ INDEXNOW = "4f1c9a7be2d84c06a35d7e90b1f6c823"
 T = {
     "en": dict(h1="Read manga on Windows, the way it should feel.",
         lead="Comicly is a free, open source reader for manga, manhwa and webtoons. A real Windows app, not a website in a window.",
-        get="Download for Windows", code="Source code", note=f"Version {VERSION} · Windows 10 and 11 · 66 MB · also on Android · iPhone in early testing",
+        get="Download for Windows", code="Source code", note=f"Version {VERSION} · Windows 10 and 11 · 66 MB · also on Android, iPhone and iPad",
         alt="Comicly's library in the dark theme, with comic covers in a grid",
         up="Soft pages, made sharp.", upp="Upscaling runs on your own graphics card, so no page leaves your PC. Drag to compare.",
         a="Original", b="Upscaled 2×", drag="Compare the original with the upscaled page",
@@ -27,7 +27,7 @@ T = {
         nav=[("Compare", "manga-reader-for-windows/"), ("Open CBZ files", "open-cbz-windows/"), ("Türkçe", "tr/")]),
     "tr": dict(h1="Windows'ta manga okumanın en rahat hâli.",
         lead="Comicly; manga, manhwa ve webtoon için ücretsiz, açık kaynaklı bir okuyucu. Pencereye konmuş bir site değil, gerçek bir Windows uygulaması.",
-        get="Windows için indir", code="Kaynak kod", note=f"Sürüm {VERSION} · Windows 10 ve 11 · 66 MB · Android için de var · iPhone erken testte",
+        get="Windows için indir", code="Kaynak kod", note=f"Sürüm {VERSION} · Windows 10 ve 11 · 66 MB · Android, iPhone ve iPad için de var",
         alt="Comicly'nin koyu temadaki kitaplığı, kapaklar yan yana",
         up="Bulanık sayfalar netleşir.", upp="Netleştirme kendi ekran kartında çalışır, hiçbir sayfa bilgisayarından çıkmaz. Karşılaştırmak için sürükle.",
         a="Orijinal", b="2× netleştirilmiş", drag="Orijinal sayfayı netleştirilmiş sayfayla karşılaştır",

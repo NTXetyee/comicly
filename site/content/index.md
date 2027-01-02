@@ -11,7 +11,7 @@ Comicly is a free and open source comic reader for Windows 10 and 11. It reads m
 |---|---|
 | Price | Free. No ads, no paid version |
 | Works on | Windows 10 (1809) and 11, x64. Not yet tested on Windows 10 |
-| Also on | Android; iPhone and iPad as an early test version |
+| Also on | Android, iPhone and iPad |
 | Latest version | 2.0 for Windows, 31 December 2026 |
 | Opens | CBZ, ZIP, PDF, picture EPUB |
 | Reading modes | Right to left, left to right, vertical, long strip |

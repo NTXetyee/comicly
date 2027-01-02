@@ -5,7 +5,7 @@
 <h1 align="center">Comicly</h1>
 
 <p align="center">
-  <b>A real Windows and Android app for reading manga, manhwa and webtoons.</b><br>
+  <b>A real app for reading manga, manhwa and webtoons, on Windows, Android, iPhone and iPad.</b><br>
   Smooth scrolling, sharper pages with built-in upscaling, and your tracker kept up to date.<br>
   Free and open source. No Comicly account, no ads, no telemetry.
 </p>
@@ -14,7 +14,7 @@
   <a href="https://github.com/NTXetyee/comicly/releases/tag/windows-v2.0"><b>Download for Windows</b></a>
   · <a href="https://ntxetyee.github.io/comicly/">Website</a>
   · <a href="https://github.com/NTXetyee/comicly/releases/tag/android-v1.9"><b>Download for Android</b></a>
-  · <a href="#iphone-ipad-and-android">iPhone and iPad (early test version)</a>
+  · <a href="#iphone-ipad-and-android">iPhone and iPad (new, please test)</a>
   · <a href="https://github.com/NTXetyee/comicly/issues">Report a problem</a>
 </p>
 
@@ -41,13 +41,13 @@ Pages are shown inside the app; one panel is cropped and upscaled.</sub>
 ## What it does
 
 - **Reads the way the comic was made:** right to left, left to right, vertical or one long strip.
-- **Makes soft pages sharper.** Optional upscaling runs on your own PC or phone, with Anime4K or animevideov3. Nothing is uploaded.
-- **Opens your own files:** CBZ, ZIP, PDF and picture EPUBs. On Windows, drop them on the window and they stay where they are; on Android, Comicly keeps a copy.
+- **Makes soft pages sharper.** Optional upscaling runs on your own PC, phone or tablet, with Anime4K or animevideov3. Nothing is uploaded.
+- **Opens your own files:** CBZ, ZIP, PDF and picture EPUBs. On Windows, drop them on the window and they stay where they are; on Android, iPhone and iPad, Comicly keeps a copy.
 - **Keeps your tracker up to date:** AniList, MyAnimeList, Kitsu, MangaUpdates or MangaBaka. Your lists come in, the chapters you read go out.
 - **Brings your library along:** open a backup from Mihon, Tachiyomi, Aidoku or Paperback.
 - **Reads offline:** download chapters, or export them as CBZ.
 - **Looks how you like:** light, dark or true black, with your own accent color. In English and Turkish.
-- **Syncs between your Windows PCs and Android phones** through a folder you already sync: Google Drive, or OneDrive between PCs. This is new, and off until you turn it on.
+- **Syncs between your devices** through a folder you already sync: iCloud Drive between Apple devices and a PC, Google Drive between PCs and Android, or OneDrive between PCs. This is new, and off until you turn it on.
 
 **Comicly comes with no content and no sources.** Read your own files, or add a source list yourself.
 
@@ -65,11 +65,11 @@ Rather not install? Take the zip from the same page, unzip it anywhere and run `
 
 ## iPhone, iPad and Android
 
-Android has nearly everything the Windows app has. The iPhone and iPad app is an early test version and behind both.
+Both have nearly everything the Windows app has. The iPhone and iPad app was only tried on simulators so far, so [tell us](https://github.com/NTXetyee/comicly/issues) what feels wrong on a real one.
 
 | | Version | Needs |
 |---|---|---|
-| **iPhone and iPad** | [Alpha v0.1](https://github.com/NTXetyee/comicly/releases/tag/ios-alpha-v0.1) | iOS or iPadOS 17, [AltStore](https://altstore.io) |
+| **iPhone and iPad** | [v1.9](https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9) | iOS or iPadOS 17, [AltStore](https://altstore.io) |
 | **Android** | [v1.9](https://github.com/NTXetyee/comicly/releases/tag/android-v1.9) | Android 8 or newer |
 
 - **iPhone and iPad:** in AltStore, open **Sources**, tap **+** and paste

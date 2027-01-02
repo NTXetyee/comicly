@@ -10,7 +10,7 @@ updated: 2027-01-02
 
 Your library stays on your device. Comicly does connect to other services when you use them, such as a tracker you sign in to. Newer versions also ask GitHub for updates by themselves, which you can turn off. This page lists each one, what it gets and why.
 
-It covers Comicly for Windows and Android, and this website. Last changed on 2 January 2027.
+It covers Comicly for Windows, Android, iPhone and iPad, and this website. Last changed on 2 January 2027.
 
 ## What stays on your device
 
@@ -18,16 +18,16 @@ It covers Comicly for Windows and Android, and this website. Last changed on 2 J
 |---|---|---|
 | Your library, folders, reading history and settings | To show your library and open a chapter where you stopped | Comicly's own database file, on your device |
 | Downloaded chapters | To read offline | Your device |
-| Tracker and Google sign-in keys | To keep you signed in | Windows Credential Manager; encrypted with Android Keystore on Android |
+| Tracker and Google sign-in keys | To keep you signed in | Windows Credential Manager; encrypted with Android Keystore on Android; the Keychain on iPhone and iPad |
 | Cookies from sites that check your browser | So a source that asks for a check keeps working | Comicly's own data on your device |
 | Error logs | To find out what went wrong | Your device. Comicly never sends them |
 | Backups | To get your library back | Your device, or the folder you choose |
 
 The library file isn't encrypted. If a source has settings where you type a sign-in, those are saved in it too, so someone who can open your files could read them.
 
-Your own comic files stay where they are. Upscaling runs on your device, so no page is sent away for it.
+Your own comic files stay where they are; on Android, iPhone and iPad Comicly keeps a copy of its own. Upscaling runs on your device, so no page is sent away for it.
 
-On Windows, Comicly's data is in `%LOCALAPPDATA%\Comicly` and the automatic backups are in `Documents\Comicly\Backups`, unless you choose another folder. If a backup service such as OneDrive copies your Documents, it copies those backups too.
+On Windows, Comicly's data is in `%LOCALAPPDATA%\Comicly` and the automatic backups are in `Documents\Comicly\Backups`, unless you choose another folder. On iPhone and iPad, automatic backups are in Comicly's folder in the Files app, and your library is part of the device's own iCloud backup if you have that on. If a backup service such as OneDrive copies your Documents, it copies those backups too.
 
 ## What is sent, to whom and why
 
