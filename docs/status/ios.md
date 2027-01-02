@@ -25,7 +25,7 @@ Their library from the PC came over with a backup. What they said about it:
 - **The backgrounds stayed green with another accent color:** the theme's grays lean toward lime. They turn toward the picked color, equally light (`Theme/Tint.swift`). Windows and
   Android have the same green grays.
 - In the sidebar the library and its folders are rows of the app's own at the top, no tabs (`SidebarLibrary`): a folder's tab would always come into the bar. The Library tab is hidden
-  from the sidebar only while it is open; hidden for good, it was missing in the bar too. SwiftUI can't close the sidebar, so `Sidebar.closeOverPage` asks the system's tab bar
+  from the sidebar only while it is open; hidden for good, it was missing in the bar too. SwiftUI can't close the sidebar, so `Sidebar.close` asks the system's tab bar
   controller. Six ways were tried in a small app on a simulator first (branch `spike/ios-sidebar`, throwaway).
 - **Swiping between folders was instant:** the folders are pages side by side that follow the finger; the pills stay above them.
 - For the App Store (docs/QUESTIONS.md, decision 1): `PrivacyInfo.xcprivacy` and a link to the privacy policy in Settings › About.

@@ -628,8 +628,14 @@ final class WalkthroughTests: XCTestCase {
         driver.see("Nothing in this folder")
         driver.gone("sidebar.folder")
         XCTAssertFalse(driver.app.tabBars.buttons["Reading"].exists, "The folder came into the bar")
-        driver.rest()
         driver.shot("folder-from-sidebar")
+        // Closed without choosing anything, the bar has Library again as well.
+        driver.openSidebar()
+        driver.see("sidebar.folder")
+        driver.tap(x: 0.9, y: 0.8)
+        driver.gone("sidebar.folder")
+        driver.rest()
+        driver.shot("sidebar-closed")
         // Settings opens over the page, and Back leads to the folder again.
         driver.tap("toolbar.settings")
         driver.tap("settings.about")
