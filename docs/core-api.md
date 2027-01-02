@@ -76,6 +76,11 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.33.1** (joins `ios/v1`'s 0.32.1 with 0.33.0; no API change).
+- **0.33.0** (Google Drive on Android). Google wants Android apps to sign in with the system's own window, which only gives short-lived access tokens:
+  `google_drive_connect(access_token, device_name)` 🌐 turns syncing on, `google_drive_use_access_token(token?)` hands over a fresh one before every
+  `sync_devices()` and before signing out. None, or one that Google refuses: `needs_sign_in`. Nothing changes for Windows. `google_drive_available()` is about
+  the browser sign-in only; Android asks the system instead.
 - **0.32.1** (joins `ios/v1` with 0.32.0; no API change). A cancelled or failed download leaves no empty folders behind.
 - **0.32.0** (owner feedback, 2027-01-02). `crop_fits(source_id, manga_key) -> bool`: "Crop borders" now also works in the long strip, unless the title is a webtoon.
   Ask it instead of comparing the mode, also for showing the switch. And no API change: a read oneshot that its source numbers 0, or not at all, counts as 1

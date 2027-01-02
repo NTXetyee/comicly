@@ -17,6 +17,16 @@ carry another key. The switch is in About.
 the permission for installing apps, refused and given. On the owner's phone: v1.9.1 over v1.9 keeps the library, "Check for updates" says it is the newest.
 **Not checked:** an update on a real phone, mobile data (by test only), Android 8 to 16. To try it again: a branch with `versionCode = 1` and an old `versionName`, built and signed by GitHub.
 
+**Google Drive without its app** (core 0.33.0, `devicesync/GoogleDrive.kt`). Google's own window on the device (Play services), not the browser: Google's policies want a client for each
+platform and no loopback address on Android. The client belongs to package `app.comicly` and the release key, so only signed builds show the button. Comicly stores no sign-in; before every
+round it asks Play services for access. Signing out keeps the consent, because taking it back would sign out the other devices.
+**Checked** on the owner's phone with the signed build 84: signing in to a real account, the first round. By core test: a PC and a phone in one made-up Drive, access that ran out, signing out.
+**Not checked:** whether Windows and Android see the same app folder (Google's pages don't say; needs Windows v2.1 on the owner's PC), access that runs out on a phone, a phone without Play services.
+
+**Owner feedback, 2027-01-02:** crop borders did nothing, because manga is read as a long strip there: it works in a strip now unless the title is a webtoon (`crop_fits`), is on by default, and the
+reader shows the switch. A read oneshot that its source numbers 0 was sent to the tracker as nothing read. **Checked** both on the owner's phone with the title it was reported for.
+Said to be fine by the owner: upscaling on real chapters, fast scrolling in long strips, swiping between folders, Turkish. Still to try: own files, Share.
+
 ## Catching up with Windows v2.0 (2026-12-31, branch `android/v2`, core 0.29.1)
 The owner approved the plan: 2 to 7 of the list as they were approved for Windows (`docs/tasks/v2-windows.md`), in Android's style. The build that may become v1.0 stays on
 `claude/android-catch-up-0fab41`.
