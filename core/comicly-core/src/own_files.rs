@@ -273,6 +273,17 @@ mod tests {
         core.add_files(paths, vec![]).unwrap()
     }
 
+    /// The core's own threads let go of the database a moment after it, and Windows moves no folder with an open file.
+    fn move_folder(from: &Path, to: &Path) {
+        for _ in 0..50 {
+            if std::fs::rename(from, to).is_ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        std::fs::rename(from, to).unwrap();
+    }
+
     #[test]
     fn files_become_titles_and_are_read_in_place() {
         let dir = tempfile::tempdir().unwrap();
@@ -366,7 +377,7 @@ mod tests {
         core.record_progress(ID.into(), key.clone(), c.clone(), 1, 2)
             .unwrap();
         std::fs::create_dir_all(new.parent().unwrap()).unwrap();
-        std::fs::rename(&old, &new).unwrap();
+        move_folder(&old, &new);
         let gone = core
             .pages(ID.into(), key.clone(), c)
             .unwrap_err()
@@ -411,7 +422,7 @@ mod tests {
                 .unwrap();
             (key, add(&core, &[&outside]).only_title.unwrap())
         };
-        std::fs::rename(&old, &new).unwrap();
+        move_folder(&old, &new);
 
         let core = open(&new);
         let chapters = core.stored_chapters(ID.into(), key.clone()).unwrap();
