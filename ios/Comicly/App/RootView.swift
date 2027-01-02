@@ -98,6 +98,9 @@ private struct AdaptiveTabs: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabViewSidebarHeader { SidebarLibrary(isListed: $listsLibrary) }
+        // Choosing a tab closes a sidebar that lies over the page. The list only leaves when that is done, and until then
+        // the bar would be without Library.
+        .onChange(of: navigator.tab) { if Sidebar.isOverPage { listsLibrary = false } }
         .modifier(MinimizeTabBarOnScroll())
     }
 }
@@ -137,7 +140,10 @@ private struct SidebarLibrary: View {
         let isOpen = navigator.tab == .library && navigator.libraryFolder == folder
         return Button {
             navigator.show(folder: folder)
-            Sidebar.closeOverPage()
+            if Sidebar.isOverPage {
+                isListed = false
+                Sidebar.close()
+            }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: systemImage).frame(width: 24).accessibilityHidden(true)
@@ -162,10 +168,13 @@ private struct SidebarLibrary: View {
 @available(iOS 18, *)
 @MainActor
 private enum Sidebar {
+    private static var window: UIWindow? { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first }
+
     /// On an upright iPad the sidebar lies over the page, and choosing something closes it. Beside the page it stays.
-    static func closeOverPage() {
-        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-        guard let window, window.bounds.width < window.bounds.height, let tabs = tabs(in: window.rootViewController) else { return }
+    static var isOverPage: Bool { window.map { $0.bounds.width < $0.bounds.height } ?? false }
+
+    static func close() {
+        guard let tabs = tabs(in: window?.rootViewController) else { return }
         UIView.animate(withDuration: 0.3) { tabs.sidebar.isHidden = true }
     }
 
