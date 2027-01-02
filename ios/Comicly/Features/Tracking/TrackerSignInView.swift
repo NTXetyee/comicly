@@ -8,10 +8,10 @@ final class WebSignIn: NSObject, ASWebAuthenticationPresentationContextProviding
     private var session: ASWebAuthenticationSession?
 
     /// nil when the user closed the window.
-    func run(_ url: URL) async throws -> URL? {
+    func run(_ url: URL, scheme: String = "comicly") async throws -> URL? {
         try await withCheckedThrowingContinuation { continuation in
             // The system answers on a thread of its own choice.
-            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "comicly") { @Sendable address, error in
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { @Sendable address, error in
                 if let address {
                     continuation.resume(returning: address)
                 } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {

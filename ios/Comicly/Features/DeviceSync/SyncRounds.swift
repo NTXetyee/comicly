@@ -24,7 +24,9 @@ actor SyncRounds {
         folder = PickedFolder(key: "devsync.folder", defaults: defaults)
     }
 
-    nonisolated var isOn: Bool { folder.isPicked }
+    nonisolated var isOn: Bool { folder.isPicked || isThroughGoogle }
+    /// Through Google Drive without a folder: the core carries the files itself.
+    nonisolated var isThroughGoogle: Bool { defaults.value.bool(forKey: "devsync.google") }
     private var inMirror: URL { mirror.appendingPathComponent(Self.folderName, isDirectory: true) }
 
     /// The file this device writes, and which state of it is in the shared folder.
@@ -61,6 +63,13 @@ actor SyncRounds {
     func turnOff() throws { try leave(try state().deviceName) }
 
     private func leave(_ name: String) throws {
+        leaveFolder()
+        // Through Google, the core takes this device's file out of the Drive.
+        try client.now { try $0.setDeviceSync(folder: nil, deviceName: name) }
+        defaults.value.removeObject(forKey: "devsync.google")
+    }
+
+    private func leaveFolder() {
         if let own {
             _ = try? folder.use { root in
                 try coordinatedWrite(root.appendingPathComponent(Self.folderName, isDirectory: true).appendingPathComponent(own)) { try FileManager.default.removeItem(at: $0) }
@@ -68,8 +77,14 @@ actor SyncRounds {
         }
         folder.forget()
         (own, pushed) = (nil, nil)
-        try client.now { try $0.setDeviceSync(folder: nil, deviceName: name) }
         try? files.removeItem(at: mirror)
+    }
+
+    /// The core has signed in and syncs through the Drive now. Only then: a sign-in that fails doesn't end syncing through
+    /// a folder.
+    func signedIn() {
+        leaveFolder()
+        defaults.value.set(true, forKey: "devsync.google")
     }
 
     func rename(_ name: String) throws {
@@ -79,6 +94,11 @@ actor SyncRounds {
 
     /// One round; nil while syncing is off.
     func run() throws -> DeviceSyncResult? {
+        if isThroughGoogle { return try client.now { try $0.syncDevices() } }
+        return try runInFolder()
+    }
+
+    private func runInFolder() throws -> DeviceSyncResult? {
         try folder.use { root in
             let shared = root.appendingPathComponent(Self.folderName, isDirectory: true)
             try fetch(shared)

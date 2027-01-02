@@ -151,10 +151,22 @@ pub fn google_drive_available() -> bool {
     !CLIENT_ID.is_empty() && (!cfg!(windows) || !CLIENT_SECRET.is_empty())
 }
 
+/// Where the sign-in comes back to in an iOS app: an address of its own that Google makes from the client's ID
+/// ("com.googleusercontent.apps.123-abc:/google"). None when this build can't sign in.
+#[uniffi::export]
+pub fn google_drive_app_redirect() -> Option<String> {
+    app_redirect(CLIENT_ID)
+}
+
+fn app_redirect(client: &str) -> Option<String> {
+    let id = client.strip_suffix(".apps.googleusercontent.com")?;
+    (!id.is_empty()).then(|| format!("com.googleusercontent.apps.{id}:/google"))
+}
+
 #[uniffi::export]
 impl Core {
     /// The page to open in the reader's browser. `redirect_uri` is where the platform listens
-    /// ("http://127.0.0.1:50123/").
+    /// ("http://127.0.0.1:50123/"), or `google_drive_app_redirect()` on iOS.
     pub fn google_drive_sign_in_url(&self, redirect_uri: String) -> Result<String, CoreError> {
         let verifier = random_code(64)?;
         let state = random_code(16)?;
@@ -798,6 +810,16 @@ mod tests {
             let calls = self.calls.lock().unwrap();
             calls.iter().filter(|c| c.contains("alt=media")).count()
         }
+    }
+
+    #[test]
+    fn an_ios_app_gets_an_address_from_its_client() {
+        assert_eq!(
+            app_redirect("12-ab.apps.googleusercontent.com").as_deref(),
+            Some("com.googleusercontent.apps.12-ab:/google")
+        );
+        assert_eq!(app_redirect(""), None);
+        assert_eq!(app_redirect(".apps.googleusercontent.com"), None);
     }
 
     /// Android: the system signs in and only hands over access tokens.

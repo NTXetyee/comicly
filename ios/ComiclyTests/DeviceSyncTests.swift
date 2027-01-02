@@ -10,15 +10,26 @@ struct DeviceSyncTests {
         let client: CoreClient
         let sync: DeviceSync
         let rounds: SyncRounds
+        let drive = StandInDrive()
 
         init(_ name: String) throws {
             client = try CoreClient.open(dataDirectory: temporaryFolder(), demoSources: true)
             let defaults = SharedDefaults(value: UserDefaults(suiteName: "devsync-\(UUID().uuidString)")!)
             rounds = SyncRounds(client: client, mirror: temporaryFolder().appendingPathComponent("device-sync"), defaults: defaults, defaultName: name)
-            sync = DeviceSync(client: client, rounds: rounds, afterChange: .milliseconds(50))
+            sync = DeviceSync(client: client, rounds: rounds, drive: drive, afterChange: .milliseconds(50))
         }
 
         func titles() async -> [String] { ((try? await client.library(folderID: nil)) ?? []).map(\.key).sorted() }
+    }
+
+    /// Google answers what the test says; the core's side of it has its own tests.
+    @MainActor
+    final class StandInDrive: GoogleDrive {
+        var answer: Result<Bool, any Error> = .success(true)
+        var forgotten = 0
+        let isAvailable = true
+        func signIn(deviceName: String) async throws -> Bool { try answer.get() }
+        func forget() async { forgotten += 1 }
     }
 
     let shared = temporaryFolder()
@@ -68,6 +79,24 @@ struct DeviceSyncTests {
         try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
         await pad.sync.sync()
         #expect(!pad.sync.folderIsGone && pad.sync.errorMessage == nil && sharedFiles().count == 1, "back with the folder")
+    }
+
+    @Test func onlyAGoogleSignInThatWorkedEndsTheFolder() async throws {
+        let pad = try Device("iPad")
+        await pad.sync.turnOn(shared)
+        // Closed the window.
+        pad.drive.answer = .success(false)
+        await pad.sync.signIn()
+        #expect(pad.sync.folder != nil && pad.sync.account == nil && pad.sync.errorMessage == nil && sharedFiles().count == 1)
+        pad.drive.answer = .failure(URLError(.timedOut))
+        await pad.sync.signIn()
+        #expect(pad.sync.folder != nil && pad.sync.errorMessage?.isEmpty == false && sharedFiles().count == 1)
+        pad.drive.answer = .success(true)
+        await pad.sync.signIn()
+        #expect(pad.sync.isOn && pad.sync.folder == nil && pad.sync.account != nil && sharedFiles().isEmpty)
+        #expect(pad.drive.forgotten == 0)
+        await pad.sync.turnOff()
+        #expect(!pad.sync.isOn && pad.drive.forgotten == 1)
     }
 
     @Test func nothingRunsWhileItIsOff() async throws {

@@ -8,8 +8,8 @@ The features and choices are the ones approved for Windows and Android (`docs/ta
 - **Anime4K looked like no upscaling** (Windows' W16, the same cause): only its Upscale shader was shipped. Now mode A, Restore then Upscale.
 - **Backups and import** (T10), titles without a source, the same way in on the welcome screen. Automatic backups are in Comicly's folder in the Files app until a folder is picked.
 - **Your own files:** "+" in the library, or "Open with" from another app. Comicly keeps a copy under its data folder (core 0.31.2 finds it again after an update moved that).
-- **Sync between devices** through a folder (`DeviceSync/`), like Android: the core works on a copy of its own, since a picked folder's path can change. Google sign-in isn't there:
-  iOS needs a client of its own in the owner's Google project.
+- **Sync between devices** through a folder (`DeviceSync/`), like Android: the core works on a copy of its own, since a picked folder's path can change. On `ios/v1.9.1` also by signing in to
+  Google, hidden until the build gets the ID of an iOS client (`COMICLY_GOOGLE_CLIENT_ID`) in the owner's Google project.
 - **Crop borders**, **accent colors** (own one: the system's color picker), **the language on every title**, **MangaBaka** as preferred tracker, **swiping between folders**
   (the page doesn't follow the finger), "Mark as completed" only at a series' end.
 - **Turkish:** `ios/tools/turkish/make.py` makes it from Windows' and Android's tables and `ios.json` (147 texts of iOS's own, **not read by the owner yet**). CI fails when a text

@@ -33,7 +33,6 @@
  "The sync folder can't be reached right now.": "Eşitleme klasörüne şu anda ulaşılamıyor.",
  "1 source added": "1 kaynak eklendi",
  "{0} sources added": "{0} kaynak eklendi",
- "Through a folder that iCloud Drive or another cloud app keeps the same on them. No account with Comicly, no server.": "iCloud Drive'ın veya başka bir bulut uygulamasının cihazlarında aynı tuttuğu bir klasör üzerinden. Comicly hesabı yok, sunucu yok.",
  "Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files. A cloud app whose folders are grey in the next step doesn't let Comicly use them.": "Kitaplığın, klasörlerin, kaynakların, okuduğun yerler ve kaldırdıkların. Oturumlar, ayarlar, indirilenler ve kendi dosyaların eşitlenmez. Sonraki adımda klasörleri gri görünen bir bulut uygulaması, Comicly'nin onları kullanmasına izin vermiyordur.",
  "{0} Comicly tries again by itself.": "{0} Comicly kendiliğinden yeniden dener.",
  "Last synced {0}": "Son eşitleme: {0}",
@@ -161,5 +160,7 @@
  "The source format’s interface.": "Kaynak biçiminin arayüzü.",
  "Saves upscaled downloads.": "Üst ölçeklenmiş indirmeleri kaydeder.",
  "Upscaling model. Copyright (c) 2021, Xintao Wang.": "Üst ölçekleme modeli. Copyright (c) 2021, Xintao Wang.",
- "Upscaling shaders. Copyright (c) 2019-2021 bloc97.": "Üst ölçekleme gölgelendiricileri. Copyright (c) 2019-2021 bloc97."
+ "Upscaling shaders. Copyright (c) 2019-2021 bloc97.": "Üst ölçekleme gölgelendiricileri. Copyright (c) 2019-2021 bloc97.",
+ "One that iCloud Drive or another cloud app keeps the same on your devices. An app whose folders are grey there doesn’t let Comicly use them.": "iCloud Drive’ın ya da başka bir bulut uygulamasının cihazlarında aynı tuttuğu bir klasör. Klasörleri orada gri görünen uygulama, Comicly’nin onları kullanmasına izin vermiyordur.",
+ "Google’s sign-in didn’t work. Try again later.": "Google oturumu açılamadı. Daha sonra yeniden dene."
 }

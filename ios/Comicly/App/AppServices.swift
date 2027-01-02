@@ -17,6 +17,7 @@ final class AppServices {
     let backups: AutomaticBackups
     let ownFiles: OwnFiles
     let deviceSync: DeviceSync
+    let drive: CoreGoogleDrive
     let browser = BrowserCheck()
     let notifications = Notifications()
 
@@ -39,7 +40,9 @@ final class AppServices {
         let defaults = SharedDefaults(value: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
         ownFiles = OwnFiles(client: client, directory: data.appendingPathComponent("own-files", isDirectory: true))
         // "iPad" or "iPhone": iOS only tells an app the kind of device.
-        deviceSync = DeviceSync(client: client, rounds: SyncRounds(client: client, mirror: data.appendingPathComponent("device-sync", isDirectory: true), defaults: defaults, defaultName: UIDevice.current.name))
+        let web = WebSignIn()
+        drive = CoreGoogleDrive(client: client, store: isTesting ? MemorySecrets() : KeychainSecrets(service: "app.comicly.devsync")) { try await web.run($0, scheme: $1) }
+        deviceSync = DeviceSync(client: client, rounds: SyncRounds(client: client, mirror: data.appendingPathComponent("device-sync", isDirectory: true), defaults: defaults, defaultName: UIDevice.current.name), drive: drive)
         let documents = isTesting ? FileManager.default.temporaryDirectory : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         backups = AutomaticBackups(client: client, own: documents.appendingPathComponent("Backups", isDirectory: true), defaults: defaults)
         downloads = DownloadKeeper(client: client, notifications: notifications, defaults: isTesting ? UserDefaults(suiteName: "ui-testing")! : .standard)
@@ -51,6 +54,7 @@ final class AppServices {
         let (client, browser, front, network) = (client, browser, front, network)
         await client.challenges.setPrompt { url in await browser.ask(url) }
         tracking.restoreTokens()
+        await drive.restore()
         refresher.pullTracker = { [tracking] force in await tracking.syncNow(force: force) }
         refresher.networkAllowed = { !network.isMetered }
         refresher.appInFront = { front.isActive }

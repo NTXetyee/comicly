@@ -9,6 +9,22 @@ protocol TokenStore: Sendable {
     func delete(_ tracker: Tracker)
 }
 
+/// The same for a sign-in that isn't a tracker's.
+protocol SecretStore: Sendable {
+    func load(_ key: String) -> String?
+    @discardableResult func save(_ secret: String, for key: String) -> Bool
+    func delete(_ key: String)
+}
+
+final class MemorySecrets: SecretStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var secrets: [String: String] = [:]
+
+    func load(_ key: String) -> String? { lock.withLock { secrets[key] } }
+    @discardableResult func save(_ secret: String, for key: String) -> Bool { lock.withLock { secrets[key] = secret; return true } }
+    func delete(_ key: String) { lock.withLock { secrets[key] = nil } }
+}
+
 /// For tests, previews and UI tests.
 final class MemoryTokenStore: TokenStore, @unchecked Sendable {
     private let lock = NSLock()

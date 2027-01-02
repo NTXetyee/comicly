@@ -6,8 +6,12 @@ import Observation
 @Observable
 final class DeviceSync {
     private(set) var isLoaded = false
-    /// Name of the picked folder; nil while syncing is off.
+    /// Name of the picked folder; nil without one.
     private(set) var folder: String?
+    /// The Google account it goes through instead of a folder.
+    private(set) var account: String?
+    /// Google doesn't take the sign-in any more.
+    private(set) var signInNeeded = false
     private(set) var deviceName = ""
     private(set) var isSyncing = false
     /// The last round that worked.
@@ -20,13 +24,15 @@ final class DeviceSync {
     private(set) var others: [SyncedDevice] = []
 
     @ObservationIgnored private let rounds: SyncRounds
+    @ObservationIgnored private let drive: any GoogleDrive
     @ObservationIgnored private var follower: Follower?
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var regular: Task<Void, Never>?
     @ObservationIgnored private let afterChange: Duration
 
-    init(client: CoreClient, rounds: SyncRounds, afterChange: Duration = .seconds(20)) {
+    init(client: CoreClient, rounds: SyncRounds, drive: any GoogleDrive, afterChange: Duration = .seconds(20)) {
         self.rounds = rounds
+        self.drive = drive
         self.afterChange = afterChange
         follower = Follower(client) { [weak self] event in
             switch event {
@@ -36,14 +42,17 @@ final class DeviceSync {
         }
     }
 
-    var isOn: Bool { folder != nil }
+    var isOn: Bool { folder != nil || account != nil }
+    var offersGoogle: Bool { drive.isAvailable }
 
     func load() async {
-        folder = rounds.isOn ? rounds.folder.name ?? "" : nil
+        folder = rounds.folder.isPicked ? rounds.folder.name ?? "" : nil
+        if !rounds.isThroughGoogle { (account, signInNeeded) = (nil, false) }
         if let state = try? await rounds.state() {
             deviceName = state.deviceName
             lastAt = state.lastAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
             others = state.others
+            if rounds.isThroughGoogle { (account, signInNeeded) = (state.googleAccount ?? "Google", state.needsSignIn) }
         }
         isLoaded = true
     }
@@ -60,10 +69,30 @@ final class DeviceSync {
         }
     }
 
+    /// Signs in to Google, also again. Closing the window changes nothing.
+    func signIn() async {
+        errorMessage = nil
+        do {
+            guard try await drive.signIn(deviceName: deviceName) else { return }
+            await rounds.signedIn()
+            (result, folderIsGone) = (nil, false)
+            await load()
+            await sync()
+        } catch let error as CoreFailure {
+            errorMessage = error.localizedDescription
+        } catch {
+            errorMessage = String(localized: "Google’s sign-in didn’t work. Try again later.")
+        }
+    }
+
     func turnOff() async {
         waiting?.cancel()
         (result, errorMessage, folderIsGone) = (nil, nil, false)
-        do { try await rounds.turnOff() } catch { errorMessage = error.localizedDescription }
+        let wasGoogle = rounds.isThroughGoogle
+        do {
+            try await rounds.turnOff()
+            if wasGoogle { await drive.forget() }
+        } catch { errorMessage = error.localizedDescription }
         await load()
     }
 

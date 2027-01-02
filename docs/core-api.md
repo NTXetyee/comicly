@@ -76,6 +76,9 @@ network calls behind the same pattern. Event callbacks arrive on the calling thr
 mutating call; hop to the UI thread yourself.
 
 ## Changelog
+- **0.34.0** (Google Drive on iOS). `google_drive_app_redirect() -> String?`: the address an iOS sign-in comes back to; hand it to
+  `google_drive_sign_in_url` and give its scheme to the system's sign-in window. The iOS client has no secret; its ID comes from
+  `COMICLY_GOOGLE_CLIENT_ID` at build time. Without one nothing is offered.
 - **0.33.1** (joins `ios/v1`'s 0.32.1 with 0.33.0; no API change).
 - **0.33.0** (Google Drive on Android). Google wants Android apps to sign in with the system's own window, which only gives short-lived access tokens:
   `google_drive_connect(access_token, device_name)` 🌐 turns syncing on, `google_drive_use_access_token(token?)` hands over a fresh one before every

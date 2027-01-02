@@ -199,6 +199,7 @@
 "Check for updates" = "Güncellemeleri denetle";
 "Checked %@ at %@: %@." = "%2$@, %1$@ kontrol edildi: %3$@.";
 "Checking for new chapters" = "Yeni bölümlere bakılıyor";
+"Choose a folder" = "Klasör seç";
 "Clear all history?" = "Tüm geçmiş temizlensin mi?";
 "Clear cookies" = "Çerezleri temizle";
 "Clear filters" = "Filtreleri temizle";
@@ -344,6 +345,8 @@
 "Go to Browse" = "Keşfet’e git";
 "Go to title" = "Seriye git";
 "Go" = "Git";
+"Google needs you to sign in again. Nothing is lost: syncing goes on where it stopped." = "Google oturumunu yeniden açman gerekiyor. Hiçbir şey kaybolmadı: eşitleme kaldığı yerden sürer.";
+"Google’s sign-in didn’t work. Try again later." = "Google oturumu açılamadı. Daha sonra yeniden dene.";
 "Graphics chip" = "Grafik çipi";
 "Gray" = "Gri";
 "Grid" = "Izgara";
@@ -387,7 +390,6 @@
 "Keep my folders" = "Klasörlerimi koru";
 "Keep read chapters" = "Okunan bölümleri koru";
 "Keep screen on" = "Ekranı açık tut";
-"Keep your devices in sync" = "Cihazlarını eşit tut";
 "Keep" = "Kalsın";
 "Kept in your library and flagged" = "Kitaplığında kaldı ve işaretlendi";
 "Language" = "Dil";
@@ -462,6 +464,7 @@
 "No limit" = "Sınırsız";
 "No longer on your %@. Keep it here, or remove it from your library too." = "Artık %1$@ listende yok. Burada kalsın ya da kitaplığından da kaldır.";
 "No new titles in your library" = "Kitaplığında yeni seri yok";
+"No other device yet. Sign in to the same Google account in Comicly there." = "Henüz başka cihaz yok. Oradaki Comicly’de aynı Google hesabıyla oturum aç.";
 "No other device yet. Turn this on in Comicly there and pick the same folder." = "Henüz başka cihaz yok. Diğer cihazdaki Comicly’de bunu aç ve aynı klasörü seç.";
 "No preferred tracker" = "Tercih edilen takip servisi yok";
 "No reading history" = "Okuma geçmişi yok";
@@ -509,6 +512,7 @@
 "On hiatus" = "Ara verildi";
 "Once a day when something changed. The last 7 are kept. Last one: %@, %@." = "Bir şey değiştiyse günde bir kez. Son 7 tanesi saklanır. Sonuncusu: %1$@, %2$@.";
 "Once a day when something changed. The last 7 are kept." = "Bir şey değiştiyse günde bir kez. Son 7 tanesi saklanır.";
+"One that iCloud Drive or another cloud app keeps the same on your devices. An app whose folders are grey there doesn’t let Comicly use them." = "iCloud Drive’ın ya da başka bir bulut uygulamasının cihazlarında aynı tuttuğu bir klasör. Klasörleri orada gri görünen uygulama, Comicly’nin onları kullanmasına izin vermiyordur.";
 "One-shot" = "Tek bölümlük";
 "Ongoing" = "Devam ediyor";
 "Only on Wi-Fi" = "Yalnızca Wi-Fi’da";
@@ -657,7 +661,9 @@
 "Show “All” folder" = "“Tümü” klasörünü göster";
 "Showing what was saved last. %@" = "Son kaydedilen gösteriliyor. %1$@";
 "Sign in again" = "Yeniden oturum aç";
+"Sign in and it’s done, also on your other devices. Comicly sees only its own files there, nothing else in your Drive." = "Oturum açman yeter, diğer cihazlarında da. Comicly orada yalnızca kendi dosyalarını görür, Drive’ındaki başka hiçbir şeyi görmez.";
 "Sign in to your tracker again." = "Takip servisinde yeniden oturum aç.";
+"Sign in with Google" = "Google ile oturum aç";
 "Sign in" = "Oturum aç";
 "Sign out of %@" = "%1$@ oturumunu kapat";
 "Sign out of %@?" = "%1$@ oturumu kapatılsın mı?";
@@ -694,6 +700,7 @@
 "Stays where it is" = "Olduğu yerde kalıyor";
 "Step %lld of %lld" = "Adım %1$lld / %2$lld";
 "Still on %@. %@" = "Hâlâ %1$@ kullanılıyor. %2$@";
+"Stop syncing" = "Eşitlemeyi durdur";
 "Stop tracking on %@?" = "%1$@ üzerindeki takip bırakılsın mı?";
 "Stop tracking" = "Takibi bırak";
 "Stop" = "Durdur";
@@ -774,7 +781,6 @@
 "This title has no chapters yet." = "Bu serinin henüz bölümü yok.";
 "This title isn’t on your %@ list anymore. Track it again to add it." = "Bu seri artık %1$@ listende yok. Eklemek için yeniden takip et.";
 "This title needs a source before you can read it. Pick one with Change source." = "Okuyabilmen için bu seriye kaynak gerekiyor. Kaynağı değiştir ile birini seç.";
-"Through a folder that iCloud Drive or another cloud app keeps the same on them. No account with Comicly, no server." = "iCloud Drive’ın veya başka bir bulut uygulamasının cihazlarında aynı tuttuğu bir klasör üzerinden. Comicly hesabı yok, sunucu yok.";
 "Title" = "Başlık";
 "Titles in this folder stay in your library." = "Bu klasördeki seriler kitaplığında kalır.";
 "Titles in your library and your history stay." = "Kitaplığındaki seriler ve geçmişin kalır.";
@@ -856,7 +862,8 @@
 "Your files" = "Dosyaların";
 "Your folders" = "Kendi klasörlerin";
 "Your library is empty" = "Kitaplığın boş";
-"Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files. A cloud app whose folders are grey in the next step doesn’t let Comicly use them." = "Kitaplığın, klasörlerin, kaynakların, okuduğun yerler ve kaldırdıkların. Oturumlar, ayarlar, indirilenler ve kendi dosyaların eşitlenmez. Sonraki adımda klasörleri gri görünen bir bulut uygulaması, Comicly’nin onları kullanmasına izin vermiyordur.";
+"Your library stays on this device and on the others" = "Kitaplığın bu cihazda da diğerlerinde de kalır";
+"Your library, folders, sources and reading, and what you remove. Not sign-ins, settings, downloads or your own files." = "Kitaplığın, klasörlerin, kaynakların, okuman ve kaldırdıkların. Oturumlar, ayarlar, indirilenler ve kendi dosyaların hariç.";
 "Your lists become library folders. Each title is matched to your preferred source first, then your other sources." = "Listelerin kitaplık klasörü olur. Her seri önce tercih ettiğin kaynakla, sonra diğerleriyle eşleştirilir.";
 "Your own color" = "Kendi rengin";
 "Your source lists" = "Kaynak listelerin";
