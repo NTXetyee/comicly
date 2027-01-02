@@ -550,7 +550,7 @@ final class WalkthroughTests: XCTestCase {
         driver.shot("sidebar-closed")
         // Settings opens over the page, and Back leads to the folder again.
         driver.tap("toolbar.settings")
-        driver.tap("settings.about")
+        driver.row("settings.about")
         driver.see("Privacy policy")
         driver.rest()
         driver.shot("settings-over-library")
