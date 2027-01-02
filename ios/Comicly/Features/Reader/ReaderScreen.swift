@@ -323,6 +323,8 @@ struct ReaderBottomBar: View {
                     }
                 }
                 .tint(palette.accent)
+                // The system's own track is a gray that disappears in a light bar over a black page.
+                .background(Capsule().fill(palette.secondaryLabel.opacity(0.35)).frame(height: 6))
                 .accessibilityValue("Page \(shown + 1) of \(count)")
                 .accessibilityIdentifier("reader.slider")
             } else {

@@ -241,6 +241,7 @@ struct LinkSheet: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(isPicked ? .isSelected : [])
+                        .accessibilityIdentifier("link.candidate")
                     }
                 } footer: {
                     Text("Pick the title to read “\(link?.entry.title ?? "")” from. It’s added to your library with your \(model.tracker.displayName) progress.").listNote()

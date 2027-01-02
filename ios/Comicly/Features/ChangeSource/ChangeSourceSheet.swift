@@ -163,13 +163,18 @@ struct MoveTitlesScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if let model { toolbar(model) } }
         }
-        .interactiveDismissDisabled(model?.step == .moving)
+        // The matches picked by hand would be gone with one tap beside the sheet.
+        .interactiveDismissDisabled(model?.step == .review || model?.step == .moving)
         .task {
             guard model == nil else { return }
             model = MoveTitlesModel(client: services.client, titleIDs: titleIDs)
             await model?.load()
         }
-        .onDisappear { model?.stop() }
+        .onDisappear {
+            model?.stop()
+            // Also when it was swiped away instead of closed with Done.
+            if model?.step == .done { onDone() }
+        }
         .sheet(item: $correcting, onDismiss: { model?.endCorrection() }) { row in if let model { CorrectionSheet(model: model, rowID: row.id).onSheet() } }
     }
 
@@ -188,10 +193,7 @@ struct MoveTitlesScreen: View {
             ToolbarItem(placement: .cancellationAction) { Button(model.isStopping ? "Stopping…" : "Stop") { model.stop() }.disabled(model.isStopping) }
         case .done:
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") {
-                    onDone()
-                    dismiss()
-                }
+                Button("Done") { dismiss() }
             }
         }
     }

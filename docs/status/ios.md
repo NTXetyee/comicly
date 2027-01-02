@@ -13,10 +13,15 @@ Branch: `ios/v1.9.1`, from `ios/v1` (v1.9) with `android/v1.9.1` merged in · Wo
   gray instead of the system's (3.3:1), and read chapters are about 3:1 instead of 2:1. Darker than the design document's tokens; iOS only.
 - **The reader was black while a page's picture was being decoded:** the spinner went away when the file had come, not when the page was drawn. Seen on a slow simulator; large
   pages on an old device would show it too.
-- **The reader's bars in the light theme over black:** the chapter's name was 4.0:1 and the slider's track could hardly be seen; less shows through the glass now.
+- **The reader's bars in the light theme over black:** the chapter's name was 4.0:1, now 4.8:1 (measured on the iPhone's picture), since less shows through the glass. The
+  slider's track was still hard to see, so it has one of its own behind the system's (not seen on a simulator yet when this was written).
 - **Screens that contradicted themselves:** moving several titles, changing a source and linking a title said "not found" when a source couldn't be searched; they name the source now.
   Moving several titles with no other source installed says so. The sync center no longer says "in sync" above the error of a sync that failed.
-- `testMoveTitles` moves two titles by tapping (not run yet when this was written).
+- **Moving several titles:** a tap beside the sheet threw away the matches picked by hand; the review page stays now (Back leads out). Closing the last page without Done left the
+  moved titles selected.
+- The sign-in form of Kitsu and MangaUpdates opens with the keyboard up, and Return goes from the name to the password to signing in.
+- **Tests that tap through what was only looked at before** (not run yet when this was written): `testMoveTitles`, and with a stand-in for the tracker (`App/UITracker.swift`,
+  `-ui-tracker`) `testSyncCenter` (sending, undo, linking a title, keeping a removed one) and `testTrackingSheet` (find, change, Kitsu by hand, stop).
 - Titled sections are `ListSection` (`Theme/Components.swift`), which has the theme's gray; `Section("…")` has the system's fainter one.
 - Sync through Google (hidden, see below), and the system's alerts have the accent color.
 
@@ -79,7 +84,8 @@ Changed after alpha v0.1, so in the next version: texts that said "this iPad" on
 - VoiceOver, Split View and Stage Manager, a keyboard, an Apple Pencil.
 - "Pause all" turning into "Resume all" at once on a slow connection: by unit tests, also against a server that never answers,
   not by a tap on screen.
-- Moving several titles, linking titles, the sync center and the tracking sheet: drawn and looked at, not clicked through.
+- Moving several titles, linking titles, the sync center and the tracking sheet: by tests that tap through them, with a stand-in for the
+  tracker. Not with a real account.
 
 ## How it behaves, where iPad differs from Android
 - **Reader.** Tapping the left or right third turns the page, the middle shows or hides the bars; swiping turns too. Settings

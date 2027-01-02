@@ -8,8 +8,10 @@ Fixes for v1.9. If you already have Comicly, AltStore shows the update and your 
 - The reader shows that a page is on its way until you can see it. With a large page it was black for a moment.
 - "Remove from your library?" and similar questions are in the middle of the screen, with Cancel. On an iPad they pointed at nothing.
 - Small gray text is easier to read, above all in the light theme. So are chapters you have read.
-- The reader's bars are easier to read in the light theme when the page behind them is dark.
+- The reader's bars are easier to read in the light theme when the page behind them is dark, and so is the page slider.
 - Changing a source or linking a title tells you when a source couldn't be searched, instead of saying nothing was found.
+- When you move several titles to another source, a tap beside the window no longer throws away the matches you picked.
+- Signing in to Kitsu or MangaUpdates starts with the keyboard open, and Return takes you through the form.
 - The sync center no longer says "in sync" when the last sync failed.
 - Buttons in the system's own questions have your accent color.
 

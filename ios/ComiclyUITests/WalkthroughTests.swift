@@ -306,7 +306,8 @@ final class WalkthroughTests: XCTestCase {
         driver.see("Move 2 titles")
         driver.rest()
         driver.shot("move-pick")
-        driver.button("Search")
+        // The tab bar behind the sheet has a button "Search" too.
+        driver.app.navigationBars["Move 2 titles"].buttons["Search"].tap()
         driver.rest(3)
         // A match for each, picked by hand: then both can move, whatever was suggested.
         for index in 0..<2 {
@@ -317,17 +318,116 @@ final class WalkthroughTests: XCTestCase {
             driver.item("candidate").tap()
             driver.rest()
         }
+        // Beside the sheet: it stays, with what was picked.
+        driver.tap(x: 0.5, y: 0.87)
+        driver.rest()
         driver.see("Move 2")
         driver.shot("move-review")
         driver.button("Move 2")
         driver.see("2 titles moved.", 20)
         driver.rest()
         driver.shot("move-done")
-        driver.button("Done")
+        // Closed without Done: the selection ends all the same.
+        driver.tap(x: 0.5, y: 0.87)
         driver.rest()
         XCTAssertEqual(driver.app.descendants(matching: .any).matching(identifier: "library.tile").count, 2)
         XCTAssertFalse(driver.has("2 selected"))
         driver.shot("moved-library")
+    }
+
+    /// With a stand-in for the tracker (`UITracker`): what waits is sent, a change is undone, a title is linked to a source.
+    func testSyncCenter() {
+        let driver = Driver("-ui-tracker")
+        driver.see("Your library is empty", 30)
+        driver.tab("Settings")
+        driver.tap("settings.tracking")
+        driver.see("Signed in as reader")
+        driver.rest()
+        driver.shot("tracking-connected")
+        driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sync center'")).firstMatch.tap()
+        driver.see("Waiting to send")
+        driver.rest()
+        driver.shot("sync-center")
+        driver.tap("Undo: The Glass Orchard → Plan to Read")
+        driver.gone("Undo: The Glass Orchard → Plan to Read")
+        driver.tap("Sync now")
+        driver.gone("Waiting to send")
+        driver.see("AniList · in sync")
+        driver.rest()
+        driver.shot("sync-center-sent")
+
+        driver.tap("2 titles have no source yet")
+        driver.see("2 titles to link")
+        driver.rest()
+        driver.shot("link-titles")
+        driver.tap("Link The Silent Blade to a source")
+        driver.item("link.candidate").tap()
+        driver.rest()
+        driver.shot("link-sheet")
+        driver.app.navigationBars["Link to a source"].buttons["Link"].tap()
+        driver.see("1 title to link")
+        driver.see("Options for The Silent Blade")
+        driver.tap("Keep The Ember Crown and stop tracking it")
+        driver.gone("Keep The Ember Crown and stop tracking it")
+        driver.rest()
+        driver.shot("linked")
+        driver.tab("Library")
+        driver.see("library.tile")
+    }
+
+    /// A title on the preferred tracker and on one edited by hand: found, changed, stopped.
+    func testTrackingSheet() {
+        let driver = Driver("-ui-tracker")
+        driver.see("Your library is empty", 30)
+        openTitle(driver)
+        driver.tap("title.add")
+        driver.tap("folderPicker.done")
+        driver.see("title.inLibrary")
+        driver.tap("title.tracking")
+        driver.item("tracking.result").tap()
+        driver.rest()
+        driver.shot("tracking-find")
+        let bar = driver.app.navigationBars["Tracking"]
+        bar.buttons["Track"].tap()
+        driver.gone("tracking.result")
+
+        driver.tap("title.tracking")
+        driver.see("Stop tracking")
+        driver.rest()
+        XCTAssertFalse(bar.buttons["Save"].isEnabled, "Nothing changed yet")
+        driver.app.steppers.firstMatch.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(bar.buttons["Save"].isEnabled)
+        driver.shot("tracking-edit")
+        bar.buttons["Save"].tap()
+        driver.gone("Stop tracking")
+        driver.tap("title.tracking")
+        driver.see("Stop tracking")
+        XCTAssertEqual(driver.app.textFields["Chapters read"].value as? String, "1")
+
+        // A tracker edited by hand, signed in from here.
+        driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kitsu'")).firstMatch.tap()
+        driver.see("signin.user")
+        driver.rest(1.5)
+        driver.shot("tracking-sign-in")
+        // The keyboard is up for the name; Return goes on to the password, and then signs in.
+        driver.app.typeText("reader@example.com\n")
+        driver.rest()
+        driver.app.typeText("secret\n")
+        driver.gone("signin.user")
+        driver.rest()
+        driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kitsu'")).firstMatch.tap()
+        driver.item("tracking.result").tap()
+        driver.app.navigationBars["Kitsu"].buttons["Track"].tap()
+        driver.see("Stop tracking")
+        driver.rest()
+        driver.shot("tracking-two")
+        driver.tap("Stop tracking")
+        driver.see("Also remove it from my list")
+        driver.rest()
+        driver.shot("tracking-stop")
+        driver.app.alerts.buttons["Stop tracking"].tap()
+        driver.gone("Stop tracking")
+        driver.see("title.tracking")
     }
 
     func testOnboarding() {

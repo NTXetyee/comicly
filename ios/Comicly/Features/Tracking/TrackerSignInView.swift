@@ -88,6 +88,9 @@ struct PasswordSignInSheet: View {
     @Environment(\.palette) var palette
     @State var user = ""
     @State var password = ""
+    @FocusState var typing: Field?
+
+    enum Field { case user, password }
 
     var body: some View {
         let state = services.tracking.signIn
@@ -99,8 +102,11 @@ struct PasswordSignInSheet: View {
                         .keyboardType(tracker == .kitsu ? .emailAddress : .default)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .focused($typing, equals: .user)
+                        .submitLabel(.next)
+                        .onSubmit { typing = .password }
                         .accessibilityIdentifier("signin.user")
-                    SecureField("Password", text: $password).textContentType(.password).onSubmit(signIn).accessibilityIdentifier("signin.password")
+                    SecureField("Password", text: $password).textContentType(.password).focused($typing, equals: .password).submitLabel(.go).onSubmit(signIn).accessibilityIdentifier("signin.password")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Comicly sends these to \(tracker.displayName) once to sign in. The password isn’t kept.")
@@ -121,6 +127,8 @@ struct PasswordSignInSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // Typing is the only thing to do here.
+        .onAppear { typing = .user }
         .onDisappear { if services.tracking.signIn.done == nil { services.tracking.dismissSignIn() } }
     }
 

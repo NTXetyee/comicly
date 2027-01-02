@@ -281,6 +281,7 @@ struct TrackerSearchSection: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(search.selected == found.id ? .isSelected : [])
+                .accessibilityIdentifier("tracking.result")
             }
             if search.pick != nil {
                 Picker("Status when added", selection: $search.status) {

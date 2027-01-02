@@ -15,7 +15,7 @@ struct ComiclyApp: App {
         }
         _model = State(initialValue: model)
         _onboarding = State(initialValue: OnboardingModel.live(client: model.client))
-        _services = State(initialValue: model.client.map { AppServices(client: $0, isTesting: UITesting.isOn) })
+        _services = State(initialValue: model.client.map { AppServices(client: $0, isTesting: UITesting.isOn, trackers: UITracker.isOn ? UITracker(client: $0) : nil) })
     }
 
     var body: some Scene {

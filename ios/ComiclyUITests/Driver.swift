@@ -33,6 +33,12 @@ struct Driver {
         return found
     }
 
+    /// Waits until nothing with this identifier or label is left.
+    func gone(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@", name, name)).firstMatch
+        if !element.waitForNonExistence(timeout: 10) { shot("still-\(name)"); XCTFail("Still on screen: \(name)", file: file, line: line) }
+    }
+
     func has(_ name: String, _ seconds: TimeInterval = 0.5) -> Bool {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@", name, name)).firstMatch.waitForExistence(timeout: seconds)
     }

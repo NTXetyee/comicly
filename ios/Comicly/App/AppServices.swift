@@ -32,7 +32,9 @@ final class AppServices {
         let fetcher = OwnPageFetcher(next: isTesting ? DrawnPages() : HTTPPageFetcher(gate: client.challenges)) { PDFPages.jpeg($0, page: $1) }
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         pages = PageFiles(directory: caches.appendingPathComponent(isTesting ? "test-pages" : "pages", isDirectory: true), fetcher: fetcher)
-        tracking = Tracking(client: client, tokens: isTesting ? MemoryTokenStore() : KeychainTokenStore(), service: trackers)
+        let tokens: any TokenStore = isTesting ? MemoryTokenStore() : KeychainTokenStore()
+        if UITracker.isOn { tokens.save("ui-testing", for: .aniList) }
+        tracking = Tracking(client: client, tokens: tokens, service: trackers)
         refresher = LibraryRefresher(client: client)
         upscaler = Upscaler(known: isTesting ? UITesting.probe : nil)
         importer = BackupImport(client: client)
