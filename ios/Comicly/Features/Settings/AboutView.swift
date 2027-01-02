@@ -26,10 +26,13 @@ struct AboutView: View {
                 }
                 .themedRow()
                 // Donate is hidden until a payment platform is chosen (owner decision #2).
-                Link(destination: Self.releases) {
-                    AboutRow(systemImage: "arrow.clockwise", title: "Check for updates", subtitle: "From GitHub Releases", external: true)
+                // The App Store updates its own version.
+                if Edition.hasSources {
+                    Link(destination: Self.releases) {
+                        AboutRow(systemImage: "arrow.clockwise", title: "Check for updates", subtitle: "From GitHub Releases", external: true)
+                    }
+                    .themedRow()
                 }
-                .themedRow()
             }
 
             ListSection("Built on") {
@@ -161,7 +164,7 @@ struct Credit: Identifiable {
         Credit(name: "Aidoku", note: String(localized: "Source format and layout inspiration"), license: "GPL-3.0", url: URL(string: "https://github.com/Aidoku/Aidoku")!, id: "aidoku"),
         Credit(name: "Real-ESRGAN (animevideov3)", note: "BSD-3-Clause", license: "BSD-3-Clause", url: URL(string: "https://github.com/xinntao/Real-ESRGAN")!, id: "esrgan"),
         Credit(name: "Anime4K", note: "MIT", license: "MIT", url: URL(string: "https://github.com/bloc97/Anime4K")!, id: "anime4k"),
-    ] }
+    ].filter { Edition.hasSources || $0.id != "aidoku" } }
 }
 
 struct LicensesView: View {
@@ -180,7 +183,7 @@ struct LicensesView: View {
         ("libwebp", "BSD-3-Clause", "Saves upscaled downloads."),
         ("Real-ESRGAN AnimeVideo v3", "BSD-3-Clause", "Upscaling model. Copyright (c) 2021, Xintao Wang."),
         ("Anime4K", "MIT", "Upscaling shaders. Copyright (c) 2019-2021 bloc97."),
-    ]
+    ].filter { Edition.hasSources || !["wasmi", "scraper", "aidoku-rs"].contains($0.name) }
 
     var body: some View {
         List {

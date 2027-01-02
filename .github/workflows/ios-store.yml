@@ -1,0 +1,71 @@
+name: iOS, App Store version
+
+# The version for the App Store: a core without source lists, packages and interpreters (docs/core-api.md, `sources`). It is
+# built and tried here; signing and upload come when there is an Apple developer account.
+on:
+  push:
+    branches: ['ios/komga', 'ios/store**']
+    paths: ['ios/**', 'core/**', '.github/workflows/ios-store.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: built
+        with:
+          path: |
+            ios/Core/ComiclyCoreFFI.xcframework
+            ios/Core/Sources/ComiclyCore
+          key: ios-store-core-${{ hashFiles('core/**/*.rs', 'core/**/*.toml', 'core/Cargo.lock', 'core/scripts/build-apple.sh') }}
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          SOURCES=no core/scripts/build-apple.sh
+      - name: Nothing in it runs a source
+        run: |
+          lib=$(ls ios/Core/ComiclyCoreFFI.xcframework/ios-arm64/*.a)
+          if nm "$lib" 2> /dev/null | grep -iE 'wasmi|quickjs|JS_Eval' | head; then :; fi | tee found.txt
+          [ ! -s found.txt ] || { echo "::error::The core has an interpreter in it"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: { name: store-core, path: ios/Core, retention-days: 3 }
+
+  app:
+    needs: core
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: store-core, path: ios/Core }
+      - uses: ./.github/actions/ios-setup
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Comicly.xcodeproj -scheme Comicly -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -E 'error:|fatal error|\*\* ' build.log | sort -u | head -80; exit 1; }
+      - name: Run
+        working-directory: ios
+        env:
+          TEST_RUNNER_SHOTS: ${{ github.workspace }}/ios/shots
+        run: |
+          mkdir -p shots
+          nohup python3 scripts/fake-komga.py 25699 > /dev/null 2>&1 &
+          scripts/run-tests.sh 'iPad mini (6th generation)' store 30 -only-testing:ComiclyUITests/WalkthroughTests/testStoreVersion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-store, path: ios/shots, if-no-files-found: ignore }

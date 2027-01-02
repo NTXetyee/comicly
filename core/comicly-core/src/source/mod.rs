@@ -161,6 +161,8 @@ mod without_sources {
     fn nothing_brings_a_source_in() {
         assert!(!crate::sources_included());
         let core = Core::in_memory().unwrap();
+        let steps = core.onboarding_state().unwrap().pending_steps;
+        assert!(!steps.contains(&crate::OnboardingStep::Sources));
         // Not even asked for: the answer would be a network error.
         assert!(matches!(
             core.add_source_list("http://127.0.0.1:1/index.json".into()),

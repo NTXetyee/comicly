@@ -42,7 +42,7 @@ struct SearchRoot: View {
                         Text("No results from \(nothing.map(\.source.name).formatted(.list(type: .and)))").font(.footnote).foregroundStyle(palette.secondaryLabel).padding(.horizontal, 16)
                     }
                     if !model.hasSources {
-                        Text("Install a source from Browse to search beyond your library.").font(.footnote).foregroundStyle(palette.secondaryLabel).padding(.horizontal, 16)
+                        Text(Edition.hasSources ? "Install a source from Browse to search beyond your library." : "Add a server in Browse to search beyond your library.").font(.footnote).foregroundStyle(palette.secondaryLabel).padding(.horizontal, 16)
                     }
                 } else if model.library.isEmpty, !model.isSearching {
                     EmptyStateView(systemImage: "books.vertical", title: "Nothing found", message: "Nothing in your library matches “\(model.query)”.")

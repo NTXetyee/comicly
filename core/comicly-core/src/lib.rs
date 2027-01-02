@@ -244,6 +244,9 @@ impl Core {
         let db = self.db.lock().unwrap();
         let mut pending_steps = Vec::new();
         for s in ONBOARDING_STEPS {
+            if s == OnboardingStep::Sources && !sources_included() {
+                continue;
+            }
             if s == OnboardingStep::Tracker
                 && tracker::load_account(&db, preferred::preferred(&db))?.is_some()
             {
@@ -901,6 +904,8 @@ impl Core {
 
 impl Core {
     fn build(db: db::Db, demo: bool, data_dir: std::path::PathBuf) -> Result<Arc<Self>, CoreError> {
+        // The demo source is one too. Only the core's own tests have it in both builds.
+        let demo = demo && (sources_included() || cfg!(test));
         let core = Self {
             db: Arc::new(Mutex::new(db)),
             listeners: Mutex::new(Vec::new()),

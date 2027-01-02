@@ -29,15 +29,23 @@ struct BrowseRoot: View {
             Group {
                 if let model, model.isLoaded, model.isEmpty, services.servers.all.isEmpty {
                     TabRootScroll(tab: .browse) {
-                        EmptyStateView(
-                            systemImage: "globe",
-                            title: "No sources yet",
-                            message: "Comicly doesn’t include any sources. Add an Aidoku-compatible source list, or install a source file you have."
-                        ) {
-                            Button("Add a source list") { navigator.push(.sourceLists) }
-                                .buttonStyle(PrimaryButtonStyle())
-                            SecondaryButton("Install source files") { isImporting = true }
-                            TextLinkButton("Add Komga server") { isAddingServer = true }
+                        Group {
+                            if Edition.hasSources {
+                                EmptyStateView(
+                                    systemImage: "globe",
+                                    title: "No sources yet",
+                                    message: "Comicly doesn’t include any sources. Add an Aidoku-compatible source list, or install a source file you have."
+                                ) {
+                                    Button("Add a source list") { navigator.push(.sourceLists) }
+                                        .buttonStyle(PrimaryButtonStyle())
+                                    SecondaryButton("Install source files") { isImporting = true }
+                                    TextLinkButton("Add Komga server") { isAddingServer = true }
+                                }
+                            } else {
+                                EmptyStateView(systemImage: "server.rack", title: "No server yet", message: "Add a Komga server to read from it here. Your own files go into Library, with +.") {
+                                    Button("Add Komga server") { isAddingServer = true }.buttonStyle(PrimaryButtonStyle())
+                                }
+                            }
                         }
                         .padding(.top, 60)
                     }
@@ -53,14 +61,18 @@ struct BrowseRoot: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Add Komga server", systemImage: "server.rack") { isAddingServer = true }.accessibilityIdentifier("browse.addServer")
-                    Button("Source lists", systemImage: "list.bullet.rectangle") { navigator.push(.sourceLists) }
-                    Button("Install source files", systemImage: "doc.badge.plus") { isImporting = true }
-                } label: {
-                    Label("Sources", systemImage: "plus.circle")
+                if Edition.hasSources {
+                    Menu {
+                        Button("Add Komga server", systemImage: "server.rack") { isAddingServer = true }.accessibilityIdentifier("browse.addServer")
+                        Button("Source lists", systemImage: "list.bullet.rectangle") { navigator.push(.sourceLists) }
+                        Button("Install source files", systemImage: "doc.badge.plus") { isImporting = true }
+                    } label: {
+                        Label("Sources", systemImage: "plus.circle")
+                    }
+                    .accessibilityIdentifier("browse.add")
+                } else {
+                    Button("Add Komga server", systemImage: "plus.circle") { isAddingServer = true }.accessibilityIdentifier("browse.addServer")
                 }
-                .accessibilityIdentifier("browse.add")
             }
             SettingsToolbarItem(navigator: navigator)
         }
@@ -136,7 +148,7 @@ struct BrowseRoot: View {
                     ServerSection(server: server, libraries: libraries) { signingIn = ServerChoice(server: server) } remove: { removing = server }
                 }
             }
-            if servers.isEmpty || !installed.isEmpty || !model.available.isEmpty { Section {
+            if Edition.hasSources ? servers.isEmpty || !installed.isEmpty || !model.available.isEmpty : !installed.isEmpty { Section {
                 if installed.isEmpty {
                     Text("Install a source below to start browsing.")
                         .foregroundStyle(palette.secondaryLabel)
@@ -195,7 +207,7 @@ struct BrowseRoot: View {
             }
         }
         .themedList()
-        .searchField($query, prompt: Text("Find a source"))
+        .searchField($query, prompt: Text(Edition.hasSources ? "Find a source" : "Find a library"))
         .refreshable {
             await services.servers.refresh()
             await model.refresh()

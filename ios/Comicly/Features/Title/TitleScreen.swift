@@ -215,7 +215,7 @@ struct TitleScreen: View {
             } else if model.isFromOtherApp {
                 Notice(text: "This title came from another app and needs a source. Pick one with Change source; your reading moves with it.", action: "Change source") { showsChangeSource = true }
             } else if model.sourceMissing {
-                Notice(text: "Install the source again to read new chapters. Downloaded chapters still open.", action: "Go to Browse") { navigator.tab = .browse }
+                Notice(text: Edition.hasSources ? "Install the source again to read new chapters. Downloaded chapters still open." : "Add its server again to read new chapters. Downloaded chapters still open.", action: "Go to Browse") { navigator.tab = .browse }
             } else {
                 Notice(text: "\(error) \(model.isOffline ? String(localized: "These are the chapters saved last time.") : "")", action: "Try again") { Task { await model.load() } }
             }
@@ -330,7 +330,8 @@ struct ChapterList: View {
             model.errorMessage = row.locked
                 ? String(localized: "This chapter is locked on the source’s site, so it can’t be opened here.")
                 : model.isFromOtherApp ? String(localized: "This title needs a source before you can read it. Pick one with Change source.")
-                : String(localized: "Install the source again to read this chapter. Downloaded chapters still open.")
+                : Edition.hasSources ? String(localized: "Install the source again to read this chapter. Downloaded chapters still open.")
+                : String(localized: "Add its server again to read this chapter. Downloaded chapters still open.")
         }
     }
 }

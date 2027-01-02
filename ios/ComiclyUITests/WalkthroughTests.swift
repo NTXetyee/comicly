@@ -475,6 +475,49 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(driver.has("settings.theme"))
     }
 
+    // MARK: The App Store version
+
+    /// Only for that version (.github/workflows/ios-store.yml): nothing in it speaks of installing sources.
+    func testStoreVersion() {
+        let driver = Driver("-ui-onboarding")
+        driver.see("Your files and your server", 30)
+        driver.rest()
+        driver.shot("store-welcome")
+        driver.tap("onboarding.getStarted")
+        driver.tap("onboarding.skip")
+        driver.see("Sharper pages, if you want them")
+        XCTAssertFalse(driver.has("Add where to read from"))
+        driver.rest(12)
+        driver.tap("onboarding.finish")
+        driver.see("Your library is empty")
+        driver.rest()
+        driver.shot("store-library")
+        driver.tab("Browse")
+        driver.see("No server yet")
+        driver.rest()
+        driver.shot("store-browse")
+        driver.tap("browse.addServer")
+        driver.see("server.address")
+        driver.app.typeText("127.0.0.1:25699\n")
+        driver.app.typeText("reader\n")
+        driver.app.typeText("secret\n")
+        driver.gone("server.address")
+        driver.see("server.menu")
+        driver.rest()
+        driver.shot("store-server")
+        XCTAssertFalse(driver.has("Installed") || driver.has("Available from your source lists"))
+        driver.tab("Settings")
+        driver.see("settings.backups")
+        XCTAssertFalse(driver.has("settings.sourceLists") || driver.has("settings.advanced"))
+        driver.rest()
+        driver.shot("store-settings")
+        driver.row("settings.about")
+        driver.see("Privacy policy")
+        XCTAssertFalse(driver.has("Aidoku") || driver.has("Check for updates"))
+        driver.rest()
+        driver.shot("store-about")
+    }
+
     // MARK: Servers
 
     /// Against scripts/fake-komga.py on the Mac: pictures come over plain http here, as from a Komga at home.

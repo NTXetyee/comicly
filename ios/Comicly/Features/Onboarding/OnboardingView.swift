@@ -143,7 +143,11 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 16) {
                 Feature(systemImage: "dot.radiowaves.left.and.right", title: "Your tracker is the hub", text: "Pick one tracker. Lists come in, progress goes out.")
                 Feature(systemImage: "sparkles", title: "Sharper pages on device", text: "Optional AI upscaling, done on this device.")
-                Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Add any Aidoku-compatible source list or source file. Comicly includes none.")
+                if Edition.hasSources {
+                    Feature(systemImage: "puzzlepiece.extension", title: "Bring your own sources", text: "Add any Aidoku-compatible source list or source file. Comicly includes none.")
+                } else {
+                    Feature(systemImage: "server.rack", title: "Your files and your server", text: "Open CBZ, EPUB and PDF files, or read from a Komga server.")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {

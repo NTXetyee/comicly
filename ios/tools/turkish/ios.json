@@ -175,8 +175,20 @@
  "Remove server": "Sunucuyu kaldır",
  "Options for {0}": "{0} seçenekleri",
  "Remove {0}?": "{0} kaldırılsın mı?",
- "Its libraries leave Browse. Titles in your library and your history stay.": "Kitaplıkları Keşfet’ten kalkar. Kütüphanendeki seriler ve geçmişin kalır.",
+ "Its libraries leave Browse. Titles in your library and your history stay.": "Kitaplıkları Keşfet’ten kalkar. Kitaplığındaki seriler ve geçmişin kalır.",
  "Sign in to {0} again in Browse.": "Keşfet’te {0} için yeniden giriş yap.",
  "iOS doesn’t allow http for {0}. Use https, or the server’s IP address, such as http://192.168.1.10:25600.": "iOS, {0} için http’ye izin vermiyor. https kullan ya da sunucunun IP adresini yaz, örneğin http://192.168.1.10:25600.",
- "The server ran into a problem.": "Sunucuda bir sorun oluştu."
+ "The server ran into a problem.": "Sunucuda bir sorun oluştu.",
+ "Your files and your server": "Dosyaların ve sunucun",
+ "Open CBZ, EPUB and PDF files, or read from a Komga server.": "CBZ, EPUB ve PDF dosyalarını aç ya da bir Komga sunucusundan oku.",
+ "No server yet": "Henüz sunucu yok",
+ "Add a Komga server to read from it here. Your own files go into Library, with +.": "Buradan okumak için bir Komga sunucusu ekle. Kendi dosyaların + ile Kitaplık’a eklenir.",
+ "Find a library": "Kitaplık bul",
+ "Add your own files with +, or read from your Komga server.": "Kendi dosyalarını + ile ekle ya da Komga sunucundan oku.",
+ "Connect a server": "Sunucu bağla",
+ "There is no other library to move this title to. Add a server in Browse first.": "Bu seriyi taşıyacak başka bir kitaplık yok. Önce Keşfet’te bir sunucu ekle.",
+ "There is no other library to move titles to. Add a server in Browse first.": "Serileri taşıyacak başka bir kitaplık yok. Önce Keşfet’te bir sunucu ekle.",
+ "Add a server in Browse to search beyond your library.": "Kitaplığının ötesinde aramak için Keşfet’te bir sunucu ekle.",
+ "Add its server again to read new chapters. Downloaded chapters still open.": "Yeni bölümleri okumak için sunucusunu yeniden ekle. İndirilen bölümler yine açılır.",
+ "Add its server again to read this chapter. Downloaded chapters still open.": "Bu bölümü okumak için sunucusunu yeniden ekle. İndirilen bölümler yine açılır."
 }

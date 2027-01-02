@@ -271,9 +271,9 @@ struct LibraryRoot: View {
         EmptyStateView(
             systemImage: "books.vertical",
             title: "Your library is empty",
-            message: "Connect a tracker to bring your lists over, or browse sources and add titles yourself."
+            message: Edition.hasSources ? "Connect a tracker to bring your lists over, or browse sources and add titles yourself." : "Add your own files with +, or read from your Komga server."
         ) {
-            Button("Browse sources") { navigator.tab = .browse }.buttonStyle(PrimaryButtonStyle())
+            Button(Edition.hasSources ? "Browse sources" : "Connect a server") { navigator.tab = .browse }.buttonStyle(PrimaryButtonStyle())
             SecondaryButton("Connect a tracker") { navigator.open(settings: .tracking) }
             TextLinkButton("Import a backup") { navigator.open(settings: .backups) }
         }

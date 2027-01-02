@@ -11,6 +11,7 @@
 "%@ backup" = "%1$@ yedeği";
 "%@ behind your progress" = "İlerlemenin %1$@ gerisinde";
 "%@ came in" = "%1$@ geldi";
+"%@ changed to the other device’s source" = "%1$@ diğer cihazın kaynağına geçti";
 "%@ changes" = "%1$@ değişiklik";
 "%@ chapters" = "%1$@ bölüm";
 "%@ couldn’t be checked." = "%1$@ denetlenemedi.";
@@ -121,12 +122,17 @@
 "About" = "Hakkında";
 "Accent color" = "Vurgu rengi";
 "Add Komga server" = "Komga sunucusu ekle";
+"Add a Komga server to read from it here. Your own files go into Library, with +." = "Buradan okumak için bir Komga sunucusu ekle. Kendi dosyaların + ile Kitaplık’a eklenir.";
 "Add a list by URL" = "Adresle liste ekle";
+"Add a server in Browse to search beyond your library." = "Kitaplığının ötesinde aramak için Keşfet’te bir sunucu ekle.";
 "Add a source list" = "Kaynak listesi ekle";
 "Add any Aidoku-compatible source list or source file. Comicly includes none." = "Aidoku uyumlu herhangi bir kaynak listesi ya da kaynak dosyası ekle. Comicly hiçbirini içermez.";
 "Add files…" = "Dosya ekle…";
+"Add its server again to read new chapters. Downloaded chapters still open." = "Yeni bölümleri okumak için sunucusunu yeniden ekle. İndirilen bölümler yine açılır.";
+"Add its server again to read this chapter. Downloaded chapters still open." = "Bu bölümü okumak için sunucusunu yeniden ekle. İndirilen bölümler yine açılır.";
 "Add to library" = "Kitaplığa ekle";
 "Add where to read from" = "Nereden okuyacağını ekle";
+"Add your own files with +, or read from your Komga server." = "Kendi dosyalarını + ile ekle ya da Komga sunucundan oku.";
 "Add" = "Ekle";
 "Added %@." = "Eklenen: %1$@.";
 "Adding files…" = "Dosyalar ekleniyor…";
@@ -230,6 +236,7 @@
 "Connect %@ to keep this title’s status and chapters in sync." = "Bu serinin durumunu ve bölümlerini eşit tutmak için %1$@ bağla.";
 "Connect %@" = "%1$@ bağla";
 "Connect AniList, MyAnimeList and more" = "AniList, MyAnimeList ve diğerlerini bağla";
+"Connect a server" = "Sunucu bağla";
 "Connect a tracker to bring your lists over, or browse sources and add titles yourself." = "Listelerini getirmek için bir takip servisi bağla ya da kaynaklara göz atıp serileri kendin ekle.";
 "Connect a tracker" = "Takip servisi bağla";
 "Connect it to bring your lists in and keep them up to date." = "Listelerini getirmek ve güncel tutmak için bağla.";
@@ -321,6 +328,7 @@
 "Failed" = "Başarısız";
 "Filter" = "Filtre";
 "Filters" = "Filtreler";
+"Find a library" = "Kitaplık bul";
 "Find a source" = "Kaynak bul";
 "Find sources" = "Kaynak bul";
 "Find" = "Bul";
@@ -391,7 +399,7 @@
 "It leaves every folder and, once a tracker is connected, your tracker list too. Comicly’s copy of the files is deleted; your own files stay where they are." = "Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkar. Comicly’deki kopyalar silinir; kendi dosyaların yerinde kalır.";
 "It leaves every folder and, once a tracker is connected, your tracker list too. History stays." = "Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkar. Geçmiş kalır.";
 "It stopped working while it was being tested." = "Denenirken çalışmayı durdurdu.";
-"Its libraries leave Browse. Titles in your library and your history stay." = "Kitaplıkları Keşfet’ten kalkar. Kütüphanendeki seriler ve geçmişin kalır.";
+"Its libraries leave Browse. Titles in your library and your history stay." = "Kitaplıkları Keşfet’ten kalkar. Kitaplığındaki seriler ve geçmişin kalır.";
 "Keep %@ and stop tracking it" = "%1$@ kalsın, takibi bırakılsın";
 "Keep my folders" = "Klasörlerimi koru";
 "Keep read chapters" = "Okunan bölümleri koru";
@@ -476,6 +484,7 @@
 "No preferred tracker" = "Tercih edilen takip servisi yok";
 "No reading history" = "Okuma geçmişi yok";
 "No results from %@" = "Sonuç çıkmayanlar: %1$@";
+"No server yet" = "Henüz sunucu yok";
 "No settings match “%@”" = "“%1$@” ile eşleşen ayar yok";
 "No source lists yet" = "Henüz kaynak listesi yok";
 "No sources match." = "Eşleşen kaynak yok.";
@@ -525,6 +534,7 @@
 "Ongoing" = "Devam ediyor";
 "Only on Wi-Fi" = "Yalnızca Wi-Fi’da";
 "Only while charging" = "Yalnızca şarj olurken";
+"Open CBZ, EPUB and PDF files, or read from a Komga server." = "CBZ, EPUB ve PDF dosyalarını aç ya da bir Komga sunucusundan oku.";
 "Open Downloads" = "İndirilenleri aç";
 "Open a backup" = "Yedek aç";
 "Open details" = "Ayrıntıları aç";
@@ -774,6 +784,8 @@
 "Their cookies let Comicly load those sites. Clearing them means the next visit asks for a check again." = "Comicly bu siteleri onların çerezleriyle yükler. Temizlersen bir sonraki ziyarette yeniden kontrol istenir.";
 "Theme" = "Tema";
 "There are no library titles in it." = "İçinde kitaplık serisi yok.";
+"There is no other library to move this title to. Add a server in Browse first." = "Bu seriyi taşıyacak başka bir kitaplık yok. Önce Keşfet’te bir sunucu ekle.";
+"There is no other library to move titles to. Add a server in Browse first." = "Serileri taşıyacak başka bir kitaplık yok. Önce Keşfet’te bir sunucu ekle.";
 "There were no titles to add." = "Eklenecek seri yoktu.";
 "These are the chapters saved last time." = "Bunlar en son kaydedilen bölümler.";
 "These follow your preferred tracker’s statuses. Moving a title between them changes its status on the tracker." = "Bunlar tercih ettiğin takip servisindeki durumları izler. Bir seriyi aralarında taşımak, takip servisindeki durumunu değiştirir.";
@@ -875,6 +887,7 @@
 "You didn’t allow Comicly on %@’s page, so nothing was connected." = "%1$@ sayfasında Comicly’ye izin vermedin, bu yüzden bir şey bağlanmadı.";
 "You left it where it is" = "Olduğu yerde bıraktın";
 "Your %@ list comes in on every sync. Titles join your library once they’re linked to a source. For linked titles, chapters you read, moves between tracker folders and removing them go back to %@. Comicly keeps a copy of your list before every sync." = "%1$@ listen her eşitlemede gelir. Seriler bir kaynağa bağlanınca kitaplığına katılır. Bağlı serilerde okuduğun bölümler, takip klasörleri arasındaki taşımalar ve kaldırmalar %2$@ servisine geri gider. Comicly her eşitlemeden önce listenin bir kopyasını saklar.";
+"Your files and your server" = "Dosyaların ve sunucun";
 "Your files" = "Dosyaların";
 "Your folders" = "Kendi klasörlerin";
 "Your library is empty" = "Kitaplığın boş";

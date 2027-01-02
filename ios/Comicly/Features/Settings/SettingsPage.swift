@@ -49,13 +49,14 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable, Sendable {
 
     static let groups: [RowGroup] = [
         RowGroup(header: String(localized: "General"), pages: [.appearance, .library, .reader, .upscaling, .downloads]),
-        RowGroup(header: String(localized: "Sync & data"), pages: [.tracking, .deviceSync, .sourceLists, .backups]),
-        RowGroup(header: String(localized: "Other"), pages: [.advanced, .about]),
+        RowGroup(header: String(localized: "Sync & data"), pages: [.tracking, .deviceSync] + (Edition.hasSources ? [.sourceLists] : []) + [.backups]),
+        RowGroup(header: String(localized: "Other"), pages: (Edition.hasSources ? [.advanced] : []) + [.about]),
     ]
 
     /// Settings search: pages whose title matches the query, in display order.
     static func matching(_ query: String) -> [SettingsPage] {
         let query = query.trimmingCharacters(in: .whitespaces)
-        return query.isEmpty ? allCases : allCases.filter { $0.title.localizedStandardContains(query) }
+        let all = groups.flatMap(\.pages)
+        return query.isEmpty ? all : all.filter { $0.title.localizedStandardContains(query) }
     }
 }

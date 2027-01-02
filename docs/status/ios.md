@@ -11,7 +11,9 @@ The owner's decision for the App Store version (2027-01-02): own files and Komga
 - **Test:** `testKomgaServer` with `ios/scripts/fake-komga.py` passes on an iPad mini simulator (run 53341765659). **Not tried:** a server over the home network from a real iPad, the system's
   question about the local network.
 - **The store version's core:** `SOURCES=no core/scripts/build-apple.sh` (`--no-default-features`) has no source lists, packages or interpreters; `sources_included()` says so to the app.
-  **Next:** the app without them: welcome screens, Browse, Settings, credits. And signing and upload from CI, once the owner has the Apple account.
+  The app follows it (`App/Edition.swift`): no sources step on the welcome screens, a Komga server as what Browse asks for, no Source lists or Advanced in Settings, no update link, no
+  credits for what isn't in it. `.github/workflows/ios-store.yml` builds it and runs `testStoreVersion`. Not run yet when this was written.
+  **Next:** signing and upload from CI, once the owner has the Apple account.
 - **Known, small:** after the sidebar was open, "Library" in the bar at the top is the chosen tab without the accent color.
 
 ## v1.9.1 (branch `ios/v1.9.1`, not released: needs the owner's OK)

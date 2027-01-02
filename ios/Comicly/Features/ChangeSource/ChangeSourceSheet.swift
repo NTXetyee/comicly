@@ -48,7 +48,7 @@ struct ChangeSourceSheet: View {
             }
             .themedRow()
             if model.noOtherSource {
-                Section { Text("Install another source first: this title can only move to a source you have.").foregroundStyle(palette.secondaryLabel) }.themedRow()
+                Section { Text(Edition.hasSources ? "Install another source first: this title can only move to a source you have." : "There is no other library to move this title to. Add a server in Browse first.").foregroundStyle(palette.secondaryLabel) }.themedRow()
             } else {
                 Section {
                     HStack {
@@ -203,7 +203,7 @@ struct MoveTitlesScreen: View {
         return Form {
             if let error = model.errorMessage { Section { Text(error).foregroundStyle(palette.danger) }.themedRow() }
             if model.noOtherSource {
-                Section { Text("Install another source first: titles can only move to a source you have.").foregroundStyle(palette.secondaryLabel) }.themedRow()
+                Section { Text(Edition.hasSources ? "Install another source first: titles can only move to a source you have." : "There is no other library to move titles to. Add a server in Browse first.").foregroundStyle(palette.secondaryLabel) }.themedRow()
             } else if model.errorMessage == nil {
                 targets(model)
                 MoveOptions(keepRead: $model.keepRead, keepFolders: $model.keepFolders, deleteDownloads: $model.deleteDownloads, hasDownloads: model.hasDownloads, isSeveral: true)
