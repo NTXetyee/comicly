@@ -131,8 +131,9 @@ data class ComiclyColors(
     val onUnread: Color,
     val warning: Color,
     val upscaled: Color,
-    /** Gradient behind titles drawn on covers, and the text on it (covers are never themed). */
+    /** Shade behind titles drawn on covers: at the bottom, and where the text starts. Then the text on it (covers are never themed). */
     val coverScrim: Color,
+    val coverScrimText: Color,
     val onCover: Color,
     /** Settings › Reader › Background: the page surround and text on it, the same in every theme. */
     val reader: ReaderColors = ReaderColors(),
@@ -157,6 +158,7 @@ private val DarkExtras = ComiclyColors(
     warning = Color(0xFFF2B33D),
     upscaled = Color(0xFF7FD8C4),
     coverScrim = Color(0xD9000000),
+    coverScrimText = Color(0x99000000),
     onCover = Color(0xFFFFFFFF),
     isDark = true,
 )

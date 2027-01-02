@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +58,25 @@ fun CoverImage(sourceId: String, url: String?, modifier: Modifier = Modifier) {
             AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
+}
+
+/**
+ * The shade behind a title on a cover, with the title's padding. It fades in above the text and is
+ * already dark where the first line starts, so a two-line title reads on a white cover too.
+ */
+@Composable
+fun Modifier.coverShade(): Modifier {
+    val colors = ComiclyTheme.colors
+    val fade = 24.dp
+    return drawBehind {
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                (fade.toPx() / size.height).coerceIn(0f, 1f) to colors.coverScrimText,
+                1f to colors.coverScrim,
+            ),
+        )
+    }.padding(start = 8.dp, end = 8.dp, top = fade, bottom = 8.dp)
 }
 
 /** Badge on a cover (unread count in lime, others tonal). */
@@ -119,8 +139,7 @@ fun CoverCard(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, extra.coverScrim)))
-                        .padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
+                        .coverShade(),
                 ) {
                     Text(
                         title,

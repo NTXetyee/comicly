@@ -21,11 +21,14 @@ the permission for installing apps, refused and given. On the owner's phone: v1.
 platform and no loopback address on Android. The client belongs to package `app.comicly` and the release key, so only signed builds show the button. Comicly stores no sign-in; before every
 round it asks Play services for access. Signing out keeps the consent, because taking it back would sign out the other devices.
 **Checked** on the owner's phone with the signed build 84: signing in to a real account, the first round. By core test: a PC and a phone in one made-up Drive, access that ran out, signing out.
-**Not checked:** whether Windows and Android see the same app folder (Google's pages don't say; needs Windows v2.1 on the owner's PC), access that runs out on a phone, a phone without Play services.
+**Not checked:** a round between the phone and the owner's PC (the Windows session saw the phone's file through the Windows client, so the folder is shared), access that runs out on a phone, a phone without Play services.
 
 **Owner feedback, 2027-01-02:** crop borders did nothing, because manga is read as a long strip there: it works in a strip now unless the title is a webtoon (`crop_fits`), is on by default, and the
 reader shows the switch. A read oneshot that its source numbers 0 was sent to the tracker as nothing read. **Checked** both on the owner's phone with the title it was reported for.
 Said to be fine by the owner: upscaling on real chapters, fast scrolling in long strips, swiping between folders, Turkish. Still to try: own files, Share.
+
+**Titles on white covers** (found by the iOS session): the shade faded in evenly, so the first of two lines was hard to read. It is 60% black where the text starts now, one `coverShade()` for
+lists and library. **Checked** in rendered pictures with a white cover: 5.7:1 (`CoverShadeTest`). **Not checked:** on a phone.
 
 ## Catching up with Windows v2.0 (2026-12-31, branch `android/v2`, core 0.29.1)
 The owner approved the plan: 2 to 7 of the list as they were approved for Windows (`docs/tasks/v2-windows.md`), in Android's style. The build that may become v1.0 stays on

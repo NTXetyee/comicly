@@ -105,7 +105,7 @@ abstract class ScreenshotBase {
     }
 
     /** Images fade in on the wall clock from their first draw, and only a capture draws here. */
-    private fun capture(node: SemanticsNodeInteraction): Bitmap {
+    protected fun capture(node: SemanticsNodeInteraction): Bitmap {
         compose.waitForIdle()
         node.captureToImage()
         Thread.sleep(250)
@@ -153,6 +153,10 @@ private class DrawnImages(private val url: String) : Fetcher {
         val size = Regex("/(\\d+)x(\\d+)/").find(url)?.destructured?.let { (w, h) -> w.toInt() to h.toInt() } ?: (300 to 450)
         val bitmap = Bitmap.createBitmap(size.first, size.second, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        if ("white" in url) {
+            canvas.drawColor(Color.WHITE)
+            return ImageFetchResult(bitmap.asImage(), isSampled = false, dataSource = DataSource.MEMORY)
+        }
         val hue = (url.hashCode() and 0xFFFF) % 360f
         canvas.drawColor(Color.HSVToColor(floatArrayOf(hue, 0.35f, 0.45f)))
         val paint = Paint().apply { color = Color.HSVToColor(floatArrayOf(hue, 0.2f, 0.8f)); strokeWidth = 6f; style = Paint.Style.STROKE }

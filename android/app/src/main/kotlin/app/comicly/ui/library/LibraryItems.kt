@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -47,6 +46,7 @@ import app.comicly.core.LibraryItem
 import app.comicly.ui.common.CoverImage
 import app.comicly.ui.common.LanguageBadge
 import app.comicly.ui.common.LanguageLine
+import app.comicly.ui.common.coverShade
 import app.comicly.ui.common.spokenLanguage
 import app.comicly.ui.theme.ComiclyTheme
 
@@ -144,8 +144,7 @@ fun LibraryCover(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, extra.coverScrim)))
-                        .padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
+                        .coverShade(),
                 ) {
                     Text(item.name, style = MaterialTheme.typography.labelLarge, color = extra.onCover, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
