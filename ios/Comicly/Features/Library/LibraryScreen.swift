@@ -73,7 +73,8 @@ struct LibraryRoot: View {
             if services.refresher.isRunning { ToolbarItem(placement: .topBarLeading) { ProgressView().accessibilityLabel("Checking for new chapters") } }
             ToolbarItem(placement: .primaryAction) { AddFilesButton(files: services.ownFiles, folderIDs: navigator.libraryFolder.map { [$0] } ?? []) }
             if app.libraryCount > 0, let model {
-                ToolbarItem(placement: .primaryAction) {
+                // Beside an upright iPad's bar there is room for two: a third, Settings, would go into a menu.
+                ToolbarItem(placement: navigator.hasSidebar ? .topBarLeading : .primaryAction) {
                     Button { showsDisplay.toggle() } label: {
                         Label("Display options", systemImage: model.options.filterCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     }

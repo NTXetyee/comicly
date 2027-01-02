@@ -40,7 +40,7 @@ final class WalkthroughTests: XCTestCase {
         driver.tap("folderPicker.done")
         driver.see("title.inLibrary")
         driver.tab("Library")
-        XCTAssertEqual(driver.app.descendants(matching: .any).matching(identifier: "library.tile").count, 2)
+        XCTAssertEqual(driver.visible("library.tile"), 2)
         driver.rest()
         driver.shot("library")
         driver.tap("library.display")
@@ -584,7 +584,7 @@ final class WalkthroughTests: XCTestCase {
         driver.item("sidebar.folder").tap()
         driver.see("Nothing in this folder")
         driver.gone("sidebar.folder")
-        XCTAssertFalse(driver.app.buttons["Next Page"].exists, "The folder came into the bar")
+        XCTAssertFalse(driver.app.tabBars.buttons["Reading"].exists, "The folder came into the bar")
         driver.rest()
         driver.shot("folder-from-sidebar")
         // Settings opens over the page, and Back leads to the folder again.
