@@ -457,16 +457,13 @@ final class LooksTests: XCTestCase {
         driver.tab("Settings")
         driver.rest()
         driver.shot("settings")
-        for page in ["appearance", "library", "reader", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about"] {
+        for page in ["appearance", "library", "reader", "upscaling", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about"] {
             driver.row("settings.\(page)")
-            driver.rest(0.7)
+            driver.rest(page == "upscaling" ? 12 : 0.7)
             driver.shot("settings-\(page)")
             driver.back()
             driver.rest(0.4)
         }
-        driver.row("settings.upscaling")
-        driver.rest(12)
-        driver.shot("settings-upscaling")
     }
 
     private func tour(_ driver: Driver, _ look: String) {
@@ -508,6 +505,7 @@ final class LooksTests: XCTestCase {
     func testTurkish() {
         let driver = Driver("-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR")
         driver.see("Kitaplığın boş", 30)
+        XCTAssertTrue(driver.app.navigationBars["Kitaplık"].exists, "The library's title isn't Turkish")
         driver.rest()
         driver.shot("tr-library-empty")
         driver.tab("Keşfet")
@@ -520,6 +518,7 @@ final class LooksTests: XCTestCase {
         driver.shot("tr-title")
         driver.tap("title.add")
         driver.rest(0.6)
+        driver.see("Okunuyor")
         driver.shot("tr-folders")
         driver.tap("folderPicker.done")
         driver.tap("title.read")
@@ -535,7 +534,7 @@ final class LooksTests: XCTestCase {
             driver.rest()
             driver.shot("tr-\(name)")
         }
-        for page in ["appearance", "library", "reader", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about", "upscaling"] {
+        for page in ["appearance", "library", "reader", "upscaling", "downloads", "tracking", "deviceSync", "sourceLists", "backups", "advanced", "about"] {
             driver.row("settings.\(page)")
             driver.rest(0.7)
             driver.shot("tr-settings-\(page)")

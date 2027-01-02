@@ -123,7 +123,7 @@ struct DownloadRowView: View {
         }
     }
 
-    func icon(_ image: String, _ label: String, _ color: Color, _ action: @escaping () async -> Void) -> some View {
+    func icon(_ image: String, _ label: LocalizedStringKey, _ color: Color, _ action: @escaping () async -> Void) -> some View {
         Button { Task { await action() } } label: { Image(systemName: image).font(.body.weight(.semibold)).frame(width: 40, height: 44).contentShape(Rectangle()) }
             .buttonStyle(.borderless)
             .foregroundStyle(color)

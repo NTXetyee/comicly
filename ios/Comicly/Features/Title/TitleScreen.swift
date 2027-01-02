@@ -36,7 +36,7 @@ struct TitleScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .themedBackground()
-        .navigationTitle(model?.isSelecting == true ? "\(model?.selected.count ?? 0) selected" : model?.title ?? ref.title)
+        .navigationTitle(model?.isSelecting == true ? String(localized: "\(model?.selected.count ?? 0) selected") : model?.title ?? ref.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(model?.isSelecting == true)
         .toolbar { toolbar }
@@ -216,7 +216,7 @@ struct TitleScreen: View {
             } else if model.sourceMissing {
                 Notice(text: "Install the source again to read new chapters. Downloaded chapters still open.", action: "Go to Browse") { navigator.tab = .browse }
             } else {
-                Notice(text: "\(error) \(model.isOffline ? "These are the chapters saved last time." : "")", action: "Try again") { Task { await model.load() } }
+                Notice(text: "\(error) \(model.isOffline ? String(localized: "These are the chapters saved last time.") : "")", action: "Try again") { Task { await model.load() } }
             }
         }
     }

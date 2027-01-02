@@ -153,7 +153,7 @@ struct Credit: Identifiable {
     let id: String
 
     static var builtOn: [Credit] { [
-        Credit(name: "Aidoku", note: "Source format and layout inspiration", license: "GPL-3.0", url: URL(string: "https://github.com/Aidoku/Aidoku")!, id: "aidoku"),
+        Credit(name: "Aidoku", note: String(localized: "Source format and layout inspiration"), license: "GPL-3.0", url: URL(string: "https://github.com/Aidoku/Aidoku")!, id: "aidoku"),
         Credit(name: "Real-ESRGAN (animevideov3)", note: "BSD-3-Clause", license: "BSD-3-Clause", url: URL(string: "https://github.com/xinntao/Real-ESRGAN")!, id: "esrgan"),
         Credit(name: "Anime4K", note: "MIT", license: "MIT", url: URL(string: "https://github.com/bloc97/Anime4K")!, id: "anime4k"),
     ] }
@@ -162,11 +162,11 @@ struct Credit: Identifiable {
 struct LicensesView: View {
     @Environment(\.palette) var palette
 
-    private let entries: [(String, String, String)] = [
+    private let entries: [(name: String, license: String, note: LocalizedStringKey)] = [
         ("Comicly", "GPL-3.0-only", "This app. You may share and change it under the GNU General Public License v3."),
         ("UniFFI", "MPL-2.0", "Rust ↔ Swift bindings (Mozilla)."),
         ("rusqlite", "MIT", "SQLite bindings for Rust."),
-        ("SQLite", "Public domain", "Embedded database."),
+        ("SQLite", String(localized: "Public domain"), "Embedded database."),
         ("thiserror", "MIT / Apache-2.0", "Error types in the core."),
         ("reqwest, rustls", "MIT / Apache-2.0", "Network and encryption in the core."),
         ("wasmi", "MIT / Apache-2.0", "Runs source files, without compiling them."),

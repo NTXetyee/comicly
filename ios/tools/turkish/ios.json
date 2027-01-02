@@ -146,5 +146,20 @@
  "{0} a page": "sayfa başına {0}",
  "Language": "Dil",
  "Opens Comicly's page in the Settings app": "Ayarlar uygulamasında Comicly'nin sayfasını açar",
- "English or Turkish. Change it in the Settings app, under Comicly › Language.": "İngilizce veya Türkçe. Ayarlar uygulamasında Comicly › Dil altından değiştir."
+ "English or Turkish. Change it in the Settings app, under Comicly › Language.": "İngilizce veya Türkçe. Ayarlar uygulamasında Comicly › Dil altından değiştir.",
+ "Retry download: {0}": "İndirmeyi yeniden dene: {0}",
+ "Cancel download: {0}": "İndirmeyi iptal et: {0}",
+ "Public domain": "Kamu malı",
+ "This app. You may share and change it under the GNU General Public License v3.": "Bu uygulama. GNU Genel Kamu Lisansı v3 altında paylaşabilir ve değiştirebilirsin.",
+ "Rust ↔ Swift bindings (Mozilla).": "Rust ↔ Swift bağlantısı (Mozilla).",
+ "SQLite bindings for Rust.": "Rust için SQLite bağlantısı.",
+ "Embedded database.": "Gömülü veritabanı.",
+ "Error types in the core.": "Çekirdekteki hata türleri.",
+ "Network and encryption in the core.": "Çekirdekte ağ ve şifreleme.",
+ "Runs source files, without compiling them.": "Kaynak dosyalarını derlemeden çalıştırır.",
+ "Reads web pages for sources.": "Kaynaklar için web sayfalarını okur.",
+ "The source format’s interface.": "Kaynak biçiminin arayüzü.",
+ "Saves upscaled downloads.": "Üst ölçeklenmiş indirmeleri kaydeder.",
+ "Upscaling model. Copyright (c) 2021, Xintao Wang.": "Üst ölçekleme modeli. Copyright (c) 2021, Xintao Wang.",
+ "Upscaling shaders. Copyright (c) 2019-2021 bloc97.": "Üst ölçekleme gölgelendiricileri. Copyright (c) 2019-2021 bloc97."
 }

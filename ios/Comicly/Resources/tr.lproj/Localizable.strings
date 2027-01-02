@@ -177,6 +177,7 @@
 "Built on" = "Şunlarla yapıldı";
 "Cancel %@?" = "%1$@ iptal edilsin mi?";
 "Cancel all" = "Tümünü iptal et";
+"Cancel download: %@" = "İndirmeyi iptal et: %1$@";
 "Cancel" = "İptal";
 "Cancelled" = "İptal edildi";
 "Cancelling" = "İptal ediliyor";
@@ -299,8 +300,10 @@
 "Edit" = "Düzenle";
 "Edits its folders" = "Klasörlerini düzenler";
 "Email" = "E-posta";
+"Embedded database." = "Gömülü veritabanı.";
 "Empty" = "Boş";
 "English or Turkish. Change it in the Settings app, under Comicly › Language." = "İngilizce veya Türkçe. Ayarlar uygulamasında Comicly › Dil altından değiştir.";
+"Error types in the core." = "Çekirdekteki hata türleri.";
 "Every %@ title has a source" = "%1$@ listendeki her serinin bir kaynağı var";
 "Every unread chapter is already upscaled or queued" = "Okunmamış her bölüm zaten üst ölçekli ya da sırada";
 "Exclude" = "Hariç tut";
@@ -443,6 +446,7 @@
 "Need a look" = "Bakman gerekiyor";
 "Needs a source" = "Kaynak gerekiyor";
 "Needs your attention" = "İlgini bekliyor";
+"Network and encryption in the core." = "Çekirdekte ağ ve şifreleme.";
 "Neural Engine" = "Neural Engine";
 "New chapter notifications" = "Yeni bölüm bildirimleri";
 "New chapters of titles in your library show up here. Pull down to check your sources." = "Kitaplığındaki serilerin yeni bölümleri burada görünür. Kaynaklarına bakmak için aşağı çek.";
@@ -555,6 +559,7 @@
 "Preferred" = "Tercih edilen";
 "Previous chapter" = "Önceki bölüm";
 "Processor" = "İşlemci";
+"Public domain" = "Kamu malı";
 "Pull down on Library or Updates to check your sources for new chapters and pull changes from your preferred tracker." = "Kaynaklarında yeni bölüm aramak ve tercih ettiğin takip servisindeki değişiklikleri almak için Kitaplık’ta ya da Güncellemeler’de aşağı çek.";
 "Pull down to refresh your source lists." = "Kaynak listelerini yenilemek için aşağı çek.";
 "Pulling…" = "Alınıyor…";
@@ -569,6 +574,7 @@
 "Reading the file…" = "Dosya okunuyor…";
 "Reading your %@ list and saving a backup first…" = "Önce %1$@ listen okunuyor ve yedeği alınıyor…";
 "Reading" = "Okunuyor";
+"Reads web pages for sources." = "Kaynaklar için web sayfalarını okur.";
 "Real-ESRGAN AnimeVideo v3 · cleaner lines" = "Real-ESRGAN AnimeVideo v3 · daha temiz çizgiler";
 "Recent activity" = "Son etkinlik";
 "Red" = "Kırmızı";
@@ -597,15 +603,20 @@
 "Resume button" = "Devam düğmesi";
 "Resume reading" = "Okumaya devam et";
 "Resume" = "Devam et";
+"Retry download: %@" = "İndirmeyi yeniden dene: %1$@";
 "Return to title" = "Seriye dön";
 "Reverse order" = "Ters sıra";
 "Right to left" = "Sağdan sola";
 "Running %@" = "Şu anda %1$@ çalışıyor";
 "Runs %@" = "%1$@ çalışır";
+"Runs source files, without compiling them." = "Kaynak dosyalarını derlemeden çalıştırır.";
+"Rust ↔ Swift bindings (Mozilla)." = "Rust ↔ Swift bağlantısı (Mozilla).";
+"SQLite bindings for Rust." = "Rust için SQLite bağlantısı.";
 "Save image" = "Görseli kaydet";
 "Save" = "Kaydet";
 "Saved format" = "Kayıt biçimi";
 "Saved to %@" = "%1$@ konumuna kaydedildi";
+"Saves upscaled downloads." = "Üst ölçeklenmiş indirmeleri kaydeder.";
 "Saves your whole %@ list as a file you choose" = "%1$@ listenin tamamını seçtiğin bir dosyaya kaydeder";
 "Saving…" = "Kaydediliyor…";
 "Scale" = "Ölçek";
@@ -670,6 +681,7 @@
 "Source Lists" = "Kaynak Listeleri";
 "Source code on GitHub" = "GitHub’daki kaynak kodu";
 "Source files" = "Kaynak dosyaları";
+"Source format and layout inspiration" = "Kaynak biçimi ve düzen için ilham";
 "Source lists" = "Kaynak listeleri";
 "Source not installed" = "Kaynak kurulu değil";
 "Sources you installed from it stay installed." = "Ondan kurduğun kaynaklar kurulu kalır.";
@@ -730,6 +742,7 @@
 "The sign-in didn’t finish" = "Oturum açma tamamlanmadı";
 "The sign-in stopped working" = "Oturum artık geçerli değil";
 "The site asks for a quick browser check" = "Site kısa bir tarayıcı kontrolü istiyor";
+"The source format’s interface." = "Kaynak biçiminin arayüzü.";
 "The source ran into a problem." = "Kaynakta bir sorun çıktı.";
 "The sync folder can’t be reached right now." = "Eşitleme klasörüne şu anda ulaşılamıyor.";
 "The test took too long." = "Deneme çok uzun sürdü.";
@@ -745,6 +758,7 @@
 "They leave every folder and, once a tracker is connected, your tracker list too. Comicly’s copies of your own files are deleted; the files themselves stay where they are." = "Tüm klasörlerden ve bir takip servisi bağlıysa takip listenden de çıkarlar. Comicly’nin kendi dosyalarından tuttuğu kopyalar silinir; dosyaların kendisi yerinde kalır.";
 "They leave every folder and, once a tracker is connected, your tracker list too. History stays." = "Tüm klasörlerden ve bağlı bir takip servisi varsa oradaki listenden de çıkarlar. Geçmiş kalır.";
 "They’re in Settings › Advanced." = "Ayarlar › Gelişmiş altında.";
+"This app. You may share and change it under the GNU General Public License v3." = "Bu uygulama. GNU Genel Kamu Lisansı v3 altında paylaşabilir ve değiştirebilirsin.";
 "This chapter has no pages." = "Bu bölümde sayfa yok.";
 "This chapter is locked on the source’s site, so it can’t be opened here." = "Bu bölüm kaynağın sitesinde kilitli, bu yüzden burada açılamaz.";
 "This device can’t run it." = "Bu cihaz bunu çalıştıramıyor.";
@@ -806,6 +820,8 @@
 "Upscaled %lld×" = "%1$lld× üst ölçekli";
 "Upscaled pages are kept so they show at once next time. The oldest go first." = "Üst ölçeklenen sayfalar, bir dahaki sefere hemen açılsın diye saklanır. Önce en eskiler silinir.";
 "Upscaling %u of %u pages · %u×" = "Üst ölçekleniyor: %1$u / %2$u sayfa · %3$u×";
+"Upscaling model. Copyright (c) 2021, Xintao Wang." = "Üst ölçekleme modeli. Copyright (c) 2021, Xintao Wang.";
+"Upscaling shaders. Copyright (c) 2019-2021 bloc97." = "Üst ölçekleme gölgelendiricileri. Copyright (c) 2019-2021 bloc97.";
 "Upscaling stopped after repeated errors. It starts again when Comicly restarts." = "Üst ölçekleme, art arda hatalar yüzünden durdu. Comicly yeniden başlayınca tekrar çalışır.";
 "Upscaling · %u×" = "Üst ölçekleniyor · %1$u×";
 "Upscaling" = "Üst ölçekleme";

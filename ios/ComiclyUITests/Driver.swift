@@ -45,7 +45,8 @@ struct Driver {
     /// A row of a long list: scrolls down to it first.
     func row(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let element = app.descendants(matching: .any).matching(identifier: name).firstMatch
-        for _ in 0..<5 where !(element.waitForExistence(timeout: 1) && element.isHittable) { app.swipeUp(velocity: .slow) }
+        // `exists` and not a short wait: on a busy Mac one look takes longer than that, and it scrolls past the row.
+        for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
         tap(name, file: file, line: line)
     }
 

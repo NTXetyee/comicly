@@ -74,6 +74,9 @@ attempt() {
 attempt "$@"
 # The simulator wasn't up to it: no test has run yet.
 if [ $status != 0 ] && grep -q 'failed to initialize for UI testing' "$log"; then echo "$(now) the test runner didn't start, once more"; attempt "$@"; fi
+# The simulator couldn't end the app of the test before. xcodebuild runs that test again, but still counts it as failed.
+problems=$(grep -a 'error: -\[' "$log" || true)
+if [ $status != 0 ] && [ -n "$problems" ] && ! grep -qv 'Failed to terminate' <<< "$problems"; then echo "$(now) the app before wouldn't end, once more"; attempt "$@"; fi
 
 echo "$(now) done, $status"
 grep -aE "error:|✘|failed|passed \(|Executed|\*\* |Fatal|MEASURED|recorded an issue|^TREE" "$log" | grep -v '^    ' | cut -c1-600 | tail -300

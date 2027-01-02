@@ -39,7 +39,7 @@ struct LibraryRoot: View {
 
     var body: some View {
         content
-            .navigationTitle(isSelecting ? "\(model?.selected.count ?? 0) selected" : sidebarFolder == nil ? "Library" : folder?.name ?? "")
+            .navigationTitle(isSelecting ? String(localized: "\(model?.selected.count ?? 0) selected") : sidebarFolder == nil ? String(localized: "Library") : folder?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .overlay(alignment: .bottomTrailing) { if !isSelecting { resumeButton } }

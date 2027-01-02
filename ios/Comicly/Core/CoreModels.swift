@@ -21,7 +21,8 @@ struct FolderItem: Identifiable, Hashable, Sendable {
     init(_ folder: Folder) {
         self.init(
             id: folder.id,
-            name: folder.name,
+            // A tracker's folders can't be renamed, so their names are the app's own words.
+            name: folder.kind == .trackerStatus ? Bundle.main.localizedString(forKey: folder.name, value: nil, table: nil) : folder.name,
             isTrackerFolder: folder.kind == .trackerStatus,
             statusKey: folder.statusKey,
             titleCount: Int(folder.titleCount)
