@@ -2,7 +2,7 @@
 
 Merged to main through `windows/m3` (beta v0.5.4, 2026-12-28) · workflow `.github/workflows/windows.yml` (windows-latest = Windows Server 2025, VS 2026).
 
-## v2.1, not released (branch `windows/v2.1`, core 0.37.0, 2026-12-31)
+## v2.1, released 2027-01-03 (branch `windows/v2.1`, core 0.37.0, 2026-12-31)
 The four items under "v2.x" in `docs/ROADMAP.md`. Driven in the app with made-up libraries, English and Turkish, dark and light.
 - **Mark as completed** only when no more chapters are to come, and plain behind Continue. **Checked:** everything read in a completed and in an ongoing series.
 - **Crop borders on by default**, for v2.0's libraries too. **Checked:** the switch in a new library; an "off" from v2.0 by core test.

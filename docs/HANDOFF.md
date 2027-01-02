@@ -1,5 +1,15 @@
 # Comicly handoff
 
+## Update 2027-01-03: Windows v2.1 released
+**Read this section first**; the sections below it are still right except where this one differs.
+
+- **Released:** Comicly for Windows v2.1 (app 2.1.0, core 0.37.0) <https://github.com/NTXetyee/comicly/releases/tag/windows-v2.1>, tag `windows-v2.1` on
+  `03ae048`, built on `windows/v2.1`; `main` is at the same commit. What's in it and what isn't checked: `docs/status/windows.md`.
+- **Releases reach people by themselves now:** every installed v2.1 offers the newest published `windows-v…` release whose setup is named
+  `Comicly-Setup-v<version>-x64.exe`. So a release is an update for everyone: only from a green run, and never rename the file or the tag scheme.
+- **Before publishing check** that the build has the Google button (repository secret `COMICLY_GOOGLE_CLIENT_SECRET`).
+- **Next:** the owner's try of the update and of dragging and pinching; then the Komga server (show the flow first).
+
 ## Update 2027-01-02: iPhone and iPad v1.9 released
 - **Released:** <https://github.com/NTXetyee/comicly/releases/tag/ios-v1.9> (core 0.32.1, built on `ios/v1`), also in the AltStore source. Nobody has used it on a real device.
 - **How:** run `ios.yml` by hand with `release_tag`, which makes a draft after every job passed; then `ios/scripts/publish.sh <tag> <worktree of main>` pushes the README and
